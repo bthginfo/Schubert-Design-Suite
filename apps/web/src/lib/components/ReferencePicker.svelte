@@ -3,7 +3,7 @@
   import {onMount,onDestroy,untrack} from 'svelte';
   import {request} from '#lib/client/api.ts';
   type Choice={id:string;name:string};
-  let {id,value=$bindable(),reference,initial=[],required=false,invalid=false,describedBy,parentId,emptyText,placeholder='Bitte auswählen',hint='Name oder Belegnummer eingeben · durchsucht den gesamten freigegebenen Bestand.',asOf,kind,onchange}:{id:string;value?:string;reference:string;initial?:Choice[];required?:boolean;invalid?:boolean;describedBy?:string;parentId?:string;emptyText?:string;placeholder?:string;hint?:string;asOf?:string;kind?:string;onchange?:(value:string,choice?:Choice)=>void}=$props();
+  let {id,value=$bindable(),reference,initial=[],required=false,invalid=false,describedBy,parentId,emptyText,placeholder='Bitte auswählen',hint='Zum Suchen Name oder Nummer eintippen.',asOf,kind,onchange}:{id:string;value?:string;reference:string;initial?:Choice[];required?:boolean;invalid?:boolean;describedBy?:string;parentId?:string;emptyText?:string;placeholder?:string;hint?:string;asOf?:string;kind?:string;onchange?:(value:string,choice?:Choice)=>void}=$props();
   let found:Choice[]|null=$state(null),known:Choice[]=$state([]),busy=$state(false),error=$state('');
   let timer:ReturnType<typeof setTimeout>|undefined,generation=0;
   const options=$derived.by(()=>{

@@ -268,7 +268,7 @@
   }
   .optional {
     margin-left: auto;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 400;
     color: var(--muted);
   }
@@ -322,7 +322,7 @@
     margin-top: 14px;
   }
   .review-actions > span {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
   }
   .review-body .review-error {

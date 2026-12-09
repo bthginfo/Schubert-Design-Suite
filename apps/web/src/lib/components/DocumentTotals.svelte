@@ -46,9 +46,9 @@
 
 <style>
   .document-totals{margin-top:22px;padding:18px 20px;border:1px solid var(--line);border-radius:13px;background:var(--wash)}
-  .totals-label{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.totals-label strong{font-size:13px}.totals-label span{font-size:11px;color:var(--muted)}
+  .totals-label{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.totals-label strong{font-size:13px}.totals-label span{font-size:12px;color:var(--muted)}
   dl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin:16px 0 0}dl>div{min-width:0}dt{font-size:12px;color:var(--muted)}dd{margin:4px 0 0;font-size:18px;font-weight:500;letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}.gross dd{color:var(--forest);font-weight:600}
-  .document-totals p{font-size:12px;line-height:1.7;margin-top:12px}.document-totals .totals-note{font-size:11px;color:var(--muted)}
+  .document-totals p{font-size:12px;line-height:1.7;margin-top:12px}.document-totals .totals-note{font-size:12px;color:var(--muted)}
   .document-totals .totals-problem{color:var(--ink)}
   @media(max-width:500px){.document-totals{padding:16px}dl{gap:9px}dd{font-size:16px}}
 </style>

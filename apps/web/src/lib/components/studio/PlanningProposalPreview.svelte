@@ -188,7 +188,7 @@
   }
   .preview-legend,
   .planning-proposal > .field-help {
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.65;
     color: var(--muted);
     margin: 10px 0;
@@ -215,7 +215,7 @@
     margin: 0 0 8px;
   }
   h5 span {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
     font-weight: 400;
   }
@@ -236,7 +236,7 @@
     min-width: 0;
   }
   dt {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
   }
   dd {

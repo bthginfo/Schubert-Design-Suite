@@ -4,6 +4,7 @@
   import * as THREE from 'three';
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
   import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+  import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
   import type { Contour,DesignSnapshot,Point3 } from '@schubert/contracts';
   import { sampleRing,measureValue,worldMatrix,surfaceMatrix,worldPoint,toRenderer,roomContour,hasAssetUsage,wallCoreMesh,wallLayerMeshes,layerSlices,contourParts,withThroughCutouts,stoneDepthSlices,hostMachining,miterCut } from '@schubert/geometry';
   import{stoneAppearance}from'./stone-appearance.ts';
@@ -14,14 +15,32 @@
   import {fitPerspectiveBounds} from './camera-fit.ts';
   import {isWallSurface} from './wall-visibility.ts';
   import type{CameraCommand}from'./camera-navigation.ts';
-  let {snapshot,showWalls=true,resetKey=0,materials=[],assets=[],glyphs=[],cameraCommand=null,onzoomchange=()=>{},onselect=()=>{},onletteringstate=()=>{},letteringRetryKey=0}:{snapshot:DesignSnapshot;showWalls?:boolean;resetKey?:number;materials?:any[];assets?:any[];glyphs?:any[];cameraCommand?:CameraCommand|null;onzoomchange?:(zoom:number)=>void;onselect?:(id:string)=>void;onletteringstate?:(states:Record<string,'loading'|'ready'|'unavailable'>)=>void;letteringRetryKey?:number}=$props();
+  let {snapshot,showWalls=true,resetKey=0,materials=[],assets=[],glyphs=[],cameraCommand=null,onzoomchange=()=>{},onselect=()=>{},onletteringstate=()=>{},letteringRetryKey=0,captureKey=0,oncapture=()=>{}}:{snapshot:DesignSnapshot;showWalls?:boolean;resetKey?:number;materials?:any[];assets?:any[];glyphs?:any[];cameraCommand?:CameraCommand|null;onzoomchange?:(zoom:number)=>void;onselect?:(id:string)=>void;onletteringstate?:(states:Record<string,'loading'|'ready'|'unavailable'>)=>void;letteringRetryKey?:number;captureKey?:number;oncapture?:(image:Blob|null)=>void}=$props();
   const context=useThrelte(),{size}=context;let mounted=$state(false),controls:OrbitControls|undefined;
   const root=new THREE.Group(),camera=new THREE.PerspectiveCamera(38,1,.01,10000);
   let fitted=false,lastReset=-1,generation=0;const downloads=new Set<AbortController>();
   let fittedDistance=1,lastCommand:CameraCommand|null=null;
   let letteringStates:Record<string,'loading'|'ready'|'unavailable'>={};
   function letteringState(id:string,state:'loading'|'ready'|'unavailable'){letteringStates={...letteringStates,[id]:state};onletteringstate(letteringStates);}
-  function cameraChanged(){if(controls)onzoomchange(fittedDistance/Math.max(.00001,camera.position.distanceTo(controls.target)));context.invalidate();}
+  function cameraChanged(){if(controls)onzoomchange(fittedDistance/Math.max(.00001,camera.position.distanceTo(controls.target)));applyCutaway();context.invalidate();}
+  /**
+   * Looking into a room: walls between the viewer and the room turn translucent, so the floor and
+   * the far walls stay visible from every side without switching walls off.
+   */
+  const sceneCenter=new THREE.Vector3();
+  function applyCutaway(){
+    if(!controls||snapshot.kind==='memorial')return;
+    const view=camera.position.clone().sub(controls.target),steep=Math.abs(view.y)/Math.max(.00001,view.length())>.94;view.y=0;
+    const flat=view.lengthSq()<1e-8||steep;if(!flat)view.normalize();
+    for(const child of root.children){
+      const center=child.userData.center as THREE.Vector3|undefined;if(!child.userData.wall||!center)continue;
+      const outward=center.clone().sub(sceneCenter);outward.y=0;const faded=!flat&&outward.lengthSq()>1e-6&&outward.normalize().dot(view)>.3;
+      if(child.userData.faded===faded)continue;child.userData.faded=faded;
+      const object=child as THREE.Mesh|THREE.LineSegments,material=object.material as THREE.Material;
+      material.transparent=faded;material.opacity=faded?(object instanceof THREE.Mesh?.1:.18):(object instanceof THREE.Mesh?1:child.userData.baseOpacity??1);material.depthWrite=!faded;material.needsUpdate=true;
+      if(object instanceof THREE.Mesh)object.castShadow=!faded;
+    }
+  }
   function navigate(command:CameraCommand){
     if(!controls)return;
     const offset=camera.position.clone().sub(controls.target),distance=Math.max(.00001,offset.length());
@@ -42,12 +61,45 @@
     try{const response=await fetch(`/api/v1/documents/${asset.document_id}/download?version=${asset.document_version_id}`,{signal:controller.signal});if(!response.ok)throw new Error('Private Originaldatei ist nicht verfügbar.');const bytes=await response.arrayBuffer();const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(b=>b.toString(16).padStart(2,'0')).join('');if(digest!==asset.content_hash)throw new Error('Originaldatei hat einen abweichenden Inhalt.');
       const gltf=await new GLTFLoader().parseAsync(bytes,'');if(sequence!==generation){disposeObject(gltf.scene);return;}
       const up=sourceAxis(asset.source_up_axis),forward=sourceAxis(asset.source_forward_axis),right=new THREE.Vector3().crossVectors(forward,up),factor=asset.source_unit==='mm'?.001:1;
-      const basis=new THREE.Matrix4().set(right.x*factor,right.y*factor,right.z*factor,0,forward.x*factor,forward.y*factor,forward.z*factor,0,up.x*factor,up.y*factor,up.z*factor,0,0,0,0,1),group=new THREE.Group();group.matrixAutoUpdate=false;group.matrix.copy(C).multiply(matrixFor(element.id)).multiply(basis);group.userData.elementId=element.id;group.add(gltf.scene);root.add(group);for(const item of placeholder){root.remove(item);disposeObject(item);}fitCamera();context.invalidate();
+      const basis=new THREE.Matrix4().set(right.x*factor,right.y*factor,right.z*factor,0,forward.x*factor,forward.y*factor,forward.z*factor,0,up.x*factor,up.y*factor,up.z*factor,0,0,0,0,1),group=new THREE.Group();group.matrixAutoUpdate=false;group.matrix.copy(C).multiply(matrixFor(element.id)).multiply(basis);group.userData.elementId=element.id;gltf.scene.traverse(object=>{if(object instanceof THREE.Mesh){object.castShadow=true;object.receiveShadow=true;}});group.add(gltf.scene);root.add(group);for(const item of placeholder){root.remove(item);disposeObject(item);}updateStage();fitCamera();context.invalidate();
     }catch(error){if(!controller.signal.aborted)console.warn('Das geprüfte Originalmodell konnte nicht geladen werden; die gekennzeichnete Hülle bleibt sichtbar.');}finally{downloads.delete(controller);}
   }
   function shapeFor(contour:Contour){return contourParts(contour).map(part=>{const shape=new THREE.Shape(sampleRing(part.outer).map(p=>new THREE.Vector2(Number(p.xMm)/1000,Number(p.yMm)/1000)));for(const hole of part.holes)shape.holes.push(new THREE.Path(sampleRing(hole).map(p=>new THREE.Vector2(Number(p.xMm)/1000,Number(p.yMm)/1000))));return shape;});}
   function matrixFor(id:string){const m=surfaceMatrix(snapshot,id);return new THREE.Matrix4().set(m[0],m[1],m[2],m[3]/1000,m[4],m[5],m[6],m[7]/1000,m[8],m[9],m[10],m[11]/1000,0,0,0,1);}
-  function addGeometry(geometry:THREE.BufferGeometry,matrix:THREE.Matrix4,color:number,wire=false,materialId?:string){geometry.applyMatrix4(matrix).applyMatrix4(C);geometry.computeVertexNormals();const material=new THREE.MeshStandardMaterial({color,roughness:.68,metalness:.05,side:THREE.DoubleSide,transparent:wire,opacity:wire ? .3 : 1});const source=materials.find(m=>m.id===materialId);if(source){const appearance=stoneAppearance(source);material.color.set(appearance.color);material.roughness=appearance.roughness;const sequence=generation;if(appearance.path)new THREE.TextureLoader().load(appearance.path,texture=>{if(sequence!==generation){texture.dispose();return;}texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(1.25,1.25);texture.anisotropy=Math.min(8,context.renderer.capabilities.getMaxAnisotropy());material.map=texture;material.needsUpdate=true;context.invalidate();});}const mesh=new THREE.Mesh(geometry,material);root.add(mesh);const edge=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,20),new THREE.LineBasicMaterial({color:wire?0x617d70:0x444d47}));root.add(edge);}
+  /**
+   * The photographed stone only contributes its structure. It is reduced to brightness around its
+   * own mean, so the rendered stone keeps exactly the colour the plan views show for the material.
+   */
+  const STRUCTURE_LEVEL=.86;
+  function structureTexture(image:HTMLImageElement){
+    const side=Math.min(1024,image.naturalWidth||image.width||1024),canvas=document.createElement('canvas');canvas.width=canvas.height=side;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
+    ctx.drawImage(image,0,0,side,side);const pixels=ctx.getImageData(0,0,side,side),data=pixels.data;let sum=0;
+    for(let i=0;i<data.length;i+=4)sum+=data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722;
+    const mean=Math.max(1,sum/(data.length/4));
+    for(let i=0;i<data.length;i+=4){const light=(data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722)/mean,value=Math.max(0,Math.min(255,255*STRUCTURE_LEVEL*(1+.5*(light-1))));data[i]=data[i+1]=data[i+2]=value;}
+    ctx.putImageData(pixels,0,0);
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(2.2,2.2);texture.anisotropy=Math.min(8,context.renderer.capabilities.getMaxAnisotropy());return texture;
+  }
+  function addGeometry(geometry:THREE.BufferGeometry,matrix:THREE.Matrix4,color:number,wire=false,materialId?:string,options:{edges?:boolean}={}){
+    geometry.applyMatrix4(matrix).applyMatrix4(C);geometry.computeVertexNormals();
+    const source=materials.find(m=>m.id===materialId);let material:THREE.MeshStandardMaterial;
+    if(source){
+      const appearance=stoneAppearance(source),polished=appearance.roughness<.5;
+      // Polished stone reflects the studio softly; honed and split surfaces stay matt.
+      material=new THREE.MeshPhysicalMaterial({color:appearance.color,roughness:polished?.24:appearance.roughness,metalness:0,clearcoat:polished?.3:0,clearcoatRoughness:.18,envMapIntensity:polished?.55:.3,side:THREE.DoubleSide});
+      const sequence=generation;
+      if(appearance.path)new THREE.ImageLoader().load(appearance.path,image=>{if(sequence!==generation)return;const texture=structureTexture(image);if(!texture)return;material.map=texture;material.color.set(appearance.color).multiplyScalar(1/STRUCTURE_LEVEL);material.color.r=Math.min(1,material.color.r);material.color.g=Math.min(1,material.color.g);material.color.b=Math.min(1,material.color.b);material.needsUpdate=true;context.invalidate();});
+    }else material=new THREE.MeshStandardMaterial({color,roughness:wire?.7:.9,metalness:0,envMapIntensity:.25,side:THREE.DoubleSide,transparent:wire,opacity:wire ? .3 : 1,depthWrite:!wire});
+    const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=!wire;mesh.receiveShadow=!wire;root.add(mesh);
+    if(options.edges!==false){const edge=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,20),new THREE.LineBasicMaterial({color:wire?0x617d70:0x3c443f,transparent:true,opacity:wire?.9:source?.28:.42}));root.add(edge);}
+  }
+  /** A fine chamfer catches the light like a worked stone edge; the outer dimensions stay exact. */
+  function stoneSolid(contour:Contour,bottomMm:number,topMm:number,chamfer:boolean){
+    const depth=(topMm-bottomMm)/1000,bevel=chamfer?Math.min(.002,depth/8):0;
+    if(bevel<=0){const plain=new THREE.ExtrudeGeometry(shapeFor(contour),{depth,bevelEnabled:false,curveSegments:32});plain.translate(0,0,bottomMm/1000);return plain;}
+    const solid=new THREE.ExtrudeGeometry(shapeFor(contour),{depth:depth-2*bevel,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelOffset:-bevel,bevelSegments:2,curveSegments:32});solid.translate(0,0,bottomMm/1000+bevel);return solid;
+  }
   async function addLettering(element:Extract<DesignSnapshot['elements'][number],{kind:'inscription'}>,sequence:number){
     try{await loadPlanningFont(element.previewFontKey,letteringRetryKey>0);if(sequence!==generation||!mounted)return;
       const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)throw Error('Zeichenfläche für die Schrift ist nicht verfügbar.');
@@ -65,7 +117,9 @@
       if(e.kind==='stone_piece'){
         const {slices}=stoneDepthSlices(snapshot,e),miters=hostMachining(snapshot,e.id).filter(f=>f.machiningType==='miter');
         if(!slices.length)addGeometry(new THREE.ShapeGeometry(shapeFor(e.finishedContour)),matrixFor(e.id),0xc9c4b8,false,e.materialSpecVersionId);
-        for(const slice of slices){let geometry:THREE.BufferGeometry=new THREE.ExtrudeGeometry(shapeFor(slice.contour),{depth:(Number(slice.topMm)-Number(slice.bottomMm))/1000,bevelEnabled:false,curveSegments:32});geometry.translate(0,0,Number(slice.bottomMm)/1000);for(const feature of miters)if(feature.miter){const next=clipSolid(geometry,miterCut(snapshot,e,feature.miter.edgeIndex,feature.miter.angleDeg,feature.face).keepPlane);geometry.dispose();geometry=next;}addGeometry(geometry,matrixFor(e.id),e.purpose==='memorial'?0xb7b4aa:0xc9c4b8,false,e.materialSpecVersionId);}
+        // Only an unmachined, single-slice stone gets the chamfer; machined depths and mitres keep exact faces.
+        const chamfer=slices.length===1&&!miters.length;
+        for(const slice of slices){let geometry:THREE.BufferGeometry=stoneSolid(slice.contour,Number(slice.bottomMm),Number(slice.topMm),chamfer);for(const feature of miters)if(feature.miter){const next=clipSolid(geometry,miterCut(snapshot,e,feature.miter.edgeIndex,feature.miter.angleDeg,feature.face).keepPlane);geometry.dispose();geometry=next;}addGeometry(geometry,matrixFor(e.id),e.purpose==='memorial'?0xb7b4aa:0xc9c4b8,false,e.materialSpecVersionId,{edges:!chamfer});}
       }
       if(e.kind==='wall'){
         const a=snapshot.elements.find(n=>n.id===e.startNodeId),b=snapshot.elements.find(n=>n.id===e.endNodeId),height=measureValue(snapshot,e.heightMeasureId),thickness=measureValue(snapshot,e.coreThicknessMeasureId);
@@ -93,7 +147,10 @@
       if(e.kind==='clearance')addGeometry(new THREE.ShapeGeometry(shapeFor(e.contour)),matrixFor(e.id),0xb5ab76,true);
       for(const child of root.children.slice(firstChild)){child.userData.wall=isWallSurface(e);child.userData.elementId=e.id;}
     }
+    const bounds=new THREE.Box3().setFromObject(root);if(!bounds.isEmpty())bounds.getCenter(sceneCenter);
+    for(const child of root.children){const object=child as THREE.Mesh;if(!child.userData.wall||!object.geometry)continue;object.geometry.computeBoundingBox();child.userData.center=object.geometry.boundingBox!.getCenter(new THREE.Vector3());child.userData.faded=false;const material=object.material as THREE.Material;child.userData.baseOpacity=material.opacity;}
     untrack(applyWallVisibility);
+    updateStage();
     if(!fitted){fitCamera(true);fitted=true;}
     context.invalidate();
   }
@@ -101,7 +158,7 @@
   $effect(()=>{showWalls;if(mounted)applyWallVisibility();});
   function fitCamera(resetDirection=false){
     const box=new THREE.Box3().setFromObject(root);if(box.isEmpty()||!controls)return;
-    const direction=resetDirection?(snapshot.kind==='memorial'?inscriptionViewDirection(snapshot):new THREE.Vector3(.8,.7,1)):camera.position.clone().sub(controls.target);
+    const direction=resetDirection?(snapshot.kind==='memorial'?inscriptionViewDirection(snapshot):new THREE.Vector3(.62,1.05,.9)):camera.position.clone().sub(controls.target);
     camera.aspect=Math.max(1,size.current.width)/Math.max(1,size.current.height);
     fittedDistance=fitPerspectiveBounds(camera,box,direction);controls.target.copy(box.getCenter(new THREE.Vector3()));
     controls.minDistance=fittedDistance*.05;controls.maxDistance=fittedDistance*20;controls.update();cameraChanged();
@@ -112,9 +169,45 @@
   function pickMove(event:PointerEvent){if(pickStart&&Math.hypot(event.clientX-pickStart.x,event.clientY-pickStart.y)>5)pickStart=null;}
   function pickCancel(){pickStart=null;}
   function pickUp(event:PointerEvent){const start=pickStart;pickStart=null;if(!start||start.id!==event.pointerId||!controls)return;const rect=context.renderer.domElement.getBoundingClientRect();raycaster.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),camera);for(const hit of raycaster.intersectObjects(root.children.filter(child=>child.visible),true)){if(!(hit.object instanceof THREE.Mesh))continue;let object:THREE.Object3D|null=hit.object;while(object&&object!==root){if(typeof object.userData.elementId==='string'){onselect(object.userData.elementId);return;}object=object.parent;}}}
-  onMount(()=>{const canvas=context.renderer.domElement;canvas.addEventListener('pointerdown',pickDown);canvas.addEventListener('pointermove',pickMove);canvas.addEventListener('pointerup',pickUp);canvas.addEventListener('pointercancel',pickCancel);context.scene.add(root);context.scene.background=new THREE.Color(0xf4f4ef);const ambient=new THREE.HemisphereLight(0xffffff,0x7d8576,2.7),sun=new THREE.DirectionalLight(0xfff8ec,3);sun.position.set(3,6,4);context.scene.add(ambient,sun);controls=new OrbitControls(camera,context.renderer.domElement);controls.enableDamping=false;controls.addEventListener('change',cameraChanged);mounted=true;return()=>{canvas.removeEventListener('pointerdown',pickDown);canvas.removeEventListener('pointermove',pickMove);canvas.removeEventListener('pointerup',pickUp);canvas.removeEventListener('pointercancel',pickCancel);mounted=false;dispose();controls?.dispose();context.scene.remove(root,ambient,sun);};});
+  // Presentation stage: soft studio light with shadows, a quiet backdrop and a floor under memorials.
+  const stage=new THREE.Group();let sun:THREE.DirectionalLight|undefined;
+  function gradientTexture(stops:[number,string][],radial:boolean){
+    const canvas=document.createElement('canvas');canvas.width=radial?512:4;canvas.height=512;const ctx=canvas.getContext('2d')!;
+    const gradient=radial?ctx.createRadialGradient(256,256,0,256,256,256):ctx.createLinearGradient(0,0,0,512);for(const [offset,color] of stops)gradient.addColorStop(offset,color);
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,canvas.width,canvas.height);const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+  }
+  function updateStage(){
+    for(const child of [...stage.children]){disposeObject(child);stage.remove(child);}
+    const box=new THREE.Box3().setFromObject(root);if(box.isEmpty()||!sun)return;
+    const center=box.getCenter(new THREE.Vector3()),radius=Math.max(.2,box.getSize(new THREE.Vector3()).length()/2),room=snapshot.kind!=='memorial';
+    // Rooms are lit steeply from above so walls do not darken the floor they enclose.
+    sun.position.copy(center).add(new THREE.Vector3(room?.35:.6,room?2.2:1.3,room?.45:.95).multiplyScalar(radius*2.6));sun.target.position.copy(center);sun.target.updateMatrixWorld();
+    const frustum=sun.shadow.camera;frustum.left=frustum.bottom=-radius*1.8;frustum.right=frustum.top=radius*1.8;frustum.near=radius*.1;frustum.far=radius*9;frustum.updateProjectionMatrix();
+    sun.shadow.normalBias=radius*.003;
+    const y=box.min.y-(room?.004:.0006);
+    const floor=new THREE.Mesh(new THREE.CircleGeometry(radius*4.2,72),new THREE.MeshBasicMaterial({map:gradientTexture([[0,'rgba(214,212,203,.95)'],[.45,'rgba(222,220,212,.6)'],[1,'rgba(232,231,225,0)']],true),transparent:true,depthWrite:false,toneMapped:false}));
+    floor.rotation.x=-Math.PI/2;floor.position.set(center.x,y,center.z);floor.renderOrder=-2;
+    const shadow=new THREE.Mesh(new THREE.PlaneGeometry(radius*9,radius*9),new THREE.ShadowMaterial({opacity:.3,depthWrite:false}));
+    shadow.rotation.x=-Math.PI/2;shadow.position.set(center.x,y+.0003,center.z);shadow.receiveShadow=true;shadow.renderOrder=-1;
+    stage.add(floor,shadow);
+  }
+  onMount(()=>{
+    const canvas=context.renderer.domElement,renderer=context.renderer,scene=context.scene;
+    canvas.addEventListener('pointerdown',pickDown);canvas.addEventListener('pointermove',pickMove);canvas.addEventListener('pointerup',pickUp);canvas.addEventListener('pointercancel',pickCancel);
+    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;
+    const backdrop=gradientTexture([[0,'#f8f7f3'],[.62,'#efeee8'],[1,'#dedcd3']],false);scene.background=backdrop;
+    const pmrem=new THREE.PMREMGenerator(renderer),studio=new RoomEnvironment(),environment=pmrem.fromScene(studio,.035).texture;scene.environment=environment;scene.environmentIntensity=.4;
+    const ambient=new THREE.HemisphereLight(0xffffff,0xb7b3a6,.5),fill=new THREE.DirectionalLight(0xe6eeff,.3);fill.position.set(-4,3,-2);
+    sun=new THREE.DirectionalLight(0xfff4e2,2.1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0003;sun.shadow.radius=5;
+    scene.add(root,stage,ambient,fill,sun,sun.target);
+    controls=new OrbitControls(camera,canvas);controls.enableDamping=false;controls.maxPolarAngle=Math.PI*.497;controls.addEventListener('change',cameraChanged);mounted=true;
+    return()=>{canvas.removeEventListener('pointerdown',pickDown);canvas.removeEventListener('pointermove',pickMove);canvas.removeEventListener('pointerup',pickUp);canvas.removeEventListener('pointercancel',pickCancel);mounted=false;dispose();for(const child of [...stage.children]){disposeObject(child);stage.remove(child);}controls?.dispose();scene.remove(root,stage,ambient,fill,sun!,sun!.target);scene.background=null;scene.environment=null;backdrop.dispose();environment.dispose();pmrem.dispose();sun?.shadow.map?.dispose();sun=undefined;};
+  });
   $effect(()=>{snapshot;assets;glyphs;materials;letteringRetryKey;if(mounted)rebuild();});
   $effect(()=>{const reset=resetKey;if(mounted&&reset!==lastReset){fitCamera(true);lastReset=reset;}});
   $effect(()=>{if(mounted&&cameraCommand&&cameraCommand!==lastCommand){lastCommand=cameraCommand;navigate(cameraCommand);}});
+  // A still of exactly what is on screen: rendered and read in the same task, before the buffer is cleared.
+  let lastCapture=0;
+  $effect(()=>{const key=captureKey;if(!mounted||!key||key===lastCapture)return;lastCapture=key;context.renderer.render(context.scene,camera);context.renderer.domElement.toBlob(image=>oncapture(image),'image/png');});
 </script>
 <T is={camera} makeDefault/>

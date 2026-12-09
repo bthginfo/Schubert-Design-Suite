@@ -74,7 +74,7 @@
   }
   .step-number {
     display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%;
-    background: var(--line-soft, var(--line)); color: var(--muted); font-size: .72rem; font-weight: 650; font-variant-numeric: tabular-nums;
+    background: var(--line-soft, var(--line)); color: var(--muted); font-size: .75rem; font-weight: 650; font-variant-numeric: tabular-nums;
   }
   .planning-steps button.current .step-number { background: var(--forest); color: var(--on-accent); }
   .planning-steps button:hover { color: var(--ink); }
@@ -111,7 +111,7 @@
   @media (max-width: 760px) {
     .planning-flow { flex-direction: column; align-items: stretch; gap: 0; padding: 5px 8px 2px; }
     .planning-steps button { flex: 1 0 auto; min-height: 44px; padding-inline: 4px; gap: 5px; }
-    .step-number { width: 18px; height: 18px; font-size: .68rem; }
+    .step-number { width: 18px; height: 18px; font-size: .75rem; }
     .step-actions { justify-content: space-between; flex-wrap: wrap; }
     .step-actions button { min-height: 44px; }
     .flow-ai { min-width: 44px; }

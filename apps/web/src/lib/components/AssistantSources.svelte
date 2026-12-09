@@ -507,11 +507,11 @@
     font-size: 12px;
   }
   .assistant-source :global(.field-help) {
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.65;
   }
   .assistant-source :global(.reference-search > summary) {
-    font-size: 11px;
+    font-size: 12px;
   }
   .assistant-preview-status img {
     display: block;

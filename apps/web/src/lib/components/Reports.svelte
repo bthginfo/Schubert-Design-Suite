@@ -628,7 +628,7 @@
     gap: 18px;
     padding: 0 0 25px;
     margin-top: 6px;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
   }
   .report-context p:first-child {
@@ -691,7 +691,7 @@
     font-weight: 550;
   }
   .report-next small {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
     line-height: 1.6;
   }
@@ -719,7 +719,7 @@
     font-weight: 550;
   }
   .snapshot-row p {
-    font-size: 11px;
+    font-size: 12px;
     margin-top: 5px;
   }
   @media (max-width: 1200px) {
@@ -779,7 +779,7 @@
       gap: 2px;
     }
     .report-context > p:last-child {
-      font-size: 11px;
+      font-size: 12px;
     }
     .report-metrics {
       grid-template-columns: repeat(2, minmax(0, 1fr));

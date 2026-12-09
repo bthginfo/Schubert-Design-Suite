@@ -15,6 +15,13 @@
   let cameraCommand:CameraCommand|null=$state(null),commandNumber=0;
   $effect(()=>{cameraCommand=navigationCommand;});
   function navigate(action:CameraAction){cameraCommand={id:++commandNumber,action};}
+  let captureKey=$state(0),captureNote=$state('');
+  function saveImage(image:Blob|null){
+    if(!image){captureNote='Das Bild konnte nicht erstellt werden. Bitte erneut versuchen.';return;}
+    const url=URL.createObjectURL(image),link=document.createElement('a'),day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date());
+    link.href=url;link.download=`Schubert-3D-Ansicht-${day}.png`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    captureNote='Bild gespeichert. Es zeigt einen Entwurf, keine verbindliche Darstellung.';
+  }
   const unresolved=$derived(snapshot.elements.filter(e=>e.phase!=='demolition'&&(
     e.kind==='machining'&&machiningDepth(snapshot,e)===null||
     e.kind==='opening'&&[e.offsetAlongWallMeasureId,e.widthMeasureId,e.heightMeasureId,e.sillHeightMeasureId,...(e.openingType==='recess'?[e.recessDepthMeasureId??null]:[])].some(id=>measureValue(snapshot,id)===null)||
@@ -24,7 +31,7 @@
 </script>
 <div class="three-stage" aria-label="Interaktive dreidimensionale Planvorschau">
   <div class="three-canvas"><svelte:boundary>
-    <Canvas renderMode="on-demand" shadows={false} dpr={Math.min(globalThis.devicePixelRatio||1,2)}><Scene {materials} {snapshot} {showWalls} {resetKey} {assets} {glyphs} {cameraCommand} {onzoomchange} {onselect} onletteringstate={reportLettering} {letteringRetryKey}/></Canvas>
+    <Canvas renderMode="on-demand" shadows={true} dpr={Math.min(globalThis.devicePixelRatio||1,2)}><Scene {materials} {snapshot} {showWalls} {resetKey} {assets} {glyphs} {cameraCommand} {onzoomchange} {onselect} onletteringstate={reportLettering} {letteringRetryKey} {captureKey} oncapture={saveImage}/></Canvas>
     {#if inscriptions.length}<div class="lettering-status" class:failed={failedLettering.length>0} role="status"><span>{pendingLettering?'Schrift wird geladen …':failedLettering.length?`${failedLettering.length} ${failedLettering.length===1?'Inschrift':'Inschriften'} nicht darstellbar`:`${inscriptions.length} ${inscriptions.length===1?'Inschrift':'Inschriften'} dargestellt`}</span><button type="button" onclick={()=>navigate('inscription')}>Schriftseite anzeigen</button>{#if failedLettering.length}<button type="button" onclick={()=>letteringRetryKey++}>Erneut laden</button><small>Die Inschrift bleibt gespeichert. Entwurfsschrift oder benötigte Originaldateien prüfen.</small>{/if}</div>{/if}
     {#snippet failed(_error,reset)}<div class="three-error"><strong>3D ist auf diesem Gerät nicht verfügbar.</strong><p>Die maßhaltigen 2D-Ansichten und alle Eingabefelder bleiben nutzbar.</p><button class="btn" onclick={reset}>Erneut versuchen</button></div>{/snippet}
   </svelte:boundary>{@render children?.()}</div>
@@ -34,7 +41,7 @@
     <div><span>Verschieben</span><button aria-label="Kamera nach links verschieben" onclick={()=>navigate('pan_left')}><Icon name="back" size={17}/></button><button aria-label="Kamera nach rechts verschieben" onclick={()=>navigate('pan_right')}><Icon name="arrow" size={17}/></button><button aria-label="Kamera nach oben verschieben" onclick={()=>navigate('pan_up')}><Icon name="arrow-up" size={17}/></button><button aria-label="Kamera nach unten verschieben" onclick={()=>navigate('pan_down')}><Icon name="arrow-down" size={17}/></button></div>
     <div><span>Blickrichtung</span><button onclick={()=>navigate('front')}>Vorn</button><button onclick={()=>navigate('side')}>Seitlich</button><button onclick={()=>navigate('top')}>Oben</button></div>
   </div></details>
-  <p class="three-caption">Ziehen: drehen · Mausrad: zoomen. Neutrale Materialfarben; Produkte ohne freigegebenes Modell als Hülle.</p>
+  <div class="three-actions"><button type="button" class="three-save" onclick={()=>{captureNote='';captureKey++;}}><Icon name="image" size={16}/>Bild speichern</button>{#if captureNote}<span role="status">{captureNote}</span>{:else}<p class="three-caption">Ziehen: drehen · Mausrad: zoomen. Steinfarben sind Richtwerte, kein Foto der Platte; Produkte ohne freigegebenes Modell erscheinen als Hülle.</p>{/if}</div>
   {#if unresolved.length}<p class="three-unresolved" role="status">Geometrieangaben offen: {unresolved.join(', ')}. Unbekannte Tiefen, Öffnungen und nachfolgende Schichtlagen werden nicht ergänzt.</p>{/if}
   </div>
 </div>
@@ -61,4 +68,4 @@
 .camera-tools button{background:var(--paper);border-color:var(--line)}
 .camera-tools button:hover{background:var(--wash)}
 .lettering-status{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:calc(100% - 24px);padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font-size:12px;box-shadow:0 4px 18px #17274012}.lettering-status button{min-height:32px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--wash);color:var(--forest);font:inherit;cursor:pointer}.lettering-status.failed{border-color:var(--warning);background:var(--warning-wash)}.lettering-status small{flex-basis:100%;font-size:11px;line-height:1.5}.lettering-status button:focus-visible{outline:2px solid var(--forest);outline-offset:2px}@media(max-width:760px){.lettering-status{font-size:11px;gap:5px;padding:5px 8px;bottom:8px}.lettering-status button{min-height:36px}}
-</style>
+.three-actions{display:flex;align-items:center;gap:12px;padding:6px 12px 0;font-size:12px;color:var(--muted)}.three-actions .three-caption{margin:0;padding:0;min-width:0}.three-save{flex:none}.three-save{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:7px 13px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--forest);font:inherit;font-size:13px;font-weight:600;cursor:pointer}.three-save:hover{background:var(--accent-wash)}.three-save:focus-visible{outline:2px solid var(--forest);outline-offset:2px}@media(pointer:coarse){.three-save{min-height:44px}}</style>

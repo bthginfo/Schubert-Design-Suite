@@ -184,7 +184,7 @@
   }
   .clarification .text-link {
     min-height: 36px;
-    font-size: 11px;
+    font-size: 12px;
     margin-top: 3px;
   }
   .reply-assumptions {
@@ -210,7 +210,7 @@
   }
   .reply-skills small {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
   }
   .reply-assumptions summary {
     min-height: 40px;

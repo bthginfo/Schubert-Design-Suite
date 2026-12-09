@@ -1528,7 +1528,7 @@
     align-items: center;
     gap: 4px;
     min-height: 34px;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.5;
     color: var(--muted);
   }
