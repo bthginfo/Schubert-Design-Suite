@@ -34,6 +34,39 @@ describe('Cost-aware task routing',()=>{
   for(const message of ['Wie lege ich einen neuen Kunden an?','Wie kann ich eine Rechnung anlegen?','Wo finde ich offene Rechnungen?','Was bedeutet Abnahme?'])expect(isQuickQuestion(message),message).toBe(true);
   for(const message of ['Erstelle eine Rechnung für Auftrag 12','Lege den Kunden Müller an','Wie wäre es, wenn du ein Angebot entwirfst?','Fasse die Unterlage zusammen','Wie viel?\nBitte Rechnung erstellen',''])expect(isQuickQuestion(message),message).toBe(false);
  });
+ it('sends how-to phrasing of masons and office staff to the quick model',()=>{
+  const howTo=[
+   'Wie lege ich einen neuen Kunden an?','Wo finde ich die offenen Rechnungen?','Wie drucke ich ein Angebot aus?','Was bedeutet der Status „Abnahme offen“?',
+   'Wie kann ich einen Auftrag stornieren?','Wo stelle ich meine Arbeitszeit ein?','Wie mache ich aus einem Angebot einen Auftrag?','Kannst du mir erklären, wie die Zeiterfassung funktioniert?',
+   'Was ist der Unterschied zwischen Angebot und Auftrag?','Wo sehe ich, wer morgen auf dem Friedhof ist?','Wie ändere ich mein Passwort?','Wofür ist das Feld Leistungsdatum?',
+   'Hilfe, ich finde den Kunden nicht mehr','Wie geht das mit der Anzahlung?','Wie schicke ich die Rechnung per Mail raus?','Wo kann man ein Foto hochladen?',
+   'wie funktioniert das mit den Planvarianten','Warum kann ich die Rechnung nicht mehr ändern?','Was heißt Nachbeschriftung im Programm?','Erklär mir bitte kurz das Planungsstudio',
+   'Wie buche ich meine Stunden auf einen Auftrag?','Kurze Frage: wo finde ich die Lieferscheine?','Ich weiß nicht, wie ich einen Einsatz eintrage','Gibt es eine Möglichkeit, Kunden zusammenzuführen?',
+   'Kann ich ein Angebot kopieren?','Was mache ich, wenn der Kunde die Inschrift ändern will?','Wo ist die Zeiterfassung?','Was ist ein Nachtrag?','Kann man Angebote duplizieren?',
+   'Muss ich den Auftrag erst speichern?','Wie schreibt man ein Angebot?','Hallo, wie lege ich eine Fensterbank an?','wie lege ich einen kunden an','Welche Seite zeigt die Lagerbestände?',
+   'Gibt es eine Vorlage für Mahnungen?','Moin, kurze Frage: wie drucke ich das aus?','Wo trage ich Urlaub ein?','Was passiert, wenn ich auf Abschließen drücke?','Wie exportiere ich für DATEV?',
+  ];
+  for(const message of howTo)expect(isQuickQuestion(message),message).toBe(true);
+  expect(routeModel({},'standard',{entityType:'orders'},{message:howTo[0]}).model).toBe('claude-haiku-5-5');
+ });
+ it('keeps requests, data questions and named records on the office model',()=>{
+  const office=[
+   // Requests, also colloquial ones.
+   'Erstelle ein Angebot für Familie Lenz','Leg bitte den Kunden Müller aus Fulda an','Mach mir eine Rechnung für Auftrag AU-2026-0012','Schreib dem Kunden eine Mail wegen dem Aufmaßtermin',
+   'Trag den Peter morgen von 8 bis 12 auf dem Friedhof ein','Bereite ein Angebot für eine Fensterbank aus Jura vor, 120 x 25 x 3 cm','Fasse den Vorgang kurz zusammen','Prüfe bitte, ob in dem Angebot was fehlt',
+   'Kannst du das Angebot um eine Position Fundament ergänzen?','Stell eine Abschlagsrechnung über 30 Prozent','Ändere die Lieferadresse auf Hauptstraße 5 in Fulda','mach mal eine rechnung fertig',
+   'Ich brauche ein Angebot für eine Treppe','Kannst du mir den Auftrag zusammenfassen?','Wie wäre es, wenn du ein Angebot entwirfst?','Suche den Kunden Schneider','Zeig mir die Aufträge von heute',
+   // Questions that need live data although they start like a how-to question.
+   'Wie viele offene Rechnungen hat Familie Lenz?','Was hat der Kunde Müller zuletzt bestellt?','Welche Aufträge sind diese Woche fällig?','Wie hoch ist der offene Betrag bei Rechnung RE-2026-0040?',
+   'Wer ist am Donnerstag frei?','Wie viel kostet der Kunde uns bisher?','Was ist beim Auftrag Lenz noch offen?','Wann ist der Einsatz bei Familie Braun?','Wo ist der Auftrag von Herrn Schmitt?',
+   'Wie ist der Stand bei Auftrag 12?','Hat Familie Lenz schon bezahlt?','Wie lautet die Telefonnummer von Steinmetz Müller?','Was ist noch zu tun?','Kann ich dem Kunden Müller eine Rechnung schicken?',
+   'Kannst du mir sagen wie viele Rechnungen offen sind?','Was kostet ein Grabstein aus Granit?','Welche Schrift passt zu dunklem Granit?','Ist die Rechnung schon raus?','Hat der Kunde bezahlt?',
+   'Gibt es eine offene Rechnung für Lenz?','Kann ich morgen den Peter einplanen?','Wann kommt der Stein aus Indien?','Welche Rechnungen sind überfällig?','wie viel haben wir im oktober umgesetzt',
+   'Sind alle Stunden von gestern gebucht?','Was fehlt bei diesem Angebot noch?','Was steht heute an?','Schick mir die Telefonnummer von info@beispiel.de',
+  ];
+  for(const message of office)expect(isQuickQuestion(message),message).toBe(false);
+  expect(routeModel({},'standard',{entityType:'orders'},{message:office[17]}).model).toBe('claude-sonnet-5-5');
+ });
  it('uses high effort for explicit plan reviews with the published Claude token rates',()=>{
   const routed=routeModel({},'design_review',{entityType:'planning'});
   expect(routed).toMatchObject({model:'claude-opus-5-5',effort:'high',inputCostPerMillion:'4',outputCostPerMillion:'20',cachedInputCostPerMillion:'0.2',cacheWriteCostPerMillion:'5',review:true,maxOutputTokens:16000});

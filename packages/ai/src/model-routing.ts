@@ -28,25 +28,28 @@ const designContext=(context:Record<string,any>)=>['planning','studio','memorial
 // and tools and stays on the office model. When in doubt the request is NOT quick: a misroute to
 // the stronger model only costs a little, a misroute to the small one costs answer quality.
 const greeting=/^(?:(?:hallo|hi|hey|moin|servus|guten (?:morgen|tag|abend)|kurze frage|eine frage|frage|bitte|sag mal|mal eine frage)\b[\s,.:!–-]*)+/i;
-const actionVerb=/\b(?:erstell\w*|entwirf\w*|entwerf\w*|bereite\w* .*vor|vorbereite\w*|änder\w*|ersetz\w*|schreib\w*|buch\w*|eintrag\w*|trag\w* .*ein|anlegen|leg\w* .*an\b(?!\?)|übernimm\w*|zuordn\w*|verschieb\w*|lösch\w*|berechne\w*|prüfe\w*|vergleich\w*|zusammenfass\w*|fasse\w*|analysier\w*|ausles\w*|ergänz\w*|mach\w* (?:mir|bitte|mal|uns)|stell\w* .*(?:rechnung|angebot)|such\w*|zeig\w* mir (?:alle|die|den|das)\b)\b/i;
-// The person asks about their own next step in the program: "Wie kann ich …", "Wo finde ich …", "Kann man …".
-const howTo=/^(?:wie (?:kann|muss|soll|darf|könnte) (?:ich|man|wir)|wie (?:lege|finde|erstelle|ändere|trage|buche|komme|mache|starte|öffne|lösche|drucke|sende|schicke|exportiere|speichere|kopiere|storniere|stelle|füge|bekomme|sehe|gebe|lade|verknüpfe|plane|schreibe|teile|nehme|setze|rechne|erfasse|korrigiere|verschiebe|wechsle|melde|richte) (?:ich|man|wir)|wie (?:funktioniert|funktionieren|geht|läuft)|wo (?:finde|sehe|kann|stelle|trage|lege|ändere|gebe|lade|drucke|erfasse|buche|steht|stehen) (?:ich|man|wir)|wo (?:finde|sehe|kann) |(?:wann|warum|wieso|weshalb) (?:kann|muss|soll|darf) (?:ich|man|wir)|(?:kann|darf|muss|soll) (?:ich|man)\b|gibt es (?:eine|einen|ein|hier|auch|irgendwo)|geht (?:das|es) (?:auch|irgendwie|überhaupt)|ich (?:weiß|weiss) nicht,? (?:wie|wo)|ich finde .* nicht|was (?:mache|tue|muss) ich|was (?:passiert|geschieht),? wenn|was (?:bedeutet|bedeuten|heißt|heisst)|was ist der unterschied|wofür|wozu|erklär\w*|kannst du (?:mir )?(?:kurz )?(?:erklären|zeigen|sagen),? (?:wie|wo|was .* (?:bedeutet|heißt))|hilfe\b)/i;
-// Other question openers count only without a data signal.
-const explanation=/^(?:wie|wo|warum|wieso|weshalb|was (?:ist|sind|kann|muss)|welche[rsnm]? (?:bereich|seite|funktion|taste|ansicht|schritt)|kannst du (?:mir )?(?:erklären|zeigen|sagen))/i;
+const actionVerb=/\b(?:erstell\w*|entwirf\w*|entwerf\w*|bereite\w* .*vor|vorbereite\w*|änder\w*|ersetz\w*|schreib\w*|buch\w*|eintrag\w*|trag\w* .*ein|anlegen|leg\w* .*an\b(?!\?)|übernimm\w*|zuordn\w*|verschieb\w*|lösch\w*|berechne\w*|prüfe\w*|vergleich\w*|zusammenfass\w*|fasse\w*|analysier\w*|ausles\w*|ergänz\w*|such\w*|plane\w*)\b/i;
+// The person asks about their own next step in the program: "Wie kann ich …", "Wo finde ich …", "Was bedeutet …".
+const howTo=/^(?:wie (?:kann|muss|soll|darf|könnte) (?:ich|man|wir)\b|wie [a-zäöüß]+ (?:ich|man|wir)\b|wie (?:funktioniert|funktionieren|geht|läuft)\b|wo [a-zäöüß]+ (?:ich|man|wir)\b|wo (?:finde|sehe|kann)\b|ich (?:weiß|weiss) nicht,? (?:wie|wo)\b|ich finde .* nicht|was (?:bedeutet|bedeuten|heißt|heisst)\b|was ist der unterschied|wofür\b|wozu\b|erklär\w*|kannst du (?:mir )?(?:bitte )?(?:kurz )?erklären|hilfe\b)/i;
+// Weaker forms are how-to questions only without a live-data signal: "Kann ich ein Angebot kopieren?" but not "Kann ich morgen Peter einplanen?".
+const capability=/^(?:(?:kann|darf|muss|soll) (?:ich|man)\b|(?:wann|warum|wieso|weshalb) (?:kann|muss|soll|darf) (?:ich|man|wir)\b|gibt es (?:eine |einen |ein )?(?:möglichkeit|funktion|weg|vorlage|anleitung|hilfe|übersicht|liste)|geht (?:das|es) (?:auch|irgendwie|überhaupt)\b|was (?:mache|tue|muss) ich\b|was (?:passiert|geschieht),? wenn\b)/i;
+// Other question openers count only without a data signal or a requested action.
+const explanation=/^(?:wie|wo|warum|wieso|weshalb|was (?:ist|sind|kann|muss)|welche[rsnm]? (?:bereich|seite|funktion|taste|ansicht|schritt)|kannst du (?:mir )?(?:erklären|zeigen|sagen))\b/i;
 // A concrete record, person or number: document numbers, "Auftrag 12", "Familie Lenz", "Kunde Müller", e-mail addresses.
 const recordReference=/\b[A-ZÄÖÜ]{2,4}-\d|\b\d{3,}\b|\b(?:auftrag|auftrags|rechnung|angebot|kunde|kundin|kunden|vorgang|beleg|lieferschein|einsatz|plan|projekt|bestellung|nr\.?|nummer)\s+(?:nr\.?\s*)?\d|\b(?:familie|herr|herrn|frau|firma|fa\.|eheleute)\s+\S|@/i;
 const namedRecord=/\b(?:Auftrag|Rechnung|Angebot|Kunde|Kundin|Kunden|Lieferant|Lieferanten|Projekt|Einsatz|Steinmetz|Friedhof)\s+[A-ZÄÖÜ][a-zäöüß]+/;
 // Questions for a live figure, state or date rather than for an explanation.
-const dataQuestion=/^(?:wie (?:viel|viele|hoch|teuer|lang|lange|groß|schwer|breit|dick|tief|alt|oft|weit|lautet|lauten|heißt|heissen|heißen|ist|sind|war|waren|steht|stehen|sieht)\b|wann\b|wer\b|wem\b|wen\b|wessen\b|welche[rsnm]?\b|was (?:hat|haben|hatte|steht|fehlt|kostet|kosten|ist (?:noch |jetzt |heute |gerade )*(?:offen|fällig|los|zu tun|geplant)|sind (?:noch )?(?:offen|fällig))|wo (?:ist|sind|war|liegt|liegen|bleibt)\b|hat\b|haben\b|ist\b|sind\b)/i;
-const liveState=/\b(?:offen\w*|fällig\w*|überfällig\w*|unbezahlt\w*|bezahlt|gezahlt|bestellt|geliefert|erledigt|heute|morgen|gestern|übermorgen|(?:diese|nächste|letzte)[rnms]? (?:woche|monat|jahr)|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/i;
+const dataQuestion=/^(?:wie (?:viel|viele|hoch|teuer|lang|lange|groß|schwer|breit|dick|tief|alt|oft|weit|lautet|lauten|heißt|heissen|heißen|ist|sind|war|waren|steht|stehen|sieht)\b|wann\b|wer\b|wem\b|wen\b|wessen\b|welche[rsnm]?\b(?! (?:bereich|seite|funktion|taste|ansicht|schritt))|was (?:hat|haben|hatte|steht|fehlt|kostet|kosten)\b|wo (?:war|liegt|liegen|bleibt)\b|hat\b|haben\b|ist\b|sind\b)/i;
+const liveData=/\b(?:wie (?:viel|viele|hoch|teuer)|offen\w*|fällig\w*|überfällig\w*|unbezahlt\w*|bezahlt|gezahlt|bestellt|geliefert|erledigt|zu tun|heute|morgen|gestern|übermorgen|(?:diese|nächste|letzte)[rnms]? (?:woche|monat|jahr)|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/i;
 export function isQuickQuestion(message?:string){
  if(!message)return false;
  const text=message.trim().replace(/^test:\s*/i,'').replace(greeting,'').trim();
  if(!text||text.length>300||text.includes('\n'))return false;
  if(recordReference.test(text)||namedRecord.test(text))return false;
  if(howTo.test(text))return true;
- if(dataQuestion.test(text)||actionVerb.test(text)||liveState.test(text))return false;
- return explanation.test(text);
+ if(dataQuestion.test(text)||liveData.test(text))return false;
+ if(capability.test(text))return true;
+ return explanation.test(text)&&!actionVerb.test(text);
 }
 /** Which model class a request needs. Documents and images always use at least the office model. */
 export function routeTier(mode:AIMode,context:Record<string,any>,request:AIRequest={}):ModelTier{

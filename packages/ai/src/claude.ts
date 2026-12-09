@@ -90,12 +90,14 @@ export function toolUses(message: Pick<ClaudeMessage, 'content'>) {
   return message.content.filter((block): block is Anthropic.Beta.Messages.BetaToolUseBlock => block.type === 'tool_use');
 }
 
-/** Each model call either completes or names a concrete, non-retried reason. */
+/** Each model call either completes or names a concrete, non-retried reason in plain German with a next step. */
 export function assertCompleted(message: ClaudeMessage) {
   if (message.stop_reason === 'refusal')
-    throw new DomainError('AI_REFUSAL', 'Claude hat diese Anfrage aus Sicherheitsgründen nicht beantwortet. Formulieren Sie die Aufgabe bitte konkreter und ohne fremde Anweisungen aus Dokumenten. Es wurde nichts geändert.', 422);
-  if (message.stop_reason === 'max_tokens' || message.stop_reason === 'pause_turn' || message.stop_reason === 'model_context_window_exceeded')
-    throw new DomainError('AI_RESPONSE_INCOMPLETE', 'Die KI-Antwort wurde nicht vollständig geliefert. Es wurde nichts geändert und kein weiterer kostenpflichtiger Versuch gestartet. Bitte die Aufgabe kleiner fassen.', 502);
+    throw new DomainError('AI_REFUSAL', 'Der Assistent hat diese Anfrage aus Sicherheitsgründen nicht beantwortet. Es wurde nichts geändert. Beschreiben Sie die Aufgabe bitte mit eigenen Worten und ohne Textpassagen aus fremden Unterlagen.', 422);
+  if (message.stop_reason === 'model_context_window_exceeded')
+    throw new DomainError('AI_CONTEXT', 'Die Anfrage enthält zu viele Daten auf einmal. Es wurde nichts geändert. Wählen Sie weniger Unterlagen oder einen kleineren Ausschnitt und senden Sie erneut.', 422);
+  if (message.stop_reason === 'max_tokens' || message.stop_reason === 'pause_turn')
+    throw new DomainError('AI_RESPONSE_INCOMPLETE', 'Die Antwort wurde zu lang und ist deshalb nicht vollständig angekommen. Es wurde nichts geändert und nichts erneut gestartet. Teilen Sie die Aufgabe bitte in kleinere Schritte, zum Beispiel erst die Maße und danach die Inschrift.', 502);
   return message;
 }
 
@@ -112,25 +114,32 @@ export async function claudeCall<T>(run: () => Promise<T>, signal?: AbortSignal)
 }
 
 export type ProviderFailure = {status: number; code: string; message: string};
-/** Translate provider errors into user-facing German states without exposing provider internals. */
+const forAdmins = ' Bitte geben Sie der Administration Bescheid.';
+/**
+ * Translate provider errors into user-facing German states without exposing provider internals.
+ * Each message first says in plain words what happened and what the person can do; the detail
+ * for the administration follows. Every listed status is a request the API did not process.
+ */
 export function providerFailure(error: unknown): ProviderFailure | null {
   if (!(error instanceof Anthropic.APIError) || typeof error.status !== 'number') return null;
   const text = String((error as any).error?.error?.message ?? error.message ?? '');
   if (/credit balance is too low|billing/i.test(text))
-    return {status: 402, code: 'AI_PROVIDER_CREDITS', message: 'Das Claude-Guthaben der verbundenen Organisation reicht nicht. In der Claude Console unter Billing Guthaben prüfen oder die API-Credits des Claude-Plans mit genau dieser Organisation verknüpfen.'};
+    return {status: 402, code: 'AI_PROVIDER_CREDITS', message: 'Der Assistent ist gerade nicht nutzbar, weil das Guthaben beim KI-Anbieter aufgebraucht ist.' + forAdmins + ' Für die Administration: In der Claude Console unter Billing das Guthaben prüfen oder die API-Credits mit genau dieser Organisation verknüpfen.'};
   if (/scoped to a workspace|workspace-id header|valid workspace ID/i.test(text))
-    return {status: 503, code: 'AI_PROVIDER_WORKSPACE', message: 'Dieser Claude-Schlüssel gilt für die ganze Organisation. Der Superadmin trägt unter Administration → Integrationen → „Claude verbinden“ die Workspace-ID (wrkspc_…) ein oder verwendet einen Schlüssel aus einem Workspace.'};
+    return {status: 503, code: 'AI_PROVIDER_WORKSPACE', message: 'Der Assistent ist noch nicht fertig eingerichtet.' + forAdmins + ' Für die Administration: Dieser Claude-Schlüssel gilt für die ganze Organisation. Unter Administration → Integrationen → „Claude verbinden“ die Workspace-ID (wrkspc_…) eintragen oder einen Schlüssel aus einem Workspace verwenden.'};
   if (error.status === 401 || error.status === 403)
-    return {status: 503, code: 'AI_PROVIDER_CONFIGURATION', message: 'Der Claude-API-Schlüssel wurde abgelehnt. Der Superadmin kann unter Administration → Integrationen einen gültigen Schlüssel hinterlegen.'};
+    return {status: 503, code: 'AI_PROVIDER_CONFIGURATION', message: 'Der Assistent ist gerade nicht nutzbar, weil der Zugang zum KI-Anbieter abgelehnt wurde.' + forAdmins + ' Für die Administration: Unter Administration → Integrationen einen gültigen Claude-API-Schlüssel hinterlegen.'};
   if (error.status === 404)
-    return {status: 503, code: 'AI_PROVIDER_CONFIGURATION', message: 'Das eingestellte Claude-Modell ist für diese Organisation nicht verfügbar. Bitte das Modellprofil unter Administration → Integrationen prüfen.'};
+    return {status: 503, code: 'AI_PROVIDER_CONFIGURATION', message: 'Der Assistent ist gerade nicht nutzbar, weil das eingestellte KI-Modell nicht verfügbar ist.' + forAdmins + ' Für die Administration: Das Modellprofil unter Administration → Integrationen prüfen.'};
   if (error.status === 429)
-    return {status: 429, code: 'AI_PROVIDER_LIMIT', message: 'Die Claude-Organisation hat gerade ihr Anfragelimit erreicht. Bitte in einer Minute erneut versuchen.'};
+    return {status: 429, code: 'AI_PROVIDER_LIMIT', message: 'Gerade werden zu viele Anfragen gleichzeitig gestellt. Bitte warten Sie eine Minute und senden Sie dann erneut. Ihre Eingaben bleiben erhalten.'};
   if (error.status === 529)
-    return {status: 503, code: 'AI_PROVIDER_BUSY', message: 'Claude ist gerade stark ausgelastet. Bitte gleich noch einmal senden. Ihre Eingaben bleiben erhalten; es wurde nichts berechnet.'};
+    return {status: 503, code: 'AI_PROVIDER_BUSY', message: 'Der KI-Dienst ist gerade stark ausgelastet. Bitte senden Sie gleich noch einmal. Ihre Eingaben bleiben erhalten.'};
+  if (error.status === 500 || error.status === 503)
+    return {status: 503, code: 'AI_PROVIDER_UNAVAILABLE', message: 'Der KI-Dienst hat gerade eine Störung. Bitte versuchen Sie es in ein paar Minuten noch einmal. Ihre Eingaben bleiben erhalten.'};
   if (error.status === 413)
-    return {status: 422, code: 'AI_CONTEXT', message: 'Die Anfrage ist für Claude zu groß. Weniger Unterlagen oder einen kleineren Ausschnitt auswählen.'};
+    return {status: 422, code: 'AI_CONTEXT', message: 'Die Anfrage ist zu groß. Wählen Sie weniger Unterlagen oder einen kleineren Ausschnitt und senden Sie erneut.'};
   if ([400, 422].includes(error.status))
-    return {status: 503, code: 'AI_PROVIDER_CONFIGURATION', message: 'Claude hat die Anfrage als ungültig abgewiesen. Der Superadmin kann Modellprofil und Einstellungen prüfen.'};
+    return {status: 503, code: 'AI_PROVIDER_CONFIGURATION', message: 'Der KI-Dienst hat die Anfrage nicht angenommen.' + forAdmins + ' Für die Administration: Modellprofil und Einstellungen unter Administration → Integrationen prüfen.'};
   return null;
 }
