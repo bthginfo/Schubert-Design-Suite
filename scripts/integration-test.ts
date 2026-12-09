@@ -17,6 +17,7 @@ import {manufacturerAssetsIntegration} from './manufacturer-assets-integration.j
 import {flowContextIntegration} from './flow-context-integration.js';
 import {uxFlowIntegration} from './ux-flow-integration.js';
 import {feedbackIntegration} from './feedback-integration.js';
+import {importIntegration} from './import-integration.js';
 import 'dotenv/config';
 import {config} from 'dotenv';
 config({path:'.env.testing.local',quiet:true});
@@ -141,5 +142,6 @@ await assistantFullEditIntegration(actor,test);
 await aiSkillsIntegration(actor,test);
 await aiToolsIntegration(actor,test);
 await assistantSuiteIntegration(actor,test);
+await importIntegration(actor,test);
 console.log(`${checks} PostgreSQL integration checks passed.`);
 }finally{await closePools();}

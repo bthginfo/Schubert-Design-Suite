@@ -3,7 +3,7 @@ import {ASSISTANT_READ_RESULT_BYTES,ASSISTANT_READ_TOOL_VERSION,type AssistantRe
 import {createDesign,applyOperations} from '@schubert/geometry';
 import {availableSkills} from './skills.js';
 import {respondWithOptionalSkills,estimatedSkillResponseCost,affordableSkillResponse} from './skill-response.js';
-import {parseReadToolCall,requiredAssistantRead} from './specialist-tools.js';
+import {parseReadToolCall,requiredAssistantRead,normalizeSuiteLookup,specialistToolDefinitions} from './specialist-tools.js';
 import {planningWorkflowFacts,inspectPlanningSnapshot} from './planning-facts.js';
 import {qualityCases,qualityReplayOutput} from './quality-cases.js';
 import {bindPlanningDraft} from './planning-draft.js';
@@ -29,6 +29,29 @@ describe('Bounded specialist reads',()=>{
     expect(requiredAssistantRead('Bitte nicht suchen, erkläre nur die Materialwahl.',names)).toBeUndefined();
     expect(requiredAssistantRead('Suche Material und berechne das Volumen des Plans.',names)).toBeUndefined();
     expect(requiredAssistantRead('Suche Material Impala.',[])).toBeUndefined();
+  });
+  it('accepts harmless argument variants of a paid tool call instead of failing the whole answer',()=>{
+    const suite=['find_suite_records'] as const;
+    const args=(input:Record<string,unknown>)=>parseReadToolCall('find_suite_records',{area:'invoices',query:null,status:null,from:null,to:null,details:false,...input},suite).args;
+    // "" means "no filter"; a German label or capitals mean the technical status; a timestamp means its day.
+    expect(args({query:'  ',status:''})).toMatchObject({query:null,status:null});
+    expect(args({status:'Entwurf'})).toMatchObject({status:'draft'});
+    expect(args({status:'In Bearbeitung'})).toMatchObject({status:'in_progress'});
+    expect(args({status:'OPEN'})).toMatchObject({status:'open'});
+    expect(args({status:'nicht bezahlt!'})).toMatchObject({status:null});
+    expect(args({from:'2026-12-01T00:00:00',to:'2026-12-09 23:59'})).toMatchObject({from:'2026-12-01',to:'2026-12-09'});
+    expect(normalizeSuiteLookup('text')).toBe('text');
+    // Real violations still stop before any database read.
+    expect(()=>args({from:'2026-13-40'})).toThrow();
+    expect(()=>args({area:'secrets'})).toThrow();
+    expect(()=>parseReadToolCall('find_suite_records',{area:'invoices'},[])).toThrow();
+  });
+  it('describes for every read tool when to call it',()=>{
+    for(const tool of specialistToolDefinitions(['lookup_planning_catalog','inspect_current_plan','find_suite_records','resolve_dispatch_assignment'])){
+      expect(tool.description,tool.name).toContain('Aufrufen, ');
+      expect(tool.strict,tool.name).toBe(true);
+      expect((tool.input_schema as any).additionalProperties,tool.name).toBe(false);
+    }
   });
   it('requires an explicitly requested factual tool instead of letting optional guidance replace the read',async()=>{
     const create=vi.fn().mockResolvedValueOnce(response([lookup()])).mockResolvedValueOnce(response());

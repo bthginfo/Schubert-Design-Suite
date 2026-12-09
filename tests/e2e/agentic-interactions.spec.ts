@@ -426,9 +426,9 @@ test("Steinmetz: exact text diff, real proposal application, inline undo and nor
   await shot(page, "proposal-before-after");
   await audit(page, "#assistant-drawer");
   await panel
-    .getByRole("button", { name: "Geprüften Vorschlag anwenden", exact: true })
+    .getByRole("button", { name: "Vorschlag übernehmen", exact: true })
     .click();
-  await expect(panel).toContainText("Vom Server bestätigt angewendet.");
+  await expect(panel).toContainText("Übernommen und gespeichert.");
   expect(
     (await head(plan.variant.id)).snapshot.elements.find(
       (e: any) => e.kind === "inscription",
@@ -455,7 +455,7 @@ test("Steinmetz: exact text diff, real proposal application, inline undo and nor
     .fill("Inschrift nur auf der Fläche verschieben.");
   await panel.getByRole("button", { name: "Senden", exact: true }).click();
   await panel
-    .getByRole("button", { name: "Geprüften Vorschlag anwenden", exact: true })
+    .getByRole("button", { name: "Vorschlag übernehmen", exact: true })
     .click();
   await expect(
     panel.getByRole("button", { name: "KI-Änderung rückgängig", exact: true }),
@@ -548,7 +548,7 @@ test("AI: a response based on an earlier plan is labeled stale and cannot be app
   await expect(panel.locator(".reply-stale")).toBeVisible();
   await expect(
     panel.getByRole("button", {
-      name: "Geprüften Vorschlag anwenden",
+      name: "Vorschlag übernehmen",
       exact: true,
     }),
   ).toBeDisabled();
@@ -598,9 +598,9 @@ test("Room studio: first AI draft is reviewable and reversible, technical helper
   await panel.getByRole("button", { name: "Senden", exact: true }).click();
   await expect(panel.locator(".planning-proposal")).toContainText("2600 mm");
   await panel
-    .getByRole("button", { name: "Geprüften Vorschlag anwenden", exact: true })
+    .getByRole("button", { name: "Vorschlag übernehmen", exact: true })
     .click();
-  await expect(panel).toContainText("Vom Server bestätigt angewendet.");
+  await expect(panel).toContainText("Übernommen und gespeichert.");
   await panel
     .getByRole("button", { name: "Assistent schließen", exact: true })
     .click();

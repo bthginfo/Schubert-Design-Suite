@@ -14,6 +14,13 @@ describe('dependent planning target selection', () => {
     expect(initialElementTarget(stones, 'inscription', 'sockel')).toBe('sockel');
     expect(initialElementTarget(stones, 'inscription', 'unknown')).toBe('');
   });
+  it('places an inscription on the stele when the only other stone is its Sockel', () => {
+    const base = {...stone('sockel'), purpose:'base'} as DesignElement;
+    expect(initialElementTarget([stone('stele'), base], 'inscription', null)).toBe('stele');
+    expect(initialElementTarget([stone('stele'), base], 'inscription', 'sockel')).toBe('sockel');
+    expect(initialElementTarget([stone('stele'), stone('zweite'), base], 'inscription', null)).toBe('');
+    expect(initialElementTarget([stone('stele'), base], 'machining', null)).toBe('');
+  });
   it('uses the only compatible target, including when an unrelated element was selected', () => {
     const elements = [stone('stele'), wall('wand')];
     expect(initialElementTarget(elements, 'inscription', 'wand')).toBe('stele');

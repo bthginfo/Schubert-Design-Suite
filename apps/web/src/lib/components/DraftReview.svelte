@@ -23,6 +23,7 @@
     reviewed = $state("");
   let assumptions: string[] = $state([]),
     missingInputs: string[] = $state([]),
+    clarifications: unknown = $state([]),
     followup = $state(""),
     notice = $state("");
   let controller: AbortController | null = null,
@@ -93,7 +94,7 @@
         "/api/v1/ai/chat",
         {
           message:
-            "Prüfe diesen aktuellen Formularentwurf. Nenne höchstens fünf konkrete Rückfragen oder Unstimmigkeiten und den nächsten sinnvollen Bearbeitungsschritt. Berücksichtige ausgefüllte Felder. Erfinde keine Preise, Maße oder steuerlichen Grundlagen. Speichere und ändere nichts." +
+            "Prüfe diesen aktuellen Formularentwurf. Nenne höchstens drei konkrete Rückfragen, weitere Unstimmigkeiten kurz im Text und den nächsten sinnvollen Bearbeitungsschritt. Berücksichtige ausgefüllte Felder. Erfinde keine Preise, Maße oder steuerlichen Grundlagen. Speichere und ändere nichts." +
             (followup.trim()
               ? "\n\nErgänzende Angaben zur Prüfung:\n" + followup.trim()
               : ""),
@@ -108,6 +109,8 @@
       answer = result.text;
       assumptions = result.assumptions ?? [];
       missingInputs = result.missingInputs ?? [];
+      // Typed controls (choices, lengths) arrive with the questions; without them every answer is free text.
+      clarifications = result.clarifications ?? [];
       skillsUsed = result.skillsUsed ?? [];
       reviewed = input;
       followup = "";
@@ -189,6 +192,7 @@
               text={answer}
               {assumptions}
               {missingInputs}
+              {clarifications}
               {skillsUsed}
               disabled={busy}
               onfollowup={prepareFollowup}

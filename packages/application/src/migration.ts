@@ -1,9 +1,11 @@
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
+import {importSourceSystems} from '@schubert/contracts';
 import {rows,one,insertMany} from '@schubert/db';
 import {assertPermission,assertVersion,dec,money,requireRule} from '@schubert/domain';
 import {register,getRecord,baseData,hash,type Runtime} from './core.js';
 import {assertDocumentAccess,documentReadPredicate} from './document-access.js';
+import {reviewImportRow} from './import-staging.js';
 export const importKinds=['customers','suppliers','products','orders','invoices','payments','employees','historical_documents'] as const;
 export function importKind(value:unknown){return({historical_invoices:'invoices',documents:'historical_documents'} as Record<string,string>)[String(value)]??String(value);}
 const mapping=(value:unknown)=>z.record(z.string(),z.unknown()).parse(typeof value==='string'?JSON.parse(value||'{}'):value??{});
@@ -11,12 +13,12 @@ const optionalText=(value:unknown)=>value==null||value===''?null:String(value).t
 const date=(value:unknown)=>{const v=String(value??'').slice(0,10);return z.iso.date().parse(v);};
 function needed(ctx:Runtime['ctx'],kind:string){if(['invoices','payments'].includes(kind))assertPermission(ctx.permissions,'finance');if(kind==='employees')assertPermission(ctx.permissions,'hr');}
 register('migration.import.create','imports',async r=>{
- const p=z.object({name:z.string().min(1),source_system:z.enum(['diestein','drive','csv','xlsx','xml']),document_id:z.uuid(),import_kind:z.string().optional(),kind:z.string().optional(),mapping:z.unknown().optional()}).parse(r.payload),kind=z.enum(importKinds).parse(importKind(p.import_kind??p.kind??'customers'));
+ const p=z.object({name:z.string().min(1),source_system:z.enum(importSourceSystems),document_id:z.uuid(),import_kind:z.string().optional(),kind:z.string().optional(),mapping:z.unknown().optional()}).parse(r.payload),kind=z.enum(importKinds).parse(importKind(p.import_kind??p.kind??'customers'));
  needed(r.ctx,kind);const doc=await getRecord(r.db,'documents',p.document_id);await assertDocumentAccess(r.db,r.ctx,doc);return r.insert('import_batches',{name:p.name,source_system:p.source_system,document_id:p.document_id,import_kind:kind,mapping:mapping(p.mapping),status:'draft'});
 });
 register('migration.import.stage','imports',async r=>{
  let batch;if(r.command.id){batch=await getRecord(r.db,'import_batches',r.command.id,true);assertVersion(batch.version,r.command.expectedVersion);}else{
-  const p=z.object({document_id:z.uuid(),kind:z.string().optional(),source_name:z.string().optional(),source_system:z.enum(['diestein','drive','csv','xlsx','xml']).default('csv'),mapping:z.unknown().optional()}).parse(r.payload),kind=z.enum(importKinds).parse(importKind(p.kind??'customers'));needed(r.ctx,kind);
+  const p=z.object({document_id:z.uuid(),kind:z.string().optional(),source_name:z.string().optional(),source_system:z.enum(importSourceSystems).default('csv'),mapping:z.unknown().optional()}).parse(r.payload),kind=z.enum(importKinds).parse(importKind(p.kind??'customers'));needed(r.ctx,kind);
   batch=await r.insert('import_batches',{document_id:p.document_id,name:p.source_name??'Datenübernahme',source_system:p.source_system,import_kind:kind,mapping:mapping(p.mapping),status:'draft'});
  }
  needed(r.ctx,batch.import_kind);requireRule(['draft','needs_review','failed'].includes(batch.status),'IMPORT_STATE','Bereits übernommene Originale bleiben bestehen.');const doc=await getRecord(r.db,'documents',batch.document_id);await assertDocumentAccess(r.db,r.ctx,doc);requireRule(doc.status==='available','DOCUMENT_QUARANTINE','Original zuerst durch die Dateiprüfung freigeben.');
@@ -26,7 +28,10 @@ register('migration.import.stage','imports',async r=>{
 register('migration.import.row.update','imports',async r=>{
  const row=await getRecord(r.db,'staging_records',r.command.id,true);assertVersion(row.version,r.command.expectedVersion);const batch=await getRecord(r.db,'import_batches',row.batch_id);requireRule(batch.status==='needs_review'&&!row.committed_id,'IMPORT_STATE','Nur noch nicht übernommene Prüfzeilen können geändert werden.');
  const data=z.record(z.string(),z.unknown()).parse(r.payload.data),kind=z.enum(importKinds).parse(importKind(r.payload.entity_type??row.entity_type));needed(r.ctx,kind);
- requireRule(Object.keys(data).length>0,'IMPORT_FIELDS','Mindestens die benötigten Originalfelder zuordnen.');return r.update('staging_records',row.id,{data,entity_type:kind,errors:[],status:'reviewed'},row.version);
+ requireRule(Object.keys(data).length>0,'IMPORT_FIELDS','Mindestens die benötigten Originalfelder zuordnen.');
+ // A reviewed row must be complete and recognisable again: the same checks as in staging, in plain words.
+ const review=reviewImportRow(kind,data,row.row_number,batch.source_system,row.legacy_id);requireRule(!review.errors.length,'IMPORT_ROW',review.errors.map((error,index)=>index?error.replace(/^Zeile \d+: /,''):error).join(' '));
+ return r.update('staging_records',row.id,{data:review.data,entity_type:kind,legacy_id:review.legacyId,errors:[],status:'reviewed'},row.version);
 });
 register('migration.import.commit','imports',async r=>{
  const batch=await getRecord(r.db,'import_batches',r.command.id,true);assertVersion(batch.version,r.command.expectedVersion);requireRule(batch.status==='needs_review','IMPORT_STATE','Nur einen vollständig vorbereiteten Prüfkorb übernehmen.');
@@ -84,7 +89,8 @@ register('migration.import.commit','imports',async r=>{
 });
 register('migration.import.update','imports',async r=>{
  const batch=await getRecord(r.db,'import_batches',r.command.id,true);assertVersion(batch.version,r.command.expectedVersion);requireRule(batch.status==='draft','IMPORT_IMMUTABLE','Eine geprüfte oder übernommene Charge bleibt unverändert. Korrekturen in den Prüfzeilen beziehungsweise einer neuen Charge vornehmen.');
- const p=z.object({name:z.string().min(1).max(250),mapping:z.unknown().optional()}).parse(r.payload);return r.update('import_batches',batch.id,{name:p.name,...(p.mapping===undefined?{}:{mapping:mapping(p.mapping)})},batch.version);
+ const p=z.object({name:z.string().min(1).max(250),mapping:z.unknown().optional(),source_system:z.enum(importSourceSystems).optional(),import_kind:z.string().optional()}).parse(r.payload),kind=p.import_kind?z.enum(importKinds).parse(importKind(p.import_kind)):undefined;if(kind)needed(r.ctx,kind);
+ return r.update('import_batches',batch.id,{name:p.name,...(p.mapping===undefined?{}:{mapping:mapping(p.mapping)}),...(p.source_system?{source_system:p.source_system}:{}),...(kind?{import_kind:kind}:{})},batch.version);
 });
 register('migration.import.rollback','imports',async r=>{
  const batch=await getRecord(r.db,'import_batches',r.command.id,true);assertVersion(batch.version,r.command.expectedVersion);requireRule(['committed','needs_review'].includes(batch.status)&&String(r.payload.reason??'').length>=5,'ROLLBACK_REASON','Importcharge und nachvollziehbaren Rücknahmegrund auswählen.');

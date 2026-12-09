@@ -12,7 +12,7 @@
   const hasBase=$derived(progress.hasBase),hasInscription=$derived(progress.hasInscription);
   function nextDesign(){onstep('design');if(!readonly&&memorial&&!hasInscription)onadd('inscription');else if(!readonly&&!memorial&&!progress.hasDesign)onadd('stone_piece');}
   const hints=$derived({
-    geometry:progress.preset.id==='memorial_existing'?'Bekannte Bestandsmaße und Unterlagen erfassen. Neue Beschriftung getrennt vom Bestand planen.':!memorial&&progress.preset.firstElement==='stone_piece'?'Länge, Tiefe, Materialstärke und Einbaubezüge des Bauteils erfassen.':memorial?'Form, Außenmaße und Material des Steins festlegen.':'Innenmaße und Öffnungen erfassen. Die Zeichnung kennzeichnet Maße zwischen Wandachsen mit „Achse“.',
+    geometry:progress.preset.id==='memorial_existing'?'Bekannte Bestandsmaße und Unterlagen erfassen. Neue Beschriftung getrennt vom Bestand planen.':!memorial&&progress.preset.firstElement==='stone_piece'?'Länge, Tiefe, Materialstärke und Einbaubezüge des Bauteils erfassen.':memorial?'Form, Außenmaße und Material des Steins festlegen.':'Innenmaße und Öffnungen erfassen. Die Zeichnung zeigt die lichten Innenmaße des Raums.',
     design:memorial?'Wörtlichen Text gestalten. Einfassung und Zubehör ergänzen.':'Natursteinbauteile, Oberflächen, Kanten und Ausschnitte planen.',
     review:memorial?'Maße, Inschrift und offene Nachweise am aktuellen Stand prüfen.':'Maße, Anschlüsse und offene Nachweise am aktuellen Stand prüfen.',
     output:'Planungs-PDF, Stückliste oder eine Kundenvisualisierung vorbereiten.'
@@ -52,7 +52,7 @@
       <button type="button" class="flow-ai" aria-label="KI für diesen Schritt" title="KI für diesen Schritt · schlägt nur vor, Sie entscheiden" onclick={ask}><Icon name="spark" size={15}/><span>KI für diesen Schritt</span></button>
     </div>
   </div>
-  <div class="ai-reply-row" role="status">{#if reply}<p class="ai-reply" class:proposal={reply.kind==='proposal'}><Icon name={reply.kind==='proposal'?'spark':'help'} size={14}/><span><strong>{reply.kind==='proposal'?`Änderungsvorschlag (${reply.commandCount})`:'Kein Änderungsvorschlag – nur Hinweise'}</strong> {reply.kind==='proposal'?'Im Assistenten prüfen und ausdrücklich übernehmen oder verwerfen.':'Die KI-Antwort enthält keine anwendbare Änderung. Der Plan bleibt unverändert.'}</span><button type="button" aria-label="Hinweis zur KI-Antwort ausblenden" onclick={()=>studioAssistantReply.set(null)}><Icon name="close" size={12}/></button></p>{/if}</div>
+  <div class="ai-reply-row" role="status">{#if reply}<p class="ai-reply" class:proposal={reply.kind==='proposal'}><Icon name={reply.kind==='proposal'?'spark':'help'} size={14}/><span><strong>{reply.kind==='proposal'?'Änderungsvorschlag liegt vor':'Kein Änderungsvorschlag – nur Hinweise'}</strong> {reply.kind==='proposal'?'Im Assistenten ansehen und dann übernehmen oder verwerfen. Bis dahin bleibt der Plan unverändert.':'Die Antwort ändert nichts am Plan.'}</span><button type="button" aria-label="Hinweis zur KI-Antwort ausblenden" onclick={()=>studioAssistantReply.set(null)}><Icon name="close" size={12}/></button></p>{/if}</div>
 </div>
 
 <style>
@@ -74,7 +74,7 @@
   }
   .step-number {
     display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%;
-    background: var(--line-soft, var(--line)); color: var(--muted); font-size: .75rem; font-weight: 650; font-variant-numeric: tabular-nums;
+    background: var(--line-soft, var(--line)); color: var(--muted); font-size: max(12px, .8rem); font-weight: 650; font-variant-numeric: tabular-nums;
   }
   .planning-steps button.current .step-number { background: var(--forest); color: var(--on-accent); }
   .planning-steps button:hover { color: var(--ink); }
@@ -83,13 +83,16 @@
   .step-task { min-width: 0; flex: 0 1 auto; }
   .step-actions { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .step-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; border-radius: 10px; padding: 6px 10px; font-size: .82rem; white-space: nowrap; }
-  .flow-action { color: var(--forest); font-weight: 600; }
-  .flow-action:hover, .flow-ai:hover { background: var(--accent-wash); }
+  /* The next step is the one primary action of the bar: filled, never a text link. */
+  .step-actions .flow-action { padding-inline: 14px; background: var(--forest); color: var(--on-accent); font-weight: 600; box-shadow: var(--surface-shadow); }
+  .step-actions .flow-action:hover:not(:disabled) { background: var(--forest-dark); }
+  .step-actions .flow-action:disabled { opacity: .55; cursor: not-allowed; }
+  .flow-ai:hover { background: var(--accent-wash); }
   .flow-ai { color: var(--forest); }
   .planning-flow { flex-wrap: wrap; row-gap: 0; }
   .ai-reply-row { flex: 1 0 100%; min-width: 0; }
   .ai-reply-row:empty { display: none; }
-  .ai-reply { display: flex; align-items: center; gap: 8px; margin: 6px 0 1px; padding: 4px 4px 4px 11px; border-radius: 10px; background: var(--wash); color: var(--ink); font-size: .78rem; line-height: 1.45; }
+  .ai-reply { display: flex; align-items: center; gap: 8px; margin: 6px 0 1px; padding: 4px 4px 4px 11px; border-radius: 10px; background: var(--wash); color: var(--ink); font-size: max(12px, .8rem); line-height: 1.45; }
   .ai-reply.proposal { background: var(--accent-wash); }
   .ai-reply > span { flex: 1; min-width: 0; }
   .ai-reply strong { font-weight: 650; }
@@ -111,7 +114,7 @@
   @media (max-width: 760px) {
     .planning-flow { flex-direction: column; align-items: stretch; gap: 0; padding: 5px 8px 2px; }
     .planning-steps button { flex: 1 0 auto; min-height: 44px; padding-inline: 4px; gap: 5px; }
-    .step-number { width: 18px; height: 18px; font-size: .75rem; }
+    .step-number { width: 18px; height: 18px; font-size: max(12px, .8rem); }
     .step-actions { justify-content: space-between; flex-wrap: wrap; }
     .step-actions button { min-height: 44px; }
     .flow-ai { min-width: 44px; }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import ClarificationField from './ClarificationField.svelte';
   import {clarificationControls} from '@schubert/contracts';
+  import {plainReply} from '#lib/client/assistant.ts';
   import type { AssistantSkillUsage, AssistantReadToolUsage } from "@schubert/contracts";
   let {
     text,
@@ -25,7 +26,8 @@
   } = $props();
   const uid = $props.id();
   let answers: Record<number, string> = $state({});
-  const paragraphs = $derived(text.split(/\n\s*\n/).filter(Boolean));
+  // Replies are plain text; stray Markdown marks of a model are not shown to people.
+  const paragraphs = $derived(plainReply(text).split(/\n\s*\n/).filter(Boolean));
   const questions = $derived([...new Set(missingInputs)].slice(0, 20));
   let questionLimit=$state(3);
   const visibleQuestions=$derived(questions.slice(0,questionLimit));

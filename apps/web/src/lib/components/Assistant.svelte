@@ -24,6 +24,7 @@
   import AssistantSources from "./AssistantSources.svelte";
   import {
     assistantHistory,
+    assistantSuggestions,
     selectedPlanningElements,
     sourceReady,
     sourceReferences,
@@ -104,7 +105,10 @@
     section = "chat";
     input = prompt;
     await tick();
-    document.getElementById("assistant-message")?.focus();
+    const field = document.getElementById("assistant-message") as HTMLTextAreaElement | null;
+    field?.focus();
+    // Examples that end with ": " wait for the missing detail right at the caret.
+    field?.setSelectionRange(prompt.length, prompt.length);
   }
   async function switchChatScope(next: "page" | "suite") {
     if (busy || scope === next) return;
@@ -189,7 +193,8 @@
             )
           : null;
         chatArea.scrollTo({
-          top: !available&&!messages.length?0:reply
+          // The empty chat starts at its heading; examples below may need scrolling on a small panel.
+          top: !messages.length?0:reply
             ? chatArea.scrollTop +
               reply.getBoundingClientRect().top -
               chatArea.getBoundingClientRect().top -
@@ -469,13 +474,14 @@
     data.integrations?.ai,
   );
   const available = $derived(integration?.available ?? false);
-  const quickPrompts = $derived([
-    ...(permitted(data,"crm") ? [{ label: "Kunden finden", icon: "search", prompt: "Suche in der Suite nach diesem Kunden: " }] : []),
-    ...(permitted(data,"billing") ? [{ label: "Rechnung vorbereiten", icon: "file", prompt: "Bereite einen Rechnungsentwurf für diesen Auftrag vor: " }] : []),
-    ...(permitted(data,"sales") ? [{ label: "Angebot vorbereiten", icon: "file", prompt: "Bereite einen Angebotsentwurf vor für: " }] : []),
-    ...(permitted(data,"dispatch") ? [{ label: "Einsatz planen", icon: "calendar", prompt: "Plane einen Einsatz. Person, Auftrag und Zeitraum: " }] : []),
-    ...(permitted(data,"planning") ? [{ label: "Plan bearbeiten", icon: "edit", prompt: "Bereite diese Änderung für einen Plan vor: " }] : []),
-  ]);
+  // Examples for the empty chat: first what fits the open page, then general tasks the role may do.
+  const quickPrompts = $derived(assistantSuggestions(data, {
+    pageIncluded: usePageContext,
+    studio: studioWork && usePageContext ? { kind: studioWork.kind, step: studioWork.step,
+      empty: data.related?.revisions?.find((revision: Row) => revision.id === studioWork.revisionId)?.snapshot?.elements?.length === 0 } : null,
+  }));
+  // Model names, prices and raw commands are for the administration only.
+  const isAdmin = $derived(permitted(data, "admin"));
   async function send(event?: SubmitEvent) {
     event?.preventDefault();
     if (!input.trim() || busy || !available || sourcePending || studioLoading || recording || recordingStarting || transcribing) return false;
@@ -922,7 +928,8 @@
           class="icon-button"
           disabled={busy || recording || recordingStarting || transcribing || studioLoading}
           onclick={newConversation}
-          aria-label="Neues Gespräch"><Icon name="edit" size={18} /></button
+          title="Neues Gespräch beginnen"
+          aria-label="Neues Gespräch"><Icon name="plus" size={18} /></button
         >{#if section === "chat"}<button class="icon-button assistant-resize" onclick={() => (expanded = !expanded)} aria-label={expanded ? "Chat verkleinern" : "Chat vergrößern"} aria-pressed={expanded}><Icon name={expanded ? "panel-close" : "panel-open"} size={18}/></button>{/if}<button
           class="icon-button"
           onclick={close}
@@ -1055,12 +1062,13 @@
               {contextNotice}
             </p>{/if}{#if available && !messages.length}<section class="chat-start" aria-label="Beispiele für den Assistenten">
               <h3>Wobei kann ich helfen?</h3>
-              <p>Fragen Sie nach einem Vorgang oder beschreiben Sie, was ich vorbereiten soll. Änderungen können Sie vor dem Speichern prüfen.</p>
-              {#if quickPrompts.length}<div class="chat-prompts">
+              <p>Fragen Sie etwas oder beschreiben Sie, was ich vorbereiten soll. Ich ändere nichts von allein: Jeden Vorschlag prüfen Sie zuerst.</p>
+              {#if quickPrompts.length}<div class="chat-prompts" role="group" aria-label={quickPrompts.some((suggestion) => suggestion.page) ? "Beispiele passend zu dieser Seite" : "Beispiele"}>
                 {#each quickPrompts as suggestion (suggestion.label)}
-                  <button type="button" onclick={() => choosePrompt(suggestion.prompt)}><Icon name={suggestion.icon} size={15} />{suggestion.label}</button>
+                  <button type="button" class:page-prompt={suggestion.page} onclick={() => (suggestion.page ? choosePagePrompt(suggestion.prompt) : choosePrompt(suggestion.prompt))}><Icon name={suggestion.icon} size={15} />{suggestion.label}</button>
                 {/each}
-              </div>{/if}
+              </div>
+              <p class="chat-prompts-hint">Ein Beispiel antippen, ergänzen und senden.</p>{/if}
             </section>{/if}{#each messages as message, index (message.id)}<article
               class="chat-message {message.role}"
               data-message-id={message.id}
@@ -1126,7 +1134,7 @@
                     {data}
                     revision={message.planRevision}
                   />{/if}
-                  <details class="mt">
+                  {#if isAdmin}<details class="mt">
                     <summary style="font-size:12px;cursor:pointer"
                       >Technische Details ansehen</summary
                     >
@@ -1138,15 +1146,15 @@
                         null,
                         2,
                       )}</pre>
-                  </details>
-                  {#if message.proposal.validation?.blocking?.length}<div
+                  </details>{/if}
+                  {#if message.proposal.validation?.blocking?.length && !message.applied && !message.dismissed}<div
                       class="notice error mt"
                     >
-                      {message.proposal.validation.blocking.join(" · ")}
+                      <div><strong>Vor dem Übernehmen noch zu klären:</strong> {message.proposal.validation.blocking.join(" · ")}</div>
                     </div>{/if}{#if message.applied}<p class="mt">
                       <Icon name="check" size={13} />{message.undone
                         ? "Änderung zurückgenommen und als neuer Stand gespeichert."
-                        : "Vom Server bestätigt angewendet."}
+                        : "Übernommen und gespeichert."}
                     </p>
                     {#if message.records?.length}<div class="proposal-actions">{#each message.records as item}<a class="btn small" href={item.href} onclick={close}><Icon name="arrow" size={14}/>{item.record.number??item.record.title??item.record.name??'Entwurf'} öffnen</a>{/each}</div>{/if}
                     {#if !message.records?.length && message.proposal.validation?.planningTarget?.href}<div class="proposal-actions"><a class="btn small" href={message.proposal.validation.planningTarget.href} onclick={close}>Plan öffnen <Icon name="arrow" size={14}/></a></div>{/if}
@@ -1159,7 +1167,7 @@
                       >{/if}{:else if message.dismissed}<p
                       class="field-help mt"
                     >
-                      Nicht übernommen.
+                      Verworfen. Es wurde nichts geändert.
                     </p>{:else}<div class="proposal-actions">
                       <button
                         class="btn primary full"
@@ -1170,7 +1178,7 @@
                           !!reviewMessage(message)?.error ||
                           !!message.proposal.validation?.blocking?.length ||
                           message.proposal.status === "expired"}
-                        >Geprüften Vorschlag anwenden</button
+                        >Vorschlag übernehmen</button
                       ><button
                         type="button"
                         class="btn small"
@@ -1186,13 +1194,14 @@
                         onclick={() =>
                           (messages = messages.map((m) =>
                             m.id === message.id ? { ...m, dismissed: true } : m,
-                          ))}>Nicht übernehmen</button
+                          ))}>Verwerfen</button
                       >
                     </div>{/if}
                 </div>{/if}
             </article>{/each}{#if busy}<p class="small muted" role="status">
               <Icon name="refresh" size={14} class="spin" />
               {phaseLabel}{#if phase === "requesting" && elapsedSeconds >= 3}<span class="assistant-elapsed">· {elapsedSeconds} s</span>{/if}
+              {#if phase === "requesting" && elapsedSeconds >= 20}<span class="assistant-wait-hint">Größere Aufgaben brauchen bis zu zwei Minuten. Sie können abbrechen; dabei wird nichts geändert.</span>{/if}
             </p>{/if}{#if error}<div class="notice error" role="alert">
               <Icon name="alert" />
               <div>{error}</div>
@@ -1241,7 +1250,7 @@
             <details class="companion-options" bind:open={optionsOpen}>
               <summary aria-label="Unterlagen und Modelloptionen"
                 ><Icon name="settings" size={16} /><span class="options-label">Optionen</span></summary
-              ><div class="companion-options-body"><div class="options-heading"><strong>Unterlagen & Modell</strong><button type="button" class="icon-button" aria-label="Optionen schließen" onclick={finishOptions}><Icon name="close" size={16}/></button></div><AssistantSources
+              ><div class="companion-options-body"><div class="options-heading"><strong>{designContext || isAdmin ? "Unterlagen & Optionen" : "Unterlagen"}</strong><button type="button" class="icon-button" aria-label="Optionen schließen" onclick={finishOptions}><Icon name="close" size={16}/></button></div><AssistantSources
                   bind:this={sourcePicker}
                   {data}
                   bind:rows={sources}
@@ -1292,26 +1301,23 @@
                     >
                     <p class="field-help">
                       {deepReview
-                        ? "Verwendet nach dem Senden das Modell für vertiefte Designprüfung. Das eigene Kostenlimit und das Monatsbudget gelten."
-                        : "Standardmodus mit dem günstigeren Modell. Für komplexe Planungsfragen können Sie eine vertiefte Prüfung bewusst auswählen."}
-                    </p>{:else}<p class="field-help">
-                      Standardassistent · keine automatische Eskalation zu
-                      teureren Modellen.
-                    </p>{/if}{#if chosenProfile?.model}<p class="field-help mt">
-                      {chosenProfile.model} · höchstens {dollars(
+                        ? "Die nächste Nachricht wird gründlicher geprüft. Das dauert länger und kostet mehr."
+                        : "Für schwierige Planungsfragen können Sie eine gründlichere Prüfung einschalten. Sie dauert länger und kostet mehr."}
+                    </p>{/if}{#if isAdmin && chosenProfile?.model}<p class="field-help mt">
+                      Für die Administration: Modell {chosenProfile.model} · höchstens {dollars(
                         chosenProfile.maxRequestCost,
-                      )} je Anfrage.
+                      )} je Anfrage{designContext ? "" : " · einfache Bedienfragen beantwortet ein günstigeres Modell"}.
                     </p>
                     <details class="mt">
                       <summary class="field-help">Kostenrahmen ansehen</summary>
                       <p class="field-help mt">
-                        Je 1 Million Tokens: Eingabe {dollars(
+                        Preis je 1 Million Tokens (Verarbeitungseinheiten des Anbieters): Eingabe {dollars(
                           chosenProfile.inputCostPerMillion,
                         )}, Ausgabe {dollars(
                           chosenProfile.outputCostPerMillion,
                         )}. Monatsbudget {dollars(modelProfile.monthlyBudget)}.
-                        Der Server reserviert die mögliche Obergrenze;
-                        abgerechnet wird der tatsächliche bestätigte Verbrauch.
+                        Vor jeder Anfrage wird der höchste mögliche Betrag vorgemerkt;
+                        abgerechnet wird nur der tatsächliche Verbrauch.
                       </p>
                     </details>{/if}{#if designContext && selectedElementIds.length}<p
                       class="field-help mt"
@@ -1484,7 +1490,7 @@
   .assistant-header { background: var(--glass-surface); }
   .chat-scope { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 4px 10px; align-items: start; }
   .conversation-picker { min-width: 0; }
-  .chat-scope-hint { color: var(--muted); font-size: .79rem; margin: 0 0 6px; }
+  .chat-scope-hint { color: var(--muted); font-size: max(12px, .8rem); margin: 0 0 6px; }
   #assistant-drawer .conversation-picker > summary {
     min-height: 44px; padding: 6px 9px; border: 0; border-radius: 9px;
     background: var(--wash); color: var(--ink); font-size: .82rem;
@@ -1497,4 +1503,7 @@
     .chat-scope { gap: 4px; }
     .chat-scope .companion-page-context { font-size: 12px; }
   }
-.assistant-elapsed{margin-left:6px;font-variant-numeric:tabular-nums;opacity:.8}</style>
+.assistant-elapsed{margin-left:6px;font-variant-numeric:tabular-nums;opacity:.8}
+.assistant-wait-hint{display:block;margin-top:4px;font-size:12px;line-height:1.5}
+.chat-start .chat-prompts-hint{margin:10px 0 0;font-size:12px}
+.chat-prompts button.page-prompt{border-color:color-mix(in srgb,var(--forest) 45%,var(--line));font-weight:550}</style>

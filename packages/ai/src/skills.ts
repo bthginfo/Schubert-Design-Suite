@@ -85,7 +85,7 @@ export function loadRequestedSkills(
   } catch {
     throw new DomainError(
       "AI_SKILL_SCOPE",
-      "Die angeforderte Fachhilfe gehört nicht zum aktuellen Vorgang. Es wurde nichts geändert und kein weiterer Modellaufruf gestartet.",
+      "Der Assistent wollte eine Arbeitshilfe nutzen, die hier nicht verfügbar ist. Es wurde nichts geändert. Bitte senden Sie die Aufgabe noch einmal.",
       422,
     );
   }

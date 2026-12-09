@@ -46,9 +46,12 @@ export async function aiSkillsIntegration(
     if (requests.length === 2 && mode === "reject") return claudeError(429, "rate_limit_error");
     if (requests.length === 2 && mode === "timeout")
       throw new Error("Synthetic provider outcome unknown");
+    if (requests.length === 1 && mode === "server-fault") return claudeError(500, "api_error");
     const load = requests.length === 1 && mode !== "direct";
     const content = load
-      ? [toolUse("load_schubert_skills", { skill_ids: [mode === "wrong" ? "schubert-room-de" : "schubert-office-drafts-de"] })]
+      ? [mode === "read-failure"
+          ? toolUse("find_suite_records", { area: "customers", query: "", status: "Offen", from: null, to: null, details: false })
+          : toolUse("load_schubert_skills", { skill_ids: [mode === "wrong" ? "schubert-room-de" : "schubert-office-drafts-de"] })]
       : [{ type: "text", text: mode === "missing-usage-invalid" ? "invalid-json" : JSON.stringify(output) }];
     const message: any = claudeMessage({ id: providerPrefix + randomUUID(), model: body.model, content });
     if (mode === "missing-usage-invalid" && !load) delete message.usage;
@@ -202,6 +205,52 @@ export async function aiSkillsIntegration(
       assert.equal(run.usage_details.provider_calls.length, 1);
       assert(Number(run.cost_actual) > 0);
       assert.equal((await reservation(run.id)).settled, true);
+    });
+    await test("A failed data read charges the completed call once, holds nothing and allows the same question again", async () => {
+      reset("read-failure");
+      const message = "TEST SKILLS read failure " + randomUUID();
+      const received: unknown[] = [];
+      const failingRead = {
+        version: "synthetic-read",
+        available: ["find_suite_records"] as const,
+        execute: async (_name: string, args: unknown) => {
+          received.push(args);
+          throw new Error("Synthetic database failure");
+        },
+      };
+      await assert.rejects(
+        () => assistant(owner, message, prepared.context, "standard", [], undefined, failingRead),
+        (error: any) => error.code === "AI_TOOL_FAILED" && /nichts geändert/.test(error.message) && /noch einmal/.test(error.message) && /abgerechnet/.test(error.message),
+      );
+      // "" and a German status label are normalized before the read instead of failing the paid call.
+      assert.deepEqual(received, [{ area: "customers", query: null, status: "open", from: null, to: null, details: false }]);
+      const run = await latest();
+      assert.equal(requests.length, 1);
+      assert.equal(run.status, "failed");
+      assert.equal(run.usage_details.provider_calls.length, 1);
+      assert(Number(run.cost_actual) > 0);
+      assert.equal((await reservation(run.id)).settled, true);
+      reset("direct");
+      const retried = await assistant(owner, message, prepared.context, "standard", [], undefined, failingRead);
+      assert.equal(retried.cached, false);
+      assert.equal(requests.length, 1);
+    });
+    await test("A provider fault is released as not charged and explained with a next step", async () => {
+      reset("server-fault");
+      const message = "TEST SKILLS server fault " + randomUUID();
+      const before = await latest();
+      await assert.rejects(
+        () => assistant(owner, message, prepared.context),
+        (error: any) => error.code === "AI_PROVIDER_UNAVAILABLE" && /nichts berechnet/.test(error.message) && !/Claude|API/.test(error.message),
+      );
+      assert.equal(requests.length, 1);
+      // No provider response exists, so the run is found by its own state: rejected, free and without a held reservation.
+      const run = await withTenant(owner, (db) => one<any>(db,
+        "SELECT a.*,r.settled,r.status reservation_status FROM ai_runs a JOIN ai_budget_reservations r ON r.run_id=a.id WHERE a.actor_id=$1 AND a.created_at>=$2 AND a.status='rejected' ORDER BY a.created_at DESC LIMIT 1",
+        [owner.actorId, before.created_at]));
+      assert.equal(Number(run.cost_actual), 0);
+      assert.equal(run.settled, true);
+      assert.equal(run.reservation_status, "rejected");
     });
     await test("An unknown follow-up keeps its reservation and blocks a duplicate paid request", async () => {
       reset("timeout");

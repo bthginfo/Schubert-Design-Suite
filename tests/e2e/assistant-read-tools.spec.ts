@@ -13,7 +13,9 @@ test('Companion → actual API → actual plan read → SDK transport → render
   await panel.locator('#assistant-message').fill('TEST Transport: Bitte prüfe den aktuellen gespeicherten Planstand. '+randomUUID());
   const returned=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v1/ai/chat'&&r.request().method()==='POST');
   await panel.getByRole('button',{name:'Senden',exact:true}).click();const result=await returned;
-  expect(result.status()).toBe(200);const body=(await result.json()).result;
+  expect(result.status()).toBe(200);
+  // Progress lines (NDJSON) precede the single result line.
+  const last=JSON.parse((await result.text()).trim().split('\n').at(-1)!);expect(last.type).toBe('result');const body=last.result;
   expect(body.toolsUsed).toHaveLength(1);expect(body.toolsUsed[0].name).toBe('inspect_current_plan');expect(Number(body.actualCost)).toBeGreaterThan(0);
   await expect(panel).toContainText('Der gespeicherte Plan wurde berechnet.');
   await expect(panel).toContainText('Dies ist keine technische Freigabe.');

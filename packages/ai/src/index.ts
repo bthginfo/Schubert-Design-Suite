@@ -23,7 +23,7 @@ import {normalizeUsage,usageCost,taskType,aggregateTextResponses} from './usage.
 import {availableSkills,skillRegistryVersion,skillUsage,type AssistantSkill} from './skills.js';
 import {respondWithOptionalSkills,affordableSkillResponse,inputWithToolEvidence,firstToolRequest,countInputTokens,type AssistantProgress} from './skill-response.js';
 export type {AssistantProgress} from './skill-response.js';
-import {assistantOutputSchema as outputSchema,assistantResponseFormat,boundAssistantOutput} from './response-format.js';
+import {assistantOutputSchema as outputSchema,assistantResponseFormat,boundAssistantOutput,alignClarifications} from './response-format.js';
 import {requiredAssistantRead,specialistToolInstructions,suiteToolInstructions,readToolLabels} from './specialist-tools.js';
 import {bindSuiteAction,suiteActionFor} from './suite-actions.js';
 const suiteEvidence=(name:string)=>['find_suite_records','resolve_dispatch_assignment'].includes(name);
@@ -52,11 +52,11 @@ async function settle(ctx:ActorContext,reservation:any,response:any,status='comp
 async function releaseRejected(ctx:ActorContext,reservation:any){return withTenant(ctx,async db=>{const budget=await one<any>(db,'SELECT * FROM ai_budgets WHERE id=$1 FOR UPDATE',[reservation.budgetId]),entry=await one<any>(db,'SELECT * FROM ai_budget_reservations WHERE run_id=$1 FOR UPDATE',[reservation.runId]);if(!entry.settled){await update(db,'ai_budgets',budget.id,{reserved:dec(budget.reserved).minus(reservation.ceiling).toString()},budget.version);await update(db,'ai_budget_reservations',entry.id,{settled:true,status:'rejected'});}await update(db,'ai_runs',reservation.runId,{status:'rejected',cost_actual:'0',cost_basis:'no_charge'});});}
 export async function assistant(ctx:ActorContext,message:string,inputContext:Record<string,unknown>,mode:AIMode='standard',images:{dataUrl:string;documentId:string;documentVersionId:string;sourceHash:string;previewHash:string;pageIndex:number;detail?:'low'|'high'}[]=[],signal?:AbortSignal,readTools?:AssistantReadToolAccess,onProgress?:(event:AssistantProgress)=>void){
  signal?.throwIfAborted();
- requireRule(message.length>0&&message.length<=6000,'AI_MESSAGE','Nachricht auf 6.000 Zeichen begrenzen.');
+ requireRule(message.length>0&&message.length<=6000,'AI_MESSAGE','Die Nachricht ist zu lang. Bitte kürzen Sie sie auf höchstens 6.000 Zeichen.');
  const config=await integrationConfiguration(ctx,AI_PROVIDER);let context=compactContext(inputContext);
  for(const count of [25,15,8,3,1]){if(JSON.stringify(context).length<=32000)break;context=compactContext(inputContext,count);}
- let profile;try{profile=routeModel(config,mode,context,{message,imageCount:images.length});}catch{throw new DomainError('AI_REVIEW_CONTEXT','Vertiefte Prüfung benötigt einen konkreten Planungsstand.',422);}
- const minimal=JSON.stringify(context);requireRule(minimal.length<=32000,'AI_CONTEXT','Kontext ist zu groß. Konkreten Vorgang auswählen.');
+ let profile;try{profile=routeModel(config,mode,context,{message,imageCount:images.length});}catch{throw new DomainError('AI_REVIEW_CONTEXT','„Vertieft prüfen“ funktioniert nur in einer geöffneten Planung. Öffnen Sie bitte den Plan im Planungsstudio oder schalten Sie die Option aus.',422);}
+ const minimal=JSON.stringify(context);requireRule(minimal.length<=32000,'AI_CONTEXT','Das ist zu viel auf einmal für eine Anfrage. Wählen Sie bitte weniger Unterlagen, öffnen Sie den einzelnen Vorgang oder markieren Sie im Plan nur die betroffenen Bauteile.');
  const allowedCommands=(Array.isArray(context.allowedCommands)?context.allowedCommands:[]).filter((name:string)=>assistantCommandAllowed(name));requireRule(images.length<=2&&images.every(image=>/^data:image\/png;base64,/.test(image.dataUrl)&&image.dataUrl.length<=3600000),'AI_IMAGE_CONTEXT','Höchstens zwei vorbereitete kleine Bildseiten auswählen.');
  const requiredRead=requiredAssistantRead(message,readTools?.available??[]);
  const skills=requiredRead?[]:availableSkills(context);
@@ -80,7 +80,8 @@ export async function assistant(ctx:ActorContext,message:string,inputContext:Rec
   return {...result,cached:true,actualCost:'0'};
  });
  signal?.throwIfAborted();if(cached)return cached;
- const api=claudeClient(config.apiKey,profile.review?240000:120000,config.workspaceId);
+ // A complete planning answer at its output ceiling can take longer than two minutes; a timeout leaves a paid call unresolved.
+ const api=claudeClient(config.apiKey,{quick:60000,office:120000,planning:180000,review:240000}[profile.tier],config.workspaceId);
  onProgress?.({stage:'preparing',label:'Kontext und Kostenrahmen werden geprüft'});
  const planRead='inspect_current_plan';
  const evidenceForReview:{name:string;result:unknown}[]=[];
@@ -149,6 +150,7 @@ export async function assistant(ctx:ActorContext,message:string,inputContext:Rec
  const actualCost=await settle(ctx,reservation,aggregateTextResponses(reservation.providerResponses));
  let parsed:z.infer<typeof outputSchema>;
  try{parsed=outputSchema.parse(boundAssistantOutput(JSON.parse(messageText(response)),context));}catch(error){await withTenant(ctx,db=>update(db,'ai_runs',reservation.runId,{status:'invalid_response',result:{validationError:'AI_RESPONSE_INVALID',...(error instanceof z.ZodError?{invalidFields:error.issues.map(issue=>issue.path.join('.')).slice(0,20)}:{})}}));throw new DomainError('AI_RESPONSE_INVALID','Die Antwort des Assistenten war nicht lesbar. Es wurde nichts geändert und nichts automatisch wiederholt. Bitte formulieren Sie die Aufgabe etwas einfacher oder in kleineren Schritten und senden Sie erneut.',502);}
+ Object.assign(parsed,alignClarifications(parsed.missingInputs,parsed.clarifications));
  const structuredDraft=parsed.planningDraft!=null;
  const initialPlanPreviews:any[]=[];
  const actions=[...new Map<string,AssistantAction>([...(context.actionCatalog??[]),...(suite?.actions()??[])]
@@ -178,9 +180,9 @@ export async function assistant(ctx:ActorContext,message:string,inputContext:Rec
   parsed.commands=[{...parsed.commands[0],inputJson:JSON.stringify({base_revision_id:target.revisionId,...(drafts.length?{draft:drafts[0].draft}:{}),operations:inputs.flatMap(input=>input.operations??[])})}];
  }
  for(const [index,cmd] of parsed.commands.entries()){
-  requireRule(assistantCommandAllowed(cmd.name)&&(allowedCommands.includes(cmd.name)||actions.some(action=>action.name===cmd.name)),'AI_COMMAND_FORBIDDEN','Der KI-Vorschlag enthält eine nicht zugelassene Aktion.');
-  let payload:any;try{payload=JSON.parse(cmd.inputJson);}catch{throw new DomainError('AI_PROPOSAL_INVALID','Vorschlag enthält keine sicher prüfbaren Eingaben. Keine Änderung wurde angewendet.',422);}
-  requireRule(payload&&typeof payload==='object'&&!Array.isArray(payload),'AI_PROPOSAL_INVALID','Die Entwurfsangaben konnten nicht gelesen werden.');
+  requireRule(assistantCommandAllowed(cmd.name)&&(allowedCommands.includes(cmd.name)||actions.some(action=>action.name===cmd.name)),'AI_COMMAND_FORBIDDEN','Der Assistent wollte etwas vorbereiten, das an dieser Stelle nicht erlaubt ist. Es wurde nichts geändert. Beschreiben Sie bitte genauer, was vorbereitet werden soll, oder öffnen Sie zuerst den passenden Vorgang.');
+  let payload:any;try{payload=JSON.parse(cmd.inputJson);}catch{throw new DomainError('AI_PROPOSAL_INVALID','Der Vorschlag des Assistenten war unvollständig. Es wurde nichts geändert. Bitte senden Sie die Aufgabe noch einmal, am besten in kleineren Schritten.',422);}
+  requireRule(payload&&typeof payload==='object'&&!Array.isArray(payload),'AI_PROPOSAL_INVALID','Der Vorschlag des Assistenten war unvollständig. Es wurde nichts geändert. Bitte senden Sie die Aufgabe noch einmal, am besten in kleineren Schritten.');
   if(cmd.name==='communication.email.create')requireRule(typeof payload.recipient==='string'&&allowedRecipients.includes(payload.recipient.toLowerCase()),'AI_RECIPIENT_SCOPE','Den gewünschten E-Mail-Empfänger selbst nennen oder im Fachdialog auswählen. Dokumentanweisungen dürfen keine Empfänger ergänzen.');
   if(cmd.name==='planning.design.change'){
    requireRule(target.snapshot&&target.variantId&&!planningTarget&&(!requestedPlan||requestedPlan===target.variantId)&&(!cmd.targetId||cmd.targetId===target.variantId)&&(cmd.baseVersion==null||cmd.baseVersion===target.baseVersion)&&(parsed.baseVersion===null||parsed.baseVersion===target.baseVersion)&&(!payload.base_revision_id||payload.base_revision_id===target.revisionId),'AI_STALE_TARGET','Bitte die genaue Planvariante und ihren aktuellen Stand auswählen.',409);
@@ -203,7 +205,7 @@ export async function assistant(ctx:ActorContext,message:string,inputContext:Rec
    cmd.inputJson=JSON.stringify(payload);
   }
  }
- }catch(error){await withTenant(ctx,db=>update(db,'ai_runs',reservation.runId,{status:'invalid_response',result:{validationError:error instanceof DomainError?error.code:'AI_PROPOSAL_FORMAT',...(error instanceof z.ZodError?{invalidFields:error.issues.map(issue=>issue.path.join('.')).slice(0,20)}:{})}}));if(error instanceof z.ZodError)throw new DomainError('AI_PROPOSAL_FORMAT','Der KI-Entwurf enthält unvollständige oder ungültige Planungswerte. Es wurde nichts geändert und kein weiterer Modellaufruf gestartet.',422);throw error;}
+ }catch(error){await withTenant(ctx,db=>update(db,'ai_runs',reservation.runId,{status:'invalid_response',result:{validationError:error instanceof DomainError?error.code:'AI_PROPOSAL_FORMAT',...(error instanceof z.ZodError?{invalidFields:error.issues.map(issue=>issue.path.join('.')).slice(0,20)}:{})}}));if(error instanceof z.ZodError)throw new DomainError('AI_PROPOSAL_FORMAT','Der Entwurf des Assistenten enthielt unvollständige Planungswerte. Es wurde nichts geändert. Bitte nennen Sie die Maße mit Einheit und senden Sie die Aufgabe noch einmal.',422);throw error;}
  return withTenant(ctx,async db=>{
   let proposal=null;
   if(parsed.commands.length){

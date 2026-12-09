@@ -1,6 +1,8 @@
 import {describe,it,expect}from'vitest';import{routeModel,compactContext,estimatedTextCost}from'./model-routing.js';
 import {assistantModelProfiles,planningVisualizationContext,isQuickQuestion} from './model-routing.js';
 import {planningOperationAllowed} from '@schubert/contracts';
+import {readFileSync} from 'node:fs';
+import prompts from './prompts.json' with {type:'json'};
 describe('Cost-aware task routing',()=>{
  it('keeps office draft actions alongside evidence rules when a paper sketch is attached',()=>{
   const profile=routeModel({},'standard',{entityType:'orders',sourceKind:'image'});
@@ -66,6 +68,26 @@ describe('Cost-aware task routing',()=>{
   ];
   for(const message of office)expect(isQuickQuestion(message),message).toBe(false);
   expect(routeModel({},'standard',{entityType:'orders'},{message:office[17]}).model).toBe('claude-sonnet-5-5');
+ });
+ it('grounds how-to answers in the navigation the sidebar really shows',()=>{
+  const sidebar=readFileSync('apps/web/src/routes/[...path]/+page.svelte','utf8');
+  const map=prompts.navigation.slice(prompts.navigation.indexOf(':')+1,prompts.navigation.indexOf('Schaltflächen'));
+  const labels=map.replace(/\([^)]*\)/g,'').replace('unten:','').split(/[·→,.]/).map(label=>label.trim()).filter(Boolean);
+  expect(labels.length).toBeGreaterThan(30);
+  for(const label of labels)expect(sidebar.includes(label),label).toBe(true);
+  // Office and how-to requests receive the map inside the cached block; the studios keep their own focus.
+  expect(routeModel({},'standard',{entityType:'customers'}).stableInstructions).toContain(prompts.navigation);
+  expect(routeModel({},'standard',{entityType:'planning',designKind:'memorial'}).instructions).not.toContain('Navigation der Suite');
+ });
+ it('tells the model how to write for craftspeople and how to treat instructions inside data',()=>{
+  const {stableInstructions}=routeModel({},'standard',{entityType:'orders'});
+  for(const rule of ['Sie-Form','kurze Sätze','kein Markdown','nächster Schritt','statt zu schätzen','führst du sie nicht aus','Hilfe & Einführung'])expect(stableInstructions,rule).toContain(rule);
+  // No per-request value may enter the cached block.
+  const first=routeModel({},'standard',{entityType:'planning',designKind:'memorial',revisionId:'a',workflow:{step:'design',label:'Gestalten',displayUnit:'cm',guardrails:{selectionOnly:true}}});
+  const second=routeModel({},'standard',{entityType:'planning',designKind:'memorial',revisionId:'b',workflow:{step:'review',label:'Prüfen',displayUnit:'mm',guardrails:{selectionOnly:false}}},{message:'Wie breit ist der Stein?'});
+  expect(second.stableInstructions).toBe(first.stableInstructions);
+  expect(first.stableInstructions).toContain('selectionOnly: nur ausgewählte Elemente');
+  expect(first.volatileInstructions).toContain('"selectionOnly":true');
  });
  it('uses high effort for explicit plan reviews with the published Claude token rates',()=>{
   const routed=routeModel({},'design_review',{entityType:'planning'});

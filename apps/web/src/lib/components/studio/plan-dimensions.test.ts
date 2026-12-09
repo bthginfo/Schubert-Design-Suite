@@ -1,0 +1,45 @@
+import {describe,expect,it} from 'vitest';
+import {createDesign,layoutDimension,rectangularRoomAxisPoints,targetMeasure} from '@schubert/geometry';
+import type {DesignElement} from '@schubert/contracts';
+import {dimensionFits,planDimensions} from './plan-dimensions.ts';
+
+/** Rectangular room, clear 3000 × 2400, walls 200 thick, like the dialog creates it. */
+function room(){
+  const s=createDesign('room_plan',{planningProjectId:'p',variantId:'v'}),base={parentId:s.frames[0].id,phase:'planned' as const,locked:false,sourceEvidenceVersionIds:[]};
+  s.measurements.height=targetMeasure('2500');s.measurements.core=targetMeasure('200');s.measurements.floor=targetMeasure('0');
+  const points=rectangularRoomAxisPoints('3000','2400','200',{xMm:'0',yMm:'0',zMm:'0'},'clear');
+  points.forEach((point,i)=>s.elements.push({...base,id:'n'+i,label:'Knoten '+i,kind:'node',point} as DesignElement));
+  points.forEach((_,i)=>s.elements.push({...base,id:'w'+i,label:'Wand '+(i+1),kind:'wall',startNodeId:'n'+i,endNodeId:'n'+(i+1)%4,heightMeasureId:'height',coreThicknessMeasureId:'core',layers:[],joinStyle:'miter'} as DesignElement));
+  s.elements.push({...base,id:'room',label:'Bad',kind:'room',boundary:points.map((_,i)=>({wallId:'w'+i,side:'left'})),floorLevelMeasureId:'floor',materialSpecVersionId:null} as unknown as DesignElement);
+  return s;
+}
+
+describe('plan measures on screen',()=>{
+  it('shows only the clear inner room measures by default, outside the walls below and left',()=>{
+    const shown=planDimensions(room(),'top');
+    expect(shown.map(d=>[d.valueMm,d.note])).toEqual([['3000','innen'],['2400','innen']]);
+    const [width,depth]=shown.map(d=>layoutDimension(d,10));
+    // Outer wall faces are at -200; both lines lie beyond them and never inside the room.
+    expect(width.a.y).toBeLessThan(-200);expect(width.b.y).toBe(width.a.y);expect([width.a.x,width.b.x].sort((a,b)=>a-b)).toEqual([0,3000]);
+    // The depth is read on the left, like the heights of a memorial: the right side stays free.
+    expect(depth.a.x).toBe(depth.b.x);expect(depth.a.x).toBeLessThan(-200);expect([depth.a.y,depth.b.y].sort((a,b)=>a-b)).toEqual([0,2400]);
+  });
+  it('adds wall-axis measures on the free sides on request, once per direction',()=>{
+    const shown=planDimensions(room(),'top',{axes:true}),axis=shown.filter(d=>d.note==='Achse'),clear=shown.filter(d=>d.note==='innen');
+    expect(axis.map(d=>d.valueMm).sort()).toEqual(['2600','3200']);expect(clear).toHaveLength(2);
+    for(const a of axis)for(const c of clear){const la=layoutDimension(a,10),lc=layoutDimension(c,10);
+      const parallel=Math.abs((la.b.x-la.a.x)*(lc.b.y-lc.a.y)-(la.b.y-la.a.y)*(lc.b.x-lc.a.x))<1e-6;
+      if(parallel)expect(Math.hypot(la.label.x-lc.label.x,la.label.y-lc.label.y)).toBeGreaterThan(2000);}
+  });
+  it('keeps the axis measure of a wall that has no clear room measure',()=>{
+    const s=room();s.elements=s.elements.filter(e=>e.kind!=='room');
+    const shown=planDimensions(s,'top');expect(shown.every(d=>d.note==='Achse')).toBe(true);expect(shown.map(d=>d.valueMm).sort()).toEqual(['2600','3200']);
+  });
+  it('hides walls on request and never alters the snapshot',()=>{
+    const s=room(),before=JSON.stringify(s);expect(planDimensions(s,'top',{axes:true,hidden:new Set(['room'])}).some(d=>d.note==='innen')).toBe(false);expect(JSON.stringify(s)).toBe(before);
+  });
+  it('draws short measures when their label still fits',()=>{
+    expect(dimensionFits(45,false,'150')).toBe(true);expect(dimensionFits(18,false,'150')).toBe(false);
+    expect(dimensionFits(60,true,'600')).toBe(true);expect(dimensionFits(40,true,'3.000 innen')).toBe(false);
+  });
+});

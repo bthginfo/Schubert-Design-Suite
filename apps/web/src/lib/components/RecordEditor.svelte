@@ -1077,6 +1077,7 @@
                 lookups={editorLookups}
                 error={fieldErrors[field.key]}
                 helpText={editorHelp(field)}
+                mappingKind={field.key === "mapping" ? values.import_kind || undefined : undefined}
                 referenceParentId={field.reference === "purchase-order-lines"
                   ? values.purchase_order_id || record?.purchase_order_id
                   : field.reference === "work-packages"

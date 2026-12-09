@@ -36,12 +36,16 @@ test('Planning starts at the chosen task, previews entered dimensions and preser
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled({ timeout: 30_000 });
   const planUrl = page.url();
-  await expect(page.getByRole('button', { name: 'Auswahl bearbeiten', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Auswahl einpassen', exact: true }).click();
+  // The selection's actions sit next to it in plain words; rarer ones follow under "Weitere Aktionen".
+  const selectionActions = page.getByRole('group', { name: 'Aktionen für die aktuelle Auswahl' });
+  await expect(selectionActions.getByRole('button', { name: 'Maße ändern', exact: true })).toBeVisible();
+  await selectionActions.getByRole('button', { name: 'Weitere Aktionen', exact: true }).click();
+  await selectionActions.getByRole('button', { name: 'Auswahl einpassen', exact: true }).click();
   await expect(page.locator('.zoom-control span')).not.toHaveText('100 %');
-  await page.getByRole('button', { name: 'Auswahl bearbeiten', exact: true }).click();
+  await selectionActions.getByRole('button', { name: 'Maße ändern', exact: true }).click();
   await expect(page.locator('.inspector-section input:focus')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Auswahl duplizieren', exact: true }).click();
+  await selectionActions.getByRole('button', { name: 'Weitere Aktionen', exact: true }).click();
+  await selectionActions.getByRole('button', { name: 'Auswahl duplizieren', exact: true }).click();
   await expect(page.locator('.plan-shape')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled({ timeout: 30_000 });
   await page.goto(planUrl);
@@ -55,7 +59,7 @@ test('Planning starts at the chosen task, previews entered dimensions and preser
   await page.getByRole('button', { name: 'Vollbild beenden', exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await checkLayout(page, '.studio-root');
-  await expect(page.getByRole('button', { name: 'Auswahl bearbeiten', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Aktionen für die aktuelle Auswahl' }).getByRole('button', { name: 'Maße ändern', exact: true })).toBeVisible();
   await page.screenshot({ path: evidence + '/planner-mobile.png' });
 });
 

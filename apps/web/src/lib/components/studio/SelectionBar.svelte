@@ -1,29 +1,140 @@
 <script lang="ts">
   import Icon from '../Icon.svelte';
+  import {usePlanningUnits} from '#lib/client/planning-units.svelte.ts';
+  import {lengthLabel} from '@schubert/geometry';
+  /**
+   * The few things people do with a selected part, in plain words, right next to it.
+   * `anchor` is the selection's box inside the drawing area. Measures are drawn left,
+   * above and below a part, so the card stands to its right. Without an anchor (3D)
+   * it docks in the upper left corner.
+   */
+  type Anchor = { right: number; top: number; bottom: number; hostWidth: number; hostHeight: number };
   let {
-    label, count, locked, editable, onedit, onfit, onduplicate, onclear, canFit,
+    label, count, kind, locked, editable, canFit, canMove, hasMaterial, anchor = null, dragging = false,
+    onedit, onmaterial, onnudge, onremove, onfit, onduplicate, onclear,
   }: {
-    label: string; count: number; locked: boolean; editable: boolean; canFit: boolean;
-    onedit: () => void; onfit: () => void; onduplicate: () => void; onclear: () => void;
+    label: string; count: number; kind: string; locked: boolean; editable: boolean; canFit: boolean; canMove: boolean; hasMaterial: boolean;
+    anchor?: Anchor | null; dragging?: boolean;
+    onedit: () => void; onmaterial: () => void; onnudge: (dxMm: number, dyMm: number) => void; onremove: () => void;
+    onfit: () => void; onduplicate: () => void; onclear: () => void;
   } = $props();
+  const units = usePlanningUnits();
+  let card: HTMLDivElement | undefined = $state();
+  let width = $state(0), height = $state(0), panel = $state<'' | 'move' | 'more'>(''), step = $state(1);
+  const editName = $derived(count > 1 ? 'Bearbeiten' : kind === 'inscription' ? 'Text ändern' : ['stone_piece', 'room', 'wall', 'opening', 'surface', 'machining', 'catalog_object'].includes(kind) ? 'Maße ändern' : 'Bearbeiten');
+  const title = $derived(count > 1 ? count + ' Elemente' : label);
+  const steps = [1, 10, 100];
+  const margin = 6, gap = 14;
+  const place = $derived.by(() => {
+    if (!anchor || !width || !height) return null;
+    const left = Math.max(margin, Math.min(anchor.right + gap, anchor.hostWidth - width - margin));
+    const top = Math.max(margin, Math.min(anchor.top, anchor.hostHeight - height - margin));
+    return { top, left };
+  });
+  async function show(next: '' | 'move' | 'more') {
+    panel = next;
+    // Keep the keyboard where the person is working when the card changes its content.
+    await Promise.resolve(); requestAnimationFrame(() => card?.querySelector<HTMLElement>(next ? '.panel-head button' : '.actions button')?.focus({ preventScroll: true }));
+  }
+  let shown = '';
+  // The card appears under the pointer that just selected the part: it only takes
+  // pointer input once that press is over, so a tap never falls through onto an action.
+  let armed = $state(false);
+  $effect(() => {
+    const key = label + '|' + count;
+    if (key === shown) return;
+    shown = key; panel = ''; armed = false;
+    const timer = setTimeout(() => armed = true, 350);
+    return () => clearTimeout(timer);
+  });
 </script>
 
-<div class="selection-bar" role="group" aria-label="Aktionen für die aktuelle Auswahl">
-  <span class="selection-label">{#if locked}<Icon name="lock" size={14}/>{/if}{count > 1 ? count + ' Elemente' : label}</span>
-  <button type="button" aria-label="Auswahl bearbeiten" title="Auswahl bearbeiten · Enter" onclick={onedit}><Icon name="settings" size={15}/><span>Bearbeiten</span></button>
-  <button type="button" aria-label="Auswahl einpassen" title="Auswahl einpassen · F" disabled={!canFit} onclick={onfit}><Icon name="search" size={15}/><span>Einpassen</span></button>
-  <button type="button" aria-label="Auswahl duplizieren" title="Auswahl duplizieren · Strg/⌘ D" disabled={!editable} onclick={onduplicate}><Icon name="copy" size={15}/><span>Duplizieren</span></button>
-  <button type="button" aria-label="Auswahl aufheben" title="Auswahl aufheben · Escape" onclick={onclear}><Icon name="close" size={15}/></button>
-  <button type="button" id="studio-help-toggle" popovertarget="studio-help-menu" aria-label="So geht's: Bedienhilfe öffnen" title="Bedienhilfe"><Icon name="help" size={16}/></button>
+<div bind:this={card} class="selection-bar" class:docked={!anchor} class:measuring={!!anchor && !place} class:dragging class:unarmed={!armed} role="group" aria-label="Aktionen für die aktuelle Auswahl"
+  bind:offsetWidth={width} bind:offsetHeight={height} style={place ? `top:${place.top}px;left:${place.left}px` : undefined}>
+  {#if !panel}
+    <div class="card-head">
+      <span class="selection-label" title={title}>{#if locked}<Icon name="lock" size={13}/>{/if}{title}</span>
+      <button type="button" class="icon-only" aria-label="Weitere Aktionen" title="Einpassen, Duplizieren" onclick={() => show('more')}><Icon name="more" size={18}/></button>
+      <button type="button" class="icon-only" aria-label="Auswahl aufheben" title="Auswahl aufheben · Escape" onclick={onclear}><Icon name="close" size={16}/></button>
+    </div>
+    <div class="actions">
+      <button type="button" title={editName + ' · Enter'} onclick={onedit}><Icon name="pen" size={17}/><span>{editName}</span></button>
+      {#if hasMaterial}<button type="button" title="Naturstein oder Material wählen" onclick={onmaterial}><Icon name="layers" size={17}/><span>Material</span></button>{/if}
+      <button type="button" disabled={!canMove} title={canMove ? 'Im Plan ziehen oder schrittweise verschieben' : locked ? 'Gesperrte Bauteile lassen sich nicht verschieben' : 'In dieser Ansicht nicht möglich'} onclick={() => show('move')}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3 9 6m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/></svg><span>Verschieben</span></button>
+      <button type="button" class="danger" disabled={!editable} title={locked ? 'Gesperrte Bauteile lassen sich nicht löschen' : 'Auswahl löschen · „Rückgängig“ holt sie zurück'} onclick={onremove}><Icon name="trash" size={17}/><span>Löschen</span></button>
+    </div>
+  {:else}
+    <div class="card-head panel-head">
+      <button type="button" class="back" aria-label="Zurück zu den Aktionen" title="Zurück" onclick={() => show('')}><Icon name="back" size={16}/><span>{panel === 'move' ? 'Verschieben' : 'Weitere Aktionen'}</span></button>
+      <button type="button" class="icon-only" aria-label="Auswahl aufheben" title="Auswahl aufheben · Escape" onclick={onclear}><Icon name="close" size={16}/></button>
+    </div>
+    {#if panel === 'move'}
+      <div class="move-panel" role="group" aria-label="Auswahl schrittweise verschieben">
+        <p>Im Plan ziehen – oder in genauen Schritten:</p>
+        <div class="step-choice" role="radiogroup" aria-label="Schrittweite">
+          {#each steps as value}<button type="button" role="radio" aria-checked={step === value} class:active={step === value} onclick={() => step = value}>{lengthLabel(value, units.unit)} {units.unit}</button>{/each}
+        </div>
+        <div class="arrows">
+          {#each [['Nach links verschieben', -1, 0, 'M15 5l-7 7 7 7'], ['Nach oben verschieben', 0, 1, 'M5 15l7-7 7 7'], ['Nach unten verschieben', 0, -1, 'M5 9l7 7 7-7'], ['Nach rechts verschieben', 1, 0, 'M9 5l7 7-7 7']] as [name, dx, dy, d]}
+            <button type="button" class="arrow" aria-label={String(name)} title={String(name)} onclick={() => onnudge(Number(dx) * step, Number(dy) * step)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={String(d)}/></svg></button>
+          {/each}
+        </div>
+      </div>
+    {:else}
+      <div class="actions">
+        <button type="button" aria-label="Auswahl einpassen" title="Auswahl einpassen · F" disabled={!canFit} onclick={() => { panel = ''; onfit(); }}><Icon name="search" size={17}/><span>Auswahl einpassen</span></button>
+        <button type="button" aria-label="Auswahl duplizieren" title="Auswahl duplizieren · Strg/⌘ D" disabled={!editable} onclick={() => { panel = ''; onduplicate(); }}><Icon name="copy" size={17}/><span>Auswahl duplizieren</span></button>
+      </div>
+    {/if}
+  {/if}
 </div>
 
 <style>
-  .selection-bar { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; padding-top: 5px; color: var(--ink); }
-  .selection-label { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 8px; font-size: 12px; font-weight: 550; }
-  button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-height: 40px; min-width: 40px; padding: 7px 10px; border-radius: 10px; color: var(--muted); background: transparent; font: inherit; font-size: 12px; }
-  button:hover:not(:disabled) { background: var(--paper); color: var(--forest); }
-  @media(max-width:760px) { button { min-height:44px; min-width:44px; padding:7px; } button:not(:first-of-type) span { display:none; } .selection-label { font-size:11px; padding-inline:4px; } }
-  /* Narrow drawing (e.g. tablet with a side sheet): icons only, so the selected part's name stays readable. */
-  @container drawing (max-width:620px) { button { padding:7px; } button span { display:none; } }
-  @media(pointer:coarse) { button { min-height:44px; min-width:44px; } }
+  .selection-bar { position: absolute; z-index: 4; top: 8px; left: 8px; box-sizing: border-box; width: max-content; min-width: 176px; max-width: min(236px, calc(100% - 12px)); padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 0 8px 26px #17274026, 0 1px 3px #17274014; }
+  .selection-bar.measuring { visibility: hidden; }
+  .selection-bar.dragging { opacity: 0; pointer-events: none; }
+  .selection-bar.unarmed { pointer-events: none; }
+  .card-head { display: flex; align-items: center; gap: 2px; min-width: 0; padding-left: 9px; border-bottom: 1px solid var(--line-soft, var(--line)); margin-bottom: 3px; padding-bottom: 3px; }
+  .panel-head { padding-left: 0; }
+  .selection-label { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 550; }
+  .selection-label :global(svg) { vertical-align: -2px; margin-right: 4px; }
+  .actions { display: grid; gap: 1px; }
+  button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; box-sizing: border-box; min-height: 40px; min-width: 40px; padding: 7px 11px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 550; line-height: 1.3; text-align: left; white-space: nowrap; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+  button :global(svg) { flex: none; color: var(--forest); }
+  button:hover:not(:disabled) { background: var(--accent-wash); color: var(--forest); }
+  button:focus-visible { outline: 2px solid var(--forest); outline-offset: 1px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .danger:hover:not(:disabled) { background: var(--danger-wash); color: var(--danger); }
+  .danger :global(svg) { color: var(--danger); }
+  .icon-only { flex: none; justify-content: center; min-height: 34px; min-width: 34px; padding: 6px; color: var(--muted); }
+  .icon-only :global(svg) { color: currentColor; }
+  .back { flex: 1; min-width: 0; min-height: 34px; padding: 6px 8px; gap: 7px; font-size: 13px; }
+  .move-panel { display: grid; gap: 8px; width: 212px; max-width: 100%; padding: 6px 5px 5px; box-sizing: border-box; }
+  .move-panel p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; white-space: normal; }
+  .step-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 11px; background: var(--wash); }
+  .step-choice button { justify-content: center; min-width: 0; min-height: 38px; padding: 5px 2px; border-radius: 8px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+  .step-choice button.active { background: var(--paper); color: var(--forest); font-weight: 650; box-shadow: var(--surface-shadow); }
+  .arrows { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .arrow { justify-content: center; min-width: 0; min-height: 44px; padding: 0; border-color: var(--line); background: var(--paper); }
+  /* Narrow drawings (phone): one labelled row above the plan instead of a card on top of it. */
+  @container drawing (max-width: 560px) {
+    .selection-bar { position: static; display: flex; align-items: stretch; flex-wrap: wrap; gap: 2px; width: auto; min-width: 0; max-width: none; margin: 4px 8px 0; flex: none; box-shadow: 0 2px 10px #17274014; }
+    .selection-bar.measuring { visibility: visible; }
+    .card-head { order: 2; flex: none; padding: 0; margin: 0; border: 0; }
+    .card-head .selection-label, .card-head [aria-label="Weitere Aktionen"] { display: none; }
+    .actions { order: 1; flex: 1; min-width: 0; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
+    .actions button { flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 54px; padding: 5px 2px; font-size: 12px; line-height: 1.2; text-align: center; white-space: normal; }
+    .panel-head { order: 0; flex: 1 0 100%; display: flex; }
+    .move-panel { order: 1; flex: 1 0 100%; width: auto; grid-template-columns: 1fr 1fr; align-items: center; }
+    .move-panel p { grid-column: 1 / -1; }
+    .card-head .icon-only { min-height: 54px; }
+    .panel-head .icon-only, .panel-head .back { min-height: 44px; }
+  }
+  @media (pointer: coarse) {
+    button { min-height: 46px; min-width: 44px; }
+    .icon-only, .back { min-height: 44px; } .icon-only { min-width: 44px; }
+    .step-choice button { min-height: 44px; } .arrow { min-height: 48px; }
+  }
+  @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 </style>

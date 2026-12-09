@@ -20,7 +20,10 @@ async function chat(page: Page, text: string) {
   await panel.getByRole("button", { name: "Senden", exact: true }).click();
   const result = await response;
   expect(result.status(), "Real chat API with loopback model transport").toBe(200);
-  return (await result.json()).result;
+  // The companion requests progress lines (NDJSON); the last line carries the result or the error.
+  const last = JSON.parse((await result.text()).trim().split("\n").at(-1)!);
+  expect(last.type === "error" ? last.error?.message ?? last : null, "The chat must end with a result line").toBeNull();
+  return last.result;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -28,7 +31,7 @@ test.beforeEach(async ({ page }) => {
   await login(page);
 });
 
-test("Ordinary planning uses Luna and an explicitly selected review uses Sol 6.2", async ({ page }) => {
+test("Ordinary planning and an explicitly selected review use the configured Claude planning models", async ({ page }) => {
   const plan = await command(page, "planning.project.create", { name: "TEST Modellwahl Raum", kind: "room_plan" });
   const operations = planningDraftOperations(
     { snapshot: plan.revision.snapshot },
@@ -39,16 +42,16 @@ test("Ordinary planning uses Luna and an explicitly selected review uses Sol 6.2
   await page.getByRole("button", { name: "Assistent", exact: true }).click();
   const panel = page.locator("#assistant-drawer");
   await panel.getByLabel("Unterlagen und Modelloptionen").click();
-  await expect(panel.getByText("gpt-6-luna", { exact: false })).toBeVisible();
+  await expect(panel.getByText("claude-opus-5-5", { exact: false })).toBeVisible();
   await panel.getByRole("button", { name: "Optionen schließen" }).click();
-  expect((await chat(page, "TEST · Fasse die bekannte Planung kurz zusammen.")).model).toBe("gpt-6-luna");
+  expect((await chat(page, "TEST · Fasse die bekannte Planung kurz zusammen.")).model).toBe("claude-opus-5-5");
 
   await panel.getByLabel("Unterlagen und Modelloptionen").click();
   await panel.getByRole("checkbox", { name: "Vertieft prüfen" }).check();
-  await expect(panel.getByText("gpt-6.2-sol", { exact: false })).toBeVisible();
+  await expect(panel.getByText("claude-opus-5-5", { exact: false })).toBeVisible();
   await panel.getByRole("button", { name: "Optionen schließen" }).click();
   const review = await chat(page, "TEST · Prüfe die gespeicherte Raumplanung auf offene Maße und Materialangaben.");
-  expect(review.model).toBe("gpt-6.2-sol");
+  expect(review.model).toBe("claude-opus-5-5");
   expect(review.toolsUsed).toEqual([expect.objectContaining({ name: "inspect_current_plan" })]);
 });
 
@@ -80,7 +83,7 @@ test("The floating chat finds a customer and saves a real invoice draft inside s
   const invoice = await chat(page, "TEST Suite Rechnung " + order.id);
   expect(invoice.proposal.commands[0].input.customer_id).toBe(customer.id);
   await expect(panel.getByText("Natursteinzuschnitt", { exact: true })).toBeVisible();
-  await panel.getByRole("button", { name: "Geprüften Vorschlag anwenden" }).click();
+  await panel.getByRole("button", { name: "Vorschlag übernehmen" }).click();
   await expect(panel.getByRole("link", { name: "TEST Rechnung aus dem Chat öffnen" })).toHaveAttribute("href", /\/invoices\/[\w-]+/);
   await expect(page).toHaveURL(new RegExp(path + "$"));
   await page.screenshot({ path: "work/suite-assistant-desktop.png", animations: "disabled" });
@@ -97,19 +100,19 @@ test("The same conversation follows navigation and previews a remote plan before
   const panel = page.locator("#assistant-drawer");
   await expect(panel.getByText("Daten dieser Seite bleiben privat.")).toBeVisible();
   await chat(page, "TEST Suite Angebot " + customer.id);
-  await panel.getByRole("button", { name: "Geprüften Vorschlag anwenden" }).click();
+  await panel.getByRole("button", { name: "Vorschlag übernehmen" }).click();
   await expect(panel.getByRole("link", { name: /öffnen$/ }).last()).toHaveAttribute("href", /\/quotes\//);
-  await page.getByRole("link", { name: "SCHUBERT Design Suite · Heute", exact: true }).click();
+  await page.getByRole("link", { name: "Heute", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(panel.locator(".conversation-picker > summary")).toHaveText("Suite-Chat");
   await expect(panel.getByText("TEST Angebot aus dem Chat", { exact: true })).toBeVisible();
   await chat(page, "TEST Suite Plan " + saved.variant.id);
   const proposal = panel.locator(".assistant-proposal").last();
-  await expect(proposal.getByRole("button", { name: "Geprüften Vorschlag anwenden" })).toBeDisabled();
+  await expect(proposal.getByRole("button", { name: "Vorschlag übernehmen" })).toBeDisabled();
   await proposal.getByRole("button", { name: "Planvorschau laden" }).click();
   await expect(proposal.getByRole("img", { name: "Vorher · Vorderansicht" })).toBeVisible();
   await expect(proposal.getByText("Im Suite-Chat benannt", { exact: true })).toBeVisible();
-  await proposal.getByRole("button", { name: "Geprüften Vorschlag anwenden" }).click();
+  await proposal.getByRole("button", { name: "Vorschlag übernehmen" }).click();
   await expect(proposal.getByRole("link", { name: "Plan öffnen" })).toHaveAttribute("href", "/studio/" + plan.project.id + "?variant=" + saved.variant.id);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(panel).toHaveAttribute("aria-modal", "true");

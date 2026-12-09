@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {assistantClarificationSchema, clarificationOutputFormat} from '@schubert/contracts';
+import {assistantClarificationSchema, clarificationOutputFormat, type AssistantClarification} from '@schubert/contracts';
 import {planningDraftSchema, planningDraftFormat, initialMemorialDraftFormat} from './planning-draft.js';
 
 export const assistantOutputSchema = z.object({
@@ -42,4 +42,25 @@ export function boundAssistantOutput(raw:unknown,context:Record<string,any>){
   // An empty memorial starts from the structured first draft only (formerly maxItems: 0 in the schema).
   if(context.entityType==='planning'&&context.designKind==='memorial'&&context.snapshot?.elements?.length===0&&!context.suite&&Array.isArray(output.commands))output.commands=[];
   return output;
+}
+
+const questionKey=(text:string)=>text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+/**
+ * The model states each open question twice: as text in missingInputs and with its answer control in
+ * clarifications. A changed comma, quote or capital letter must not cost the person the tap-to-answer
+ * control, and a question that only carries a control must still be asked. Matching is exact first,
+ * then by wording without punctuation, then by position when both lists have the same length.
+ */
+export function alignClarifications(missingInputs:readonly string[],clarifications:readonly AssistantClarification[]){
+  const questions=missingInputs.length?[...missingInputs]:clarifications.map(item=>item.question);
+  const used=new Set<number>(),matches:(number|undefined)[]=questions.map(()=>undefined);
+  const claim=(test:(item:AssistantClarification,question:string)=>boolean)=>questions.forEach((question,index)=>{
+    if(matches[index]!==undefined)return;
+    const found=clarifications.findIndex((item,position)=>!used.has(position)&&test(item,question));
+    if(found>=0){matches[index]=found;used.add(found);}
+  });
+  claim((item,question)=>item.question===question);
+  claim((item,question)=>questionKey(item.question)===questionKey(question));
+  if(clarifications.length===questions.length)questions.forEach((_,index)=>{if(matches[index]===undefined&&!used.has(index)){matches[index]=index;used.add(index);}});
+  return{missingInputs:questions,clarifications:questions.flatMap((question,index)=>matches[index]===undefined?[]:[{...clarifications[matches[index]!],question}])};
 }

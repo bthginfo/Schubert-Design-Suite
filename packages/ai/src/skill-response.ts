@@ -47,7 +47,9 @@ export const requiredReadInstruction = (name: AssistantReadToolName) =>
 /**
  * At most one model-selected tool step and one final answer. No general agent loop.
  * The second call appends the first answer and the tool results to the identical
- * request, so tools, system and the user's context are read from the prompt cache.
+ * request, so tools and the stable system block are read from the prompt cache.
+ * (The switch to tool_choice "none" invalidates any message-level cache, so the
+ * user's context carries no breakpoint of its own.)
  */
 /** The exact first request: offered tools, the optional required-read note and the unchanged authorized input. */
 export function firstToolRequest(parameters:ClaudeRequest,skills:readonly AssistantSkill[],readTools?:AssistantReadToolAccess,requiredRead?:AssistantReadToolName){
@@ -75,7 +77,7 @@ export async function countInputTokens(count:(request:any)=>PromiseLike<{input_t
 
 export async function respondWithOptionalSkills(options: Options) {
   const { parameters, skills, signal, readTools, requiredRead } = options;
-  if(requiredRead&&!readTools?.available.includes(requiredRead))throw new DomainError('AI_TOOL_SCOPE','Die benötigte Datenabfrage ist für diesen Zugang nicht verfügbar.',403);
+  if(requiredRead&&!readTools?.available.includes(requiredRead))throw new DomainError('AI_TOOL_SCOPE','Für diese Suche fehlt Ihrem Zugang die Berechtigung. Bitte wenden Sie sich an die Administration.',403);
   const {request:firstRequest,tools,toolDefinitions,system}=firstToolRequest(parameters,skills,readTools,requiredRead);
   const toolsUsed:AssistantReadToolUsage[]=[],toolEvidence:{name:string;result:unknown}[]=[];
   const request = async (input: ClaudeRequest) => {
@@ -89,18 +91,18 @@ export async function respondWithOptionalSkills(options: Options) {
   options.onProgress?.({stage:'thinking',label:tools.length?'Der Assistent prüft die Aufgabe und benötigte Daten':'Der Assistent formuliert die Antwort'});
   const first = await request(firstRequest);
   const calls = toolUses(first);
-  if(requiredRead&&(calls.length!==1||calls[0].name!==requiredRead))throw new DomainError('AI_TOOL_SCOPE','Die beauftragte Datenabfrage wurde nicht ausgeführt. Es wurde nichts geändert und kein weiterer Modellaufruf gestartet.',422);
+  if(requiredRead&&(calls.length!==1||calls[0].name!==requiredRead))throw new DomainError('AI_TOOL_SCOPE','Der Assistent hat die gewünschte Suche nicht ausgeführt. Es wurde nichts geändert. Bitte senden Sie die Frage noch einmal und nennen Sie den Namen oder die Nummer, nach der gesucht werden soll.',422);
   if (!calls.length) return { response: first, skillsUsed: [],toolsUsed,toolEvidence };
   if (calls.length > (toolDefinitions.length?ASSISTANT_READ_CALLS+1:1))
     throw new DomainError(
       "AI_SKILL_SCOPE",
-      "Die Fachhilfe-Anfrage überschreitet den zulässigen Umfang. Es wurde nichts geändert und kein weiterer Modellaufruf gestartet.",
+      "Die Aufgabe braucht mehr Nachschlagen, als in einer Antwort möglich ist. Es wurde nichts geändert. Bitte teilen Sie die Aufgabe auf, zum Beispiel erst den Kunden suchen und danach den Entwurf anfordern.",
       422,
     );
   const skillCalls=calls.filter(call=>call.name==='load_schubert_skills');
-  if(skillCalls.length>1||calls.length-skillCalls.length>ASSISTANT_READ_CALLS)throw new DomainError('AI_TOOL_SCOPE','Zu viele Fachabfragen für eine Antwort. Es wurde nichts geändert.',422);
+  if(skillCalls.length>1||calls.length-skillCalls.length>ASSISTANT_READ_CALLS)throw new DomainError('AI_TOOL_SCOPE','Die Aufgabe braucht mehr Nachschlagen, als in einer Antwort möglich ist. Es wurde nichts geändert. Bitte teilen Sie die Aufgabe auf, zum Beispiel erst den Kunden suchen und danach den Entwurf anfordern.',422);
   const readCalls=calls.filter(call=>call.name!=='load_schubert_skills');
-  if(readCalls.length&&!toolDefinitions.length)throw new DomainError('AI_SKILL_SCOPE','Diese Fachhilfe ist im aktuellen Vorgang nicht verfügbar. Es wurde nichts geändert.',422);
+  if(readCalls.length&&!toolDefinitions.length)throw new DomainError('AI_SKILL_SCOPE','Der Assistent wollte Daten nachschlagen, die hier nicht verfügbar sind. Es wurde nichts geändert. Öffnen Sie bitte den passenden Vorgang und fragen Sie dort erneut.',422);
   const parsedReads=readCalls.map(call=>({id:call.id,...parseReadToolCall(call.name,call.input,readTools?.available??[])}));
   const loaded = skillCalls.length?loadRequestedSkills(skillCalls[0].name,skillCalls[0].input,skills):[];
   options.onSkillsLoaded?.(loaded);
@@ -112,7 +114,7 @@ export async function respondWithOptionalSkills(options: Options) {
     if(!cached){options.onReadToolRequest?.();options.onProgress?.({stage:'reading',label:'Liest: '+readToolLabels[parsed.name]});}
     const result=cached?cache.get(key):await readTools!.execute(parsed.name,parsed.args);
     const serialized=JSON.stringify(result);
-    if(!serialized||new TextEncoder().encode(serialized).length>ASSISTANT_READ_RESULT_BYTES)throw new DomainError('AI_TOOL_OUTPUT','Das Ergebnis der Fachabfrage ist für den freigegebenen Kontext zu groß. Es wurde kein weiterer Modellaufruf gestartet.',422);
+    if(!serialized||new TextEncoder().encode(serialized).length>ASSISTANT_READ_RESULT_BYTES)throw new DomainError('AI_TOOL_OUTPUT','Die Suche hat zu viele Daten geliefert. Es wurde nichts geändert. Bitte grenzen Sie die Frage ein, zum Beispiel mit einem Namen, einer Nummer oder einem Zeitraum.',422);
     cache.set(key,result);results.set(parsed.id,result);if(!cached)toolEvidence.push({name:parsed.name,result});
     const data=result as {items?:unknown[];lines?:unknown[]};
     toolsUsed.push({name:parsed.name,label:readToolLabels[parsed.name],cached,elapsedMs:Date.now()-started,resultItems:data?.items?.length??data?.lines?.length??0});
@@ -139,7 +141,7 @@ export async function respondWithOptionalSkills(options: Options) {
   if (toolUses(response).length)
     throw new DomainError(
       "AI_SKILL_SCOPE",
-      "Eine weitere Fachhilfe-Anfrage ist für diese Antwort nicht zulässig. Es wurde nichts geändert.",
+      "Der Assistent konnte die Aufgabe nicht in einem Schritt abschließen. Es wurde nichts geändert. Bitte teilen Sie die Aufgabe in kleinere Schritte.",
       422,
     );
   return { response, skillsUsed: skillUsage(loaded),toolsUsed,toolEvidence };

@@ -319,9 +319,9 @@ test("Office photo attachment prepares automatically and creates an actual linke
     "$created:",
   );
   await panel
-    .getByRole("button", { name: "Geprüften Vorschlag anwenden", exact: true })
+    .getByRole("button", { name: "Vorschlag übernehmen", exact: true })
     .click();
-  await expect(panel).toContainText("Vom Server bestätigt angewendet.");
+  await expect(panel).toContainText("Übernommen und gespeichert.");
   const link = panel.locator('a[href^="/orders/"]');
   await expect(link).toHaveCount(1);
   const orderId = (await link.getAttribute("href"))!.split("/").at(-1)!;
@@ -445,7 +445,7 @@ test("Planner sketch from the overview creates a room and opens a prefilled cust
     panel.getByRole("button", { name: "Kundenbild vorbereiten", exact: true }),
   ).toBeDisabled();
   await panel
-    .getByRole("button", { name: "Geprüften Vorschlag anwenden", exact: true })
+    .getByRole("button", { name: "Vorschlag übernehmen", exact: true })
     .click();
   await expect(
     panel.getByRole("button", { name: "Kundenbild vorbereiten", exact: true }),
@@ -565,9 +565,9 @@ test("A full inscription revision applies directly and both chat undo and Studio
     "Karl Müller",
   );
   await panel
-    .getByRole("button", { name: "Geprüften Vorschlag anwenden", exact: true })
+    .getByRole("button", { name: "Vorschlag übernehmen", exact: true })
     .click();
-  await expect(panel).toContainText("Vom Server bestätigt angewendet.");
+  await expect(panel).toContainText("Übernommen und gespeichert.");
   const pdf = await page.request.get(
     `/api/v1/designs/${plan.variant.id}/export?kind=pdf&view=front`,
   );

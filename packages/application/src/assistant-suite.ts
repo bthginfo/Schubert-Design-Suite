@@ -157,14 +157,7 @@ export function createSuiteReadScope(message = "") {
     return action;
   }
 
-  return {
-    actions: () => [...actions.values()],
-    links: () => [...links.values()].slice(0, 8),
-    reference: (area: string, id: string) => matched.get(area + ":" + id),
-    recipients: () => [...matched.entries()].flatMap(([key, row]) =>
-      /^(customers|suppliers|contacts):/.test(key) && typeof row.email === "string" ? [row.email.toLowerCase()] : []),
-    plans: () => [...plans.values()],
-    async lookup(db: DbClient, actor: ActorContext, args: Lookup): Promise<LookupResult> {
+  const search = async (db: DbClient, actor: ActorContext, args: Lookup): Promise<LookupResult> => {
       const { area, query, status, from, to, details } = args;
       const empty = { area, items: [], source: "suite_records" };
       if (!suiteAreaAllowed(actor, area) || !await assistantAreaEnabled(db, area, actor))
@@ -296,6 +289,24 @@ export function createSuiteReadScope(message = "") {
         resolvedId: chosen?.id ?? null, update: action || undefined,
         ...(lines.length ? { lines: lines.slice(0, 6).map(clean), moreLines: !fullLines } : {}),
       };
+  };
+
+  return {
+    actions: () => [...actions.values()],
+    links: () => [...links.values()].slice(0, 8),
+    reference: (area: string, id: string) => matched.get(area + ":" + id),
+    recipients: () => [...matched.entries()].flatMap(([key, row]) =>
+      /^(customers|suppliers|contacts):/.test(key) && typeof row.email === "string" ? [row.email.toLowerCase()] : []),
+    plans: () => [...plans.values()],
+    async lookup(db: DbClient, actor: ActorContext, args: Lookup): Promise<LookupResult> {
+      const result = await search(db, actor, args);
+      if (!args.status || result.unavailable || result.items.length) return result;
+      // The model has one tool step and may have guessed a status value that this area does not use.
+      // An empty list would then read as "nothing exists". Show the unfiltered hits with their real
+      // status instead and say so, so the answer can tell "none in this status" from "wrong filter".
+      const unfiltered = await search(db, actor, { ...args, status: null });
+      return unfiltered.items.length ? { ...unfiltered, statusFilter: { requested: args.status, matched: 0 },
+        meaning: [unfiltered.meaning, "Kein Treffer hat den angefragten Status. Die Liste zeigt die Treffer ohne Statusfilter; jeder nennt seinen tatsächlichen Status."].filter(Boolean).join(" ") } : result;
     },
   };
 }

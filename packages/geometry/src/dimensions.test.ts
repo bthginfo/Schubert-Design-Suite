@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {createDesign,rectangleContour,targetMeasure,projectDimensions,applyOperations} from './index.js';
+import {createDesign,rectangleContour,targetMeasure,projectDimensions,projectDesign,layoutDimension,applyOperations} from './index.js';
 const base={parentId:'root',phase:'planned' as const,locked:false,sourceEvidenceVersionIds:[]};
 function memorial(){const s=createDesign('memorial');s.measurements.w=targetMeasure('800');s.measurements.h=targetMeasure('1200');s.measurements.t=targetMeasure('160');
  s.elements.push({...base,id:'stone',label:'Stele',kind:'stone_piece',purpose:'memorial',transform:{position:{xMm:'200',yMm:'400',zMm:'100'},rotationDeg:{x:'90',y:'0',z:'0'}},finishedContour:rectangleContour('800','1200'),thicknessMeasureId:'t',materialSpecVersionId:'unassigned:material',stockItemId:null,grainDirectionDeg:null,edgeTreatments:[],machiningFeatureIds:[]});
@@ -9,3 +9,21 @@ it('projects memorial dimensions from the same transformed geometry without chan
 it('does not label a collapsed or foreshortened dimension as full length',()=>{const s=memorial();expect(projectDimensions(s,'side').map(d=>d.valueMm)).toEqual(['1200']);s.elements[0].kind==='stone_piece'&&(s.elements[0].transform.rotationDeg.z='45');expect(projectDimensions(s,'front').map(d=>d.valueMm)).toEqual(['1200']);});
 it('follows a driving dimension edit and shows neither unknown nor demolished measurements',()=>{let s=memorial();s=applyOperations(s,[{type:'set_design_target',measureId:'w',valueMm:'900'}]);expect(projectDimensions(s,'front')[0].valueMm).toBe('900');expect(projectDimensions(s,'front')[0].b.xMm).toBe('1100');s.measurements.w.valueMm=null;expect(projectDimensions(s,'front').map(d=>d.valueMm)).toEqual(['1200']);s.elements[0].phase='demolition';expect(projectDimensions(s,'front')).toEqual([]);});
 it('distinguishes a wall axis reference from a clear room dimension',()=>{const s=createDesign('room_plan');s.elements.push({...base,id:'a',label:'A',kind:'node',point:{xMm:'0',yMm:'0',zMm:'0'}},{...base,id:'b',label:'B',kind:'node',point:{xMm:'3000',yMm:'0',zMm:'0'}},{...base,id:'wall',label:'Wand',kind:'wall',startNodeId:'a',endNodeId:'b',heightMeasureId:'height',coreThicknessMeasureId:'core',layers:[]});s.measurements.height=targetMeasure('2500');s.measurements.core=targetMeasure('200');expect(projectDimensions(s,'top')[0]).toMatchObject({valueMm:'3000',basis:'reference',label:'Wand · Wandachse',offsetMm:140});expect(projectDimensions(s,'front')).toEqual([]);});
+
+// A stele standing on a wider, deeper Sockel: no measure may run across the neighbouring stone.
+function stacked(offsetY:number){const s=memorial();s.measurements.sw=targetMeasure('1000');s.measurements.sh=targetMeasure('100');s.measurements.st=targetMeasure('300');
+ s.elements.push({...base,id:'sockel',label:'Sockel',kind:'stone_piece',purpose:'base',transform:{position:{xMm:'100',yMm:String(400+offsetY),zMm:'0'},rotationDeg:{x:'90',y:'0',z:'0'}},finishedContour:rectangleContour('1000','100'),thicknessMeasureId:'st',materialSpecVersionId:'unassigned:material',stockItemId:null,grainDirectionDeg:null,edgeTreatments:[],machiningFeatureIds:[]});
+ for(const [id,feature] of [['sw','width'],['sh','height']])s.elements.push({...base,id:'dim-'+id,label:feature,kind:'dimension',refs:[{elementId:'sockel',feature}],measureId:id,mode:'driving',offsetMm:'30'});return s;}
+function boxOf(s:ReturnType<typeof memorial>,view:'front'|'side'|'top',id:string){const points=projectDesign(s,view).shapes.filter(shape=>shape.elementId===id).flatMap(shape=>shape.points),xs=points.map(p=>Number(p.xMm)),ys=points.map(p=>Number(p.yMm));return{minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)};}
+it('draws the stele width above the stele instead of across the Sockel in the front view',()=>{const s=stacked(70),dims=projectDimensions(s,'front'),stele=dims.find(d=>d.elementId==='dim-w')!,sockel=dims.find(d=>d.elementId==='dim-sw')!;
+ expect(stele.outward).toEqual({x:0,y:1});expect(Number(stele.a.yMm)).toBe(1300);expect(Number(stele.b.yMm)).toBe(1300);expect(stele.valueMm).toBe('800');
+ expect(sockel.outward).toEqual({x:0,y:-1});expect(Number(sockel.a.yMm)).toBe(0);
+ // Heights do not share a span with the neighbouring stone and stay on the left.
+ expect(dims.find(d=>d.elementId==='dim-h')!.outward.x).toBeLessThan(0);expect(dims.find(d=>d.elementId==='dim-sh')!.outward.x).toBeLessThan(0);});
+it('keeps every stone measure clear of the neighbouring stone in all views',()=>{for(const offsetY of [70,-70])for(const view of ['front','side','top'] as const){const s=stacked(offsetY);
+ for(const d of projectDimensions(s,view)){const stoneId=d.elementId.startsWith('dim-s')?'sockel':'stone',other=boxOf(s,view,stoneId==='stone'?'sockel':'stone'),line=layoutDimension(d,30);
+  const minX=Math.min(line.a.x,line.b.x),maxX=Math.max(line.a.x,line.b.x),minY=Math.min(line.a.y,line.b.y),maxY=Math.max(line.a.y,line.b.y);
+  const crosses=minX<other.maxX-.5&&maxX>other.minX+.5&&minY<other.maxY-.5&&maxY>other.minY+.5;
+  expect(crosses,`${view} ${d.elementId} offset ${offsetY}`).toBe(false);}}});
+it('runs past the Sockel when the stele stands inside its footprint in the top view',()=>{const inside=[70,-70].map(stacked).find(s=>{const a=boxOf(s,'top','stone'),b=boxOf(s,'top','sockel');return a.minY>b.minY+1&&a.maxY<b.maxY-1;})!;expect(inside).toBeTruthy();
+ const stele=projectDimensions(inside,'top').find(d=>d.elementId==='dim-w')!,sockel=projectDimensions(inside,'top').find(d=>d.elementId==='dim-sw')!;expect(stele.clearMm).toBeGreaterThan(0);expect(stele.outward.y).toBe(-sockel.outward.y);expect(sockel.clearMm).toBeUndefined();});

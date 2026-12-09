@@ -2,20 +2,61 @@ import type {DesignSnapshot,Point2,Point3} from '@schubert/contracts';
 import {contourBounds} from './contours.js';
 import {applyMatrix,surfaceMatrix,worldPoint} from './transforms.js';
 import {measureValue} from './model.js';
-import {projectPoint,type DesignView} from './views.js';
+import {projectPoint,projectDesign,type DesignView} from './views.js';
 import {mm} from './precision.js';
 import {rectangularRoomClearPoints} from './room-dimensions.js';
 
-export type ProjectedDimension={elementId:string;label:string;valueMm:string;basis:'target'|'reference';a:Point2;b:Point2;outward:{x:number;y:number};offsetMm:number};
+/** `clearMm` is the distance the witness lines first run past neighbouring stones
+ * before the usual offset starts (a stele standing inside its Sockel footprint). */
+export type ProjectedDimension={elementId:string;label:string;valueMm:string;basis:'target'|'reference';a:Point2;b:Point2;outward:{x:number;y:number};offsetMm:number;clearMm?:number};
+type Box={minX:number;minY:number;maxX:number;maxY:number};
+/** Projected outline boxes of every visible stone, used only to keep measures off neighbouring stones. */
+function stoneBoxes(snapshot:DesignSnapshot,view:DesignView):Map<string,Box>{
+  const boxes=new Map<string,Box>(),visible=new Set(snapshot.elements.filter(e=>e.kind==='stone_piece'&&e.phase!=='demolition').map(e=>e.id));
+  for(const shape of projectDesign(snapshot,view).shapes){
+    if(!visible.has(shape.elementId))continue;
+    const box=boxes.get(shape.elementId)??{minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
+    for(const point of shape.points){const x=Number(point.xMm),y=Number(point.yMm);box.minX=Math.min(box.minX,x);box.minY=Math.min(box.minY,y);box.maxX=Math.max(box.maxX,x);box.maxY=Math.max(box.maxY,y);}
+    boxes.set(shape.elementId,box);
+  }
+  return boxes;
+}
+/**
+ * A stone measure must not be drawn across a neighbouring stone: the width of a
+ * stele standing on a Sockel moves above the stele, the Sockel width stays below.
+ * Where both sides are covered (top view of a stele inside the Sockel footprint)
+ * the measure goes beyond the neighbour on the far side. Display only.
+ */
+function keepOffNeighbours(d:ProjectedDimension,stoneId:string,boxes:Map<string,Box>){
+  const own=boxes.get(stoneId),n=d.outward,horizontal=Math.abs(n.x)<1e-6,vertical=Math.abs(n.y)<1e-6;
+  if(!own||boxes.size<2||horizontal===vertical)return;
+  // Coordinates along the outward normal (c) and along the measured line (t).
+  const sign=horizontal?Math.sign(n.y):Math.sign(n.x);
+  const along=(box:Box)=>horizontal?{lo:box.minX,hi:box.maxX}:{lo:box.minY,hi:box.maxY};
+  const across=(box:Box)=>{const lo=(horizontal?box.minY:box.minX)*sign,hi=(horizontal?box.maxY:box.maxX)*sign;return{lo:Math.min(lo,hi),hi:Math.max(lo,hi)};};
+  const span=along(own),self=across(own),others=[...boxes].filter(([id])=>id!==stoneId).map(([,box])=>({t:along(box),c:across(box)})).filter(o=>Math.min(o.t.hi,span.hi)-Math.max(o.t.lo,span.lo)>1);
+  if(!others.length)return;
+  const all=[...boxes.values()],extent=Math.max(Math.max(...all.map(b=>b.maxX))-Math.min(...all.map(b=>b.minX)),Math.max(...all.map(b=>b.maxY))-Math.min(...all.map(b=>b.minY)));
+  const reach=Math.max(Math.abs(d.offsetMm),extent*.12);
+  const front=others.filter(o=>o.c.hi>self.hi+.5&&o.c.lo<self.hi+reach),back=others.filter(o=>o.c.lo<self.lo-.5&&o.c.hi>self.lo-reach);
+  if(!front.length)return;
+  // Measure from the opposite edge of the same stone, pointing the other way.
+  const shift=(self.lo-(horizontal?Number(d.a.yMm):Number(d.a.xMm))*sign)*sign,move=(p:Point2):Point2=>horizontal?{xMm:p.xMm,yMm:mm(Number(p.yMm)+shift)}:{xMm:mm(Number(p.xMm)+shift),yMm:p.yMm};
+  d.a=move(d.a);d.b=move(d.b);d.outward={x:n.x?-n.x:0,y:n.y?-n.y:0};
+  if(back.length)d.clearMm=Math.max(0,self.lo-Math.min(...back.map(o=>o.c.lo)));
+}
 /** Only show true-length projections; a foreshortened segment must not imply a false scale. */
 export function projectDimensions(snapshot:DesignSnapshot,view:DesignView):ProjectedDimension[]{
   const result:ProjectedDimension[]=[];
-  function add(elementId:string,label:string,valueMm:string,basis:ProjectedDimension['basis'],a:Point3,b:Point3,outward:Point3|null,offsetMm=30){
+  let boxes:Map<string,Box>|null=null;
+  function add(elementId:string,label:string,valueMm:string,basis:ProjectedDimension['basis'],a:Point3,b:Point3,outward:Point3|null,offsetMm=30,stoneId?:string){
     const p=projectPoint(a,view),q=projectPoint(b,view),dx=Number(q.xMm)-Number(p.xMm),dy=Number(q.yMm)-Number(p.yMm),length=Math.hypot(dx,dy);
     const actual=Math.hypot(Number(b.xMm)-Number(a.xMm),Number(b.yMm)-Number(a.yMm),Number(b.zMm)-Number(a.zMm));
     if(length<.01||Math.abs(length-actual)>.02)return;
     const o=outward?projectPoint(outward,view):null,ox=o?Number(o.xMm)-Number(p.xMm):dy,oy=o?Number(o.yMm)-Number(p.yMm):-dx,normal=Math.hypot(ox,oy);
-    result.push({elementId,label,valueMm,basis,a:p,b:q,outward:normal>.0001?{x:ox/normal,y:oy/normal}:{x:dy/length,y:-dx/length},offsetMm});
+    const dimension:ProjectedDimension={elementId,label,valueMm,basis,a:p,b:q,outward:normal>.0001?{x:ox/normal,y:oy/normal}:{x:dy/length,y:-dx/length},offsetMm};
+    if(stoneId)keepOffNeighbours(dimension,stoneId,boxes??=stoneBoxes(snapshot,view));
+    result.push(dimension);
   }
   for(const e of snapshot.elements){
     if(e.phase==='demolition')continue;
@@ -40,14 +81,14 @@ export function projectDimensions(snapshot:DesignSnapshot,view:DesignView):Proje
     const pa=projectPoint(a,view),po=projectPoint(outward,view);
     // In an edge-on view, place the label outside the extrusion, never inside the stone.
     if(Math.hypot(Number(pa.xMm)-Number(po.xMm),Number(pa.yMm)-Number(po.yMm))<.001)outward=applyMatrix({xMm:mm(b.minX),yMm:mm(b.minY),zMm:'1'},m);
-    add(e.id,e.label,value,e.mode==='driving'?'target':'reference',a,end,outward,Number(e.offsetMm));
+    add(e.id,e.label,value,e.mode==='driving'?'target':'reference',a,end,outward,Number(e.offsetMm),stone.id);
   }
   return result;
 }
 
 /** Shared screen/PDF annotation layout; coordinate axes stay right-handed, y up. */
 export function layoutDimension(d:ProjectedDimension,minimumOffsetMm:number){
-  const offset=Math.max(Math.abs(d.offsetMm),minimumOffsetMm)*(d.offsetMm<0?-1:1),dx=d.outward.x*offset,dy=d.outward.y*offset;
+  const offset=(Math.max(Math.abs(d.offsetMm),minimumOffsetMm)+(d.clearMm??0))*(d.offsetMm<0?-1:1),dx=d.outward.x*offset,dy=d.outward.y*offset;
   return {a:{x:Number(d.a.xMm)+dx,y:Number(d.a.yMm)+dy},b:{x:Number(d.b.xMm)+dx,y:Number(d.b.yMm)+dy},label:{x:(Number(d.a.xMm)+Number(d.b.xMm))/2+dx,y:(Number(d.a.yMm)+Number(d.b.yMm))/2+dy}};
 }
 

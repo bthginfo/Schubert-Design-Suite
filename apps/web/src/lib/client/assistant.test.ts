@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {assistantPrivateScreen} from '@schubert/contracts';
-import {assistantHistory,sourceReferences,selectedPlanningElements,type AssistantSource} from './assistant';
+import {assistantHistory,assistantSuggestions,plainReply,sourceReferences,selectedPlanningElements,type AssistantSource} from './assistant';
 const source:AssistantSource={key:'local-only',documentId:'selected-document',name:'Konkrete Testquelle',pageNumber:3,includeImage:false};
 describe('explicit assistant document references',()=>{
  it('keeps conversation origins across navigation without including cancelled or unfinished work',()=>{
@@ -47,3 +47,46 @@ describe('explicit assistant document references',()=>{
   expect(assistantPrivateScreen('reports')).toBe(false);
  });
 });
+describe('example requests that fit the open page',()=>{
+ const data=(module:string|undefined,detail:any,permissions:string[],view='record')=>({view,module:module?{slug:module}:undefined,detail,context:{permissions}}) as any;
+ it('offers a quote and an order on an open customer, and only what the role may do',()=>{
+  const office=assistantSuggestions(data('customers',{id:'c'},['crm','sales','orders','billing']),{pageIncluded:true});
+  expect(office.slice(0,3).map(item=>item.label)).toEqual(['Angebot für diesen Kunden','Auftrag für diesen Kunden','Was ist hier offen?']);
+  expect(office[0].prompt).toBe('Bereite ein Angebot für diesen Kunden vor. Leistung: ');
+  expect(office.every(item=>item.label!=='Angebot vorbereiten'),'no second quote example').toBe(true);
+  expect(office.length).toBeLessThanOrEqual(5);
+  const reader=assistantSuggestions(data('customers',{id:'c'},['crm']),{pageIncluded:true});
+  expect(reader.map(item=>item.label)).toEqual(['Was ist hier offen?','Kunden finden']);
+ });
+ it('offers a concrete first stone in the memorial studio and a room in the room studio',()=>{
+  const memorial=assistantSuggestions(data(undefined,{id:'p'},['planning'],'studio'),{pageIncluded:true,studio:{kind:'memorial',step:'geometry',empty:true}});
+  // A plan that already has a stone gets an example that changes it instead of a second first draft.
+  expect(assistantSuggestions(data(undefined,{id:'p'},['planning'],'studio'),{pageIncluded:true,studio:{kind:'memorial',step:'geometry'}})[0].label).toBe('Maße des Steins ändern');
+  expect(memorial[0]).toMatchObject({label:'Stele mit Sockel anlegen',prompt:'Stele 60 × 90 × 16 cm mit Sockel 70 × 15 × 25 cm anlegen',page:true});
+  const room=assistantSuggestions(data(undefined,{id:'p'},['planning'],'studio'),{pageIncluded:true,studio:{kind:'room_plan',step:'geometry',empty:true}});
+  expect(room[0].prompt).toContain('3,20 m breit');
+  for(const step of ['geometry','design','review','output'])for(const kind of ['memorial','room_plan'] as const)
+   expect(assistantSuggestions(data(undefined,{id:'p'},['planning'],'studio'),{pageIncluded:true,studio:{kind,step}}).filter(item=>item.page),kind+step).toHaveLength(2);
+ });
+ it('never refers to "this" record when the page is not part of the request',()=>{
+  const suite=assistantSuggestions(data('customers',{id:'c'},['crm','sales','orders','billing','dispatch','planning']),{pageIncluded:false});
+  expect(suite.some(item=>item.page)).toBe(false);
+  expect(suite.map(item=>item.label)).toEqual(['Kunden finden','Rechnung vorbereiten','Angebot vorbereiten','Einsatz planen','Plan bearbeiten']);
+  expect(assistantSuggestions(data('time',null,[]),{pageIncluded:true})).toEqual([]);
+ });
+ it('gives every example a unit when it names a measurement',()=>{
+  for(const kind of ['memorial','room_plan'] as const)for(const step of ['geometry','design'])
+   for(const empty of [true,false])for(const item of assistantSuggestions(data(undefined,{id:'p'},['planning'],'studio'),{pageIncluded:true,studio:{kind,step,empty}}))
+    if(/\d/.test(item.prompt))expect(item.prompt,item.prompt).toMatch(/\d\s?(cm|m)\b/);
+ });
+});
+describe('plain reply text',()=>{
+ it('removes Markdown marks a model may still send',()=>{
+  expect(plainReply('## Ergebnis\n\n**Der Stein** ist 90 cm hoch.\n\n- Sockel fehlt\n* Inschrift offen\n\n\n\nNächster Schritt: `Prüfen` öffnen.'))
+   .toBe('Ergebnis\n\nDer Stein ist 90 cm hoch.\n\n– Sockel fehlt\n– Inschrift offen\n\nNächster Schritt: Prüfen öffnen.');
+ });
+ it('keeps measurements, the birth sign and inscription wording untouched',()=>{
+  for(const text of ['Stele 60 * 90 * 16 cm','Anna Müller\n* 12.03.1947 † 01.01.2025','Maß a*b und a_b bleiben','– schon richtig','Müller-Lüdenscheidt','3 - 2 = 1'])expect(plainReply(text)).toBe(text);
+ });
+});
+
