@@ -6,15 +6,16 @@
    * The few things people do with a selected part, in plain words, right next to it.
    * `anchor` is the selection's box inside the drawing area. Measures are drawn left,
    * above and below a part, so the card stands to its right. Without an anchor (3D)
-   * it docks in the upper left corner.
+   * it docks in the upper left corner. `inline` (phone) puts the same actions into the
+   * toolbar row above the plan, so nothing covers the small drawing.
    */
   type Anchor = { right: number; top: number; bottom: number; hostWidth: number; hostHeight: number };
   let {
-    label, count, kind, locked, editable, canFit, canMove, hasMaterial, anchor = null, dragging = false,
+    label, count, kind, locked, editable, canFit, canMove, hasMaterial, anchor = null, dragging = false, inline = false,
     onedit, onmaterial, onnudge, onremove, onfit, onduplicate, onclear,
   }: {
     label: string; count: number; kind: string; locked: boolean; editable: boolean; canFit: boolean; canMove: boolean; hasMaterial: boolean;
-    anchor?: Anchor | null; dragging?: boolean;
+    anchor?: Anchor | null; dragging?: boolean; inline?: boolean;
     onedit: () => void; onmaterial: () => void; onnudge: (dxMm: number, dyMm: number) => void; onremove: () => void;
     onfit: () => void; onduplicate: () => void; onclear: () => void;
   } = $props();
@@ -22,6 +23,7 @@
   let card: HTMLDivElement | undefined = $state();
   let width = $state(0), height = $state(0), panel = $state<'' | 'move' | 'more'>(''), step = $state(1);
   const editName = $derived(count > 1 ? 'Bearbeiten' : kind === 'inscription' ? 'Text ändern' : ['stone_piece', 'room', 'wall', 'opening', 'surface', 'machining', 'catalog_object'].includes(kind) ? 'Maße ändern' : 'Bearbeiten');
+  const editShort = $derived(editName.split(' ')[0]);
   const title = $derived(count > 1 ? count + ' Elemente' : label);
   const steps = [1, 10, 100];
   const margin = 6, gap = 14;
@@ -49,8 +51,8 @@
   });
 </script>
 
-<div bind:this={card} class="selection-bar" class:docked={!anchor} class:measuring={!!anchor && !place} class:dragging class:unarmed={!armed} role="group" aria-label="Aktionen für die aktuelle Auswahl"
-  bind:offsetWidth={width} bind:offsetHeight={height} style={place ? `top:${place.top}px;left:${place.left}px` : undefined}>
+<div bind:this={card} class="selection-bar" class:inline class:docked={!anchor} class:measuring={!inline && !!anchor && !place} class:dragging class:unarmed={!armed && !inline} role="group" aria-label="Aktionen für die aktuelle Auswahl"
+  bind:offsetWidth={width} bind:offsetHeight={height} style={place && !inline ? `top:${place.top}px;left:${place.left}px` : undefined}>
   {#if !panel}
     <div class="card-head">
       <span class="selection-label" title={title}>{#if locked}<Icon name="lock" size={13}/>{/if}{title}</span>
@@ -58,7 +60,7 @@
       <button type="button" class="icon-only" aria-label="Auswahl aufheben" title="Auswahl aufheben · Escape" onclick={onclear}><Icon name="close" size={16}/></button>
     </div>
     <div class="actions">
-      <button type="button" title={editName + ' · Enter'} onclick={onedit}><Icon name="pen" size={17}/><span>{editName}</span></button>
+      <button type="button" aria-label={editName} title={editName + ' · Enter'} onclick={onedit}><Icon name="pen" size={17}/><span class="long">{editName}</span><span class="short">{editShort}</span></button>
       {#if hasMaterial}<button type="button" title="Naturstein oder Material wählen" onclick={onmaterial}><Icon name="layers" size={17}/><span>Material</span></button>{/if}
       <button type="button" disabled={!canMove} title={canMove ? 'Im Plan ziehen oder schrittweise verschieben' : locked ? 'Gesperrte Bauteile lassen sich nicht verschieben' : 'In dieser Ansicht nicht möglich'} onclick={() => show('move')}>
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3 9 6m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/></svg><span>Verschieben</span></button>
@@ -117,20 +119,20 @@
   .step-choice button.active { background: var(--paper); color: var(--forest); font-weight: 650; box-shadow: var(--surface-shadow); }
   .arrows { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
   .arrow { justify-content: center; min-width: 0; min-height: 44px; padding: 0; border-color: var(--line); background: var(--paper); }
-  /* Narrow drawings (phone): one labelled row above the plan instead of a card on top of it. */
-  @container drawing (max-width: 560px) {
-    .selection-bar { position: static; display: flex; align-items: stretch; flex-wrap: wrap; gap: 2px; width: auto; min-width: 0; max-width: none; margin: 4px 8px 0; flex: none; box-shadow: 0 2px 10px #17274014; }
-    .selection-bar.measuring { visibility: visible; }
-    .card-head { order: 2; flex: none; padding: 0; margin: 0; border: 0; }
-    .card-head .selection-label, .card-head [aria-label="Weitere Aktionen"] { display: none; }
-    .actions { order: 1; flex: 1; min-width: 0; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
-    .actions button { flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 54px; padding: 5px 2px; font-size: 12px; line-height: 1.2; text-align: center; white-space: normal; }
-    .panel-head { order: 0; flex: 1 0 100%; display: flex; }
-    .move-panel { order: 1; flex: 1 0 100%; width: auto; grid-template-columns: 1fr 1fr; align-items: center; }
-    .move-panel p { grid-column: 1 / -1; }
-    .card-head .icon-only { min-height: 54px; }
-    .panel-head .icon-only, .panel-head .back { min-height: 44px; }
-  }
+  .short { display: none; }
+  /* Phone: one plainly worded row in the toolbar above the plan instead of a card on top of it. */
+  .selection-bar.inline { position: static; display: flex; flex-wrap: wrap; align-items: center; flex: 1; min-width: 0; width: auto; max-width: none; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .inline .card-head { order: 2; flex: none; padding: 0; margin: 0; border: 0; }
+  .inline .card-head .selection-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .inline .card-head [aria-label="Weitere Aktionen"] { display: none; }
+  .inline .actions { order: 1; flex: 1; display: flex; min-width: 0; gap: 0; }
+  .inline .actions button { flex: 1 1 auto; justify-content: center; gap: 0; min-width: 0; min-height: 44px; padding: 6px 4px; font-size: 12.5px; }
+  .inline .actions button :global(svg) { display: none; }
+  .inline .long { display: none; } .inline .short { display: inline; }
+  .inline .icon-only, .inline .back { min-height: 44px; } .inline .icon-only { min-width: 40px; }
+  .inline .panel-head { order: 0; flex: 1 0 100%; display: flex; }
+  .inline .move-panel { order: 1; flex: 1 0 100%; width: auto; grid-template-columns: 1fr 1fr; align-items: center; padding-inline: 0; }
+  .inline .move-panel p { grid-column: 1 / -1; }
   @media (pointer: coarse) {
     button { min-height: 46px; min-width: 44px; }
     .icon-only, .back { min-height: 44px; } .icon-only { min-width: 44px; }
