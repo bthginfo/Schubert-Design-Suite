@@ -22,7 +22,8 @@
   const units = usePlanningUnits();
   let card: HTMLDivElement | undefined = $state();
   let width = $state(0), height = $state(0), panel = $state<'' | 'move' | 'more'>(''), step = $state(1);
-  const editName = $derived(count > 1 ? 'Bearbeiten' : kind === 'inscription' ? 'Text ändern' : ['stone_piece', 'room', 'wall', 'opening', 'surface', 'machining', 'catalog_object'].includes(kind) ? 'Maße ändern' : 'Bearbeiten');
+  // „Bearbeiten“ already names the toolbar mode; a second button of that name would be ambiguous.
+  const editName = $derived(count > 1 ? 'Angaben ändern' : kind === 'inscription' ? 'Text ändern' : ['stone_piece', 'wall', 'opening', 'surface'].includes(kind) ? 'Maße ändern' : 'Angaben ändern');
   const editShort = $derived(editName.split(' ')[0]);
   const title = $derived(count > 1 ? count + ' Elemente' : label);
   const steps = [1, 10, 100];
@@ -68,7 +69,8 @@
     </div>
   {:else}
     <div class="card-head panel-head">
-      <button type="button" class="back" aria-label="Zurück zu den Aktionen" title="Zurück" onclick={() => show('')}><Icon name="back" size={16}/><span>{panel === 'move' ? 'Verschieben' : 'Weitere Aktionen'}</span></button>
+      <button type="button" class="back" title="Zurück zu den Aktionen" onclick={() => show('')}><Icon name="back" size={16}/><span>Zurück</span></button>
+      <span class="panel-title">{panel === 'move' ? 'Verschieben' : 'Weitere Aktionen'}</span>
       <button type="button" class="icon-only" aria-label="Auswahl aufheben" title="Auswahl aufheben · Escape" onclick={onclear}><Icon name="close" size={16}/></button>
     </div>
     {#if panel === 'move'}
@@ -111,7 +113,8 @@
   .danger :global(svg) { color: var(--danger); }
   .icon-only { flex: none; justify-content: center; min-height: 34px; min-width: 34px; padding: 6px; color: var(--muted); }
   .icon-only :global(svg) { color: currentColor; }
-  .back { flex: 1; min-width: 0; min-height: 34px; padding: 6px 8px; gap: 7px; font-size: 13px; }
+  .back { flex: none; min-height: 34px; padding: 6px 8px; gap: 6px; font-size: 13px; color: var(--forest); }
+  .panel-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 550; text-align: right; padding-right: 4px; }
   .move-panel { display: grid; gap: 8px; width: 212px; max-width: 100%; padding: 6px 5px 5px; box-sizing: border-box; }
   .move-panel p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; white-space: normal; }
   .step-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 11px; background: var(--wash); }

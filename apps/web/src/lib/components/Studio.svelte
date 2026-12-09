@@ -985,7 +985,7 @@
 
 .technical-elements-toggle{display:flex;align-items:center;gap:8px;padding:8px 14px;min-height:44px;font-size:12px;line-height:1.5;color:var(--muted)}.technical-elements-toggle :global(input){accent-color:var(--forest);width:16px;height:16px;flex:none}
 /* The drawing is the workspace; tools share one compact strip. */
-.studio-root.workbench .studio-heading{padding:7px 12px}.workbench .studio-breadcrumb{margin-bottom:4px;font-size:12px}.workbench .studio-title-row{gap:12px}.workbench .studio-project-title h1{font-size:18px;line-height:1.25}.workbench .studio-project-title p{margin-top:5px}.workbench .heading-actions .btn{min-height:36px;padding:7px 11px;font-size:12px}.workbench .view-toggle button{min-height:34px;padding:7px 10px}.workbench .studio-workspace{min-height:0;flex:1}.workbench .workbench-status{min-height:28px;padding:6px 12px;font-size:12px}
+.studio-root.workbench .studio-heading{padding:8px 12px}.workbench .studio-breadcrumb{margin-bottom:4px;font-size:12px}.workbench .studio-title-row{gap:12px}.workbench .studio-project-title h1{font-size:18px;line-height:1.25}.workbench .studio-project-title p{margin-top:5px}.workbench .heading-actions .btn{min-height:36px;padding:7px 11px;font-size:12px}.workbench .view-toggle button{min-height:34px;padding:7px 10px}.workbench .studio-workspace{min-height:0;flex:1}.workbench .workbench-status{min-height:28px;padding:6px 12px;font-size:12px}
 @media(max-width:760px){.workbench .studio-heading{padding:7px 9px}.workbench .studio-title-row{flex-direction:row!important;align-items:center!important;gap:8px!important}.workbench .studio-project-title{min-width:0;flex:1!important;width:auto!important}.workbench .studio-project-title h1{font-size:16px}.workbench .heading-actions{gap:4px}.workbench .heading-actions .btn{min-height:40px;padding:7px}.workbench .heading-actions .save-plan{gap:5px;padding-inline:10px}.workbench .view-toggle button{padding:7px 10px;min-height:40px}.workbench .workbench-status{min-height:24px;padding:5px 9px}.workbench .workbench-status>span:last-child{display:none}}
 .mobile-history{display:none}
 @media(max-width:760px){.mobile-history{display:flex;gap:6px;padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid var(--line)}.mobile-history button{flex:1}}
@@ -1153,11 +1153,12 @@
 @media(max-width:760px){.studio-project-title>p{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow:hidden;white-space:nowrap}.studio-project-title>p .revision-chip{display:none}.studio-project-title>p .compact-variant-name{min-width:0;overflow:hidden;text-overflow:ellipsis}}
 /* Phone: the four views get their own row at a readable size; unit, display, fit and zoom share the second row. */
 @media(max-width:760px){
-  .studio-root:not([data-sheet=true]) .view-dock{flex-wrap:wrap;justify-content:space-between;gap:4px 6px;overflow:visible}
+  /* Left aligned: the lower right corner belongs to the floating assistant button. */
+  .studio-root:not([data-sheet=true]) .view-dock{flex-wrap:wrap;justify-content:flex-start;gap:4px;overflow:visible}
   .studio-root:not([data-sheet=true]) .view-dock .view-tools{display:contents}
   .studio-root:not([data-sheet=true]) .view-dock .view-toggle{flex:1 0 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
   .studio-root:not([data-sheet=true]) .view-dock .view-toggle button{min-width:0;padding-inline:4px}
-  .studio-root:not([data-sheet=true]) .view-dock .zoom-control{flex:none;width:auto;margin-left:auto;padding:0;border:0;gap:4px}
+  .studio-root:not([data-sheet=true]) .view-dock .zoom-control{flex:none;width:auto;margin-left:4px;padding:0;border:0;gap:4px}
   .studio-root:not([data-sheet=true]) .view-dock .zoom-control span{display:inline;min-width:44px}
 }
 </style>

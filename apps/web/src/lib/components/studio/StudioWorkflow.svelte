@@ -41,7 +41,7 @@
   <div class="step-task">
     <div class="step-actions">
       {#if step==='geometry'}
-        {#if hasBase}<button type="button" class="flow-action" onclick={nextDesign}><Icon name="arrow" size={15}/>{memorial?'Inschrift gestalten':'Bauteile gestalten'}</button>{:else}<button type="button" class="flow-action" disabled={readonly} onclick={()=>onadd(progress.preset.firstElement)}><Icon name="plus" size={15}/>Grundmaße erfassen</button>{/if}
+        {#if hasBase}<button type="button" class="flow-action" onclick={nextDesign}><Icon name="arrow" size={15}/>{memorial?'Inschrift gestalten':'Bauteile gestalten'}</button>{:else}<button type="button" class="flow-action quiet" disabled={readonly} onclick={()=>onadd(progress.preset.firstElement)}><Icon name="plus" size={15}/>Grundmaße erfassen</button>{/if}
       {:else if step==='design'}
         {#if progress.hasDesign}<button type="button" class="flow-action" onclick={()=>onstep('review')}><Icon name="check" size={15}/>Entwurf prüfen</button>{:else}<button type="button" class="flow-action" disabled={readonly} onclick={()=>onadd(hasBase?(memorial?'inscription':'stone_piece'):progress.preset.firstElement)}><Icon name="plus" size={15}/>{!hasBase?'Zuerst Grundmaße erfassen':memorial?'Beschriftung anlegen':'Steinbauteil ergänzen'}</button>{/if}
       {:else if step==='review'}
@@ -60,7 +60,7 @@
   .planning-flow {
     container: planning-flow / inline-size;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    flex: none; padding: 7px 12px; background: var(--workspace-surface); border-bottom: 1px solid var(--line-soft);
+    flex: none; padding: 6px 12px; background: var(--workspace-surface); border-bottom: 1px solid var(--line-soft);
   }
   .planning-steps {
     display: flex; align-items: stretch; gap: 3px; min-width: 0; padding: 3px; flex: 0 1 auto;
@@ -87,6 +87,9 @@
   .step-actions .flow-action { padding-inline: 14px; background: var(--forest); color: var(--on-accent); font-weight: 600; box-shadow: var(--surface-shadow); }
   .step-actions .flow-action:hover:not(:disabled) { background: var(--forest-dark); }
   .step-actions .flow-action:disabled { opacity: .55; cursor: not-allowed; }
+  /* The empty plan already shows its one call to action on the canvas; the same action stays quiet here. */
+  .step-actions .flow-action.quiet { background: transparent; color: var(--forest); border: 1px solid var(--line); box-shadow: none; }
+  .step-actions .flow-action.quiet:hover:not(:disabled) { background: var(--accent-wash); }
   .flow-ai:hover { background: var(--accent-wash); }
   .flow-ai { color: var(--forest); }
   .planning-flow { flex-wrap: wrap; row-gap: 0; }
