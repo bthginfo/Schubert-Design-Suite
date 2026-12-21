@@ -249,7 +249,7 @@
 
 <div class="page-heading">
   <div>
-    <h1>Wissen, wo der Betrieb steht.</h1>
+    <h1>Auswertungen</h1>
     <p>
       Bestätigte Werte, verständliche Zusammenhänge und ein direkter Weg zu den
       Ursprungsbelegen.
@@ -592,7 +592,7 @@
     overflow-wrap: anywhere;
   }
   .report-secondary p {
-    font-size: 12px;
+    font-size:14px;
     line-height: 1.7;
     color: var(--muted);
   }
@@ -608,7 +608,7 @@
       border-top: 1px solid var(--line);
     }
     .report-secondary p {
-      font-size: 13px;
+      font-size: 14px;
     }
   }
   .report-filters {
@@ -628,7 +628,7 @@
     gap: 18px;
     padding: 0 0 25px;
     margin-top: 6px;
-    font-size: 12px;
+    font-size:14px;
     color: var(--muted);
   }
   .report-context p:first-child {
@@ -687,11 +687,11 @@
     min-width: 0;
   }
   .report-next strong {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 550;
   }
   .report-next small {
-    font-size: 12px;
+    font-size:14px;
     color: var(--muted);
     line-height: 1.6;
   }
@@ -700,7 +700,7 @@
   }
   .report-exports > summary {
     color: var(--forest);
-    font-size: 12px;
+    font-size:14px;
     cursor: pointer;
     min-height: 35px;
     padding-top: 10px;
@@ -715,11 +715,11 @@
     margin-top: 20px;
   }
   .snapshot-row strong {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 550;
   }
   .snapshot-row p {
-    font-size: 12px;
+    font-size:14px;
     margin-top: 5px;
   }
   @media (max-width: 1200px) {
@@ -770,7 +770,7 @@
       width: 100%;
     }
     .report-context {
-      font-size: 12px;
+      font-size:14px;
       line-height: 1.7;
       padding-bottom: 21px;
     }
@@ -779,7 +779,7 @@
       gap: 2px;
     }
     .report-context > p:last-child {
-      font-size: 12px;
+      font-size:14px;
     }
     .report-metrics {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -805,16 +805,16 @@
       padding: 23px 20px;
     }
     .report-next strong {
-      font-size: 14px;
+      font-size: 15px;
     }
     .report-next small {
-      font-size: 12px;
+      font-size:14px;
     }
     .report-tabs {
       gap: 22px;
     }
     .report-exports > summary {
-      font-size: 13px;
+      font-size: 14px;
       min-height: 48px;
       line-height: 1.6;
     }
@@ -824,7 +824,7 @@
       gap: 14px;
     }
     .snapshot-row p {
-      font-size: 12px;
+      font-size:14px;
     }
   }
 </style>

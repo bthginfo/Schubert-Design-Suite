@@ -25,4 +25,4 @@
   <button type="button" class="btn mt" disabled={rows.length>=100} onclick={()=>rows=[...rows,empty()]}><Icon name="plus" size={16}/>Weiteres Teil aufnehmen</button>
   <p class="field-help mt">Der Server prüft die Mengen- und Kostenbilanz. Erst die Bestätigung verbucht den Zuschnitt und erzeugt die einzelnen Bestände.</p>
 </section>
-<style>.cutting-outputs{grid-column:1/-1}.cutting-outputs>h3{font-size:17px;margin-bottom:10px}.cutting-output{margin-top:24px;border-top:1px solid var(--line);padding-top:14px}.cutting-output-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.cutting-output-header h4{font-size:14px;font-weight:600}.cutting-outputs .field-grid{gap:18px}</style>
+<style>.cutting-outputs{grid-column:1/-1}.cutting-outputs>h3{font-size:17px;margin-bottom:10px}.cutting-output{margin-top:24px;border-top:1px solid var(--line);padding-top:14px}.cutting-output-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.cutting-output-header h4{font-size:15px;font-weight:600}.cutting-outputs .field-grid{gap:18px}</style>

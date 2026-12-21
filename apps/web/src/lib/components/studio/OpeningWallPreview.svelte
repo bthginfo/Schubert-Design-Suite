@@ -80,10 +80,10 @@
 {/if}
 
 <style>
-  .wall-preview{margin:10px 0 18px;max-width:100%;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
-  figcaption{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;padding:12px 14px 0;font-size:12px;line-height:1.5}
+  .wall-preview{margin:10px 0 18px;max-width:100%;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius-panel);background:var(--paper)}
+  figcaption{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;padding:12px 14px 0;font-size: 14px;line-height:1.5}
   figcaption strong{overflow-wrap:anywhere}figcaption span{color:var(--muted)}
   svg{display:block;width:100%;height:auto;max-height:210px}
-  p{margin:0;padding:0 14px 9px;font-size:12px;line-height:1.55;color:var(--muted)}
+  p{margin:0;padding:0 14px 9px;font-size: 14px;line-height:1.55;color:var(--muted)}
   .outside,.preview-unavailable{color:var(--danger)}.preview-unavailable{padding:0}
 </style>

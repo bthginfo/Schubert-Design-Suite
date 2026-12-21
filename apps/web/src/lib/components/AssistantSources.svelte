@@ -460,7 +460,7 @@
     overflow-wrap: anywhere;
   }
   .upload-progress {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.6;
     color: var(--forest);
   }
@@ -470,7 +470,7 @@
     margin-bottom: 15px;
   }
   .assistant-sources > summary {
-    font-size: 12px;
+    font-size:14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -500,18 +500,18 @@
     margin-bottom: 12px;
   }
   .assistant-source-header h3 {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 550;
   }
   .assistant-source :global(.field label) {
-    font-size: 12px;
+    font-size:14px;
   }
   .assistant-source :global(.field-help) {
-    font-size: 12px;
+    font-size:14px;
     line-height: 1.65;
   }
   .assistant-source :global(.reference-search > summary) {
-    font-size: 12px;
+    font-size:14px;
   }
   .assistant-preview-status img {
     display: block;
@@ -529,7 +529,7 @@
     flex-basis: 100%;
   }
   .assistant-source .check-field {
-    font-size: 12px;
+    font-size:14px;
     align-items: start;
   }
   .assistant-source .check-field input {
@@ -537,17 +537,17 @@
   }
   @media (max-width: 760px) {
     .assistant-sources > summary {
-      font-size: 13px;
+      font-size: 14px;
       min-height: 44px;
     }
     .assistant-source-body {
       max-height: 34dvh;
     }
     .assistant-source :global(.field-help) {
-      font-size: 12px;
+      font-size:14px;
     }
     .assistant-source .check-field {
-      font-size: 13px;
+      font-size: 14px;
     }
     .assistant-source .btn {
       min-height: 44px;

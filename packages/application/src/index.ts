@@ -1,4 +1,5 @@
 export * from './input-errors.js';
+export * from './database-errors.js';
 export * from './document-processing.js';
 export * from './manufacturer-deliveries.js';
 export * from './assistant-records.js';
@@ -34,6 +35,7 @@ export * from './core.js';
 export * from './ai-proposals.js';
 export * from './time-sync-errors.js';
 export * from './queries.js';
+export * from './export-table.js';
 export { approvedAssignmentPlan } from './assignment-workspace.js';
 export * from './jobs.js';
 export * from './portal.js';

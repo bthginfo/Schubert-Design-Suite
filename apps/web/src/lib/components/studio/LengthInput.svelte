@@ -56,8 +56,8 @@
 {#if error}<span id={errorId} class="length-error" aria-hidden="true">{error}</span>{/if}
 
 <style>
-  input{box-sizing:border-box;min-width:0;width:100%;max-width:100%;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;font-variant-numeric:tabular-nums}
+  input{box-sizing:border-box;min-width:0;width:100%;max-width:100%;min-height:44px;border:1px solid var(--line);border-radius:var(--radius-control);padding:9px 11px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;font-variant-numeric:tabular-nums}
   input:focus{outline:2px solid var(--forest);outline-offset:2px}input:disabled{color:var(--muted);background:var(--wash)}
-  input[aria-invalid=true]{border-color:var(--danger)}.length-error{display:block;margin-top:6px;font-size:12px;line-height:1.5;color:var(--danger)}
+  input[aria-invalid=true]{border-color:var(--danger)}.length-error{display:block;margin-top:6px;font-size: 14px;line-height:1.5;color:var(--danger)}
   @media(max-width:760px){input{min-height:48px;font-size:16px}}
 </style>

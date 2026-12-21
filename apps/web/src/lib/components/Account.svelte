@@ -53,4 +53,4 @@
   </aside>
 </div>
 <NotificationPreferences {data}/>
-<style>.account-session{border-top:1px solid var(--line);margin-top:22px;padding-top:22px}.account-session h3{font-size:14px;font-weight:500}.account-session .mt.field-help{margin-top:9px}</style>
+<style>.account-session{border-top:1px solid var(--line);margin-top:22px;padding-top:22px}.account-session h3{font-size:15px;font-weight:500}.account-session .mt.field-help{margin-top:9px}</style>

@@ -1,4 +1,4 @@
-import { designSnapshotSchema, type DesignSnapshot, type DesignElement, type Point2, type Point3, type Contour } from '@schubert/contracts';
+import { designSnapshotSchema, type DesignSnapshot, type DesignOperation, type DesignElement, type Point2, type Point3, type Contour } from '@schubert/contracts';
 import { D, GEOMETRY_ENGINE_VERSION, distance, mm } from './precision.js';
 import { worldPoint, worldMatrix, surfaceMatrix, applyMatrix } from './transforms.js';
 import { contourAreaMm2,contourBounds,contourParts,contourEdges,contourRings, edgeIntersections,edgeDistanceMm,edgeSetDistanceMm,edgeSetsIntersect, pointInContour, polygonContour, sampleRing, validateContour } from './contours.js';
@@ -6,7 +6,7 @@ import { measurementIds, referencedElementIds, measureValue } from './model.js';
 import {validateConstraints} from './constraints.js';
 import{machiningDepth,miterCut}from'./machining.js';
 import{wallJoinIssues,wallJoinConsistencyIssues}from'./walls.js';
-import{doorSwingContour}from'./openings.js';
+import{doorSwingContour,adjoiningWallDepth}from'./openings.js';
 
 export type DesignValidation = { blocking: string[]; warnings: string[] };
 export function roomContour(snapshot: DesignSnapshot, roomId: string): Contour | null {
@@ -30,6 +30,94 @@ function worldFootprint(snapshot: DesignSnapshot, element: DesignElement): Conto
   const ring=(edges:Contour['outer']):Contour['outer']=>horizontal?edges.map(edge=>{const transform=(p:Point2)=>{const q=applyMatrix({...p,zMm:'0'},matrix);return{xMm:q.xMm,yMm:q.yMm};};return edge.kind==='line'?{kind:'line',from:transform(edge.from),to:transform(edge.to)}:{kind:'circular_arc',from:transform(edge.from),to:transform(edge.to),center:transform(edge.center),clockwise:det<0?!edge.clockwise:edge.clockwise};}):polygonContour(sampleRing(edges).map(p=>{const world=applyMatrix({...p,zMm:'0'},matrix);return{xMm:world.xMm,yMm:world.yMm};})).outer;
   const parts=contourParts(contour).map(p=>({outer:ring(p.outer),holes:p.holes.map(ring)}));return{...parts[0],...(parts.length>1?{islands:parts.slice(1)}:{})};
 }
+const millimetres=(value:number)=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
+/** World height range; unknown sizes stay open upwards instead of being guessed. */
+function verticalExtent(snapshot:DesignSnapshot,element:DesignElement):{low:number;high:number}|null{
+  const contour=element.kind==='stone_piece'?element.finishedContour:element.kind==='catalog_object'?element.footprint:element.kind==='clearance'?element.contour:null;if(!contour)return null;
+  const height=element.kind==='stone_piece'?measureValue(snapshot,element.thicknessMeasureId):element.kind==='catalog_object'||element.kind==='clearance'?measureValue(snapshot,element.heightMeasureId??null):null;
+  const matrix=element.kind==='stone_piece'?surfaceMatrix(snapshot,element.id):worldMatrix(snapshot,element.id),depth=height===null?0:element.kind==='stone_piece'?-Number(height):Number(height);
+  const levels=contourParts(contour).flatMap(part=>sampleRing(part.outer).flatMap(point=>[0,depth].map(z=>Number(applyMatrix({...point,zMm:mm(z)},matrix).zMm))));
+  // An upright stone of unknown thickness still has a known height range.
+  return{low:levels.reduce((a,b)=>Math.min(a,b),Infinity),high:height===null&&Math.abs(matrix[10])>1e-8?Infinity:levels.reduce((a,b)=>Math.max(a,b),-Infinity)};
+}
+/** Plan outline of an upright stone. Its face alone projects to a line and has no plan area. */
+function uprightFootprint(snapshot:DesignSnapshot,element:DesignElement):Point2[]|null{
+  if(element.kind!=='stone_piece')return null;const thickness=measureValue(snapshot,element.thicknessMeasureId);if(thickness===null)return null;
+  const matrix=surfaceMatrix(snapshot,element.id),points=contourParts(element.finishedContour).flatMap(part=>sampleRing(part.outer)).flatMap(point=>[0,-Number(thickness)].map(z=>applyMatrix({...point,zMm:mm(z)},matrix)));
+  const sorted=points.map(p=>[Number(p.xMm),Number(p.yMm)]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),half=(list:number[][])=>{const hull:number[][]=[];for(const p of list){while(hull.length>1){const a=hull.at(-2)!,b=hull.at(-1)!;if((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])>0)break;hull.pop();}hull.push(p);}return hull.slice(0,-1);};
+  return[...half(sorted),...half([...sorted].reverse())].map(([x,y])=>({xMm:mm(x),yMm:mm(y)}));
+}
+/** True when a convex outline reaches into a plan region. Bodies that merely touch it do not collide. */
+function entersRegion(outline:Point2[],region:Contour,toleranceMm=.5):boolean{
+  if(outline.length<3)return false;const hull=outline.map(p=>[Number(p.xMm),Number(p.yMm)]);
+  // Clip the region with the slightly reduced outline; what remains is real overlap.
+  const area=(ring:Contour['outer'])=>{
+    let polygon=sampleRing(ring).map(p=>[Number(p.xMm),Number(p.yMm)]);
+    for(let i=0;i<hull.length;i++){
+      const a=hull[i],b=hull[(i+1)%hull.length],x=b[0]-a[0],y=b[1]-a[1],length=Math.hypot(x,y);if(length<.01)continue;
+      const inside=(p:number[])=>((p[1]-a[1])*x-(p[0]-a[0])*y)/length-toleranceMm,next:number[][]=[];
+      polygon.forEach((p,k)=>{const q=polygon[(k+1)%polygon.length],from=inside(p),to=inside(q);if(from>=0)next.push(p);if(from>=0!==to>=0){const t=from/(from-to);next.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);}});
+      polygon=next;
+    }
+    return Math.abs(polygon.reduce((sum,p,k)=>{const q=polygon[(k+1)%polygon.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2;
+  };
+  return contourParts(region).reduce((sum,part)=>sum+area(part.outer)-part.holes.reduce((holes,ring)=>holes+area(ring),0),0)>.01;
+}
+export type SpatialConflict={key:string;message:string};
+/**
+ * Conflicts older kernels accepted. Plans stored with one must stay readable and editable:
+ * validation reports it and holds back the manufacturing release, while applyOperations
+ * refuses an edit only when that edit introduces it.
+ */
+export function spatialConflicts(snapshot:DesignSnapshot):SpatialConflict[]{
+  const conflicts:SpatialConflict[]=[],value=(id:string)=>{const v=measureValue(snapshot,id);return v===null?null:Number(v);};
+  const openings=snapshot.elements.flatMap(e=>{if(e.kind!=='opening'||e.phase==='demolition')return[];const from=value(e.offsetAlongWallMeasureId),width=value(e.widthMeasureId),bottom=value(e.sillHeightMeasureId),height=value(e.heightMeasureId);return from===null||width===null||bottom===null||height===null?[]:[{e,from,to:from+width,bottom,top:bottom+height}];});
+  openings.forEach((a,i)=>openings.slice(i+1).forEach(b=>{
+    if(a.e.wallId!==b.e.wallId||Math.min(a.to,b.to)-Math.max(a.from,b.from)<=.005||Math.min(a.top,b.top)-Math.max(a.bottom,b.bottom)<=.005)return;
+    // Two niches may lie back to back.
+    if(a.e.openingType==='recess'&&b.e.openingType==='recess'&&(a.e.recessSide??'left')!==(b.e.recessSide??'left'))return;
+    conflicts.push({key:'opening:'+[a.e.id,b.e.id].sort().join(':'),message:`„${a.e.label}“ und „${b.e.label}“ überschneiden sich in derselben Wand. Abstand oder Breite anpassen.`});
+  }));
+  // The checks in validateDesign compare plan areas; an upright stone needs its outline including the thickness.
+  const uprights=snapshot.elements.flatMap(stone=>{
+    if(stone.kind!=='stone_piece'||stone.phase==='demolition')return[];const face=worldFootprint(snapshot,stone);if(!face||new D(contourAreaMm2(face)).abs().gt('0.01'))return[];
+    const outline=uprightFootprint(snapshot,stone),extent=verticalExtent(snapshot,stone);return outline&&extent?[{stone,outline,extent}]:[];
+  });if(!uprights.length)return conflicts;
+  const meets=(extent:{low:number;high:number},low:number,high:number)=>extent.high>low+.005&&extent.low<high-.005;
+  for(const zone of snapshot.elements){
+    if(zone.kind!=='clearance'||zone.phase==='demolition')continue;const region=worldFootprint(snapshot,zone),space=verticalExtent(snapshot,zone);if(!region||!space)continue;
+    for(const{stone,outline,extent}of uprights)if(stone.id!==zone.hostElementId&&stone.purpose!=='floor'&&meets(extent,space.low,space.high)&&entersRegion(outline,region))
+      conflicts.push({key:'clearance:'+zone.id+':'+stone.id,message:`Freizuhaltende Zone „${zone.label}“ kollidiert mit „${stone.label}“.`});
+  }
+  for(const door of snapshot.elements){
+    if(door.kind!=='opening'||door.phase==='demolition')continue;const swing=doorSwingContour(snapshot,door),sill=value(door.sillHeightMeasureId),height=value(door.heightMeasureId),wall=snapshot.elements.find(e=>e.id===door.wallId);if(!swing||wall?.kind!=='wall'||sill===null||height===null)continue;
+    const base=Number(worldPoint(snapshot,wall.startNodeId).zMm)+sill;
+    for(const{stone,outline,extent}of uprights)if(meets(extent,base,base+height)&&entersRegion(outline,swing))
+      conflicts.push({key:'swing:'+door.id+':'+stone.id,message:`Türschwenkbereich „${door.label}“ kollidiert mit „${stone.label}“.`});
+  }
+  return conflicts;
+}
+/** Conflicts of the edited plan that the plan before the edit did not have. */
+export function introducedConflicts(before:DesignSnapshot,after:DesignSnapshot):SpatialConflict[]{
+  const conflicts=spatialConflicts(designSnapshotSchema.parse(after));if(!conflicts.length)return[];
+  const known=new Set(spatialConflicts(designSnapshotSchema.parse(before)).map(conflict=>conflict.key));return conflicts.filter(conflict=>!known.has(conflict.key));
+}
+const RESTORED_CONFLICT='restored-conflict:';
+/**
+ * Undoing a repaired conflict brings back a state the plan really had. The inverse names exactly that
+ * conflict in a step without any other effect, so browser and server accept it again. It stays visible
+ * as a warning and keeps blocking the manufacturing release, like every stored conflict.
+ */
+export function restoredConflictOperation(key:string):Extract<DesignOperation,{type:'remove_constraint'}>{return{type:'remove_constraint',constraintId:RESTORED_CONFLICT+key};}
+export function restoredConflictKey(operation:DesignOperation):string|null{return operation.type==='remove_constraint'&&operation.constraintId.startsWith(RESTORED_CONFLICT)?operation.constraintId.slice(RESTORED_CONFLICT.length):null;}
+/** Lower estimate of the lettering block; exact widths need the supplier's setting. */
+function letteringLeavesSurface(snapshot:DesignSnapshot,element:Extract<DesignElement,{kind:'inscription'}>,contour:Contour):boolean{
+  const height=measureValue(snapshot,element.requestedHeightMeasureId);if(height===null||!element.exactText.trim())return false;
+  const h=Number(height),gap=Number(measureValue(snapshot,element.lineGapMeasureId)??0),limit=measureValue(snapshot,element.requestedMaxWidthMeasureId),lines=element.exactText.split(/\r?\n/),b=contourBounds(contour);
+  const width=Math.min(limit===null?Infinity:Number(limit),Math.max(...lines.map(line=>Array.from(line.trim()).length))*h*.5),left=element.alignment==='center'?-width/2:element.alignment==='right'?-width:0,top=(lines.length-1)*(h+gap)+h;
+  const angle=Number(element.rotationDeg)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),minX=Number(b.minX),minY=Number(b.minY),maxX=minX+Number(b.width),maxY=minY+Number(b.height);
+  return[[left,0],[left+width,0],[left,top],[left+width,top]].some(([x,y])=>{const u=Number(element.originUV.uMm)+x*c-y*s,v=Number(element.originUV.vMm)+x*s+y*c;return u<minX-.5||u>maxX+.5||v<minY-.5||v>maxY+.5;});
+}
 export function validateDesign(input: DesignSnapshot, options: { forRelease?: boolean } = {}): DesignValidation {
   const result: DesignValidation = { blocking: [], warnings: [] }, { blocking, warnings } = result;
   const parsed = designSnapshotSchema.safeParse(input);
@@ -45,6 +133,7 @@ export function validateDesign(input: DesignSnapshot, options: { forRelease?: bo
     if (frame.parentFrameId && !frames.has(frame.parentFrameId)) blocking.push(`Frame „${frame.datumLabel}“ hat einen unbekannten Parent.`);
     try { worldMatrix(snapshot, frame.id); } catch (e) { blocking.push((e as Error).message); }
   }
+  let placed = true; // Broken parent links are reported once; nothing spatial can be computed from them.
   const visiting = new Set<string>(), visited = new Set<string>();
   function inspectMeasure(id: string) {
     if (visiting.has(id)) { blocking.push(`Zyklische Maßableitung bei ${id}.`); return; }
@@ -83,7 +172,7 @@ export function validateDesign(input: DesignSnapshot, options: { forRelease?: bo
   for (const element of snapshot.elements) {
     for (const id of measurementIds(element)) if (!measurements[id]) blocking.push(`„${element.label}“: Maß ${id} fehlt.`);
     for (const id of referencedElementIds(element)) if (!elements.has(id) && !frames.has(id)) blocking.push(`„${element.label}“: Bezugselement ${id} fehlt.`);
-    try { worldMatrix(snapshot, element.id); } catch (e) { blocking.push((e as Error).message); }
+    try { worldMatrix(snapshot, element.id); } catch (e) { placed = false; blocking.push((e as Error).message); }
     const contour = element.kind === 'stone_piece' ? element.finishedContour : element.kind === 'catalog_object' ? element.footprint : 'contour' in element ? element.contour : null;
     if(contour?.importProvenance){const source=contour.importProvenance;if(!source.review)issue(`„${element.label}“: Importkontur mit Fehlergrenze ${source.curveErrorBoundMm} mm ist noch nicht fachlich bestätigt.`);else if(new D(source.review.acceptedErrorMm).lt(source.curveErrorBoundMm))blocking.push(`„${element.label}“: akzeptierte Konturtoleranz ist kleiner als der tatsächliche Importfehler.`);warnings.push(`„${element.label}“: ${source.format.toUpperCase()}-Original ${source.approximated?'mit kontrollierter Kurvennäherung':'mit quantisierten Geraden/Kreisbögen'}; maximal ${source.curveErrorBoundMm} mm Importfehler, keine automatische Herstellerfreigabe.`);}
     if (contour) validateContour(contour).forEach(message => blocking.push(`„${element.label}“: ${message}`));
@@ -115,6 +204,11 @@ export function validateDesign(input: DesignSnapshot, options: { forRelease?: bo
         const length = distance(worldPoint(snapshot, wall.startNodeId), worldPoint(snapshot, wall.endNodeId));
         const offset = measureValue(snapshot, element.offsetAlongWallMeasureId), width = measureValue(snapshot, element.widthMeasureId), height = measureValue(snapshot, element.heightMeasureId), sill = measureValue(snapshot, element.sillHeightMeasureId), wallHeight = measureValue(snapshot, wall.heightMeasureId);
         if (offset !== null && width !== null && new D(offset).plus(width).gt(length)) blocking.push(`„${element.label}“: Öffnung reicht über das Wandende.`);
+        // Usable width is lost inside the adjoining wall; a note, because older plans contain it.
+        if (offset !== null && width !== null) for (const [end, gap] of [['start', Number(offset)], ['end', new D(length).minus(offset).minus(width).toNumber()]] as const) {
+          const adjoining = adjoiningWallDepth(snapshot, wall.id, end);
+          if (adjoining && gap >= 0 && gap < adjoining.core - .005) warnings.push(`„${element.label}“: Öffnung liegt ${millimetres(adjoining.core - gap)} mm in der anschließenden Wand „${adjoining.label}“. Den Abstand ab der Innenecke prüfen.`);
+        }
         if (height !== null && sill !== null && wallHeight !== null && new D(height).plus(sill).gt(wallHeight)) blocking.push(`„${element.label}“: Öffnung reicht über die Wandhöhe.`);
         if(element.openingType==='recess'&&element.recessDepthMeasureId){const depth=measureValue(snapshot,element.recessDepthMeasureId),core=measureValue(snapshot,wall.coreThicknessMeasureId);if(depth!==null&&core!==null&&new D(depth).gte(core))blocking.push(`„${element.label}“: Nische durchtrennt den gesamten Wandkern; als Durchgang planen oder die Tiefe korrigieren.`);}
       }
@@ -184,6 +278,8 @@ export function validateDesign(input: DesignSnapshot, options: { forRelease?: bo
         if (glyphText !== element.exactText.replace(/\s/g, '')) blocking.push(`„${element.label}“: Originalglyphen decken den wörtlichen Text nicht ab.`);
       }
       for (const id of element.referenceAssetVersionIds) if (!snapshot.assetManifest.some(a => a.assetVersionId === id)) blocking.push(`„${element.label}“: Bildreferenz ${id} fehlt im Revisionsmanifest.`);
+      const lettered = surface?.kind === 'stone_piece' ? surface.finishedContour : surface?.kind === 'surface' ? surface.contour : null;
+      if (lettered && letteringLeavesSurface(snapshot, element, lettered)) warnings.push(`„${element.label}“: Der Schriftblock reicht voraussichtlich über die Beschriftungsfläche hinaus. Lage, Zeichenhöhe oder Zeilen anpassen.`);
       if (surface?.kind === 'stone_piece') {
         const limit = measureValue(snapshot, element.requestedMaxWidthMeasureId);
         const bounds = surface.finishedContour.outer.flatMap(e => [e.from, e.to]);
@@ -221,10 +317,13 @@ export function validateDesign(input: DesignSnapshot, options: { forRelease?: bo
   blocking.push(...validateConstraints(snapshot,issue));
   // Explicit clearance regions and door movement areas are part of the real model.
   for (const clearance of snapshot.elements.filter(e => e.kind === 'clearance')) {
-    if (clearance.kind !== 'clearance') continue;
+    if (clearance.kind !== 'clearance' || clearance.phase === 'demolition') continue;
     const zone = worldFootprint(snapshot, clearance);
-    if (!zone) continue;
+    if (!zone) continue;const space=verticalExtent(snapshot,clearance);
     for (const candidate of snapshot.elements.filter(e => ['catalog_object','stone_piece'].includes(e.kind) && e.id !== clearance.hostElementId && e.phase !== 'demolition')) {
+      // The free zone stands on the floor, and only bodies at its height can obstruct it.
+      if(candidate.kind==='stone_piece'&&candidate.purpose==='floor')continue;
+      const extent=verticalExtent(snapshot,candidate);if(space&&extent&&(extent.high<=space.low+.005||extent.low>=space.high-.005))continue;
       const part = worldFootprint(snapshot, candidate);
       if (part && new D(contourAreaMm2(part)).abs().gt('0.01') && (contourEdges(part).some(e => pointInContour(e.from, zone)) || contourEdges(zone).some(e => pointInContour(e.from, part)) || contourEdges(part).some(a => contourEdges(zone).some(b => edgeIntersections(a,b).length)))) blocking.push(`Freizuhaltende Zone „${clearance.label}“ kollidiert mit „${candidate.label}“.`);
     }
@@ -244,6 +343,7 @@ export function validateDesign(input: DesignSnapshot, options: { forRelease?: bo
       if(planOverlap)blocking.push(`Türschwenkbereich „${door.label}“ kollidiert mit „${candidate.label}“.`);
     }
   }
+  if (placed) spatialConflicts(snapshot).forEach(conflict => issue(conflict.message));
   if (snapshot.geometryEngineVersion !== GEOMETRY_ENGINE_VERSION) issue(`Plan verwendet ${snapshot.geometryEngineVersion}; technische Migration vor Freigabe prüfen.`);
   if (!snapshot.elements.some(e => ['stone_piece','room','surface','catalog_object'].includes(e.kind))) issue('Plan enthält noch kein Bauteil oder keinen Raum.');
   return { blocking: [...new Set(blocking)], warnings: [...new Set(warnings)] };

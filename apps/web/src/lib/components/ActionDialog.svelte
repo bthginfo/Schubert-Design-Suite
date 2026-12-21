@@ -1,6 +1,8 @@
 <script lang="ts">
   import { currencyAmount } from "#lib/client/finance.ts";
   import { focusTrap } from "#lib/client/focus-trap.ts";
+  import { payloadNumber } from "#lib/client/number-input.ts";
+  import { dec, money } from "@schubert/domain";
   import { refreshAll } from "$app/navigation";
   import {
     command,
@@ -40,15 +42,25 @@
   const isMoneyKey = (key: string) => /amount|total/.test(key);
   const previewLabels: Record<string, string> = { gross_total: "Betrag", total_gross: "Betrag", gross_amount: "Betrag", amount: "Betrag", service_date: "Leistungsdatum", due_date: "Fälligkeit", customer_id: "Kunde", supplier_id: "Lieferant", order_id: "Auftrag" };
   let payload: Row = $state({});
-  // Allocating a single payment starts from its direction and full amount; both stay editable.
+  // Allocating a single payment starts from its direction. An empty amount allocates what payment and document still allow.
   let paymentDefaults = false;
   $effect(() => {
     if (paymentDefaults || action.name !== "billing.payment.allocate" || records.length !== 1) return;
     paymentDefaults = true;
     const payment = records[0];
     if (!payload.target_kind) payload.target_kind = payment.direction === "outgoing" ? "payable" : "receivable";
-    if (!payload.amount && payment.amount != null) payload.amount = String(payment.amount).replace(".", ",");
   });
+  // The customer's choice of optional positions is part of the acceptance and must be visible here.
+  const quoteOptions = $derived(
+    action.name === "sales.quote.accept" && records.length === 1
+      ? ((data.related?.lines || []) as Row[]).filter(
+          (line) => line.optional && (line.line_type ?? "item") === "item",
+        )
+      : [],
+  );
+  let selectedOptions: number[] = $state([]);
+  // An option that is not selected has no net amount in the quote, so its price is calculated here.
+  const optionNet = (line: Row) => money(dec(line.quantity ?? 0).mul(line.unit_price ?? 0).mul(dec(100).minus(line.discount_percent ?? 0)).div(100));
   let reason = $state("");
   let confirmed = $state(false);
   let password = $state("");
@@ -72,6 +84,7 @@
       "finance.tax_decision.approve",
       "finance.datev.prepare",
       "finance.datev.confirm",
+      "finance.datev.cancel",
       "finance.period.lock",
       "finance.period.unlock",
       "system.backup.create",
@@ -101,9 +114,18 @@
         (field) =>
           !(field.key === "reason" && action.requiresReason) &&
           !(
+            field.key === "duplicate_confirmed" &&
+            !records.some((record) => record.duplicate_review)
+          ) &&
+          !(
             field.key === "source_movement_id" &&
             action.name === "inventory.stock.move" &&
             payload.kind !== "return"
+          ) &&
+          !(
+            field.key === "receipt_cost" &&
+            action.name === "inventory.stock.move" &&
+            payload.kind !== "receipt"
           ) &&
           !(
             field.key === "target_id" &&
@@ -179,7 +201,13 @@
       const input = { ...payload };
       for (const field of fields)
         if (!field.required && input[field.key] === "") delete input[field.key];
-      if (input.target_kind === "unallocated") delete input.target_id;
+      // A value typed before its field was hidden (other movement kind) is no longer part of the input.
+      for (const field of actionFields)
+        if (!fields.some((shown) => shown.key === field.key)) delete input[field.key];
+      for (const field of fields)
+        if (["money", "number"].includes(field.type) && input[field.key] !== undefined)
+          input[field.key] = payloadNumber(input[field.key], field.type === "money" ? "money" : "decimal", "");
+      if (quoteOptions.length) input.selected_options = [...selectedOptions];
       for (const field of fields)
         if (field.type === "datetime-local" && input[field.key])
           input[field.key] = new Date(String(input[field.key])).toISOString();
@@ -345,7 +373,7 @@
                       >{line.description}{#if line.optional}<p
                           class="record-subtitle"
                         >
-                          Option · {line.selected
+                          Option · {(quoteOptions.length ? selectedOptions.includes(Number(line.position)) : line.selected)
                             ? "im Umfang enthalten"
                             : "nicht ausgewählt"}
                         </p>{/if}</td
@@ -406,7 +434,18 @@
             Für CSV ordnen Sie die Spaltennamen der Bankdatei den passenden
             Angaben zu. Ein CAMT-Auszug enthält bereits strukturierte Angaben.
             Hierdurch wird noch keine Zahlung gebucht.
-          </p>{/if}
+          </p>{#if records[0]?.validation_report?.error}<div class="notice warning mb"><Icon name="alert" /><div><strong>Letzter Versuch fehlgeschlagen</strong><p>{records[0].validation_report.error}</p></div></div>{/if}{/if}
+        {#if quoteOptions.length}<fieldset class="mb" style="border:0;padding:0;margin-inline:0">
+            <legend><strong>Vom Kunden beauftragte Optionen</strong></legend>
+            <p class="field-help">
+              Nur angekreuzte Optionen werden in den Auftrag übernommen. Ohne Auswahl gilt das Angebot ohne Optionen als angenommen.
+            </p>
+            {#each quoteOptions as option}<label class="check-field"
+                ><input type="checkbox" value={Number(option.position)} bind:group={selectedOptions} /><span
+                  >{option.description} · {currencyAmount(optionNet(option), records[0]?.currency || data.settings?.currency || "EUR")} netto</span
+                ></label
+              >{/each}
+          </fieldset>{/if}
         <div class="field-grid">
           {#each fields as field}<FieldInput
               {field}

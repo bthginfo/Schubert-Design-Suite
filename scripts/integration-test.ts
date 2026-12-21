@@ -6,6 +6,7 @@ import {usabilityDocumentIntegration} from './usability-document-integration.js'
 import {planningRoleIntegration} from './planning-role-integration.js';
 import {backofficeUsabilityIntegration} from './backoffice-usability-integration.js';
 import {officeFlowIntegration} from './office-flow-integration.js';
+import {financeReviewIntegration} from './finance-review-integration.js';
 import {assistantFullEditIntegration} from './assistant-full-edit-integration.js';
 import {guidedWorkflowIntegration} from './guided-workflow-integration.js';
 import {customerWorkspaceIntegration} from './customer-workspace-integration.js';
@@ -17,6 +18,7 @@ import {manufacturerAssetsIntegration} from './manufacturer-assets-integration.j
 import {flowContextIntegration} from './flow-context-integration.js';
 import {uxFlowIntegration} from './ux-flow-integration.js';
 import {feedbackIntegration} from './feedback-integration.js';
+import {opsReviewIntegration} from './ops-review-integration.js';
 import {importIntegration} from './import-integration.js';
 import 'dotenv/config';
 import {config} from 'dotenv';
@@ -129,6 +131,7 @@ await dashboardRoleIntegration(actor,test);
 await fieldWorkerIntegration(actor,test);
 await backofficeUsabilityIntegration(actor,test);
 await officeFlowIntegration(actor,test);
+await financeReviewIntegration(test);
 await feedbackIntegration(actor,test);
 await appearanceIntegration(actor,test);
 await uxFlowIntegration(actor,test);
@@ -143,5 +146,6 @@ await aiSkillsIntegration(actor,test);
 await aiToolsIntegration(actor,test);
 await assistantSuiteIntegration(actor,test);
 await importIntegration(actor,test);
+await opsReviewIntegration(actor,test);
 console.log(`${checks} PostgreSQL integration checks passed.`);
 }finally{await closePools();}

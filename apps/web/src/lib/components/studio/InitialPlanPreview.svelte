@@ -97,19 +97,19 @@
     height: 190px;
     background: #f6f7f2;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius:var(--radius-panel);
   }
   .part {
     padding: 10px 0;
     border-bottom: 1px solid var(--line);
   }
   .part strong {
-    font-size: 13px;
+    font-size: 14px;
   }
   .part p {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.6;
     margin: 4px 0;
   }

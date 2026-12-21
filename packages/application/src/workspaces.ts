@@ -1,5 +1,5 @@
 import {moduleBySlug,workspaces,type ActorContext,type WorkspaceArea} from '@schubert/contracts';
-import {one,ident,type DbClient} from '@schubert/db';
+import {rows,ident,type DbClient} from '@schubert/db';
 import {requireRule} from '@schubert/domain';
 
 export async function workspaceOverview(db:DbClient,ctx:ActorContext,area:WorkspaceArea){
@@ -9,12 +9,18 @@ export async function workspaceOverview(db:DbClient,ctx:ActorContext,area:Worksp
     if(!module||!has(module.permission))return [];
     const open='open' in card&&card.open;
     const filter=(open?' AND open_amount<>0':'')+(card.slug==='suppliers'?' AND is_supplier':'');
-    const count=`(SELECT count(*)::int FROM ${ident(module.table)} WHERE (legal_entity_id=$1 OR legal_entity_id IS NULL)${filter}) AS ${ident(card.slug.replaceAll('-','_'))}`;
-    return [{card,open,count}];
+    return [{card,open,table:module.table,filter}];
   });
   requireRule(allowed.length,'FORBIDDEN','Dieser Arbeitsbereich ist für Ihren Zugang nicht freigegeben.',403);
-  const totals=await one<Record<string,number>>(db,'SELECT '+allowed.map(item=>item.count).join(','),[ctx.legalEntityId]);
-  const cards=allowed.map(({card,open})=>({...card,total:totals![card.slug.replaceAll('-','_')],href:`/${card.slug}${open?'?status=open':''}`}));
+  // One statement for all cards. Open items are grouped by currency because their amounts must never be added across currencies.
+  const groups=await rows<{slug:string;state:string|null;count:number;amount:string|null}>(db,allowed.map(({card,open,table,filter})=>
+    `SELECT '${card.slug}' slug,${open?'currency':'status'} state,count(*)::int count,${open?'sum(open_amount)::text':'NULL::text'} amount FROM ${ident(table)} WHERE (legal_entity_id=$1 OR legal_entity_id IS NULL)${filter} GROUP BY 2`).join(' UNION ALL ')+' ORDER BY 1,3 DESC,2',[ctx.legalEntityId]);
+  const cards=allowed.map(({card,open})=>{
+    const own=groups.filter(group=>group.slug===card.slug);
+    return {...card,total:own.reduce((sum,group)=>sum+group.count,0),href:`/${card.slug}${open?'?status=open':''}`,
+      states:open?[]:own.filter(group=>group.state).map(group=>({status:group.state!,count:group.count})),
+      amounts:open?own.filter(group=>group.state).map(group=>({currency:group.state!,amount:group.amount!})):[]};
+  });
   const extra=definition.extra.flatMap(slug=>{const module=moduleBySlug(slug);return module&&has(module.permission)?[{slug,label:module.label,href:'/'+slug}]:[];});
   return {title:definition.title,intro:definition.intro,cards,extra};
 }

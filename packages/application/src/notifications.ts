@@ -7,7 +7,7 @@ import {connectionIn} from '@schubert/adapters';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 const POLICY='notifications/2';
-type Rule={pattern:RegExp;title:string;category:string;permission?:string;roles?:string[];route:string;own?:boolean;task?:boolean};
+type Rule={pattern:RegExp;title:string;category:string;permission?:string;roles?:string[];route:string;own?:boolean;task?:boolean;/** Record behind events that are not filed under a module table. */source?:string;/** Nobody decides about their own request. */others?:boolean;/** The person who triggered the event is told as well, see informsActor. */self?:boolean};
 const rules:Rule[]=[
  {pattern:/^system\.receivable\.overdue\./,title:'Offene Forderung ist überfällig',category:'finance',permission:'finance',route:'receivables',task:true},
  {pattern:/^system\.payable\.overdue\./,title:'Eingangsbeleg ist zur Zahlung fällig',category:'finance',permission:'finance',route:'payables',task:true},
@@ -16,16 +16,25 @@ const rules:Rule[]=[
  {pattern:/^(portal\.(message|declaration)|public\.withdrawal|withdrawal)\./,title:'Neue Rückmeldung aus dem Kundenportal',category:'portal',permission:'portal.publish',route:'orders',task:true},
  {pattern:/^planning\.design\.change\./,title:'Ein Planstand wurde geändert',category:'planning',permission:'planning',route:'studio'},
  {pattern:/^planning\.(approval|release)/,title:'Freigabe zur Planung prüfen',category:'planning',permission:'planning',route:'studio'},
- {pattern:/^purchasing\.order\.(confirm_delivery|update)\./,title:'Lieferzusage wurde aktualisiert',category:'purchasing',permission:'purchasing',route:'purchase-orders',task:true},
+ {pattern:/^purchasing\.order\.confirm_delivery\./,title:'Lieferzusage wurde aktualisiert',category:'purchasing',permission:'purchasing',route:'purchase-orders',task:true},
  {pattern:/^purchasing\.invoice\.(create|update)\./,title:'Eingangsbeleg zur Prüfung',category:'finance',permission:'finance',route:'supplier-invoices',task:true},
- {pattern:/^workforce\.time\.(submit|propose_correction)\./,title:'Zeiterfassung zur Prüfung',category:'time',permission:'time.approve',route:'time'},
- {pattern:/^workforce\.leave\.create\./,title:'Urlaubsantrag zur Entscheidung',category:'leave',permission:'hr',route:'leave'},
+ {pattern:/^workforce\.time\.submit\./,title:'Zeiterfassung zur Prüfung',category:'time',permission:'time.approve',route:'time',source:'time_submissions',others:true},
+ {pattern:/^workforce\.time\.propose_correction\./,title:'Zeiterfassung zur Prüfung',category:'time',permission:'time.approve',route:'time',source:'time_corrections',others:true},
+ {pattern:/^workforce\.time\.correction\.(approve|reject)\./,title:'Ihr Korrekturantrag wurde entschieden',category:'time',route:'time',own:true,source:'time_corrections'},
+ {pattern:/^workforce\.time\.return\./,title:'Rückfrage zu Ihrer Zeiterfassung',category:'time',route:'time',own:true,source:'time_submissions'},
+ {pattern:/^workforce\.leave\.create\./,title:'Urlaubsantrag zur Entscheidung',category:'leave',permission:'time.approve',route:'leave',others:true},
  {pattern:/^workforce\.leave\.(approve|reject|cancel)\./,title:'Ihr Urlaubsantrag wurde entschieden',category:'leave',route:'leave',own:true},
- {pattern:/^dispatch\.assignment\./,title:'Ihr Einsatzplan wurde aktualisiert',category:'dispatch',route:'dispatch',own:true},
- {pattern:/^administration\.membership\.update\./,title:'Zugangsberechtigung wurde geändert',category:'security',roles:['SuperAdmin','Owner'],route:'account',own:true},
- {pattern:/^account\.(profile|password)/,title:'Persönlicher Zugang wurde geändert',category:'security',route:'account',own:true},
+ {pattern:/^workforce\.dispatch\.(confirmed|draft|cancelled)\./,title:'Ihr Einsatzplan wurde aktualisiert',category:'dispatch',route:'dispatch',own:true,self:true},
+ {pattern:/^administration\.membership\.update\./,title:'Zugangsberechtigung wurde geändert',category:'security',roles:['SuperAdmin','Owner'],route:'account',own:true,source:'memberships'},
+ {pattern:/^account\.(profile|password)/,title:'Persönlicher Zugang wurde geändert',category:'security',route:'account',own:true,self:true},
  {pattern:/^system\.job\.(failed|unavailable|outcome_unknown)\./,title:'Hintergrundverarbeitung benötigt Prüfung',category:'system',roles:['SuperAdmin','Owner','TechAdmin'],route:'jobs',task:true}
 ];
+/**
+ * The one rule about the triggering person: nobody is told what they just did themselves.
+ * Exceptions are marked `self`: work somebody plans for themselves and the security confirmation for changes to the own access.
+ * Reminders and finished background jobs run as a service, so they always reach the responsible people.
+ */
+const informsActor=(rule:Rule,event:{actor_id:string|null},member:{user_id:string})=>!!rule.self||member.user_id!==event.actor_id;
 const has=(member:any,permission:string)=>[...(rolePermissions[member.role]??[]),...(member.permissions??[])].includes(permission);
 function quietUntil(pref:any,now:Date){if(!pref?.quiet_start||!pref?.quiet_end)return now;const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),start=pref.quiet_start,end=pref.quiet_end,current=clock.format(now);const quiet=start<end?current>=start&&current<end:current>=start||current<end;if(!quiet)return now;for(let minutes=1;minutes<=24*60;minutes++){const next=new Date(now.getTime()+minutes*60000),time=clock.format(next);if(time===end)return next;}return now;}
 function digestTime(now:Date){const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',hour:'2-digit',hourCycle:'h23'});for(let hours=1;hours<=48;hours++){const next=new Date(now.getTime()+hours*3600000);next.setUTCMinutes(0,0,0);if(next>now&&clock.format(next)==='09')return next;}return new Date(now.getTime()+86400000);}
@@ -40,7 +49,7 @@ export async function dispatchNotifications(ctx:ActorContext,limit=100){return w
  const seenIds=new Set((await rows<any>(db,'SELECT event_id FROM consumer_inbox WHERE consumer_name=$1 AND event_id=ANY($2::uuid[])',[POLICY,events.map(e=>e.id)])).map(x=>x.event_id));const processed:any[]=[];
  for(const event of events){
   if(!seenIds.has(event.id)){
-   let rule=rules.find(rule=>rule.pattern.test(event.event_type)),record:any=null,table=modules.find(m=>m.table===event.aggregate_type)?.table;
+   let rule=rules.find(rule=>rule.pattern.test(event.event_type)),record:any=null,table=rule?.source??modules.find(m=>m.table===event.aggregate_type)?.table;
    if(table&&rule)record=await one<any>(db,`SELECT * FROM "${table}" WHERE id=$1`,[event.aggregate_id]);
    if(event.aggregate_type==='job_runs'){
     record=event.job_record;
@@ -60,20 +69,23 @@ export async function dispatchNotifications(ctx:ActorContext,limit=100){return w
    if(rule){
     const employeeId=record?.employee_id??(event.aggregate_type==='memberships'?record?.employee_id:null),userId=record?.user_id??(rule.category==='security'?event.actor_id:null),orderId=record?.order_id??(table==='orders'?record.id:null)??(table==='quotes'?(await one<any>(db,"SELECT order_id FROM quote_acceptances WHERE quote_id=$1 AND status='accepted' ORDER BY created_at DESC LIMIT 1",[record.id]))?.order_id:null);
     const assigned=orderId?await rows<any>(db,"SELECT employee_id FROM dispatch_assignments WHERE order_id=$1 AND status NOT IN('cancelled','deleted')",[orderId]):[];
-    const recipients=members.filter(member=>{
+    const responsible=members.filter(member=>{
      const own=rule!.own&&(member.user_id===userId||!!employeeId&&member.employee_id===employeeId),allowed=(rule!.permission&&has(member,rule!.permission))||rule!.roles?.includes(member.role);
-     if(!own&&!allowed)return false;
+     if(!own&&!allowed||rule!.others&&!!employeeId&&member.employee_id===employeeId)return false;
      if(['Employee','Workshop'].includes(member.role)&&rule!.category==='planning')return assigned.some(a=>a.employee_id===member.employee_id);
      return true;
-    });
+    }),recipients=responsible.filter(member=>informsActor(rule!,event,member));
     const entityId=record?.payload?.invoiceId??record?.payload?.batchId??(rule.route==='orders'?orderId:null)??(table&&rule.route===modules.find(m=>m.table===table)?.slug?record?.id:null),link='/'+rule.route+(entityId?'/'+entityId:'');
     for(const recipient of recipients){
      const pref=prefs.find(p=>p.user_id===recipient.user_id&&p.category===rule!.category&&p.channel==='in_app'),emailPref=prefs.find(p=>p.user_id===recipient.user_id&&p.category===rule!.category&&p.channel==='email');
-     const dedup=event.id+':'+POLICY+':'+recipient.user_id,availableAt=quietUntil(pref,new Date()),notification=pref?.enabled===false?null:await one<any>(db,"INSERT INTO notifications(tenant_id,legal_entity_id,user_id,title,category,link,dedup_key,event_id,policy_version,available_at,status)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'unread')ON CONFLICT(tenant_id,dedup_key)DO NOTHING RETURNING id",[ctx.tenantId,ctx.legalEntityId,recipient.user_id,rule.title,rule.category,link,dedup,event.id,POLICY,availableAt]);
+     // Own planned work opens the order; the planning calendar itself needs its own permission.
+     const personalLink=rule.route==='dispatch'&&!has(recipient,'dispatch')?(record?.status==='confirmed'&&orderId?'/orders/'+orderId:'/'):link;
+     const dedup=event.id+':'+POLICY+':'+recipient.user_id,availableAt=quietUntil(pref,new Date()),notification=pref?.enabled===false?null:await one<any>(db,"INSERT INTO notifications(tenant_id,legal_entity_id,user_id,title,category,link,dedup_key,event_id,policy_version,available_at,status)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'unread')ON CONFLICT(tenant_id,dedup_key)DO NOTHING RETURNING id",[ctx.tenantId,ctx.legalEntityId,recipient.user_id,rule.title,rule.category,personalLink,dedup,event.id,POLICY,availableAt]);
      if(notification)await insert(db,'notification_deliveries',{...baseData(ctx),event_id:event.id,policy_version:POLICY,user_id:recipient.user_id,channel:'in_app',action:'notify',notification_id:notification.id,status:'delivered'});
-     if(emailPref?.enabled===true){const eligibleAt=quietUntil(emailPref,emailPref.digest?digestTime(new Date()):new Date());await db.query("INSERT INTO notification_deliveries(tenant_id,legal_entity_id,event_id,policy_version,user_id,channel,action,notification_id,payload,eligible_at,status)VALUES($1,$2,$3,$4,$5,'email','notify',$6,$7,$8,'pending')ON CONFLICT DO NOTHING",[ctx.tenantId,ctx.legalEntityId,event.id,POLICY,recipient.user_id,notification?.id??null,JSON.stringify({title:rule.title,category:rule.category,link}),eligibleAt]);}
+     if(emailPref?.enabled===true){const eligibleAt=quietUntil(emailPref,emailPref.digest?digestTime(new Date()):new Date());await db.query("INSERT INTO notification_deliveries(tenant_id,legal_entity_id,event_id,policy_version,user_id,channel,action,notification_id,payload,eligible_at,status)VALUES($1,$2,$3,$4,$5,'email','notify',$6,$7,$8,'pending')ON CONFLICT DO NOTHING",[ctx.tenantId,ctx.legalEntityId,event.id,POLICY,recipient.user_id,notification?.id??null,JSON.stringify({title:rule.title,category:rule.category,link:personalLink}),eligibleAt]);}
     }
-    if(rule.task&&recipients.length)await insert(db,'tasks',{...baseData(ctx),title:rule.title,description:[record?.number,record?.title??record?.name,"Originalstand prüfen und nächsten Schritt festhalten."].filter(Boolean).join(' · '),action_link:link,source_event_id:event.id,order_id:orderId??null,assigned_to:recipients.find(m=>m.employee_id)?.employee_id??null,priority:'normal',status:'open'});
+    // The work itself remains, also when the only responsible person triggered it.
+    if(rule.task&&responsible.length)await insert(db,'tasks',{...baseData(ctx),title:rule.title,description:[record?.number,record?.title??record?.name,"Originalstand prüfen und nächsten Schritt festhalten."].filter(Boolean).join(' · '),action_link:link,source_event_id:event.id,order_id:orderId??null,assigned_to:responsible.find(m=>m.employee_id)?.employee_id??null,priority:'normal',status:'open'});
    }
    processed.push({...baseData(ctx),consumer_name:POLICY,event_id:event.id,status:'processed'});
   }

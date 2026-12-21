@@ -152,23 +152,18 @@
 </dialog>
 
 <style>
-  .workspace-search-trigger {
-    width: auto; min-height: 42px; padding-inline: 13px; gap: 8px;
-    background: color-mix(in srgb, var(--paper) 46%, transparent);
-    color: var(--muted); border-radius: 999px; white-space: nowrap;
-    font-size: .85rem; font-weight: 500;
-  }
-  .workspace-search-trigger:hover { background: var(--paper); color: var(--ink); }
+  .workspace-search-trigger { justify-content: flex-start; width: 168px; height: 40px; margin-right: 4px; padding: 0 12px; gap: 9px; border: 1px solid color-mix(in srgb, var(--muted) 34%, var(--line)); border-radius: var(--radius-control); background: var(--input-surface); color: var(--muted); font-size: 15px; white-space: nowrap; }
+  .workspace-search-trigger:hover { border-color: var(--muted); background: var(--input-surface); color: var(--ink); }
   .workspace-search-dialog {
     width: min(37rem, calc(100vw - 28px)); max-width: none; max-height: min(72dvh, 40rem); margin: min(13dvh, 105px) auto auto;
-    padding: 0; border: 1px solid var(--glass-border); border-radius: 22px; background: var(--paper); color: var(--ink); box-shadow: var(--overlay-shadow);
+    padding: 0; border: 1px solid var(--line); border-radius: var(--radius-dialog); background: var(--paper); color: var(--ink); box-shadow: var(--overlay-shadow);
   }
   header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px 4px 22px; }
   h2 { font-size: 1.2rem; font-weight: 650; }
   header .icon-button { min-width: 44px; min-height: 44px; border-radius: 50%; }
   .workspace-search-field {
     display: flex; align-items: center; gap: 10px; padding-inline: 13px; margin: 4px 18px 12px;
-    border-radius: 13px; border: 1px solid var(--line); background: var(--input-surface); color: var(--muted);
+    border-radius: var(--radius-control); border: 1px solid color-mix(in srgb, var(--muted) 42%, var(--line)); background: var(--input-surface); color: var(--muted);
   }
   .workspace-search-field:focus-within { outline: 2px solid var(--forest); outline-offset: 2px; }
   input { width: 100%; min-height: 46px; min-width: 0; outline: none; border: 0; box-shadow: none; background: transparent; color: var(--ink); font-size: 1rem; }
@@ -179,11 +174,12 @@
   .workspace-search-results a { display: flex; align-items: center; gap: 12px; min-height: 47px; padding: 8px; border-radius: 9px; }
   .workspace-search-results a:hover, .workspace-search-results a:focus-visible { background: var(--wash); }
   a span { flex: 1; overflow-wrap: anywhere; }
-  a span small { display: block; margin-top: 1px; color: var(--muted); font-size: .78rem; }
+  a span small { display: block; margin-top: 1px; color: var(--muted); font-size:.875rem; }
   a :global(svg) { flex: none; color: var(--muted); }
   .document-search { margin-top: 8px; border-top: 1px solid var(--line-soft); color: var(--forest); }
+  @media (max-width: 1180px) { .workspace-search-trigger { width: 112px; } }
   @media (max-width: 760px) {
-    .workspace-search-trigger { width: 44px; min-height: 44px; padding: 0; }
+    .workspace-search-trigger { justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: transparent; }
     .workspace-search-trigger span { display: none; }
     .workspace-search-dialog { margin-top: max(12px, env(safe-area-inset-top)); }
   }

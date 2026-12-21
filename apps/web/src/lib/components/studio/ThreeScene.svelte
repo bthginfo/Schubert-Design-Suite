@@ -15,7 +15,7 @@
   import {fitPerspectiveBounds} from './camera-fit.ts';
   import {isWallSurface} from './wall-visibility.ts';
   import type{CameraCommand}from'./camera-navigation.ts';
-  let {snapshot,showWalls=true,resetKey=0,materials=[],assets=[],glyphs=[],cameraCommand=null,onzoomchange=()=>{},onselect=()=>{},onletteringstate=()=>{},letteringRetryKey=0,captureKey=0,oncapture=()=>{}}:{snapshot:DesignSnapshot;showWalls?:boolean;resetKey?:number;materials?:any[];assets?:any[];glyphs?:any[];cameraCommand?:CameraCommand|null;onzoomchange?:(zoom:number)=>void;onselect?:(id:string)=>void;onletteringstate?:(states:Record<string,'loading'|'ready'|'unavailable'>)=>void;letteringRetryKey?:number;captureKey?:number;oncapture?:(image:Blob|null)=>void}=$props();
+  let {snapshot,showWalls=true,resetKey=0,materials=[],assets=[],glyphs=[],cameraCommand=null,onzoomchange=()=>{},onselect=()=>{},onletteringstate=()=>{},letteringRetryKey=0,captureKey=0,selectedIds=[],oncapture=()=>{}}:{selectedIds?:string[];snapshot:DesignSnapshot;showWalls?:boolean;resetKey?:number;materials?:any[];assets?:any[];glyphs?:any[];cameraCommand?:CameraCommand|null;onzoomchange?:(zoom:number)=>void;onselect?:(id:string)=>void;onletteringstate?:(states:Record<string,'loading'|'ready'|'unavailable'>)=>void;letteringRetryKey?:number;captureKey?:number;oncapture?:(image:Blob|null)=>void}=$props();
   const context=useThrelte(),{size}=context;let mounted=$state(false),controls:OrbitControls|undefined;
   const root=new THREE.Group(),camera=new THREE.PerspectiveCamera(38,1,.01,10000);
   let fitted=false,lastReset=-1,generation=0;const downloads=new Set<AbortController>();
@@ -52,7 +52,8 @@
     controls.update();if(['front','side','top','inscription'].includes(command.action))fitCamera();else cameraChanged();
   }
   const C=new THREE.Matrix4().set(1,0,0,0,0,0,1,0,0,-1,0,0,0,0,0,1);
-  function disposeObject(child:THREE.Object3D){child.traverse(object=>{const o=object as THREE.Mesh;if(o.geometry)o.geometry.dispose();if(o.material){for(const material of Array.isArray(o.material)?o.material:[o.material]){for(const value of Object.values(material))if(value instanceof THREE.Texture)value.dispose();material.dispose();}}});}
+  function sharedTexture(texture:THREE.Texture){for(const entry of structures.values())if(!(entry instanceof Promise)&&(entry.map===texture||entry.bump===texture))return true;return false;}
+  function disposeObject(child:THREE.Object3D){child.traverse(object=>{const o=object as THREE.Mesh;if(o.geometry)o.geometry.dispose();if(o.material){for(const material of Array.isArray(o.material)?o.material:[o.material]){for(const value of Object.values(material))if(value instanceof THREE.Texture&&!sharedTexture(value))value.dispose();material.dispose();}}});}
   function dispose(){generation++;for(const controller of downloads)controller.abort();downloads.clear();for(const child of [...root.children]){disposeObject(child);root.remove(child);}}
   function sourceAxis(value:string){const n=value.startsWith('-')?-1:1;return value.endsWith('X')?new THREE.Vector3(n,0,0):value.endsWith('Y')?new THREE.Vector3(0,n,0):new THREE.Vector3(0,0,n);}
   async function loadOriginal(element:Extract<DesignSnapshot['elements'][number],{kind:'catalog_object'}>,placeholder:THREE.Object3D[],sequence:number){
@@ -69,17 +70,38 @@
   /**
    * The photographed stone only contributes its structure. It is reduced to brightness around its
    * own mean, so the rendered stone keeps exactly the colour the plan views show for the material.
+   * Prepared once per photograph and reused: editing a measure must not decode images again.
    */
-  const STRUCTURE_LEVEL=.86;
-  function structureTexture(image:HTMLImageElement){
+  const STRUCTURE_LEVEL=.8;
+  type Structure={map:THREE.Texture;bump:THREE.Texture};
+  const structures=new Map<string,Structure|Promise<Structure|null>>();
+  function structureTexture(image:HTMLImageElement,perMetre:number):Structure|null{
     const side=Math.min(1024,image.naturalWidth||image.width||1024),canvas=document.createElement('canvas');canvas.width=canvas.height=side;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
     ctx.drawImage(image,0,0,side,side);const pixels=ctx.getImageData(0,0,side,side),data=pixels.data;let sum=0;
     for(let i=0;i<data.length;i+=4)sum+=data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722;
     const mean=Math.max(1,sum/(data.length/4));
-    for(let i=0;i<data.length;i+=4){const light=(data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722)/mean,value=Math.max(0,Math.min(255,255*STRUCTURE_LEVEL*(1+.5*(light-1))));data[i]=data[i+1]=data[i+2]=value;}
+    for(let i=0;i<data.length;i+=4){const light=(data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722)/mean,value=Math.max(0,Math.min(255,255*STRUCTURE_LEVEL*(1+.8*(light-1))));data[i]=data[i+1]=data[i+2]=value;}
     ctx.putImageData(pixels,0,0);
-    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(2.2,2.2);texture.anisotropy=Math.min(8,context.renderer.capabilities.getMaxAnisotropy());return texture;
+    const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+    const bump=new THREE.CanvasTexture(canvas);
+    for(const texture of [map,bump]){texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(perMetre,perMetre);texture.anisotropy=Math.min(8,context.renderer.capabilities.getMaxAnisotropy());}
+    return{map,bump};
+  }
+  function structureFor(path:string){
+    let entry=structures.get(path);
+    if(!entry){
+      entry=new THREE.ImageLoader().loadAsync(path).then(image=>structureTexture(image,/Granite/.test(path)?4.4:1.6)).catch(()=>null).then(ready=>{if(ready&&mounted)structures.set(path,ready);else{structures.delete(path);ready?.map.dispose();ready?.bump.dispose();}return ready;});
+      structures.set(path,entry);
+    }
+    return entry;
+  }
+  function applyStructure(material:THREE.MeshPhysicalMaterial,structure:Structure,color:string,roughness:number){
+    material.map=structure.map;material.color.set(color).multiplyScalar(1/STRUCTURE_LEVEL);
+    material.color.r=Math.min(1,material.color.r);material.color.g=Math.min(1,material.color.g);material.color.b=Math.min(1,material.color.b);
+    // Honed and split faces show a trace of relief; a polished face is plane.
+    if(roughness>=.5){material.bumpMap=structure.bump;material.bumpScale=1.4;}
+    material.needsUpdate=true;
   }
   function addGeometry(geometry:THREE.BufferGeometry,matrix:THREE.Matrix4,color:number,wire=false,materialId?:string,options:{edges?:boolean}={}){
     geometry.applyMatrix4(matrix).applyMatrix4(C);geometry.computeVertexNormals();
@@ -87,10 +109,14 @@
     if(source){
       const appearance=stoneAppearance(source),polished=appearance.roughness<.5;
       // Polished stone reflects the studio softly; honed and split surfaces stay matt.
-      material=new THREE.MeshPhysicalMaterial({color:appearance.color,roughness:polished?.24:appearance.roughness,metalness:0,clearcoat:polished?.3:0,clearcoatRoughness:.18,envMapIntensity:polished?.55:.3,side:THREE.DoubleSide});
-      const sequence=generation;
-      if(appearance.path)new THREE.ImageLoader().load(appearance.path,image=>{if(sequence!==generation)return;const texture=structureTexture(image);if(!texture)return;material.map=texture;material.color.set(appearance.color).multiplyScalar(1/STRUCTURE_LEVEL);material.color.r=Math.min(1,material.color.r);material.color.g=Math.min(1,material.color.g);material.color.b=Math.min(1,material.color.b);material.needsUpdate=true;context.invalidate();});
-    }else material=new THREE.MeshStandardMaterial({color,roughness:wire?.7:.9,metalness:0,envMapIntensity:.25,side:THREE.DoubleSide,transparent:wire,opacity:wire ? .3 : 1,depthWrite:!wire});
+      const stone=new THREE.MeshPhysicalMaterial({color:appearance.color,roughness:polished?.22:appearance.roughness,metalness:0,clearcoat:polished?.35:0,clearcoatRoughness:.12,envMapIntensity:polished?.8:.45,side:THREE.DoubleSide});
+      material=stone;
+      if(appearance.path){
+        const structure=structureFor(appearance.path);
+        if(structure instanceof Promise){const sequence=generation;void structure.then(ready=>{if(!ready||sequence!==generation||!mounted)return;applyStructure(stone,ready,appearance.color,appearance.roughness);context.invalidate();});}
+        else applyStructure(stone,structure,appearance.color,appearance.roughness);
+      }
+    }else material=new THREE.MeshStandardMaterial({color,roughness:wire?.7:.85,metalness:0,envMapIntensity:.45,side:THREE.DoubleSide,transparent:wire,opacity:wire ? .3 : 1,depthWrite:!wire});
     const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=!wire;mesh.receiveShadow=!wire;root.add(mesh);
     if(options.edges!==false){const edge=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,20),new THREE.LineBasicMaterial({color:wire?0x617d70:0x3c443f,transparent:true,opacity:wire?.9:source?.28:.42}));root.add(edge);}
   }
@@ -104,8 +130,14 @@
     try{await loadPlanningFont(element.previewFontKey,letteringRetryKey>0);if(sequence!==generation||!mounted)return;
       const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)throw Error('Zeichenfläche für die Schrift ist nicht verfügbar.');
       const font=letteringLayout(snapshot,element).font,layout=letteringLayout(snapshot,element,(text,size)=>{ctx.font=`400 ${size}px "${font.family}"`;return ctx.measureText(text).width;}),padding=Math.max(3,layout.fontSize*.06),width=layout.width+padding*2,height=layout.height+padding*2,density=Math.min(3,4096/width,4096/height);
-      canvas.width=Math.max(1,Math.ceil(width*density));canvas.height=Math.max(1,Math.ceil(height*density));ctx.scale(density,density);ctx.font=`400 ${layout.fontSize}px "${font.family}"`;ctx.textBaseline='alphabetic';ctx.textAlign=layout.anchor==='middle'?'center':layout.anchor as CanvasTextAlign;ctx.fillStyle=layout.color;ctx.strokeStyle='#25231f';ctx.lineWidth=Math.max(.8,layout.fontSize*.025);
-      ctx.translate(padding-layout.left,padding+layout.top);ctx.scale(layout.scale,1);for(const row of layout.rows){ctx.strokeText(row.text,0,-row.baseline);ctx.fillText(row.text,0,-row.baseline);}
+      canvas.width=Math.max(1,Math.ceil(width*density));canvas.height=Math.max(1,Math.ceil(height*density));ctx.scale(density,density);ctx.font=`400 ${layout.fontSize}px "${font.family}"`;ctx.textBaseline='alphabetic';ctx.textAlign=layout.anchor==='middle'?'center':layout.anchor as CanvasTextAlign;ctx.fillStyle=layout.color;
+      ctx.translate(padding-layout.left,padding+layout.top);ctx.scale(layout.scale,1);
+      // Raised letters: a soft shadow on the stone and a thin lit edge, so they read as applied metal and not as print.
+      const relief=Math.max(.5,layout.fontSize*.022);
+      ctx.save();ctx.shadowColor='rgba(12,14,13,.55)';ctx.shadowBlur=relief*2.4*density;ctx.shadowOffsetX=relief*1.1*density;ctx.shadowOffsetY=relief*1.4*density;for(const row of layout.rows)ctx.fillText(row.text,0,-row.baseline);ctx.restore();
+      const edge=new THREE.Color(layout.color);ctx.fillStyle='#'+edge.clone().lerp(new THREE.Color('#0d0f0e'),.45).getHexString();for(const row of layout.rows)ctx.fillText(row.text,relief*.45,-row.baseline+relief*.45);
+      ctx.fillStyle='#'+edge.clone().lerp(new THREE.Color('#ffffff'),.5).getHexString();for(const row of layout.rows)ctx.fillText(row.text,-relief*.3,-row.baseline-relief*.3);
+      ctx.fillStyle=layout.color;for(const row of layout.rows)ctx.fillText(row.text,0,-row.baseline);
       const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
       const geometry=new THREE.PlaneGeometry(width/1000,height/1000),matrix=inscriptionPlane(snapshot,element).multiply(new THREE.Matrix4().makeTranslation((layout.left+layout.width/2)/1000,(layout.top-layout.bottom)/2000,0));
       geometry.applyMatrix4(matrix).applyMatrix4(C);const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,toneMapped:false,alphaTest:.01}));mesh.userData.lettering=true;mesh.userData.elementId=element.id;root.add(mesh);letteringState(element.id,'ready');context.invalidate();
@@ -132,7 +164,7 @@
         addGeometry(geometry,matrix,0xe1e2dc);
         for(const layer of wallLayerMeshes(snapshot,e.id)){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(layer.mesh.verticesMm.flatMap(p=>p.map(v=>Number(v)/1000)),3));g.setIndex(layer.mesh.faces.flatMap(f=>Array.from({length:f.length-2},(_,i)=>[f[0],f[i+1],f[i+2]]).flat()));addGeometry(g,matrix,0xd3d3cc);}
       }
-      if(e.kind==='room'){const contour=roomContour(snapshot,e.id),slices=layerSlices(snapshot,e);if(contour){if(!slices.layers.length){const geometry=new THREE.ShapeGeometry(shapeFor(contour));const level=measureValue(snapshot,e.finishedFloorLevelMeasureId);if(level!==null)addGeometry(geometry,new THREE.Matrix4().makeTranslation(0,0,Number(level)/1000),0xddd8cb,false,e.floorLayers[0]?.materialSpecVersionId);else geometry.dispose();}for(const layer of slices.layers){const geometry=new THREE.ExtrudeGeometry(shapeFor(contour),{depth:(Number(layer.topMm)-Number(layer.bottomMm))/1000,bevelEnabled:false});addGeometry(geometry,new THREE.Matrix4().makeTranslation(0,0,Number(layer.bottomMm)/1000),0xddd8cb,false,layer.materialSpecVersionId);}}}
+      if(e.kind==='room'){const contour=roomContour(snapshot,e.id),slices=layerSlices(snapshot,e);if(contour){if(!slices.layers.length){const geometry=new THREE.ShapeGeometry(shapeFor(contour));const level=measureValue(snapshot,e.finishedFloorLevelMeasureId);if(level!==null)addGeometry(geometry,new THREE.Matrix4().makeTranslation(0,0,Number(level)/1000),0xd8d5cc,false,e.floorLayers[0]?.materialSpecVersionId);else geometry.dispose();}for(const layer of slices.layers){const geometry=new THREE.ExtrudeGeometry(shapeFor(contour),{depth:(Number(layer.topMm)-Number(layer.bottomMm))/1000,bevelEnabled:false});addGeometry(geometry,new THREE.Matrix4().makeTranslation(0,0,Number(layer.bottomMm)/1000),0xd8d5cc,false,layer.materialSpecVersionId);}}}
       if(e.kind==='catalog_object'){const h=measureValue(snapshot,e.heightMeasureId??null),index=root.children.length;addGeometry(h!==null?new THREE.ExtrudeGeometry(shapeFor(e.footprint),{depth:Number(h)/1000,bevelEnabled:false}):new THREE.ShapeGeometry(shapeFor(e.footprint)),matrixFor(e.id),0x315c4c,true);if(e.assetVersionId)void loadOriginal(e,root.children.slice(index),generation);}
       if(e.kind==='surface'){const slices=layerSlices(snapshot,e),color=e.surfaceType==='shower'?0xaebfb3:0xd2cbbd;if(!slices.layers.length)addGeometry(new THREE.ShapeGeometry(shapeFor(e.contour)),matrixFor(e.id),color,false,e.layers.at(-1)?.materialSpecVersionId);for(const layer of slices.layers){const geometry=new THREE.ExtrudeGeometry(shapeFor(e.contour),{depth:(Number(layer.topMm)-Number(layer.bottomMm))/1000,bevelEnabled:false});geometry.translate(0,0,Number(layer.bottomMm)/1000);addGeometry(geometry,matrixFor(e.id),color,false,layer.materialSpecVersionId);}}
       if(e.kind==='inscription'&&e.renderingBasis==='shop_image_reference')void addLettering(e,generation);
@@ -149,12 +181,26 @@
     }
     const bounds=new THREE.Box3().setFromObject(root);if(!bounds.isEmpty())bounds.getCenter(sceneCenter);
     for(const child of root.children){const object=child as THREE.Mesh;if(!child.userData.wall||!object.geometry)continue;object.geometry.computeBoundingBox();child.userData.center=object.geometry.boundingBox!.getCenter(new THREE.Vector3());child.userData.faded=false;const material=object.material as THREE.Material;child.userData.baseOpacity=material.opacity;}
-    untrack(applyWallVisibility);
+    untrack(applyWallVisibility);untrack(applySelection);
     updateStage();
     if(!fitted){fitCamera(true);fitted=true;}
     context.invalidate();
   }
   function applyWallVisibility(){for(const child of root.children)child.visible=!child.userData.wall||showWalls;context.invalidate();}
+  /** The selected parts carry the same green outline as in the plan, visible through other bodies. */
+  const highlight=new THREE.Group();
+  function applySelection(){
+    for(const child of [...highlight.children]){disposeObject(child);highlight.remove(child);}
+    const chosen=new Set(selectedIds);
+    if(chosen.size)root.traverse(object=>{
+      if(!(object instanceof THREE.Mesh))return;let owner:THREE.Object3D|null=object;while(owner&&typeof owner.userData.elementId!=='string')owner=owner.parent;
+      if(!owner||!chosen.has(owner.userData.elementId))return;
+      const outline=new THREE.LineSegments(new THREE.EdgesGeometry(object.geometry,24),new THREE.LineBasicMaterial({color:0x1f7a55,transparent:true,opacity:.95,depthTest:false}));
+      object.updateWorldMatrix(true,false);outline.matrixAutoUpdate=false;outline.matrix.copy(object.matrixWorld);outline.renderOrder=5;highlight.add(outline);
+    });
+    context.invalidate();
+  }
+  $effect(()=>{selectedIds;if(mounted)untrack(applySelection);});
   $effect(()=>{showWalls;if(mounted)applyWallVisibility();});
   function fitCamera(resetDirection=false){
     const box=new THREE.Box3().setFromObject(root);if(box.isEmpty()||!controls)return;
@@ -185,7 +231,7 @@
     const frustum=sun.shadow.camera;frustum.left=frustum.bottom=-radius*1.8;frustum.right=frustum.top=radius*1.8;frustum.near=radius*.1;frustum.far=radius*9;frustum.updateProjectionMatrix();
     sun.shadow.normalBias=radius*.003;
     const y=box.min.y-(room?.004:.0006);
-    const floor=new THREE.Mesh(new THREE.CircleGeometry(radius*4.2,72),new THREE.MeshBasicMaterial({map:gradientTexture([[0,'rgba(214,212,203,.95)'],[.45,'rgba(222,220,212,.6)'],[1,'rgba(232,231,225,0)']],true),transparent:true,depthWrite:false,toneMapped:false}));
+    const floor=new THREE.Mesh(new THREE.CircleGeometry(radius*4.2,72),new THREE.MeshBasicMaterial({map:gradientTexture([[0,'rgba(208,212,208,.95)'],[.4,'rgba(216,219,216,.6)'],[1,'rgba(228,231,228,0)']],true),transparent:true,depthWrite:false,toneMapped:false}));
     floor.rotation.x=-Math.PI/2;floor.position.set(center.x,y,center.z);floor.renderOrder=-2;
     const shadow=new THREE.Mesh(new THREE.PlaneGeometry(radius*9,radius*9),new THREE.ShadowMaterial({opacity:.3,depthWrite:false}));
     shadow.rotation.x=-Math.PI/2;shadow.position.set(center.x,y+.0003,center.z);shadow.receiveShadow=true;shadow.renderOrder=-1;
@@ -194,14 +240,16 @@
   onMount(()=>{
     const canvas=context.renderer.domElement,renderer=context.renderer,scene=context.scene;
     canvas.addEventListener('pointerdown',pickDown);canvas.addEventListener('pointermove',pickMove);canvas.addEventListener('pointerup',pickUp);canvas.addEventListener('pointercancel',pickCancel);
-    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;
-    const backdrop=gradientTexture([[0,'#f8f7f3'],[.62,'#efeee8'],[1,'#dedcd3']],false);scene.background=backdrop;
+    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+    // Neutral tone mapping keeps the material colour recognisable; filmic curves grey it out.
+    renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1;
+    const backdrop=gradientTexture([[0,'#f4f6f5'],[.55,'#eceeec'],[1,'#dfe2df']],false);scene.background=backdrop;
     const pmrem=new THREE.PMREMGenerator(renderer),studio=new RoomEnvironment(),environment=pmrem.fromScene(studio,.035).texture;scene.environment=environment;scene.environmentIntensity=.4;
-    const ambient=new THREE.HemisphereLight(0xffffff,0xb7b3a6,.5),fill=new THREE.DirectionalLight(0xe6eeff,.3);fill.position.set(-4,3,-2);
-    sun=new THREE.DirectionalLight(0xfff4e2,2.1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0003;sun.shadow.radius=5;
-    scene.add(root,stage,ambient,fill,sun,sun.target);
+    const room=snapshot.kind!=='memorial',ambient=new THREE.HemisphereLight(0xffffff,room?0xd9d9d4:0xb7b9b2,room?1.5:.6),fill=new THREE.DirectionalLight(0xe6eeff,room?.5:.35);fill.position.set(-4,3,-2);
+    sun=new THREE.DirectionalLight(0xfffaf1,room?1.5:2.2);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0003;sun.shadow.radius=5;
+    scene.add(root,highlight,stage,ambient,fill,sun,sun.target);
     controls=new OrbitControls(camera,canvas);controls.enableDamping=false;controls.maxPolarAngle=Math.PI*.497;controls.addEventListener('change',cameraChanged);mounted=true;
-    return()=>{canvas.removeEventListener('pointerdown',pickDown);canvas.removeEventListener('pointermove',pickMove);canvas.removeEventListener('pointerup',pickUp);canvas.removeEventListener('pointercancel',pickCancel);mounted=false;dispose();for(const child of [...stage.children]){disposeObject(child);stage.remove(child);}controls?.dispose();scene.remove(root,stage,ambient,fill,sun!,sun!.target);scene.background=null;scene.environment=null;backdrop.dispose();environment.dispose();pmrem.dispose();sun?.shadow.map?.dispose();sun=undefined;};
+    return()=>{canvas.removeEventListener('pointerdown',pickDown);canvas.removeEventListener('pointermove',pickMove);canvas.removeEventListener('pointerup',pickUp);canvas.removeEventListener('pointercancel',pickCancel);mounted=false;dispose();for(const child of [...stage.children]){disposeObject(child);stage.remove(child);}controls?.dispose();for(const child of [...highlight.children])disposeObject(child);for(const entry of structures.values())if(!(entry instanceof Promise)){entry.map.dispose();entry.bump.dispose();}structures.clear();scene.remove(root,highlight,stage,ambient,fill,sun!,sun!.target);scene.background=null;scene.environment=null;backdrop.dispose();environment.dispose();pmrem.dispose();sun?.shadow.map?.dispose();sun=undefined;};
   });
   $effect(()=>{snapshot;assets;glyphs;materials;letteringRetryKey;if(mounted)rebuild();});
   $effect(()=>{const reset=resetKey;if(mounted&&reset!==lastReset){fitCamera(true);lastReset=reset;}});

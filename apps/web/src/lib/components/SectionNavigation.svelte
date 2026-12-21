@@ -1,29 +1,79 @@
 <script lang="ts">
-  import {searchableSelect} from '#lib/client/searchable-select.ts';
-  import {goto} from '$app/navigation';
+  import {tick} from 'svelte';
   import Icon from './Icon.svelte';
   let {items,active,label}:{items:{slug:string;label:string}[];active:string;label:string}=$props();
-  let expanded=$state(false),search=$state('');
-  let trigger=$state<HTMLButtonElement>();
-  const primary=$derived(items.filter(item=>['customers','orders','quotes','invoices','payments','suppliers','purchase-orders','stock','dispatch','time','team','reports','settings','documents','studio'].includes(item.slug)).slice(0,3));
+  let expanded=$state(false),search=$state(''),available=$state(0),measured=$state<number[]>([]);
+  let trigger=$state<HTMLButtonElement>(),links=$state<HTMLDivElement>(),root=$state<HTMLElement>(),field=$state<HTMLInputElement>();
+  const moreWidth=158;
+  /** As many tabs as fit; the open area always keeps its place, everything else stays one click away. */
+  const visible=$derived.by(()=>{
+    if(!available||measured.length!==items.length)return items;
+    const total=measured.reduce((sum,width)=>sum+width,0);
+    if(total<=available)return items;
+    const index=items.findIndex(item=>item.slug===active);
+    let room=available-moreWidth-(index>=0?measured[index]:0);const shown=new Set(index>=0?[index]:[]);
+    for(let i=0;i<items.length;i++){if(i===index)continue;if(measured[i]>room)break;room-=measured[i];shown.add(i);}
+    return items.filter((_,i)=>shown.has(i));
+  });
   const current=$derived(items.find(item=>item.slug===active));
-  const visible=$derived(current&&!primary.some(item=>item.slug===active)?[...primary.slice(0,2),current]:primary);
   const filtered=$derived(items.filter(item=>item.label.toLocaleLowerCase('de').includes(search.trim().toLocaleLowerCase('de'))));
   $effect(()=>{active;expanded=false;search='';});
+  $effect(()=>{
+    items;if(!links||!root)return;
+    const measure=()=>{if(links&&root){measured=[...links.children].map(child=>(child as HTMLElement).offsetWidth);available=root.clientWidth;}};
+    measure();void document.fonts?.ready.then(measure);
+    const observer=new ResizeObserver(()=>{if(root)available=root.clientWidth;});observer.observe(root);
+    const labels=new ResizeObserver(measure);for(const child of links.children)labels.observe(child);
+    return()=>{observer.disconnect();labels.disconnect();};
+  });
+  async function toggle(){expanded=!expanded;if(expanded&&items.length>8){await tick();field?.focus({preventScroll:true});}}
+  function dismiss(event:PointerEvent){if(expanded&&root&&!root.contains(event.target as Node))expanded=false;}
 </script>
-<svelte:window onkeydown={(event)=>{if(expanded&&event.key==='Escape'){expanded=false;trigger?.focus();}}}/>
-<nav class="section-navigation" aria-label={`Bereiche in ${label}`}>
-  <div class="section-bar">
-    <div class="section-links">{#each visible as item}<a href={`/${item.slug}`} aria-current={active===item.slug?'page':undefined} class:active={active===item.slug}>{item.label}</a>{/each}</div>
-    <div class="section-mobile"><label class="sr-only" for="section-location">Bereich in {label}</label><select use:searchableSelect={active} id="section-location" value={active} onchange={(event)=>goto('/'+event.currentTarget.value)}>{#each items as item}<option value={item.slug}>{item.label}</option>{/each}</select></div>
-    {#if items.length>visible.length}<button class="section-trigger" bind:this={trigger} aria-expanded={expanded} aria-controls="section-directory" onclick={()=>expanded=!expanded}><Icon name="grid" size={16}/>Alle Bereiche<Icon name="chevron" size={14}/></button>{/if}
-  </div>
-  {#if expanded}<div id="section-directory" class="section-directory" role="group" tabindex="-1" aria-label={`Alle Bereiche in ${label}`}>
-    <div class="directory-heading"><strong>{label}</strong><div class="field"><label class="sr-only" for="section-search">Bereich suchen</label><input id="section-search" type="search" placeholder="Bereich suchen …" bind:value={search}/></div></div>
-    <div class="directory-links">{#each filtered as item}<a href={`/${item.slug}`} aria-current={active===item.slug?'page':undefined} class:active={active===item.slug}>{item.label}<Icon name={active===item.slug?'check':'arrow'} size={15}/></a>{/each}</div>
-    {#if !filtered.length}<p class="small muted">Kein Bereich gefunden. Versuchen Sie einen anderen Suchbegriff.</p>{/if}
+<svelte:window onkeydown={(event)=>{if(expanded&&event.key==='Escape'){expanded=false;trigger?.focus();}}} onpointerdown={dismiss}/>
+<nav class="section-navigation" aria-label={`Bereiche in ${label}`} bind:this={root}>
+  <div class="section-measure" aria-hidden="true" inert bind:this={links}>{#each items as item}<span>{item.label}</span>{/each}</div>
+  <div class="section-links">{#each visible as item (item.slug)}<a href={`/${item.slug}`} aria-current={active===item.slug?'page':undefined} class:active={active===item.slug}>{item.label}</a>{/each}</div>
+  <button class="section-trigger" class:fits={items.length===visible.length&&measured.length>0} bind:this={trigger} aria-expanded={expanded} aria-controls="section-directory" onclick={toggle}><span class="trigger-label">Alle Bereiche</span><span class="trigger-current">{current?.label??label}</span><Icon name="down" size={16}/></button>
+  {#if expanded}<div id="section-directory" class="section-directory" role="group" aria-label={`Alle Bereiche in ${label}`}>
+    {#if items.length>8}<div class="directory-search"><Icon name="search" size={17}/><label class="sr-only" for="section-search">Bereich suchen</label><input id="section-search" type="search" placeholder="Bereich suchen" bind:value={search} bind:this={field}/></div>{/if}
+    <div class="directory-links">{#each filtered as item}<a href={`/${item.slug}`} aria-current={active===item.slug?'page':undefined} class:active={active===item.slug}>{item.label}{#if active===item.slug}<Icon name="check" size={16}/>{/if}</a>{/each}</div>
+    {#if !filtered.length}<p class="directory-empty">Kein Bereich gefunden. Versuchen Sie einen anderen Suchbegriff.</p>{/if}
   </div>{/if}
 </nav>
 <style>
-.section-navigation{margin:0 0 27px;min-width:0}.section-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}.section-links{display:inline-flex;align-items:stretch;gap:3px;min-width:0;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--wash)}.section-links a{display:flex;align-items:center;justify-content:center;min-height:35px;padding:8px 14px;border-radius:7px;color:var(--muted);font-size:12px;font-weight:500;line-height:1.5;white-space:nowrap}.section-links a.active{background:var(--paper);color:var(--forest);box-shadow:var(--surface-shadow);font-weight:600}.section-links a:hover{color:var(--ink)}.section-trigger{display:flex;align-items:center;gap:8px;flex:none;min-height:42px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--muted);font-size:12px;font-weight:500}.section-trigger:hover{color:var(--ink);background:var(--wash)}.section-trigger[aria-expanded=true]{color:var(--forest);background:var(--accent-wash)}.section-trigger[aria-expanded=true] :global(svg:last-child){transform:rotate(180deg)}.section-directory{margin-top:12px;padding:22px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}.directory-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:17px}.directory-heading strong{font-size:15px;font-weight:600}.directory-heading .field{max-width:290px;flex:1}.directory-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 16px}.directory-links a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;padding:10px 12px;border-radius:8px;font-size:13px;overflow-wrap:anywhere}.directory-links a :global(svg){flex:none;color:var(--muted)}.directory-links a:hover{background:var(--wash)}.directory-links a.active{color:var(--forest);background:var(--accent-wash);font-weight:600}.section-mobile{display:none}@media(max-width:1100px){.section-links a{padding:8px 10px}.directory-links{grid-template-columns:repeat(2,minmax(0,1fr))}.section-trigger{padding:9px}}@media(max-width:760px){.section-links,.section-trigger,.section-directory{display:none}.section-mobile{display:block;width:100%}.section-mobile select{width:100%;min-height:48px;padding:11px 13px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px}.section-navigation{margin-bottom:23px}}
+  .section-navigation { position: relative; display: flex; align-items: stretch; flex: 1; min-width: 0; margin-left: -12px; }
+  .section-links { display: flex; align-items: stretch; min-width: 0; overflow: hidden; }
+  .section-links a, .section-measure span { display: flex; align-items: center; flex: none; padding: 0 12px; font-size: 15px; font-weight: 550; white-space: nowrap; }
+  .section-links a { position: relative; color: var(--muted); }
+  .section-links a:hover { color: var(--ink); }
+  .section-links a.active { color: var(--ink); }
+  .section-links a.active::after { content: ''; position: absolute; inset: auto 12px 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--forest); }
+  .section-links a:focus-visible { outline-offset: -4px; }
+  .section-measure { position: absolute; display: flex; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+  .section-trigger { display: flex; align-items: center; gap: 6px; flex: none; align-self: center; min-height: 40px; padding: 6px 12px; border-radius: var(--radius-control); color: var(--muted); font-size: 15px; font-weight: 550; white-space: nowrap; }
+  .section-trigger:hover, .section-trigger[aria-expanded=true] { background: var(--wash); color: var(--ink); }
+  .section-trigger[aria-expanded=true] :global(svg) { rotate: 180deg; }
+  .trigger-current { display: none; }
+  @media (min-width: 761px) { .section-trigger.fits { display: none; } }
+  .section-directory { position: absolute; top: calc(100% - 4px); right: 0; z-index: 40; width: min(620px, calc(100vw - 32px)); max-height: min(70dvh, 560px); overflow: auto; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--overlay-shadow); }
+  .directory-search { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--muted) 42%, var(--line)); border-radius: var(--radius-control); background: var(--input-surface); color: var(--muted); }
+  .directory-search:focus-within { outline: 2px solid var(--forest); outline-offset: 1px; }
+  .directory-search input { flex: 1; min-width: 0; min-height: 42px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 15px; }
+  .directory-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; }
+  .directory-links a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding: 8px 12px; border-radius: var(--radius-control); font-size: 15px; overflow-wrap: anywhere; }
+  .directory-links a:hover { background: var(--wash); }
+  .directory-links a.active { background: var(--accent-wash); color: var(--forest); font-weight: 600; }
+  .directory-empty { padding: 12px; font-size: 15px; }
+  @media (max-width: 760px) {
+    /* One labelled switch instead of clipped tabs. */
+    .section-navigation { margin-left: -8px; }
+    .section-links { display: none; }
+    .section-trigger { flex: 0 1 auto; min-width: 0; min-height: 44px; padding-inline: 8px; color: var(--ink); font-size: 16px; font-weight: 600; }
+    .trigger-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .trigger-current { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .section-directory { position: fixed; inset: 58px 10px auto; width: auto; max-height: calc(100dvh - 150px); }
+    .directory-links { grid-template-columns: 1fr; }
+    .directory-links a { min-height: 48px; font-size: 16px; }
+    .directory-search input { font-size: 16px; min-height: 46px; }
+  }
 </style>

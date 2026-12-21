@@ -9,7 +9,7 @@ import {calibrateReference,sourcePointToMm}from'./references.js';
 import{doorSwingContour,openingPlanGap}from'./openings.js';
 
 export type DesignView = 'top' | 'front' | 'side';
-export type ViewShape = { elementId: string; label: string; kind: string; points: Point2[]; holes: Point2[][]; closed: boolean; secondary?: boolean; estimated?: boolean; erase?:boolean };
+export type ViewShape = { elementId: string; label: string; kind: string; points: Point2[]; holes: Point2[][]; closed: boolean; secondary?: boolean; estimated?: boolean; erase?:boolean; demolition?: true };
 export type ProjectedDesign = { shapes: ViewShape[]; texts: Array<{ elementId: string; point: Point2; text: string; referenceOnly: boolean }>;
   bounds: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number } };
 export function projectPoint(point: Point3, view: DesignView): Point2 {
@@ -82,11 +82,20 @@ export function projectDesign(snapshot: DesignSnapshot, view: DesignView = snaps
     }
     if (element.kind === 'technical_note') texts.push({elementId:element.id,point:projectPoint(applyMatrix(element.point,worldMatrix(snapshot,element.parentId)),view),text:element.text,referenceOnly:false});
   }
+  const removed=new Set(snapshot.elements.filter(e=>e.phase==='demolition').map(e=>e.id));for(const shape of shapes)if(removed.has(shape.elementId))shape.demolition=true;
   // Draw opening conventions over wall/room fills, independent of insertion order.
   if(view==='top')shapes.sort((a,b)=>(a.kind==='opening'?(a.erase?1:2):0)-(b.kind==='opening'?(b.erase?1:2):0));
   const all=shapes.flatMap(s=>s.points), xs=all.map(p=>Number(p.xMm)),ys=all.map(p=>Number(p.yMm));
   const minX=xs.length?Math.min(...xs):0,minY=ys.length?Math.min(...ys):0,maxX=xs.length?Math.max(...xs):1000,maxY=ys.length?Math.max(...ys):1000;
   return {shapes,texts,bounds:{minX,minY,maxX,maxY,width:Math.max(1,maxX-minX),height:Math.max(1,maxY-minY)}};
+}
+const bodyKinds=new Set(['wall','room','stone_piece','catalog_object','surface','grave_border']);
+/** Extent of the planned bodies alone: no door swings, free zones, reference sheets or parts to be removed. */
+export function projectedBodyBounds(snapshot:DesignSnapshot,projected:ProjectedDesign):ProjectedDesign['bounds']{
+  const removed=new Set(snapshot.elements.filter(e=>e.phase==='demolition').map(e=>e.id)),points=projected.shapes.filter(shape=>bodyKinds.has(shape.kind)&&!removed.has(shape.elementId)).flatMap(shape=>shape.points);
+  if(!points.length)return projected.bounds;
+  const xs=points.map(p=>Number(p.xMm)),ys=points.map(p=>Number(p.yMm)),low=(values:number[])=>values.reduce((a,b)=>Math.min(a,b),Infinity),high=(values:number[])=>values.reduce((a,b)=>Math.max(a,b),-Infinity);
+  const minX=low(xs),minY=low(ys),maxX=high(xs),maxY=high(ys);return{minX,minY,maxX,maxY,width:Math.max(1,maxX-minX),height:Math.max(1,maxY-minY)};
 }
 export function escapeXml(value: string): string {return value.replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]!));}
 export function scaledDrawingSize(widthMm: string, heightMm: string, scale=20): { widthMm: string; heightMm:string } {
@@ -96,6 +105,6 @@ export function scaledDrawingSize(widthMm: string, heightMm: string, scale=20): 
 export function renderTechnicalSvg(snapshot: DesignSnapshot, view:DesignView=snapshot.kind==='memorial'?'front':'top', scale=20): string {
   const model=projectDesign(snapshot,view),b=model.bounds,size=scaledDrawingSize(String(b.width),String(b.height),scale);
   const path=(points:Point2[],closed:boolean)=>points.map((p,i)=>`${i?'L':'M'}${p.xMm},${mm(new D(p.yMm).negated())}`).join(' ')+(closed?' Z':'');
-  const shapes=model.shapes.filter(s=>s.points.length>1).map(s=>`<path data-element-id="${escapeXml(s.elementId)}" d="${path(s.points,s.closed)} ${s.holes.map(h=>path(h,true)).join(' ')}" fill="${s.erase?'#ffffff':s.kind==='room'?'#f6f5f2':s.kind==='clearance'?'none':s.closed&&!s.secondary?'#eceeea':'none'}" fill-rule="evenodd" stroke="${s.erase?'#ffffff':s.kind==='opening'?'#315c4c':'#202522'}" stroke-width="${scale*(s.erase?.5:.25)}"${!s.erase&&(s.secondary||s.estimated||s.kind==='clearance')?' stroke-dasharray="'+scale*1.5+' '+scale+'"':''}><title>${escapeXml(s.label)}</title></path>`).join('');
+  const shapes=model.shapes.filter(s=>s.points.length>1).map(s=>`<path data-element-id="${escapeXml(s.elementId)}" d="${path(s.points,s.closed)} ${s.holes.map(h=>path(h,true)).join(' ')}" fill="${s.erase?'#ffffff':s.kind==='room'?'#f6f5f2':s.kind==='clearance'?'none':s.closed&&!s.secondary?'#eceeea':'none'}" fill-rule="evenodd" stroke="${s.erase?'#ffffff':s.kind==='opening'?'#315c4c':'#202522'}" stroke-width="${scale*(s.erase?.5:.25)}"${!s.erase&&(s.secondary||s.estimated||s.demolition||s.kind==='clearance')?' stroke-dasharray="'+scale*1.5+' '+scale+'"':''}><title>${escapeXml(s.demolition?'Rückbau: '+s.label:s.label)}</title></path>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size.widthMm}mm" height="${size.heightMm}mm" viewBox="${b.minX} ${-b.maxY} ${b.width} ${b.height}" role="img" aria-label="${escapeXml(view)} · Revision ${escapeXml(snapshot.revisionId)} · 1:${scale}"><metadata>Revision ${escapeXml(snapshot.revisionId)}; Kernel ${escapeXml(snapshot.geometryEngineVersion)}; mm; 1:${scale}. Inschrifttext separat: keine Ersatzglyphen oder Bohrschablone.</metadata>${shapes}</svg>`;
 }

@@ -13,6 +13,7 @@
   import { formSections } from "#lib/client/form-sections.ts";
   import { createContext } from "#lib/client/create-context.ts";
   import { focusTrap } from "#lib/client/focus-trap.ts";
+  import { currencyAmount } from "#lib/client/finance.ts";
   import { onMount, onDestroy, tick, untrack } from "svelte";
   import { refreshAll, beforeNavigate, goto, preloadData } from "$app/navigation";
   import {
@@ -611,6 +612,7 @@
     number: string;
     href: string;
     count: number;
+    changes: Row[];
   } | null = $state(null);
   let orderPrefillBusy = $state(false);
   let orderPrefillError = $state("");
@@ -623,7 +625,7 @@
       // Billing reads the agreed positions through the invoice workspace, also without access to the order page.
       const result = await preloadData(`/invoices?source=order&order_id=${encodeURIComponent(orderId)}`);
       const page = result.type === "loaded" ? result.data : null;
-      const orderSource = page?.summary?.orderSource as { order: Row; lines: Row[] } | undefined;
+      const orderSource = page?.summary?.orderSource as { order: Row; lines: Row[]; changes?: Row[] } | undefined;
       const order = orderSource?.order ?? null;
       if (!page || !order || order.id !== orderId)
         throw new Error("Auftrag nicht lesbar");
@@ -664,6 +666,7 @@
         number: String(order.number || order.title || "ohne Nummer"),
         href: "/orders/" + order.id,
         count: lines.length,
+        changes: orderSource?.changes ?? [],
       };
       if (untouched) {
         lastSavedInput = cloneInputs(payload());
@@ -1065,7 +1068,7 @@
             <div>{error}</div>
           </div>{/if}
         {#if !record&&data.module?.slug==='quotes'&&data.summary?.createSource}<div class="notice info"><Icon name="file"/><div><strong>Aus Anfrage übernommen</strong><p class="field-help"><a class="text-link" href={data.summary.createSource.href}>{data.summary.createSource.number?data.summary.createSource.number+' · ':''}{data.summary.createSource.title}</a></p><p class="field-help">Titel, Kunde und Kundenwunsch sind vorbelegt und bearbeitbar. Ergänzen Sie die tatsächlichen Leistungen und Preise.</p>{#if data.summary.createSource.truncated}<p class="field-help">Die lange Beschreibung ist im Entwurf gekürzt. Den vollständigen Text finden Sie in der verknüpften Anfrage.</p>{/if}</div></div>{/if}
-        {#if !record&&data.module?.slug==='invoices'&&(orderPrefill||orderPrefillBusy||orderPrefillError)}<div class="notice" class:info={!orderPrefillError} class:warning={!!orderPrefillError} role="status"><Icon name={orderPrefillError?'alert':'file'}/><div>{#if orderPrefillBusy}<strong>Positionen aus dem Auftrag werden geladen …</strong>{:else if orderPrefillError}<strong>Positionen nicht übernommen</strong><p class="field-help">{orderPrefillError}</p>{:else if orderPrefill}<strong>{orderPrefill.count?`Positionen aus Auftrag ${orderPrefill.number} übernommen – bitte prüfen`:`Auftrag ${orderPrefill.number} enthält noch keine Positionen`}</strong><p class="field-help"><a class="text-link" href={orderPrefill.href} target="_blank" rel="noreferrer">Auftrag {orderPrefill.number} öffnen</a></p><p class="field-help">{orderPrefill.count?`Titel und ${orderPrefill.count} Position${orderPrefill.count===1?'':'en'} sind vorbelegt und bearbeitbar. Für Anzahlungs-, Abschlags- oder Teilrechnungen Mengen und Preise anpassen.`:'Bitte die abzurechnenden Leistungen unter Positionen erfassen.'}</p>{/if}</div></div>{/if}
+        {#if !record&&data.module?.slug==='invoices'&&(orderPrefill||orderPrefillBusy||orderPrefillError)}<div class="notice" class:info={!orderPrefillError} class:warning={!!orderPrefillError} role="status"><Icon name={orderPrefillError?'alert':'file'}/><div>{#if orderPrefillBusy}<strong>Positionen aus dem Auftrag werden geladen …</strong>{:else if orderPrefillError}<strong>Positionen nicht übernommen</strong><p class="field-help">{orderPrefillError}</p>{:else if orderPrefill}<strong>{orderPrefill.count?`Positionen aus Auftrag ${orderPrefill.number} übernommen – bitte prüfen`:`Auftrag ${orderPrefill.number} enthält noch keine Positionen`}</strong><p class="field-help"><a class="text-link" href={orderPrefill.href} target="_blank" rel="noreferrer">Auftrag {orderPrefill.number} öffnen</a></p><p class="field-help">{orderPrefill.count?`Titel und ${orderPrefill.count} Position${orderPrefill.count===1?'':'en'} sind vorbelegt und bearbeitbar. Für Anzahlungs-, Abschlags- oder Teilrechnungen Mengen und Preise anpassen.`:'Bitte die abzurechnenden Leistungen unter Positionen erfassen.'}</p>{#if orderPrefill.changes.some(change=>change.line_count)}<p class="field-help">Darin enthalten: beauftragte Nachträge {orderPrefill.changes.filter(change=>change.line_count).map(change=>change.number||change.title||'ohne Nummer').join(', ')}.</p>{/if}{#if orderPrefill.changes.some(change=>!change.line_count)}<p class="field-help"><strong>Ohne eigene Positionen, bitte selbst ergänzen:</strong> {orderPrefill.changes.filter(change=>!change.line_count).map(change=>`${change.number||change.title||'Nachtrag'} (${currencyAmount(change.amount_net,values.currency||'EUR')} netto)`).join(', ')}.</p>{/if}{/if}</div></div>{/if}
         {#snippet sectionFields(
           fields: import("#lib/client/types.ts").Field[],
         )}<div class="field-grid">
@@ -1494,7 +1497,7 @@
     gap: 10px;
     padding: 9px 24px;
     border-bottom: 1px solid var(--line);
-    background: var(--glass-surface, var(--input-surface));
+    background: var(--input-surface);
     min-width: 0;
   }
   .editor-outline nav {
@@ -1507,10 +1510,10 @@
   .editor-outline nav button {
     flex: none;
     min-height: 44px;
-    border-radius: 10px;
+    border-radius:var(--radius-control);
     padding: 8px 12px;
     color: var(--muted);
-    font-size: 12px;
+    font-size:14px;
   }
   .editor-outline nav button:hover {
     background: var(--paper);
@@ -1529,7 +1532,7 @@
     align-items: center;
     gap: 4px;
     min-height: 34px;
-    font-size: 12px;
+    font-size:14px;
     line-height: 1.5;
     color: var(--muted);
   }
@@ -1542,13 +1545,13 @@
   }
   .line-advanced {
     padding: 12px 14px;
-    border-radius: 10px;
+    border-radius:var(--radius-control);
     background: var(--wash);
     border: 1px solid var(--line-soft, var(--line));
   }
   .line-advanced > summary {
     min-height: 28px;
-    font-size: 12px;
+    font-size:14px;
     color: var(--muted);
     cursor: pointer;
   }
@@ -1575,12 +1578,12 @@
     .required-progress,
     .required-complete {
       min-height: 28px;
-      font-size: 12px;
+      font-size:14px;
     }
   }
   .discard-confirmation {
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius:var(--radius-control);
     padding: 18px;
     margin-bottom: 20px;
     background: var(--wash);
@@ -1590,7 +1593,7 @@
     margin: 0 0 8px;
   }
   .discard-confirmation p {
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.6;
     margin: 0 0 16px;
   }

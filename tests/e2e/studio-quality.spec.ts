@@ -88,14 +88,14 @@ test('Representative memorial and room: persisted dimensions, drawings, camera a
     // Selection then camera keyboard interaction must never modify the saved plan.
     await studioPanel(page,'elements');await page.locator('.element-tree button').filter({has:page.locator('small').filter({hasText:kind==='memorial'?/^Naturstein$/:/^Wand$/})}).first().click();
     await page.getByRole('button',{name:'3D',exact:true}).click();const canvas=page.locator('.three-stage canvas');await expect(canvas).toBeVisible();
-    await page.locator('.camera-disclosure summary').click();const turn=page.getByRole('button',{name:'Kamera nach links drehen',exact:true});await turn.focus();await page.keyboard.press('ArrowLeft');await turn.click();
+    await page.locator('.camera-toggle').click();const turn=page.getByRole('button',{name:'Kamera nach links drehen',exact:true});await turn.focus();await page.keyboard.press('ArrowLeft');await turn.click();
     if(kind==='room_plan'){
       const walls=page.getByRole('switch',{name:'Wände in 3D anzeigen',exact:true});
       await walls.click();await expect(walls).toHaveAttribute('aria-checked','false');await walls.click();await expect(walls).toHaveAttribute('aria-checked','true');
       const switchBox=(await walls.boundingBox())!,viewport=(await page.locator('.three-canvas').boundingBox())!;
       expect(switchBox.x).toBeGreaterThanOrEqual(viewport.x);expect(switchBox.x+switchBox.width).toBeLessThanOrEqual(viewport.x+viewport.width);
     }
-    await page.getByRole('button',{name:'Vorn',exact:true}).click();await page.getByRole('button',{name:'Einpassen',exact:true}).click();await page.locator('.camera-disclosure summary').click();
+    await page.getByRole('button',{name:'Vorn',exact:true}).click();await page.getByRole('button',{name:'Einpassen',exact:true}).click();await page.locator('.camera-toggle').click();
     await expect(page.getByRole('button',{name:'Speichern',exact:true})).toBeDisabled();
     for(const viewport of [{width:1440,height:1000},{width:375,height:812}]){
       await page.setViewportSize(viewport);await expect(canvas).toBeVisible();
@@ -103,12 +103,12 @@ test('Representative memorial and room: persisted dimensions, drawings, camera a
       expect(geometry.width).toBeLessThanOrEqual(viewport.width+1);expect(geometry.modelBottom).toBeLessThanOrEqual(geometry.toolsTop+1);
       const caption=page.locator('.three-caption'),zoomBar=(await page.locator('.canvas-bottom').boundingBox())!;
       if(await caption.isVisible()){const bounds=(await caption.boundingBox())!;expect(bounds.y+bounds.height).toBeLessThanOrEqual(zoomBar.y+1);}
-      else await expect(page.locator('.camera-disclosure summary')).toBeVisible();
+      else await expect(page.locator('.camera-toggle')).toBeVisible();
       await page.locator('.canvas-panel').screenshot({path:'work/final-studios/'+kind+'-3d-'+viewport.width+'.png'});
       if(viewport.width===375){
-        await page.locator('.camera-disclosure summary').click();await page.getByRole('button',{name:'Oben',exact:true}).scrollIntoViewIfNeeded();await expect(page.getByRole('button',{name:'Oben',exact:true})).toBeVisible();
+        await page.locator('.camera-toggle').click();await page.getByRole('button',{name:'Oben',exact:true}).scrollIntoViewIfNeeded();await expect(page.getByRole('button',{name:'Oben',exact:true})).toBeVisible();
         const bottom=await page.getByRole('button',{name:'Oben',exact:true}).boundingBox(),panel=await page.locator('.canvas-panel').boundingBox();
-        expect(bottom!.y+bottom!.height).toBeLessThan(panel!.y+panel!.height);await page.locator('.camera-disclosure summary').click();
+        expect(bottom!.y+bottom!.height).toBeLessThan(panel!.y+panel!.height);await page.locator('.camera-toggle').click();
       }
       const a11y=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();expect(a11y.violations).toEqual([]);
     }

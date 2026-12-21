@@ -1,5 +1,5 @@
 import {customerDocumentScope} from './customer-scope.js';
-import type {ModuleDefinition} from '@schubert/contracts';
+import {activeStatusGroups,activeStatusSql,type ModuleDefinition} from '@schubert/contracts';
 import {requireRule} from '@schubert/domain';
 export function filteredWhere(m:ModuleDefinition,url:URL,params:any[]){
  let sql='';const add=(value:unknown,clause:(n:number)=>string)=>{params.push(value);sql+=' AND '+clause(params.length);};
@@ -15,7 +15,9 @@ export function filteredWhere(m:ModuleDefinition,url:URL,params:any[]){
   else {requireRule(m.fields.some(field=>field.key===key),'FILTER_PARTY','Dieser Bereich kann nicht nach diesem Bezug gefiltert werden.');add(value,n=>`${m.table}.${key}=$${n}`);}
  }
  const employeeId=url.searchParams.get('employee_id');if(employeeId&&m.fields.some(field=>field.key==='employee_id')){requireRule(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(employeeId),'FILTER_EMPLOYEE','Eine gültige Person auswählen.');add(employeeId,n=>`${m.table}.employee_id=$${n}`);}
- const status=url.searchParams.get('status');if(status){if(open&&status==='open')sql+=' AND open_amount<>0';else add(status,n=>`status=$${n}`);}
+ const status=url.searchParams.get('status');if(status){if(open&&status==='open')sql+=' AND open_amount<>0';else if(open&&status==='settled')sql+=' AND open_amount=0';else if(status==='active'&&m.slug in activeStatusGroups)sql+=' AND '+activeStatusSql(m.slug as keyof typeof activeStatusGroups);else add(status,n=>`status=$${n}`);}
+ // Archived documents leave the normal list; ?archived=true shows exactly them.
+ if(m.slug==='documents')sql+=url.searchParams.get('archived')==='true'?' AND documents.archived IS TRUE':' AND documents.archived IS NOT TRUE';
  const orderId=url.searchParams.get('order_id')||url.searchParams.get('order');if(orderId){requireRule(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(orderId),'FILTER_ORDER','Einen gültigen konkreten Auftrag auswählen.');if(m.slug==='orders')add(orderId,n=>`id=$${n}`);else if(m.fields.some(field=>field.key==='order_id'))add(orderId,n=>`order_id=$${n}`);else if(open)add(orderId,n=>`EXISTS(SELECT 1 FROM ${m.slug==='receivables'?'invoices':'supplier_invoices'} i WHERE i.id=${m.table}.invoice_id AND i.order_id=$${n})`);}
  const metric=url.searchParams.get('metric');
  const metricModules:Record<string,string>={ordered_net:'orders',invoiced_net:'invoices',performance_value:'performance-valuations',received_payments:'payments'};

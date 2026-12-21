@@ -5,12 +5,14 @@ import {hash} from './core.js';
 export type BankRow={external_id:string|null;booking_date:string;value_date:string|null;amount:string;currency:string;reference:string;counterparty:string|null;counterparty_iban:string|null;raw:Record<string,unknown>;fingerprint:string};
 const array=(v:any):any[]=>v==null?[]:Array.isArray(v)?v:[v];
 const text=(v:any)=>typeof v==='object'&&v!==null?String(v['#text']??''):String(v??'');
-function on(value:unknown){const source=String(value??'').trim();const de=source.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);const date=de?`${de[3]}-${de[2]}-${de[1]}`:source.slice(0,10);requireRule(/^\d{4}-\d{2}-\d{2}$/.test(date)&&!Number.isNaN(Date.parse(date)),'BANK_DATE','Buchungsdatum im Kontoauszug eindeutig zuordnen.');return date;}
+function on(value:unknown){const source=String(value??'').trim();const de=source.match(/^(\d{2})\.(\d{2})\.(\d{4}|\d{2})$/);const date=de?`${de[3].length===2?'20'+de[3]:de[3]}-${de[2]}-${de[1]}`:source.slice(0,10);requireRule(/^\d{4}-\d{2}-\d{2}$/.test(date)&&!Number.isNaN(Date.parse(date)),'BANK_DATE','Buchungsdatum im Kontoauszug eindeutig zuordnen.');return date;}
 function numeric(value:unknown){let raw=String(value??'').trim();if(/^-?\d{1,3}(?:\.\d{3})*,\d{1,2}$/.test(raw))raw=raw.replaceAll('.','').replace(',','.');else raw=raw.replace(',','.');requireRule(/^-?\d+(?:\.\d{1,2})?$/.test(raw),'BANK_AMOUNT','Bankbetrag muss eindeutig auf Cent angegeben sein.');return money(raw);}
 function row(input:Omit<BankRow,'fingerprint'>):BankRow{requireRule(/^[A-Z]{3}$/.test(input.currency)&&input.reference.length<=20000,'BANK_CURRENCY','Währung oder Verwendungszweck prüfen.');return{...input,fingerprint:hash({date:input.booking_date,valueDate:input.value_date,amount:input.amount,currency:input.currency,reference:input.reference,counterpartyIban:input.counterparty_iban})};}
+/** German banks still deliver CSV files in Windows-1252. Bytes that are not valid UTF-8 are read as such. */
+function decode(bytes:Uint8Array){try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{return new TextDecoder('windows-1252').decode(bytes);}}
 /** CAMT entry totals remain intact when a bank does not expose individual transaction amounts. */
 export function parseBankStatement(bytes:Uint8Array,mime:string,mapping:Record<string,string>={}):BankRow[]{
- requireRule(bytes.length<=10*1024*1024,'BANK_SIZE','Auszug auf höchstens 10 MB pro Import begrenzen.');const source=Buffer.from(bytes).toString('utf8');
+ requireRule(bytes.length<=10*1024*1024,'BANK_SIZE','Auszug auf höchstens 10 MB pro Import begrenzen.');const source=decode(bytes);
  if(mime==='text/csv'){
   const records=parse(source,{columns:true,bom:true,skip_empty_lines:true,delimiter:source.split('\n')[0].includes(';')?';':',',max_record_size:100000,to:5001}) as Record<string,string>[];
   requireRule(records.length<=5000,'BANK_SIZE','Höchstens 5.000 Bankbuchungen pro Charge importieren.');
@@ -27,7 +29,9 @@ export function parseBankStatement(bytes:Uint8Array,mime:string,mapping:Record<s
   for(let i=0;i<transactions.length;i++){
    const tx=transactions[i],part=split?dec(text(tx.AmtDtls.TxAmt.Amt)).abs().mul(direction==='CRDT'?1:-1):entryAmount;
    const parties=tx?.RltdPties??{},counterparty=direction==='CRDT'?parties.Dbtr:parties.Cdtr,account=direction==='CRDT'?parties.DbtrAcct:parties.CdtrAcct;
-   const refs=tx?.Refs??{},external=[text(entry.AcctSvcrRef)||text(entry.NtryRef),split?(text(refs.AcctSvcrRef)||text(refs.TxId)||String(i)):null].filter(Boolean).join(':');
+   // NtryRef often restarts with every statement, so it only identifies a booking together with the statement.
+   const statementId=text(statement.Id),base=text(entry.AcctSvcrRef)||(statementId&&text(entry.NtryRef)?statementId+'/'+text(entry.NtryRef):''),refs=tx?.Refs??{},part_ref=split?text(refs.AcctSvcrRef)||text(refs.TxId)||(base?String(i):''):'';
+   const external=[base,part_ref].filter(Boolean).join(':');
    const reference=tx?[...array(tx.RmtInf?.Ustrd).map(text),...array(tx.RmtInf?.Strd).map(x=>text(x.CdtrRefInf?.Ref))].filter(Boolean).join(' '):'Sammelbuchung · Einzelzuordnung anhand des Originalauszugs prüfen';
    result.push(row({external_id:external&&!/NOTPROVIDED/i.test(external)?external:null,booking_date:on(entry.BookgDt?.Dt??entry.BookgDt?.DtTm),value_date:entry.ValDt?on(entry.ValDt.Dt??entry.ValDt.DtTm):null,amount:money(part),currency:String(entry.Amt?.['@_Ccy']??'').toUpperCase(),reference,counterparty:counterparty?text(counterparty.Nm??counterparty.Pty?.Nm)||null:null,counterparty_iban:account?text(account.Id?.IBAN)||null:null,raw:{statementId:text(statement.Id),entryReference:text(entry.NtryRef),entry,transaction:tx}}));
   }

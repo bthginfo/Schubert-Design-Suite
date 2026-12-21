@@ -111,7 +111,7 @@
     border-top: 1px solid var(--line);
   }
   h4 {
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
     line-height: 1.6;
     margin-bottom: 9px;
@@ -122,13 +122,13 @@
     gap: 13px;
   }
   dt {
-    font-size: 12px;
+    font-size:14px;
     color: var(--muted);
     margin-bottom: 3px;
   }
   dd {
     margin: 0;
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.7;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -139,10 +139,10 @@
   }
   .proposal-lines p {
     margin-top: 4px;
-    font-size: 12px;
+    font-size:14px;
   }
   .proposal-lines strong {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
   }
 </style>

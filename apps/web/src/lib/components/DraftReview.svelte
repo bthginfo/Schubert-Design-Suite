@@ -241,7 +241,7 @@
   .draft-review {
     margin-top: 24px;
     border: 1px solid var(--line);
-    border-radius: 13px;
+    border-radius:var(--radius-control);
     background: var(--paper);
     overflow: clip;
   }
@@ -251,7 +251,7 @@
     gap: 9px;
     min-height: 52px;
     padding: 13px 16px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--forest);
     cursor: pointer;
@@ -272,7 +272,7 @@
   }
   .optional {
     margin-left: auto;
-    font-size: 12px;
+    font-size:14px;
     font-weight: 400;
     color: var(--muted);
   }
@@ -280,7 +280,7 @@
     padding: 0 16px 16px;
   }
   .review-body p {
-    font-size: 12px;
+    font-size:14px;
     line-height: 1.7;
     color: var(--muted);
   }
@@ -288,7 +288,7 @@
     margin: 13px 0;
   }
   .shared-context summary {
-    font-size: 12px;
+    font-size:14px;
     line-height: 1.6;
     min-height: 32px;
     cursor: pointer;
@@ -299,23 +299,23 @@
   .review-answer {
     padding: 15px;
     margin: 12px 0;
-    border-radius: 10px;
+    border-radius:var(--radius-control);
     background: var(--wash);
     color: var(--ink);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.8;
     overflow-wrap: anywhere;
   }
   .followup-label {
     display: block;
-    font-size: 12px;
+    font-size:14px;
     font-weight: 500;
     margin: 14px 0 7px;
   }
   .review-body textarea {
     min-height: 86px;
     font: inherit;
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.6;
   }
   .review-actions {
@@ -326,7 +326,7 @@
     margin-top: 14px;
   }
   .review-actions > span {
-    font-size: 12px;
+    font-size:14px;
     color: var(--muted);
   }
   .review-body .review-error {

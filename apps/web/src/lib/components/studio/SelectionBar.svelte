@@ -95,16 +95,16 @@
 </div>
 
 <style>
-  .selection-bar { position: absolute; z-index: 4; top: 8px; left: 8px; box-sizing: border-box; width: max-content; min-width: 176px; max-width: min(236px, calc(100% - 12px)); padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 0 8px 26px #17274026, 0 1px 3px #17274014; }
+  .selection-bar { position: absolute; z-index: 4; top: 8px; left: 8px; box-sizing: border-box; width: max-content; min-width: 176px; max-width: min(236px, calc(100% - 12px)); padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--paper); color: var(--ink); box-shadow: var(--overlay-shadow); }
   .selection-bar.measuring { visibility: hidden; }
   .selection-bar.dragging { opacity: 0; pointer-events: none; }
   .selection-bar.unarmed { pointer-events: none; }
   .card-head { display: flex; align-items: center; gap: 2px; min-width: 0; padding-left: 9px; border-bottom: 1px solid var(--line-soft, var(--line)); margin-bottom: 3px; padding-bottom: 3px; }
   .panel-head { padding-left: 0; }
-  .selection-label { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 550; }
+  .selection-label { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; font-weight: 500; }
   .selection-label :global(svg) { vertical-align: -2px; margin-right: 4px; }
   .actions { display: grid; gap: 1px; }
-  button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; box-sizing: border-box; min-height: 40px; min-width: 40px; padding: 7px 11px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 550; line-height: 1.3; text-align: left; white-space: nowrap; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+  button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; box-sizing: border-box; min-height: 40px; min-width: 40px; padding: 7px 11px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; line-height: 1.3; text-align: left; white-space: nowrap; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
   button :global(svg) { flex: none; color: var(--forest); }
   button:hover:not(:disabled) { background: var(--accent-wash); color: var(--forest); }
   button:focus-visible { outline: 2px solid var(--forest); outline-offset: 1px; }
@@ -113,23 +113,31 @@
   .danger :global(svg) { color: var(--danger); }
   .icon-only { flex: none; justify-content: center; min-height: 34px; min-width: 34px; padding: 6px; color: var(--muted); }
   .icon-only :global(svg) { color: currentColor; }
-  .back { flex: none; min-height: 34px; padding: 6px 8px; gap: 6px; font-size: 13px; color: var(--forest); }
-  .panel-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 550; text-align: right; padding-right: 4px; }
+  .back { flex: none; min-height: 34px; padding: 6px 8px; gap: 6px; font-size: 14px; color: var(--forest); }
+  .panel-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; font-weight: 500; text-align: right; padding-right: 4px; }
   .move-panel { display: grid; gap: 8px; width: 212px; max-width: 100%; padding: 6px 5px 5px; box-sizing: border-box; }
-  .move-panel p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; white-space: normal; }
-  .step-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 11px; background: var(--wash); }
-  .step-choice button { justify-content: center; min-width: 0; min-height: 38px; padding: 5px 2px; border-radius: 8px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+  .move-panel p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; white-space: normal; }
+  .step-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: var(--radius-control); background: var(--wash); }
+  .step-choice button { justify-content: center; min-width: 0; min-height: 38px; padding: 5px 2px; border-radius: var(--radius-control); color: var(--muted); font-size: 14px; font-weight: 500; }
   .step-choice button.active { background: var(--paper); color: var(--forest); font-weight: 650; box-shadow: var(--surface-shadow); }
   .arrows { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
   .arrow { justify-content: center; min-width: 0; min-height: 44px; padding: 0; border-color: var(--line); background: var(--paper); }
   .short { display: none; }
+  /* 3D has no plan position to sit beside: one slim row in the corner keeps the model free. */
+  .selection-bar.docked:not(.inline) { display: flex; flex-wrap: wrap; align-items: center; max-width: calc(100% - 16px); padding: 3px; }
+  .docked:not(.inline) .card-head { order: 2; margin: 0; padding: 0; border: 0; }
+  .docked:not(.inline) .card-head:not(.panel-head) .selection-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .docked:not(.inline) .panel-head { order: 0; }
+  .docked:not(.inline) .actions { display: flex; }
+  .docked:not(.inline) .actions button { gap: 7px; padding-inline: 9px; }
+  .docked:not(.inline) .actions button:disabled { display: none; }
   /* Phone: one plainly worded row in the toolbar above the plan instead of a card on top of it. */
   .selection-bar.inline { position: static; display: flex; flex-wrap: wrap; align-items: center; flex: 1; min-width: 0; width: auto; max-width: none; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
   .inline .card-head { order: 2; flex: none; padding: 0; margin: 0; border: 0; }
   .inline .card-head .selection-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .inline .card-head [aria-label="Weitere Aktionen"] { display: none; }
   .inline .actions { order: 1; flex: 1; display: flex; min-width: 0; gap: 0; }
-  .inline .actions button { flex: 1 1 auto; justify-content: center; gap: 0; min-width: 0; min-height: 44px; padding: 6px 4px; font-size: 12.5px; }
+  .inline .actions button { flex: 1 1 auto; justify-content: center; gap: 0; min-width: 0; min-height: 44px; padding: 6px 4px; font-size: 14px; }
   .inline .actions button :global(svg) { display: none; }
   .inline .long { display: none; } .inline .short { display: inline; }
   .inline .icon-only, .inline .back { min-height: 44px; } .inline .icon-only { min-width: 40px; }

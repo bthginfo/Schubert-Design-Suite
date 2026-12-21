@@ -109,12 +109,12 @@
 <style>
   .draft-preview { --preview-fill: color-mix(in srgb,var(--forest) 10%,var(--paper)); --preview-stroke: var(--forest); display: flex; flex-direction: column; min-width: 0; padding: 24px; color: var(--ink); }
   header { display: flex; align-items: center; gap: 9px; color: var(--muted); }
-  h3 { margin: 0; font-size: 13px; font-weight: 550; color: var(--ink); }
+  h3 { margin: 0; font-size: 14px; font-weight: 550; color: var(--ink); }
   svg { width: 100%; height: 260px; margin-block: 18px; overflow: visible; }
-  dl { display: grid; gap: 0; margin: 0; font-size: 13px; }
+  dl { display: grid; gap: 0; margin: 0; font-size: 14px; }
   dl>div { display: flex; justify-content: space-between; gap: 15px; padding: 12px 0; border-bottom: 1px solid var(--line); }
   dt { color: var(--muted); } dd { margin: 0; font-weight: 550; font-variant-numeric: tabular-nums; }
-  p { margin-top: 16px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+  p { margin-top: 16px; font-size: 14px; line-height: 1.7; color: var(--muted); }
   .preview-empty { display: grid; align-content: center; justify-items: center; min-height: 280px; padding: 18px 4px; text-align: center; color: var(--muted); }
   @media(max-width:700px) { .draft-preview { padding: 16px; } svg { height: 180px; margin-block: 12px; } .preview-empty { min-height: 140px; } }
 </style>

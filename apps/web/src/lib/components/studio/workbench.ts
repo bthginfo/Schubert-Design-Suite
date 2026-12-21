@@ -8,7 +8,7 @@ export function workbenchViewport(node: HTMLElement, active: boolean) {
     frame = requestAnimationFrame(() => {
       if (!enabled || !node.isConnected || node.classList.contains('is-fullscreen')) return;
       const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-      const bottom = window.matchMedia('(max-width:760px)').matches ? 88 : 20;
+      const bottom = window.matchMedia('(max-width:760px)').matches ? 64 : 0;
       const bounds = node.getBoundingClientRect();
       const nextPaper = node.querySelector('.drawing-area');
       if (nextPaper !== paper) {

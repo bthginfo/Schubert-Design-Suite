@@ -33,7 +33,6 @@
     heading?.scrollIntoView({block:window.matchMedia('(max-width:760px)').matches?'start':'nearest',behavior:'auto'});
   }
   function href(section: CustomerWorkspaceSection, item: Row) {return `/${section.slug}/${item.id}`;}
-  const initials = $derived(customer.name?.split(/\s+/).slice(0,2).map((word:string)=>word[0]).join('') || 'K');
 </script>
 
 {#if detailed}
@@ -41,9 +40,8 @@
   <RecordDetail {data}/>
 {:else}
   <div class="customer-workspace" data-customer-area={selected?.key ?? 'overview'}>
-    <a class="text-link customer-back" href="/customers"><Icon name="back" size={15}/>Alle Kunden</a>
     <header class="customer-heading">
-      <div class="customer-identity"><span class="customer-avatar" aria-hidden="true">{initials}</span><div><p class="eyebrow">Kundenübersicht{customer.number?' · '+customer.number:''}</p><h1 id="customer-name" tabindex="-1">{customer.name}</h1><p>{[[customer.street,[customer.postal_code,customer.city].filter(Boolean).join(' ')].filter(Boolean).join(', '),customer.phone,customer.email].filter(Boolean).join(' · ') || 'Alle Vorgänge und Unterlagen an einem Ort.'}</p></div></div>
+      <div class="customer-identity"><div><h1 id="customer-name" tabindex="-1">{customer.name}</h1><p>{[customer.number,[customer.street,[customer.postal_code,customer.city].filter(Boolean).join(' ')].filter(Boolean).join(', '),customer.phone,customer.email].filter(Boolean).join(' · ')}</p></div></div>
       <div class="customer-actions">
         {#if customer.phone}<a class="btn contact-action" href={`tel:${String(customer.phone).replace(/[^+\d]/g,'')}`}><Icon name="phone" size={15}/>Anrufen</a>{/if}
         {#if customer.street||customer.city}<a class="btn contact-action" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([customer.street,[customer.postal_code,customer.city].filter(Boolean).join(' ')].filter(Boolean).join(', '))}`} target="_blank" rel="noreferrer"><Icon name="map" size={15}/>Route</a>{/if}
@@ -52,12 +50,12 @@
       </div>
     </header>
 
-    {#if !selected}<section class="customer-next" aria-labelledby="customer-next-title"><header><h2 id="customer-next-title">Als Nächstes</h2><p>Offene Aufgaben und Rückmeldungen aus den zugeordneten Vorgängen.</p></header>{#if nextActions.length}<div>{#each nextActions as action}<a class="next-action" href={action.href}><span class="next-action-copy"><strong>{action.title}</strong><span>{action.detail}</span><small>{action.owner??'Noch nicht zugewiesen'} · {action.dueDate?'Termin '+display(action.dueDate,'date'):'Ohne festen Termin'}</small></span><span class="next-action-end">{#if action.overdue}<small class="overdue">Überfällig</small>{/if}<span>{action.action}<Icon name="arrow" size={14}/></span></span></a>{/each}</div>{:else}<p class="next-empty">Aktuell sind aus den für Sie sichtbaren Vorgängen keine nächsten Aktionen vorgemerkt.</p>{/if}</section>{/if}
+    {#if !selected}<section class="customer-next" aria-labelledby="customer-next-title"><h2 id="customer-next-title">Als Nächstes</h2>{#if nextActions.length}<div>{#each nextActions as action}<a class="next-action" href={action.href}><span class="next-action-copy"><strong>{action.title}</strong><span>{action.detail}</span><small>{action.owner??'Noch nicht zugewiesen'} · {action.dueDate?'Termin '+display(action.dueDate,'date'):'Ohne festen Termin'}</small></span><span class="next-action-end">{#if action.overdue}<small class="overdue">Überfällig</small>{/if}<span>{action.action}<Icon name="arrow" size={14}/></span></span></a>{/each}</div>{:else}<p class="next-empty">Keine offenen Aufgaben oder Rückmeldungen in den Vorgängen, die Sie sehen dürfen.</p>{/if}</section>{/if}
     <nav class="customer-tiles" aria-label="Vorgänge dieses Kunden">
       {#each sections as section}<button class="customer-tile" class:chosen={selected?.key===section.key} aria-pressed={selected?.key===section.key} onclick={()=>select(section)}>
-        <span class="tile-heading"><span class="tile-icon"><Icon name={section.icon} size={20}/></span><Icon name="arrow" size={16}/></span>
-        <span class="tile-label">{section.label}<strong>{section.total}</strong></span>
-        <span class="tile-description">{section.key==='documents'?`${section.total} ${section.total===1?'Datei':'Dateien'} im Kundenkontext`:`${section.active} ${descriptions[section.key]||'aktiv'}`}</span>
+        <strong>{section.total}</strong>
+        <span class="tile-label">{section.label}</span>
+        <span class="tile-description">{section.key==='documents'?(section.total===1?'Datei':'Dateien'):section.active?`${section.active} ${descriptions[section.key]||'aktiv'}`:'keine offen'}</span>
       </button>{/each}
     </nav>
 
@@ -90,12 +88,72 @@
 {#if editing}<RecordEditor {data} record={customer} onclose={()=>editing=false}/>{/if}
 
 <style>
-.customer-next{margin-bottom:24px;padding:20px 22px;border:1px solid var(--line);border-radius:15px;background:var(--paper)}.customer-next header{margin-bottom:8px}.customer-next h2{margin:0 0 6px;font-size:18px}.customer-next header p,.next-empty{font-size:13px;color:var(--muted);line-height:1.6}.next-action{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:76px;padding:15px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}.next-action:last-child{border:0}.next-action-copy{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}.next-action-copy strong{font-size:14px}.next-action-copy>span,.next-action-copy small{font-size:12px;color:var(--muted)}.next-action-end{display:grid;justify-items:end;gap:8px;flex:none;font-size:12px;color:var(--forest)}.next-action-end>span{display:flex;align-items:center;gap:7px}.next-action .overdue{color:var(--danger);font-size:12px}.next-action:hover strong{text-decoration:underline}.next-action:focus-visible{outline:2px solid var(--forest);outline-offset:4px}@media(max-width:760px){.customer-next{padding:17px}.next-action{align-items:start;flex-direction:column;gap:11px}.next-action-end{width:100%;display:flex;align-items:center;justify-content:space-between;min-height:28px}}
-
-  #customer-records-title,#customer-name{scroll-margin-top:90px}
-  .customer-workspace{max-width:1440px;margin:0 auto}.customer-back{margin-bottom:20px}.customer-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:28px}.customer-identity{display:flex;align-items:center;gap:18px;min-width:0}.customer-avatar{display:grid;place-items:center;width:62px;height:62px;border-radius:19px;background:var(--accent-wash);color:var(--forest);font-size:22px;font-weight:650;flex:none}.eyebrow{color:var(--muted);font-size:12px;letter-spacing:.06em;font-weight:550;text-transform:uppercase;margin-bottom:7px}.customer-heading h1{font-size:29px;line-height:1.2;letter-spacing:-.035em;overflow-wrap:anywhere}.customer-identity>div>p:last-child{font-size:13px;color:var(--muted);line-height:1.7;margin-top:9px;overflow-wrap:anywhere}.customer-actions{display:flex;gap:8px;flex:none;flex-wrap:wrap}@media(min-width:761px){.contact-action{display:none}}
-  .customer-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:26px}.customer-tile{display:grid;gap:15px;padding:20px 22px;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:16px;color:var(--ink);transition:border-color .18s,box-shadow .18s,transform .18s;min-width:0}.customer-tile:hover,.customer-tile.chosen{border-color:var(--forest);box-shadow:0 4px 18px color-mix(in srgb,var(--forest) 8%,transparent)}.customer-tile:active{transform:translateY(1px)}.tile-heading{display:flex;align-items:center;justify-content:space-between;color:var(--muted)}.tile-icon{display:grid;place-items:center;width:37px;height:37px;background:var(--wash);border-radius:11px;color:var(--forest)}.tile-label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;font-weight:550}.tile-label strong{font-size:27px;line-height:1;font-weight:600;letter-spacing:-.04em}.tile-description{font-size:12px;color:var(--muted);line-height:1.5}
-  .customer-columns{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}.customer-side{display:grid;gap:20px}.customer-focus .panel-body{padding:0 22px 20px}.customer-record{display:flex;align-items:center;gap:14px;padding:19px 0;border-bottom:1px solid var(--line-soft,var(--line));color:var(--ink);text-decoration:none;min-width:0}.customer-record:hover .record-copy strong{color:var(--forest)}.record-symbol{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:11px;background:var(--wash);color:var(--forest)}.record-copy{display:grid;gap:6px;min-width:0;flex:1}.record-copy strong{font-size:14px;line-height:1.5;overflow-wrap:anywhere}.record-copy small{font-size:12px;line-height:1.5;color:var(--muted)}.customer-record>:global(svg){flex:none}.customer-empty{text-align:center;padding:32px 18px;color:var(--muted);max-width:48ch;margin:auto}.customer-empty>:global(svg){margin:auto}.customer-empty h3{font-size:17px;color:var(--ink);margin-top:14px}.customer-empty p{font-size:13px;line-height:1.7;margin:10px 0 18px}.customer-list-actions{display:flex;gap:10px;flex-wrap:wrap;padding-top:20px}.contact-details{display:grid;gap:20px}.contact-details>a:not(.text-link),.contact-details>p{display:grid;gap:6px;text-decoration:none;min-width:0}.contact-details span{font-size:12px;color:var(--muted)}.contact-details strong{font-size:13px;font-weight:450;line-height:1.65;color:var(--ink);overflow-wrap:anywhere}.contact-details .text-link{font-size:12px;min-height:36px}.customer-note{font-size:13px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
-  @media(max-width:1050px){.customer-heading{align-items:flex-start;flex-wrap:wrap}.customer-columns{grid-template-columns:minmax(0,1fr) 250px}.customer-actions{margin-left:80px}}@media(max-width:760px){.customer-heading{gap:17px;margin-bottom:22px}.customer-heading h1{font-size:25px}.customer-avatar{width:48px;height:48px;border-radius:15px;font-size:18px}.customer-identity{gap:12px;align-items:flex-start}.customer-actions{margin:0;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.customer-actions .btn{min-width:0;white-space:nowrap}.customer-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}.customer-tile{padding:15px;gap:12px;border-radius:14px}.tile-label{font-size:14px}.tile-label strong{font-size:24px}.tile-description{font-size:12px}.customer-columns{grid-template-columns:minmax(0,1fr);gap:20px}.customer-focus .panel-body{padding:0 17px 17px}.customer-record{gap:10px;flex-wrap:wrap}.record-symbol{width:32px;height:32px}.customer-record :global(.status){max-width:100%}.customer-record>:global(svg){display:none}.record-copy strong{font-size:14px}.customer-list-actions .btn{flex:1}.contact-details strong{font-size:14px}}
-  @media(prefers-reduced-motion:reduce){.customer-tile{transition:none}.customer-tile:active{transform:none}}
+  #customer-records-title, #customer-name { scroll-margin-top: 90px; }
+  .customer-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
+  .customer-heading h1 { font-size: 28px; line-height: 1.2; overflow-wrap: anywhere; }
+  .customer-identity { min-width: 0; }
+  .customer-identity p { margin-top: 3px; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+  .customer-actions { display: flex; flex: none; flex-wrap: wrap; gap: 8px; }
+  @media (min-width: 761px) { .contact-action { display: none; } }
+  .customer-next { margin-bottom: 20px; padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--paper); }
+  .customer-next h2 { font-size: 18px; }
+  .next-empty { margin-top: 3px; font-size: 15px; }
+  .next-action { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-inline: -20px; padding: 12px 20px; border-bottom: 1px solid var(--line-soft); }
+  .next-action:first-child { margin-top: 8px; border-top: 1px solid var(--line-soft); }
+  .next-action:last-child { margin-bottom: -16px; border-bottom: 0; }
+  .next-action:hover { background: var(--accent-wash); }
+  .next-action-copy { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+  .next-action-copy strong { font-size: 15.5px; font-weight: 600; }
+  .next-action-copy > span, .next-action-copy small { color: var(--muted); font-size: 14px; }
+  .next-action-end { display: grid; justify-items: end; gap: 4px; flex: none; color: var(--forest); font-size: 15px; font-weight: 550; }
+  .next-action-end > span { display: flex; align-items: center; gap: 7px; }
+  .next-action .overdue { color: var(--danger); font-size: 14px; font-weight: 600; }
+  .customer-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 20px; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--paper); overflow: hidden; }
+  .customer-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 10px; min-width: 0; padding: 13px 18px 12px; text-align: left; box-shadow: -1px 0 0 var(--line-soft), 0 -1px 0 var(--line-soft); }
+  .customer-tile:hover { background: var(--accent-wash); }
+  .customer-tile.chosen { background: var(--accent-wash); box-shadow: inset 0 -3px 0 var(--forest), -1px 0 0 var(--line-soft); }
+  .customer-tile:focus-visible, .next-action:focus-visible, .customer-record:focus-visible { outline-offset: -3px; }
+  .customer-tile strong { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .tile-label { font-size: 15.5px; font-weight: 600; overflow-wrap: anywhere; }
+  .tile-description { grid-column: 1 / -1; color: var(--muted); font-size: 14px; line-height: 1.45; }
+  .customer-columns { display: grid; grid-template-columns: minmax(0, 1fr) 310px; align-items: start; gap: 20px; }
+  .customer-side { display: grid; gap: 20px; }
+  .customer-focus .panel-body { padding: 0; }
+  .customer-record { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 12px 20px; border-bottom: 1px solid var(--line-soft); }
+  .customer-record:hover { background: var(--accent-wash); }
+  .record-symbol { display: grid; place-items: center; flex: none; color: var(--muted); }
+  .record-copy { display: grid; gap: 1px; flex: 1; min-width: 0; }
+  .record-copy strong { font-size: 15.5px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+  .record-copy small { color: var(--muted); font-size: 14px; line-height: 1.45; }
+  .customer-record > :global(svg) { flex: none; color: var(--muted); }
+  .customer-empty { max-width: 52ch; margin: auto; padding: 30px 20px; text-align: center; }
+  .customer-empty > :global(svg) { margin: auto; color: var(--muted); }
+  .customer-empty h3 { margin-top: 12px; font-size: 17px; }
+  .customer-empty p { margin: 6px 0 16px; font-size: 15px; }
+  .customer-list-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 20px; }
+  .contact-details { display: grid; gap: 14px; }
+  .contact-details > a:not(.text-link), .contact-details > p { display: grid; gap: 1px; min-width: 0; }
+  .contact-details span { color: var(--muted); font-size: 14px; }
+  .contact-details strong { color: var(--ink); font-size: 15px; font-weight: 500; line-height: 1.55; overflow-wrap: anywhere; }
+  .customer-note { font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 1050px) { .customer-heading { align-items: flex-start; flex-wrap: wrap; gap: 14px; } .customer-columns { grid-template-columns: minmax(0, 1fr) 260px; } }
+  @media (max-width: 760px) {
+    .customer-heading { margin-bottom: 16px; }
+    .customer-heading h1 { font-size: 24px; }
+    .customer-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+    .customer-actions .btn { min-width: 0; white-space: nowrap; }
+    .customer-next { padding: 14px; }
+    .next-action { align-items: stretch; flex-direction: column; gap: 8px; margin-inline: -14px; padding-inline: 14px; }
+    .next-action:last-child { margin-bottom: -14px; }
+    .next-action-end { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+    .customer-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .customer-tile { padding: 11px 14px; }
+    .customer-columns { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .customer-record { flex-wrap: wrap; gap: 6px 12px; padding: 12px 14px; }
+    .customer-record > :global(svg) { display: none; }
+    .record-symbol { display: none; }
+    .record-copy { flex-basis: 100%; }
+    .customer-list-actions { padding: 14px; }
+    .customer-list-actions .btn { flex: 1; }
+  }
 </style>

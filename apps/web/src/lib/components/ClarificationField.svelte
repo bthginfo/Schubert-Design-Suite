@@ -115,11 +115,11 @@
     background: var(--input-surface);
     color: var(--ink);
     font: inherit;
-    font-size: 14px;
+    font-size: 15px;
   }
   .field-error {
     color: var(--danger);
-    font-size: 12px;
+    font-size:14px;
     line-height: 1.5;
   }
   .unit-choice {

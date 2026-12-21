@@ -261,49 +261,49 @@
 <style>
   .manufacturer-lookup { min-width: 0; }
   h3 { margin: 0 0 14px; font-size: 18px; letter-spacing: -.025em; }
-  label { display: block; margin-bottom: 6px; color: var(--ink); font-size: 13px; font-weight: 550; }
+  label { display: block; margin-bottom: 6px; color: var(--ink); font-size: 14px; font-weight: 550; }
   .search-line { display: flex; flex-wrap: wrap; gap: 8px; }
   input {
     flex: 1 1 145px; min-width: 0; width: 100%; padding: 9px 11px; min-height: 44px;
-    border: 1px solid var(--line); border-radius: 10px; background: var(--input-surface);
+    border: 1px solid var(--line); border-radius:var(--radius-control); background: var(--input-surface);
     color: var(--ink); font: inherit;
   }
   .search-line button { min-height: 44px; padding-inline: 12px; }
   .search-line :global(svg), a :global(svg) { flex: none; }
-  .hint, .search-status { font-size: 13px; line-height: 1.55; margin: 8px 0 0; color: var(--muted); }
+  .hint, .search-status { font-size: 14px; line-height: 1.55; margin: 8px 0 0; color: var(--muted); }
   .search-status { margin-top: 16px; color: var(--ink); }
   .search-status.error { color: var(--danger); }
   .catalog-results { list-style: none; display: grid; gap: 8px; margin: 10px 0 0; padding: 0; }
-  .catalog-results li { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); overflow: hidden; }
+  .catalog-results li { border: 1px solid var(--line); border-radius:var(--radius-control); background: var(--paper); overflow: hidden; }
   .result-body { padding: 12px 14px 10px; overflow-wrap: anywhere; }
-  .item-number, .variant { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+  .item-number, .variant { margin: 0; color: var(--muted); font-size:14px; line-height: 1.55; }
   .variant { margin-top: 4px; }
-  h4 { margin: 3px 0 0; color: var(--ink); font-size: 14px; line-height: 1.45; font-weight: 600; }
-  .dimensions { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 9px 0 0; font-size: 12px; }
+  h4 { margin: 3px 0 0; color: var(--ink); font-size: 15px; line-height: 1.45; font-weight: 600; }
+  .dimensions { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 9px 0 0; font-size:14px; }
   .dimensions div { display: flex; gap: 5px; flex-wrap: wrap; align-items: baseline; }
   dt { color: var(--muted); }
   dd { color: var(--ink); font-variant-numeric: tabular-nums; margin: 0; font-weight: 600; }
   .result-actions { display: flex; flex-wrap: wrap; gap: 0 16px; border-top: 1px solid var(--line); padding: 0 14px; }
-  a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--forest); font-size: 12px; line-height: 1.4; }
+  a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--forest); font-size:14px; line-height: 1.4; }
   a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .source-link { font-weight: 600; }
   .source-status { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
-  .source-status p { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
+  .source-status p { margin: 0; font-size:14px; line-height: 1.55; color: var(--muted); }
   .source-status strong { color: var(--ink); }
   .library-link { margin-top: 4px; }
   @media (max-width: 760px) { input { font-size: 16px; } }
 
   .catalog-modes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
-  .catalog-modes button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 7px 11px; color: var(--muted); border-radius: 9px; border: 1px solid var(--line); font: inherit; font-size: 13px; }
+  .catalog-modes button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 7px 11px; color: var(--muted); border-radius: 9px; border: 1px solid var(--line); font: inherit; font-size: 14px; }
   .catalog-modes button[aria-pressed=true] { color: var(--ink); background: var(--wash); font-weight: 600; }
-  select { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--input-surface); color: var(--ink); padding: 8px 10px; margin-bottom: 12px; font: inherit; }
+  select { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius:var(--radius-control); background: var(--input-surface); color: var(--ink); padding: 8px 10px; margin-bottom: 12px; font: inherit; }
   .manufacturer-link { margin-top: 3px; }
-  .save-reference { min-height: 44px; color: var(--forest); font: inherit; font-size: 12px; text-align: left; }
+  .save-reference { min-height: 44px; color: var(--forest); font: inherit; font-size:14px; text-align: left; }
   .save-reference:hover { text-decoration: underline; }
   .load-more { min-height: 44px; margin-top: 10px; }
   .catalog-directory { margin-top: 14px; }
-  .catalog-directory summary { padding: 10px 0; font-size: 13px; color: var(--ink); cursor: pointer; }
+  .catalog-directory summary { padding: 10px 0; font-size: 14px; color: var(--ink); cursor: pointer; }
   .catalog-directory ul { list-style: none; padding: 0; margin: 0; }
-  .catalog-directory li { display: grid; padding: 10px 0 0; border-top: 1px solid var(--line); font-size: 12px; gap: 3px; }
+  .catalog-directory li { display: grid; padding: 10px 0 0; border-top: 1px solid var(--line); font-size:14px; gap: 3px; }
   .catalog-directory li span { color: var(--muted); }
 </style>

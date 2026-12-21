@@ -434,17 +434,17 @@
     .mobile-table-hint {
       display: block;
       color: var(--muted);
-      font-size: 12px;
+      font-size:14px;
     }
   }
   .source-rights {
     margin-block: 18px;
     padding: 16px;
     border: 1px solid var(--line);
-    border-radius: 11px;
+    border-radius:var(--radius-control);
   }
   .source-rights legend {
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
   }
   .source-rights textarea {
@@ -494,7 +494,7 @@
     padding: 12px;
     margin-top: 8px;
     border: 1px dashed var(--line);
-    border-radius: 11px;
+    border-radius:var(--radius-control);
     background: var(--input-surface);
     overflow-wrap: anywhere;
     cursor: pointer;
@@ -528,21 +528,21 @@
     margin: 20px 0;
     padding: 18px 20px;
     border: 1px solid var(--line);
-    border-radius: 13px;
+    border-radius:var(--radius-control);
     background: var(--paper);
   }
   summary {
     cursor: pointer;
     min-height: 32px;
     font-weight: 600;
-    font-size: 14px;
+    font-size: 15px;
   }
   .delivery-body {
     padding-top: 15px;
     max-width: 1000px;
   }
   .delivery-body p {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.7;
   }
   .hint {
@@ -550,7 +550,7 @@
   }
   label {
     display: block;
-    font-size: 13px;
+    font-size: 14px;
     margin: 16px 0;
   }
   input,
@@ -594,7 +594,7 @@
     width: 100%;
     min-width: 600px;
     border-collapse: collapse;
-    font-size: 13px;
+    font-size: 14px;
   }
   th,
   td {
@@ -626,7 +626,7 @@
     cursor: pointer;
   }
   .delivery-row span {
-    font-size: 12px;
+    font-size:14px;
     color: var(--muted);
   }
   @media (max-width: 760px) {

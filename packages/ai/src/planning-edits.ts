@@ -17,6 +17,7 @@ import {
   mm,
   IDENTITY_TRANSFORM,
   validateDesign,
+  introducedConflicts,
   restingFollowUps,
 } from "@schubert/geometry";
 import { DomainError, requireRule } from "@schubert/domain";
@@ -29,6 +30,66 @@ const names: Record<string, string> = {
   plan_reference: "Skizze als Vorlage",
   group: "Gruppe",
 };
+/**
+ * Free zones and connections follow their host in the kernel. A proposal that also moves
+ * them by the same amount means one move; one that places them itself has the last word.
+ */
+function settleHostedEdits(snapshot: DesignSnapshot, input: any[]): any[] {
+  const elements = new Map(snapshot.elements.map((e) => [e.id, e])),
+    moves = ["move_element", "set_element_position", "rotate_element"];
+  const hosts = (id: string) => {
+    const chain = new Set<string>();
+    let next: string | null | undefined = id;
+    while (next && !chain.has(next)) {
+      chain.add(next);
+      const host = elements.get(next);
+      next = host?.kind === "opening" ? host.wallId : host?.parentId;
+    }
+    return chain;
+  };
+  const result = [...input];
+  for (const operation of input) {
+    const element = elements.get(operation?.elementId);
+    if (
+      !moves.includes(operation?.type) ||
+      (element?.kind !== "clearance" && element?.kind !== "connection") ||
+      !element.hostElementId
+    )
+      continue;
+    const chain = hosts(element.hostElementId),
+      hostEdits = result.filter((other) =>
+        other?.type === "move_selection"
+          ? !other.elementIds?.includes(element.id) &&
+            other.elementIds?.some((id: string) => chain.has(id))
+          : moves.includes(other?.type) && chain.has(other.elementId),
+      );
+    if (!hostEdits.length) continue;
+    const same = (other: any) =>
+      (other.type === "move_selection"
+        ? snapshot.frames.some(
+            (f) => f.id === element.parentId && f.parentFrameId === null,
+          )
+        : other.type === "move_element" &&
+          elements.get(other.elementId)?.kind !== "opening" &&
+          elements.get(other.elementId)?.parentId === element.parentId) &&
+      ["xMm", "yMm", "zMm"].every(
+        (axis) =>
+          Number((other.delta ?? other.deltaWorld)?.[axis] ?? 0) ===
+          Number(operation.delta?.[axis] ?? 0),
+      );
+    const last = hostEdits.at(-1);
+    if (operation.type === "move_element" && hostEdits.some(same))
+      result.splice(result.indexOf(operation), 1);
+    else if (
+      operation.type !== "move_element" &&
+      result.indexOf(operation) < result.indexOf(last)
+    ) {
+      result.splice(result.indexOf(operation), 1);
+      result.splice(result.indexOf(last) + 1, 0, operation);
+    }
+  }
+  return result;
+}
 /** Expand editable design defaults, never attest a survey, catalogue value or approval. */
 export function normalizePlanningEdits(
   context: any,
@@ -71,7 +132,7 @@ export function normalizePlanningEdits(
               ]),
             )
           : value;
-  for (const rawInput of input) {
+  for (const rawInput of settleHostedEdits(original, input)) {
     let raw: any = structuredClone(rawInput);
     requireRule(
       raw && typeof raw === "object",
@@ -493,6 +554,14 @@ export function normalizePlanningEdits(
     "AI_EDIT_GEOMETRY",
     report.blocking.join(" "),
   );
+  // Applying a proposal refuses new overlaps, so it must not be offered either.
+  // Conflicts the plan already had do not stand in the way of other edits.
+  const conflicts = introducedConflicts(original, current);
+  requireRule(
+    !conflicts.length,
+    "AI_EDIT_GEOMETRY",
+    conflicts.map((conflict) => conflict.message).join(" "),
+  );
   return operations;
 }
 
@@ -577,7 +646,7 @@ const elementFields = designElementSchema.options.map(
       .join(", "),
 );
 export const planningEditInstructions =
-  'Verbindliche Werte und Koordinaten: stone_piece.purpose ist einer von '+stonePieceElementSchema.shape.purpose.options.join('|')+'. Grabstein und Stele haben purpose:"memorial", ein Sockel purpose:"base". Ein Stein auf einem Sockel ist über constraints kind:"rests_on" verbunden (refs [Stein bottom_center, Sockel top_center]); ändert sich der Sockel, ergänzt der Server die Folgeverschiebung des Steins selbst. Einen verbundenen Stein nicht vom Sockel wegbewegen, ohne die Bindung mit remove_constraint zu lösen. inscription.previewFontKey ist einer von '+inscriptionElementSchema.shape.previewFontKey.unwrap().options.join('|')+'. Vorschau-Schrift weglassen, wenn keine konkrete verlangt wurde; niemals erfundene Schriftkennungen oder "serif" verwenden. inscription.originUV hat exakt {uMm:"300",vMm:"600"}, lokale waagerechte/senkrechte Position auf dem Stein in mm. Keine Felder x/y/u/v. Ohne Positionswunsch originUV weglassen; der Server platziert den Text mittig. transform ist {position:{xMm:"0",yMm:"0",zMm:"0"},rotationDeg:{x:"90",y:"0",z:"0"}}. Konturen bestehen aus outer und holes; eine Linie ist {kind:"line",from:{xMm:"0",yMm:"0"},to:{xMm:"600",yMm:"0"}}, ein Bogen {kind:"circular_arc",from:{xMm:"600",yMm:"600"},to:{xMm:"0",yMm:"600"},center:{xMm:"300",yMm:"600"},clockwise:false}. Ein Rundbogen liegt oberhalb seiner waagerechten Kämpferlinie; Radius und Bauteilgesamthöhe aus den angegebenen Maßen ableiten. Alle Koordinaten, Winkel und Maße sind Dezimalstrings. ' +
+  'Verbindliche Werte und Koordinaten: stone_piece.purpose ist einer von '+stonePieceElementSchema.shape.purpose.options.join('|')+'. Grabstein und Stele haben purpose:"memorial", ein Sockel purpose:"base". Ein Stein auf einem Sockel ist über constraints kind:"rests_on" verbunden (refs [Stein bottom_center, Sockel top_center]); ändert sich der Sockel, ergänzt der Server die Folgeverschiebung des Steins selbst. Einen verbundenen Stein nicht vom Sockel wegbewegen, ohne die Bindung mit remove_constraint zu lösen. Freizonen (clearance) und Anschlüsse (connection) mit hostElementId folgen ihrem Bezugsbauteil beim Verschieben und Drehen von selbst; nicht zusätzlich verschieben. inscription.previewFontKey ist einer von '+inscriptionElementSchema.shape.previewFontKey.unwrap().options.join('|')+'. Vorschau-Schrift weglassen, wenn keine konkrete verlangt wurde; niemals erfundene Schriftkennungen oder "serif" verwenden. inscription.originUV hat exakt {uMm:"300",vMm:"600"}, lokale waagerechte/senkrechte Position auf dem Stein in mm. Keine Felder x/y/u/v. Ohne Positionswunsch originUV weglassen; der Server platziert den Text mittig. transform ist {position:{xMm:"0",yMm:"0",zMm:"0"},rotationDeg:{x:"90",y:"0",z:"0"}}. Konturen bestehen aus outer und holes; eine Linie ist {kind:"line",from:{xMm:"0",yMm:"0"},to:{xMm:"600",yMm:"0"}}, ein Bogen {kind:"circular_arc",from:{xMm:"600",yMm:"600"},to:{xMm:"0",yMm:"600"},center:{xMm:"300",yMm:"600"},clockwise:false}. Ein Rundbogen liegt oberhalb seiner waagerechten Kämpferlinie; Radius und Bauteilgesamthöhe aus den angegebenen Maßen ableiten. Alle Koordinaten, Winkel und Maße sind Dezimalstrings. ' +
   'Du kannst den gesamten berechtigten Entwurf bearbeiten: Elemente hinzufügen, ändern, entfernen, duplizieren, Material/Form/Text/Schrift/Kanten/Ausschnitte bearbeiten, Räume/Wände/Öffnungen verändern. Der aktuelle Studioschritt ist Orientierung, keine Bearbeitungssperre. Setze ausdrückliche Gestaltungswünsche direkt als konkreten Vorschlag um. Vorhandene IDs aus dem Kontext verwenden. Neue Elemente und Maße mit lokalen Kennungen new:... anlegen; der Server vergibt eigene IDs. Neue Maße sind ungeprüfte Entwurfsziele, keine Bestandsbestätigung. Für neue Inschrift genügt {type:"add_inscription",surfaceElementId,exactText,label?,heightMm?,lineGapMm?,previewFontKey?,previewColor?,originUV?}; vorhandene Gestaltung wird übernommen, ansonsten editierbare Entwurfsdarstellung. Nicht nach optionaler Schriftgröße/Farbe fragen, wenn eine vorhandene Gestaltung oder ein sinnvoller Entwurf möglich ist. Für neue Steinplatte add_element mit element:{kind:"stone_piece",id:"new:stein",widthMm,heightMm,thicknessMm?,purpose?,...}; alternativ vollständige Kontur. Für eine Skizzenvorlage add_element mit element:{kind:"plan_reference",id:"new:vorlage",sourceDocumentId,label?}; Original/Hash bindet der Server. Maße in measurements können kompakt {valueMm:"40"} sein. Bestehende Inschrift bei gewünschter Gestaltung als neue geplante Fassung weiterbearbeiten; historische Originalrevision bleibt erhalten. set_inscription_text für den genauen neuen Wortlaut; Geburtszeichen * und Sterbezeichen † sind die üblichen gewünschten Zeichen, keine Rückfrage dazu. Für gleiche Eigenschaft an mehreren Elementen {type:"apply_to_elements",elementIds:[...IDs] oder "all_inscriptions",operation:{type:...,weitereFelder...}}. Zulässige Operationen mit Feldern: ' +
   operationFields.join("; ") +
   ". Bauteilfelder (Basisfelder ergänzt der Server): " +

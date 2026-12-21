@@ -1,4 +1,5 @@
 import type {
+  DesignElement,
   DesignSnapshot,
   DesignOperation,
   PlanningGuardrails,
@@ -20,6 +21,35 @@ function measureReferences(
       else if (item && typeof item === "object") measureReferences(item, ids);
     }
   return ids;
+}
+
+/** Centred lettering and host-bound zones move with their host. Only that derived placement may differ. */
+function followsSelectedHost(
+  element: DesignElement,
+  next: DesignElement | undefined,
+  selection: ReadonlySet<string>,
+): boolean {
+  if (element.kind === "inscription" && next?.kind === "inscription")
+    return (
+      selection.has(element.surfaceElementId) &&
+      JSON.stringify({
+        ...next,
+        originUV: { ...next.originUV, uMm: element.originUV.uMm },
+      }) === JSON.stringify(element)
+    );
+  if (
+    (element.kind === "connection" && next?.kind === "connection") ||
+    (element.kind === "clearance" && next?.kind === "clearance")
+  )
+    return (
+      !!element.hostElementId &&
+      selection.has(element.hostElementId) &&
+      JSON.stringify({
+        ...next,
+        transform: element.transform,
+      }) === JSON.stringify(element)
+    );
+  return false;
 }
 
 /** User-selected edit boundaries are checked against the full model, not LLM claims. */
@@ -133,7 +163,13 @@ export function assistantGuardrailIssues(
     guardrails.preserveWording ||
     guardrails.preserveMeasurements
   ) {
-    const after = applyOperations(before, operations);
+    let after: DesignSnapshot;
+    try {
+      after = applyOperations(before, operations);
+    } catch (problem) {
+      issues.add((problem as Error).message);
+      return [...issues];
+    }
     if (guardrails.selectionOnly) {
       // A shared measurement or wall node can affect geometry whose JSON target
       // was never named by the model. Check actual effects as well as direct IDs.
@@ -155,7 +191,8 @@ export function assistantGuardrailIssues(
           continue;
         const next = after.elements.find((e) => e.id === element.id);
         if (
-          JSON.stringify(element) !== JSON.stringify(next) ||
+          (JSON.stringify(element) !== JSON.stringify(next) &&
+            !followsSelectedHost(element, next, selection)) ||
           [...measureReferences(element)].some(
             (id) =>
               before.measurements[id]?.valueMm !==

@@ -1,3 +1,4 @@
+import {berlinDay} from './business-day.js';
 import {one,rows,type DbClient} from '@schubert/db';
 import type {ActorContext} from '@schubert/contracts';
 import {requireRule,dec,money} from '@schubert/domain';
@@ -6,7 +7,7 @@ import {orderCostRow,capacityRows,materialForecast,liquidityForecast} from './re
 export const REPORT_DEFINITION_VERSION='schubert-controlling/2026-10-17.2';
 export function reportRange(url:URL){
  const validDay=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
- const start=url.searchParams.get('from')??new Date(Date.now()-365*86400000).toISOString().slice(0,10),end=url.searchParams.get('to')??new Date().toISOString().slice(0,10);
+ const start=url.searchParams.get('from')??berlinDay(Date.now()-365*86400000),end=url.searchParams.get('to')??berlinDay();
  requireRule(validDay(start)&&validDay(end)&&start<=end&&Date.parse(end)-Date.parse(start)<=366*86400000,'REPORT_RANGE','Einen gültigen Berichtszeitraum von höchstens einem Jahr wählen.');
  const unit=url.searchParams.get('business_unit')||null;requireRule(!unit||['bath','stone','memorial','service'].includes(unit),'REPORT_BUSINESS_UNIT','Einen vorhandenen Geschäftsbereich wählen.');return{start,end,unit};
 }
@@ -40,7 +41,7 @@ export async function reportDetails(db:DbClient,ctx:ActorContext,url:URL){
  FROM orders o LEFT JOIN LATERAL(
  SELECT x.agreed_at,x.initial_net FROM(
  SELECT q.accepted_at agreed_at,CASE WHEN o.confirmed_snapshot->>'net_total' ~ '^-?[0-9]+([.][0-9]+)?$' THEN(o.confirmed_snapshot->>'net_total')::numeric ELSE NULL END initial_net FROM quote_acceptances q WHERE q.order_id=o.id AND q.status='accepted'
- UNION ALL SELECT c.created_at,CASE WHEN c.snapshot#>>'{order,budget_net}' ~ '^-?[0-9]+([.][0-9]+)?$' THEN(c.snapshot#>>'{order,budget_net}')::numeric ELSE NULL END FROM order_confirmations c WHERE c.order_id=o.id AND c.status='confirmed'
+ UNION ALL SELECT c.created_at,CASE WHEN c.snapshot#>>'{order,budget_net}' ~ '^-?[0-9]+([.][0-9]+)?$' THEN(c.snapshot#>>'{order,budget_net}')::numeric-COALESCE((SELECT sum(earlier.amount_net) FROM accepted_changes earlier WHERE earlier.order_id=o.id AND earlier.accepted_at<=c.created_at),0) ELSE NULL END FROM order_confirmations c WHERE c.order_id=o.id AND c.status='confirmed'
  )x ORDER BY x.agreed_at LIMIT 1)b ON TRUE
  WHERE(o.created_at AT TIME ZONE 'Europe/Berlin')::date<=$2::date AND(o.status IN('confirmed','in_progress','completed','cancelled') OR b.agreed_at IS NOT NULL) AND($3::text IS NULL OR o.business_unit=$3)),
  scoped_orders AS(SELECT o.*,CASE WHEN initial_net IS NULL OR change_basis_missing THEN NULL ELSE(initial_net+accepted_change_net)::text END confirmed_net FROM order_basis o WHERE agreed_at IS NULL OR(agreed_at AT TIME ZONE 'Europe/Berlin')::date<=$2::date),

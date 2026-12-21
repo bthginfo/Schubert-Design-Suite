@@ -32,12 +32,12 @@
 {/if}
 
 <style>
-  .stack-option{margin:4px 0 18px;padding:11px 12px;border:1px solid var(--line-soft,var(--line));border-radius:10px;background:var(--wash)}
-  .stack-check{display:flex;align-items:flex-start;gap:9px;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;line-height:1.45}
+  .stack-option{margin:4px 0 18px;padding:11px 12px;border:1px solid var(--line-soft,var(--line));border-radius:var(--radius-control);background:var(--wash)}
+  .stack-check{display:flex;align-items:flex-start;gap:9px;font-size: 14px;font-weight:600;color:var(--ink);cursor:pointer;line-height:1.45}
   .stack-check input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--forest)}
   .stack-check span{display:grid;gap:3px}
-  .stack-check small{font-size:12px;font-weight:400;line-height:1.55;color:var(--muted)}
-  .stack-partner{display:block;margin-top:10px;font-size:12px;font-weight:500;color:var(--ink)}
-  .stack-partner select{display:block;box-sizing:border-box;width:100%;min-height:40px;margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px}
+  .stack-check small{font-size: 14px;font-weight:400;line-height:1.55;color:var(--muted)}
+  .stack-partner{display:block;margin-top:10px;font-size: 14px;font-weight:500;color:var(--ink)}
+  .stack-partner select{display:block;box-sizing:border-box;width:100%;min-height:40px;margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--paper);color:var(--ink);font:inherit;font-size:14px}
   @media(pointer:coarse){.stack-check{min-height:44px;align-items:center}.stack-partner select{min-height:48px;font-size:16px}}
 </style>

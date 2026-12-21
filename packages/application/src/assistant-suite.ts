@@ -249,7 +249,9 @@ export function createSuiteReadScope(message = "") {
         const date = "r." + (config.date ?? "created_at");
         scope.push(`($5::date IS NULL OR ${date} >= $5::date)`, `($6::date IS NULL OR ${date} < ($6::date + 1))`);
       }
-      if (area === "tasks" && ownTasks.has(actor.role)) scope.push("r.assigned_to=$7::uuid");
+      // Same scope as the task list: assigned to the person or created by them.
+      const personalTasks = area === "tasks" && ownTasks.has(actor.role);
+      if (personalTasks) scope.push("(r.assigned_to=$7::uuid OR r.created_by=$9::text)");
       if (orderScoped.has(actor.role) && (area === "orders" || config.order))
         scope.push(assignScope(area === "orders" ? "r.id" : "r.order_id"));
       scope.push("($7::uuid IS NULL OR $7::uuid IS NOT NULL)", searchable(search));
@@ -261,7 +263,7 @@ export function createSuiteReadScope(message = "") {
         ${join.join(" ")} WHERE ${scope.join(" AND ")}
         ORDER BY (lower(r.number)=lower($2) OR r.id::text=$2) DESC NULLS LAST,
           (length(COALESCE(r.name,r.title,''))>=3 AND strpos(lower($8::text),lower(COALESCE(r.name,r.title,'')))>0) DESC,
-          ${area === "dispatch" ? "r.starts_at" : "r.updated_at DESC"},r.id LIMIT ${limit + 1}`, [...params, message]);
+          ${area === "dispatch" ? "r.starts_at" : "r.updated_at DESC"},r.id LIMIT ${limit + 1}`, [...params, message, ...(personalTasks ? [actor.actorId] : [])]);
       const exact = query && found.find(row => row.id === query || String(row.number ?? "").toLowerCase() === query.toLowerCase());
       const named = query ? found.filter(row => explicitlyNamed(row.name ?? row.title, message)) : [];
       const chosen = exact || (named.length === 1 ? named[0] : query && found.length === 1 ? found[0] : null);

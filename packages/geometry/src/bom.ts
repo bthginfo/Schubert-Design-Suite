@@ -1,9 +1,10 @@
 import type { DesignSnapshot } from '@schubert/contracts';
 import { D, decimalString, distance } from './precision.js';
-import { contourAreaMm2, contourGrossAreaMm2, contourPerimeterMm,contourParts,contourEdges,withThroughCutouts } from './contours.js';
+import { contourAreaMm2, contourGrossAreaMm2, contourPerimeterMm,contourParts,contourEdges,polygonContour,withThroughCutouts } from './contours.js';
 import { measureValue } from './model.js';
 import { worldPoint } from './transforms.js';
 import { roomContour, validateDesign } from './validation.js';
+import{rectangularRoomClearPoints}from'./room-dimensions.js';
 import{surfaceAreaMm2,surfaceEdgeLengthMm,surfaceSlope}from'./slope.js';
 import{hostMachining,machiningDepth,machiningVolumeMm3,machiningNames,miterCut}from'./machining.js';
 import{wallCoreMesh,wallLayerMeshes,wallMeshVolumeMm3}from'./walls.js';
@@ -19,6 +20,16 @@ export type BomLine = {
 export type BomSnapshot = { revisionId: string; geometryEngineVersion: string; lines: BomLine[];
   totals: { pieces: string; stoneNetAreaM2: string; treatedEdgeLengthM: string; stoneVolumeM3: string; unresolvedVolumeCount: number };
   validation: ReturnType<typeof validateDesign> };
+/** Combined area of axis-parallel openings [x0, z0, x1, z1]; overlapping parts count once. */
+function unionAreaMm2(rectangles: number[][]) {
+  const cuts = [...new Set(rectangles.flatMap(r => [r[0], r[2]]))].sort((a, b) => a - b); let area = new D(0);
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    let covered = new D(0), top = -Infinity;
+    for (const r of rectangles.filter(r => r[0] <= cuts[i] && r[2] >= cuts[i + 1]).sort((a, b) => a[1] - b[1])) if (r[3] > top) { covered = covered.plus(new D(r[3]).minus(Math.max(r[1], top))); top = r[3]; }
+    area = area.plus(covered.times(new D(cuts[i + 1]).minus(cuts[i])));
+  }
+  return area;
+}
 export function calculateBOM(snapshot: DesignSnapshot): BomSnapshot {
   const lines: BomLine[] = [];
   const base = (id: string, label: string, category: string): BomLine => ({ id: `bom:${id}`, elementId: id, label, category, quantity: '1', unit: 'Stk',
@@ -61,11 +72,14 @@ export function calculateBOM(snapshot: DesignSnapshot): BomSnapshot {
       if (!contour) continue;
       const area = decimalString(new D(contourAreaMm2(contour)).div(1000000));
       lines.push({ ...base(element.id, element.label, 'Raumfläche'), quantity: area, unit: 'm²', grossAreaM2: area, netAreaM2: area, edgeLengthM: decimalString(new D(contourPerimeterMm(contour)).div(1000)), notes: ['Raumgrenze aus gemeinsam referenzierten Wandachsen; lichte Maße separat bestätigen.'] });
+      // Floor build-ups end at the finished wall faces, not at the wall axes.
+      const clear = rectangularRoomClearPoints(snapshot, element.id), layerArea = clear ? decimalString(new D(contourAreaMm2(polygonContour(clear))).div(1000000)) : area;
+      const layerNote = clear ? 'Lichte Raumfläche zwischen den Wandoberflächen; Türleibungen und Verschnitt nicht enthalten.' : 'Fläche bis zu den Wandachsen, weil keine rechteckige lichte Raumfläche ableitbar ist. Menge vor Bestellung prüfen.';
       for (const layer of element.floorLayers) {
         const thickness = measureValue(snapshot, layer.thicknessMeasureId);
         lines.push({ ...base(`${element.id}:${layer.id}`, `${element.label} · Bodenschicht`, 'Schichtaufbau'), elementId: element.id,
-          quantity: area, unit: 'm²', materialSpecVersionId: layer.materialSpecVersionId, productVariantVersionId: layer.productVariantVersionId,
-          netAreaM2: area, grossAreaM2: area, thicknessMm: thickness, volumeM3: thickness === null ? null : decimalString(new D(area).times(thickness).div(1000)) });
+          quantity: layerArea, unit: 'm²', materialSpecVersionId: layer.materialSpecVersionId, productVariantVersionId: layer.productVariantVersionId,
+          netAreaM2: layerArea, grossAreaM2: layerArea, thicknessMm: thickness, volumeM3: thickness === null ? null : decimalString(new D(layerArea).times(thickness).div(1000)), notes: [layerNote] });
       }
     }
     if (element.kind === 'wall') {
@@ -73,13 +87,16 @@ export function calculateBOM(snapshot: DesignSnapshot): BomSnapshot {
       if (start?.kind !== 'node' || end?.kind !== 'node') continue;
       const length = distance(worldPoint(snapshot, start.id), worldPoint(snapshot, end.id)), height = measureValue(snapshot, element.heightMeasureId);
       const gross = height === null ? null : new D(length).times(height);
-      const openingArea = snapshot.elements.filter(e => e.kind === 'opening' && e.wallId === element.id && e.openingType !== 'recess' && e.phase !== 'demolition').reduce((sum, opening) => {
-        if (opening.kind !== 'opening') return sum;
-        const w = measureValue(snapshot, opening.widthMeasureId), h = measureValue(snapshot, opening.heightMeasureId);
-        return w !== null && h !== null ? sum.plus(new D(w).times(h)) : sum;
-      }, new D(0));
+      const openingArea = snapshot.elements.filter(e => e.kind === 'opening' && e.wallId === element.id && e.openingType !== 'recess' && e.phase !== 'demolition').reduce<{unplaced:InstanceType<typeof D>;placed:number[][]}>((result, opening) => {
+        if (opening.kind !== 'opening') return result;
+        const [w, h, x, z] = [opening.widthMeasureId, opening.heightMeasureId, opening.offsetAlongWallMeasureId, opening.sillHeightMeasureId].map(id => measureValue(snapshot, id));
+        if (w === null || h === null) return result;
+        if (x === null || z === null) result.unplaced = result.unplaced.plus(new D(w).times(h)); else result.placed.push([Number(x), Number(z), Number(x) + Number(w), Number(z) + Number(h)]);
+        return result;
+      }, { unplaced: new D(0), placed: [] });
+      const openingAreaMm2 = openingArea.unplaced.plus(unionAreaMm2(openingArea.placed));
       const coreMesh=wallCoreMesh(snapshot,element.id);lines.push({ ...base(element.id, element.label, 'Wand'), quantity: decimalString(new D(length).div(1000)), unit: 'm',
-        grossAreaM2: gross === null ? null : decimalString(gross.div(1000000)), netAreaM2: gross === null ? null : decimalString(gross.minus(openingArea).div(1000000)),
+        grossAreaM2: gross === null ? null : decimalString(gross.div(1000000)), netAreaM2: gross === null ? null : decimalString(gross.minus(openingAreaMm2).div(1000000)),
         thicknessMm: measureValue(snapshot, element.coreThicknessMeasureId),volumeM3:coreMesh&&!coreMesh.unresolvedOpeningIds.length?decimalString(new D(wallMeshVolumeMm3(coreMesh)).div(1e9)):null, notes: ['Projektionsfläche je Wandseite; expliziter Abzug von Türen, Fenstern und Durchgängen. Keine erfundene Abrechnungsnorm.',element.joinStyle==='miter'?'Kernvolumen aus der ausdrücklich gewählten geschlossenen Anschlussgeometrie; Nischen nur mit tatsächlicher Tiefe abgezogen.':'Historischer Überlappungsanschluss am Knoten; kein automatischer Wechsel der Körpergeometrie.'] });
       const meshes=wallLayerMeshes(snapshot,element.id);for(const layer of element.layers){const mesh=meshes.find(m=>m.layerId===layer.id)?.mesh,volume=mesh&&!mesh.unresolvedOpeningIds.length?new D(wallMeshVolumeMm3(mesh)):null,t=measureValue(snapshot,layer.thicknessMeasureId),area=volume&&t&&new D(t).gt(0)?volume.div(t).div(1e6):null;lines.push({...base(`${element.id}:${layer.id}`,`${element.label} · Schicht`,'Schichtaufbau'),elementId:element.id,materialSpecVersionId:layer.materialSpecVersionId,productVariantVersionId:layer.productVariantVersionId,quantity:area?decimalString(area):'1',unit:area?'m²':'Stk',netAreaM2:area?decimalString(area):null,thicknessMm:t,volumeM3:volume?decimalString(volume.div(1e9)):null,notes:[`Wandseite ${layer.side}; Reihenfolge vom Kern nach außen.`,...(volume?['Tatsächliches Schichtvolumen einschließlich Anschluss und Öffnungen.']:['Stärke oder Lage im Schichtaufbau noch offen; die Position bezeichnet einen ungeklärten Schichtdatensatz, keine festgelegte Materialmenge.'])]});}
     }

@@ -20,22 +20,21 @@
   const orders=$derived(canOrders?(data.related?.orders||data.summary?.recentOrders||data.records||[]):[]);
   const warnings=$derived(data.summary?.warnings||data.related?.data_quality_issues||[]);
   const metrics=$derived(data.summary?.metrics||{});const approvedHours=$derived(data.summary?.approvedHours==null?'—':new Intl.NumberFormat('de-DE',{maximumFractionDigits:2}).format(Number(data.summary.approvedHours))+' h');
-  const metricItems=$derived(employee?[{label:'Eigene Einsätze heute',value:agendaCount,caption:'Geplante Termine',href:'#tagesplanung'},{label:'Offene Rückmeldungen',value:taskCount,caption:'Ihre nächsten Schritte',href:'/tasks'},{label:'Freigegebene Stunden',value:approvedHours,caption:'Freigegebener Gesamtstand',href:'/time'},{label:'Urlaub verfügbar',value:data.summary?.leaveBalance!=null?`${data.summary.leaveBalance} T`:'—',caption:'Bestätigter Anspruch',href:'/leave'}]:[
-    {permission:'orders',label:'Laufende Aufträge',value:metrics.activeOrders??data.summary?.activeOrders??orders.filter((o:Row)=>!['completed','closed','cancelled'].includes(o.status)).length,caption:'Alle berechtigten Vorgänge',href:'/orders'},
-    {permission:'sales',label:'Angebote in Bearbeitung',value:metrics.openQuotes??data.summary?.openQuotes??'—',caption:'Entwurf, Prüfung oder offen',href:'/quotes'},
+  const metricItems=$derived(employee?[{label:'Eigene Einsätze heute',value:agendaCount,caption:'Geplante Termine',href:'#tagesplanung'},{label:'Offene Rückmeldungen',value:taskCount,caption:'Ihre nächsten Schritte',href:'/tasks?status=active'},{label:'Freigegebene Stunden',value:approvedHours,caption:'Freigegebener Gesamtstand',href:'/time'},{label:'Urlaub verfügbar',value:data.summary?.leaveBalance!=null?`${data.summary.leaveBalance} T`:'—',caption:'Bestätigter Anspruch',href:'/leave'}]:[
+    {permission:'orders',label:'Laufende Aufträge',value:metrics.activeOrders??data.summary?.activeOrders??orders.filter((o:Row)=>!['completed','closed','cancelled'].includes(o.status)).length,caption:'Alle berechtigten Vorgänge',href:'/orders?status=active'},
+    {permission:'sales',label:'Angebote in Bearbeitung',value:metrics.openQuotes??data.summary?.openQuotes??'—',caption:'Entwurf, Prüfung oder offen',href:'/quotes?status=active'},
     {permission:'finance',label:'Offene Forderungen',value:data.summary.receivables?.length?data.summary.receivables.map((balance:Row)=>currencyAmount(balance.amount,balance.currency)).join(' · '):currencyAmount(0,data.settings?.currency||'EUR'),caption:'Offene Beträge je Währung',href:'/receivables?status=open'},
     {permission:'time.approve',label:'Offene Urlaubsanträge',value:data.summary?.pendingLeave??'—',caption:'Warten auf Ihre Entscheidung',href:'/leave?status=requested'},
-    {permission:'tasks',label:'Offene Aufgaben',value:taskCount,caption:'Aufgaben und Rückfragen',href:'/tasks'},
+    {permission:'tasks',label:'Offene Aufgaben',value:taskCount,caption:'Aufgaben und Rückfragen',href:'/tasks?status=active'},
     ...(!canOrders&&can('time')?[{permission:'time',label:'Freigegebene Stunden',value:approvedHours,caption:'Mein bestätigter Zeitstand',href:'/time'},{permission:'time',label:'Urlaub verfügbar',value:data.summary?.leaveBalance!=null?String(data.summary.leaveBalance)+' T':'—',caption:'Mein bestätigter Anspruch',href:'/leave'}]:[])
   ].filter(metric=>can(metric.permission)));
-  const metricIcons:Record<string,string>={'Laufende Aufträge':'briefcase','Angebote in Bearbeitung':'file','Offene Forderungen':'chart','Offene Urlaubsanträge':'calendar','Offene Aufgaben':'check','Eigene Einsätze heute':'calendar','Offene Rückmeldungen':'check','Freigegebene Stunden':'clock','Urlaub verfügbar':'calendar'};
   const role=$derived(data.context?.role);
   const entry=$derived(employee?{href:'/time',label:'Zur Zeiterfassung'}
     :role==='Dispatcher'&&can('dispatch')?{href:'/dispatch?mode=month',label:'Einsatzplan öffnen'}
     :role==='Planner'&&can('planning')?{href:'/studio',label:'Planungsstudio öffnen'}
     :role==='Finance'&&can('finance')?{href:'/receivables?status=open',label:'Offene Forderungen prüfen'}
     :role==='HR'&&can('hr')?{href:'/leave?status=requested',label:'Urlaubsanträge prüfen'}
-    :taskCount?{href:'/tasks',label:'Aufgaben ansehen'}
+    :taskCount?{href:'/tasks?status=active',label:'Aufgaben ansehen'}
     :can('crm')?{href:'/inquiries',label:'Anfragen bearbeiten'}
     :can('system')?{href:'/jobs',label:'Verarbeitung prüfen'}
     :can('reports')?{href:'/reports',label:'Auswertungen öffnen'}
@@ -47,6 +46,8 @@
   const nextAssignment=$derived(employee?(data.related?.dispatch_assignments??[]).filter((row:Row)=>berlinDay.format(new Date(row.starts_at))>todayKey).toSorted(byStart)[0]??null:null);
   const berlinDate=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'Europe/Berlin'});
   function dayAndTime(value:any){if(!value||Number.isNaN(Date.parse(value)))return '—';const day=berlinDay.format(new Date(value)),tomorrow=berlinDay.format(new Date(Date.parse(todayKey+'T12:00:00Z')+86400000));return (day===tomorrow?'Morgen':berlinDate.format(new Date(value)))+', '+time(value);}
+  const dueDay=(row:Row)=>row.due_date?String(row.due_date).slice(0,10):'';
+  const isLate=(row:Row)=>!!dueDay(row)&&dueDay(row)<todayKey;const isToday=(row:Row)=>dueDay(row)===todayKey;
   function dueText(value:any){if(!value)return '';const day=String(value).slice(0,10);return day<todayKey?'Überfällig seit '+display(day,'due_date'):day===todayKey?'Heute fällig':'Fällig am '+display(day,'due_date');}
   const fieldSummary=$derived([agenda.length?`${agendaCount} ${agendaCount===1?'Einsatz':'Einsätze'}`:'',workPackages.length?`${workPackages.length} ${workPackages.length===1?'Arbeitspaket':'Arbeitspakete'}`:'',tasks.length?`${taskCount} ${taskCount===1?'Aufgabe':'Aufgaben'}`:''].filter(Boolean).join(' · '));
 </script>
@@ -54,7 +55,7 @@
 {#snippet todayAgenda()}{#if agenda.length}<section class="panel" id="tagesplanung"><header class="panel-header"><div><h2>{employee?'Meine Einsätze heute':'Heute im Betrieb'}</h2><p>{agendaCount>agenda.length?`Die ersten ${agenda.length} von ${agendaCount} Einsätzen heute`:'Termine und Einsätze in zeitlicher Reihenfolge'}</p></div>{#if can('dispatch')}<a class="text-link" href="/dispatch">Einsatzplan<Icon name="arrow" size={14}/></a>{/if}</header>{@render agendaList()}</section>{:else}<section class="agenda-empty" id="tagesplanung" aria-label={employee?'Meine Einsätze heute':'Heute im Betrieb'}><Icon name="calendar" size={20}/><div><h3>Heute noch ohne feste Termine</h3><p>{employee?'Sobald Sie für heute eingeteilt sind, erscheint Ihr Einsatz hier.':'Neue Einsätze für Werkstatt, Aufmaß oder Montage können Sie im Einsatzplan anlegen.'}</p></div><a class="text-link" href={can('dispatch')?'/dispatch':'/orders'}>{can('dispatch')?'Zum Einsatzplan':'Meine Aufträge öffnen'}<Icon name="arrow" size={15}/></a></section>{/if}{/snippet}
 
 <div class="page-heading dashboard-heading" data-tour="today-heading">
-  <div><h1>Guten Tag{firstName?`, ${firstName}`:''}.</h1><p class="dashboard-date">{today}</p></div>
+  <div><h1>Guten Tag{firstName?`, ${firstName}`:''}.</h1><p>{today}</p></div>
   <a class="btn primary" href={entry.href}>{entry.label}<Icon name="arrow" size={16}/></a>
 </div>
 {#if !data.connected}<div class="notice warning"><Icon name="alert"/><div class="notice-content"><div class="notice-title">Der Betriebsbestand ist noch nicht verbunden</div><p>Verbinden Sie die Datenbank und schließen Sie die einmalige Einrichtung ab. Bis dahin werden keine Geschäftsdaten oder Zahlen vorgetäuscht.</p>{#if can('admin')}<a class="text-link mt" href="/settings">Einrichtung prüfen<Icon name="arrow" size={14}/></a>{/if}</div></div>{/if}
@@ -74,13 +75,55 @@
 </section>{/if}
 
 
-<div class="dashboard-flow"><div class="dashboard-columns" class:single-column={!canAgenda&&!canOrders}><div class="stack">{#if canAgenda&&agenda.length}{@render todayAgenda()}{/if}{#if canOrders}<section class="panel"><header class="panel-header"><h2>{employee?'Meine Aufträge':'Aktuelle Aufträge'}</h2><a class="text-link" href="/orders">Alle Aufträge<Icon name="arrow" size={14}/></a></header>{#if orders.length}<div class="table-scroll desktop-only"><table class="data-table"><thead><tr><th>Auftrag</th><th>Kunde / Objekt</th><th>Stand</th><th></th></tr></thead><tbody>{#each orders.slice(0,5) as order}<tr><td><a class="record-title" href={`/orders/${order.id}`}>{recordName(order)}</a>{#if order.number}<p class="record-subtitle">{order.number}</p>{/if}</td><td>{order.customer_name||display(order.customer_id,'customer_id',data)}</td><td><Status value={order.status||order.planning_status}/></td><td><a class="icon-button" href={`/orders/${order.id}`} aria-label={`${recordName(order)} öffnen`}><Icon name="chevron" size={16}/></a></td></tr>{/each}</tbody></table></div><div class="dashboard-order-cards mobile-only">{#each orders.slice(0,5) as order}<a class="dashboard-order" href={`/orders/${order.id}`}><div class="dashboard-order-copy"><strong>{recordName(order)}</strong><p>{order.number||'Auftrag'} · {order.customer_name||display(order.customer_id,'customer_id',data)}</p><Status value={order.status||order.planning_status}/></div><Icon name="chevron" size={18}/></a>{/each}</div>{:else}<div class="empty-state compact"><p>{employee?'Ihre zugewiesenen Aufträge erscheinen hier.':'Es sind noch keine Aufträge angelegt. Angenommene Angebote führen direkt in die Auftragsakte.'}</p><a class="text-link" href="/orders">Aufträge öffnen<Icon name="arrow" size={14}/></a></div>{/if}</section>{/if}{#if canAgenda&&!agenda.length}{@render todayAgenda()}{/if}</div><div class="stack">{#if (can('tasks')&&!employee)||warnings.length}<section class="panel"><header class="panel-header"><h2>Offene Aufgaben</h2>{#if can('tasks')&&!employee&&taskCount}<a class="text-link" href="/tasks" aria-label={'Alle '+taskCount+' offenen Aufgaben'}>{taskCount} offen<Icon name="chevron" size={14}/></a>{/if}</header>{#each (employee?[]:tasks).slice(0,4) as task}<a class="task-row" href={`/tasks/${task.id}`}><div class="task-icon"><Icon name="check" size={16}/></div><div><h3>{recordName(task)}</h3><p>{task.urgency||'Kein Termin festgelegt'}{#if task.priority&&task.priority!=='normal'} · {display(task.priority)}{/if}{#if task.assigned_to} · {display(task.assigned_to,'assigned_to',data)}{/if}</p>{#if task.source_label}<p>{task.source_label}</p>{/if}</div><Icon name="chevron" size={14} class="chevron"/></a>{/each}{#each warnings.slice(0,2) as warning}<a class="task-row" href={warning.href||(can('reports')?'/reports':entry.href)}><div class="task-icon"><Icon name="alert" size={16}/></div><div><h3>{typeof warning==='string'?warning:warning.title||warning.message||'Datenqualität prüfen'}</h3><p>{typeof warning==='object'?warning.description||'Grundlage vor Freigabe vervollständigen.':'Grundlage vor Freigabe vervollständigen.'}</p></div><Icon name="chevron" size={14} class="chevron"/></a>{/each}{#if !tasks.length&&!warnings.length}<div class="empty-state compact"><div class="empty-icon"><Icon name="check"/></div><h3>Keine offenen Aufgaben</h3></div>{/if}</section>{/if}<section class="panel"><header class="panel-header"><h2>Schnellzugriff</h2></header><div class="quick-links">{#each quickLinks as link}<a class="quick-link" href={link.href}><Icon name={link.icon} size={17}/>{link.name}<Icon name="arrow" size={15}/></a>{/each}{#if !quickLinks.length}<a class="quick-link" href="/account"><Icon name="users" size={17}/>Meinen Zugang verwalten<Icon name="arrow" size={15}/></a>{/if}</div></section></div></div>
-{#if metricItems.length}<div class="metric-strip dashboard-metrics" class:compact-metrics={metricItems.length<4}>{#each metricItems as metric}<a class="metric" href={metric.href}><span class="metric-icon" aria-hidden="true"><Icon name={metricIcons[metric.label]??'chart'} size={17}/></span><div class="metric-label">{metric.label}</div><div class="metric-value">{metric.value}</div><div class="metric-caption">{metric.caption}</div></a>{/each}</div>{/if}</div>
+{#if metricItems.length}<nav class="figures" aria-label="Überblick">{#each metricItems as metric}<a href={metric.href}><span class="figure-label">{metric.label}</span><span class="figure-value">{metric.value}</span></a>{/each}</nav>{/if}
+
+<div class="dashboard-columns" class:single-column={!canAgenda&&!canOrders&&(employee||!can('tasks'))}>
+  <div class="stack">
+    {#if (can('tasks')&&!employee)||warnings.length}<section class="panel" aria-labelledby="tasks-title">
+      <header class="panel-header"><h2 id="tasks-title">Offene Aufgaben</h2>{#if can('tasks')&&!employee&&taskCount}<a class="text-link" href="/tasks?status=active" aria-label={'Alle '+taskCount+' offenen Aufgaben'}>Alle {taskCount} ansehen<Icon name="chevron" size={15}/></a>{/if}</header>
+      <ul class="work-list">
+        {#each warnings.slice(0,2) as warning}<li><a href={warning.href||(can('reports')?'/reports':entry.href)}><span class="work-copy"><strong>{typeof warning==='string'?warning:warning.title||warning.message||'Datenqualität prüfen'}</strong><span>{typeof warning==='object'&&warning.description?warning.description:'Grundlage vor Freigabe vervollständigen.'}</span></span><span class="work-due late">Prüfen</span></a></li>{/each}
+        {#each (employee?[]:tasks).slice(0,6) as task}<li><a href={`/tasks/${task.id}`}><span class="work-copy"><strong>{recordName(task)}</strong>{#if task.source_label||task.assigned_to}<span>{[task.source_label,task.assigned_to?display(task.assigned_to,'assigned_to',data).replace(/^\S*\d\S* · /,''):''].filter(Boolean).join(', ')}</span>{/if}</span><span class="work-due" class:late={isLate(task)} class:today={isToday(task)}>{dueText(task.due_date)||(task.priority&&task.priority!=='normal'?display(task.priority):'Ohne Termin')}</span></a></li>{/each}
+      </ul>
+      {#if !tasks.length&&!warnings.length}<p class="quiet-note">Keine offenen Aufgaben.</p>{/if}
+    </section>{/if}
+    {#if canOrders}<section class="panel" aria-labelledby="orders-title">
+      <header class="panel-header"><h2 id="orders-title">{employee?'Meine Aufträge':'Zuletzt bearbeitete Aufträge'}</h2><a class="text-link" href="/orders">Alle Aufträge<Icon name="chevron" size={15}/></a></header>
+      {#if orders.length}<ul class="work-list">{#each orders.slice(0,6) as order}<li><a href={`/orders/${order.id}`}><span class="work-copy"><strong>{recordName(order)}</strong><span>{[order.number,order.customer_name||(order.customer_id?display(order.customer_id,'customer_id',data):'')].filter(Boolean).join(', ')}</span></span>{#if order.due_date&&!['completed','cancelled'].includes(order.status)}<span class="work-due" class:late={isLate(order)}>{dueText(order.due_date)}</span>{/if}<Status value={order.status||order.planning_status}/></a></li>{/each}</ul>
+      {:else}<p class="quiet-note">{employee?'Ihre zugewiesenen Aufträge erscheinen hier.':'Noch keine Aufträge. Aus einem angenommenen Angebot entsteht der Auftrag automatisch.'}</p>{/if}
+    </section>{/if}
+  </div>
+  <div class="stack">
+    {#if canAgenda}{@render todayAgenda()}{/if}
+    <section class="panel" aria-labelledby="quick-title"><header class="panel-header"><h2 id="quick-title">Schnellzugriff</h2></header><div class="quick-links">{#each quickLinks as link}<a class="quick-link" href={link.href}><Icon name={link.icon} size={19}/>{link.name}</a>{/each}{#if !quickLinks.length}<a class="quick-link" href="/account"><Icon name="users" size={19}/>Meinen Zugang verwalten</a>{/if}</div></section>
+  </div>
+</div>
 {#if can('admin.integrations')&&data.summary?.aiUsage}<div class="dashboard-usage"><AiUsageSummary usage={data.summary.aiUsage} compact/></div>{/if}
 <div class="data-stamp"><Icon name="refresh" size={11}/>Datenstand: {(data.summary?.dataAsOf||data.summary?.asOf)?display(data.summary.dataAsOf||data.summary.asOf,'updated_at'):data.connected?'aktueller berechtigter Datenbestand':'noch keine Verbindung'} · Zeitzone Europe/Berlin</div>
 
-<style>.dashboard-flow{display:flex;flex-direction:column}.dashboard-metrics{gap:12px;padding:0;border:0}.dashboard-metrics .metric{position:relative;padding:17px 18px 16px;border:1px solid var(--line-soft,var(--line));border-radius:16px;background:var(--paper);box-shadow:var(--surface-shadow);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}.dashboard-metrics .metric+.metric{border-left:1px solid var(--line-soft,var(--line))}.dashboard-metrics .metric:first-child{padding-left:18px}.dashboard-metrics .metric:last-child{padding-right:18px}.dashboard-metrics .metric:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--forest) 35%,var(--line));box-shadow:var(--panel-shadow)}.metric-icon{display:grid;place-items:center;width:32px;height:32px;margin-bottom:11px;border-radius:10px;background:var(--accent-wash);color:var(--forest)}.dashboard-metrics :global(.metric-label){font-size:13px}@media(prefers-reduced-motion:reduce){.dashboard-metrics .metric{transition:none}.dashboard-metrics .metric:hover{transform:none}}.dashboard-flow>.dashboard-metrics{order:-1;margin-top:0;margin-bottom:24px}@media(min-width:761px){.dashboard-flow>.dashboard-metrics{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}@media(max-width:760px){.dashboard-flow>.dashboard-metrics{margin-bottom:22px}}.dashboard-columns.single-column{grid-template-columns:minmax(0,1fr);max-width:900px}.dashboard-columns.single-column>.stack:first-child{display:none}.compact-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:760px){.compact-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.field-today{margin-bottom:24px;max-width:900px}.field-group-title{margin:0;padding:16px 22px 0;color:var(--muted);font-size:12px;font-weight:600;letter-spacing:0}.field-today .agenda{padding:14px 22px 20px}.field-today .task-row{min-height:44px}
-.field-note{margin:0;padding:10px 22px 16px;color:var(--muted);font-size:13px;line-height:1.6}.field-more{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 22px}
-.field-next{display:flex;align-items:flex-start;gap:8px;margin:0;padding:14px 22px 18px;border-top:1px solid var(--line-soft,var(--line));font-size:13px;line-height:1.6}.field-next :global(svg){flex:none;margin-top:3px;color:var(--muted)}.field-next .text-link{display:inline;font-weight:600}
+<style>
+.figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:20px;border:1px solid var(--line);border-radius:var(--radius-panel);background:var(--paper);overflow:hidden}
+.figures a{display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;padding:13px 20px 12px;box-shadow:-1px 0 0 var(--line-soft),0 -1px 0 var(--line-soft)}
+.figures a:hover{background:var(--accent-wash)}.figures a:focus-visible{outline-offset:-3px}
+.figure-label{color:var(--muted);font-size:14.5px;line-height:1.35}
+.figure-value{font-family:var(--font-display);font-stretch:104%;font-size:25px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.dashboard-columns{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(290px,1fr);align-items:start;gap:20px}
+.dashboard-columns.single-column{grid-template-columns:minmax(0,1fr);max-width:900px}
+.stack{gap:20px}
+.work-list{margin:0;padding:0;list-style:none}
+.work-list li+li{border-top:1px solid var(--line-soft)}
+.work-list a{display:flex;align-items:center;gap:16px;min-height:58px;padding:10px 20px}
+.work-list a:hover{background:var(--accent-wash)}.work-list a:focus-visible{outline-offset:-3px}
+.work-list li:last-child a{border-radius:0 0 9px 9px}
+.work-copy{display:grid;gap:1px;flex:1;min-width:0}
+.work-copy strong{font-size:15.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.work-copy span{color:var(--muted);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.work-due{flex:none;color:var(--muted);font-size:14px;text-align:right}
+.work-due.today{color:var(--warning);font-weight:600}.work-due.late{color:var(--danger);font-weight:600}
+.quiet-note{padding:18px 20px;font-size:15px}
+@media(max-width:1000px){.dashboard-columns{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.figures{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}.figures a{padding:12px 14px}.figure-value{font-size:22px}.dashboard-columns,.stack{gap:16px}.work-list a{flex-wrap:wrap;gap:4px 12px;padding:12px 14px}.work-copy{flex:1 1 100%}.work-due{text-align:left}.quiet-note{padding:16px 14px}}
+.field-today{margin-bottom:24px;max-width:900px}.field-group-title{margin:0;padding:16px 22px 0;color:var(--muted);font-size:14px;font-weight:600;letter-spacing:0}.field-today .agenda{padding:14px 22px 20px}.field-today .task-row{min-height:44px}
+.field-note{margin:0;padding:10px 22px 16px;color:var(--muted);font-size:14px;line-height:1.6}.field-more{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 22px}
+.field-next{display:flex;align-items:flex-start;gap:8px;margin:0;padding:14px 22px 18px;border-top:1px solid var(--line-soft,var(--line));font-size:14px;line-height:1.6}.field-next :global(svg){flex:none;margin-top:3px;color:var(--muted)}.field-next .text-link{display:inline;font-weight:600}
 .field-empty .btn{min-height:44px}@media(max-width:760px){.field-today{margin-bottom:22px}.field-group-title,.field-note,.field-next{padding-inline:17px}.field-today .agenda{padding-inline:17px}.field-more{padding-inline:17px}}</style>

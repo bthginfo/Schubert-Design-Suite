@@ -46,8 +46,12 @@ export function memorialAssemblyOperations(snapshot:DesignSnapshot,draft:z.infer
   operations.push(restingConstraint(stoneId,baseId,STACK_PREFIX+randomUUID()));
  }
  if(draft.inscription.trim()){
-  const id=randomUUID();
-  operations.push({type:'add_element',element:{...base(id,draft.label+' · Inschrift'),kind:'inscription',surfaceElementId:stoneId,originUV:{uMm:mm(Number(draft.widthMm)/2),vMm:mm(Number(draft.heightMm)*.55)},rotationDeg:'0',exactText:draft.inscription,fontVariantVersionId:'unassigned:font',referenceAssetVersionIds:[],renderingBasis:'shop_image_reference',requestedHeightMeasureId:measure(id,'letter-height',mm(Math.min(40,Number(draft.widthMm)/15))),requestedLowercaseHeightMeasureId:null,requestedMaxWidthMeasureId:measure(id,'max-width',mm(Number(draft.widthMm)*.8)),lineGapMeasureId:measure(id,'line-gap','12'),supplyForm:'individual_letters',materialSpecVersionId:null,materialArticleReference:null,finishSpecVersionId:null,alignment:'center',glyphPlacements:[],previewFontKey:'notoserif',previewColor:'#c6a56d'},measurements});
+  // Centred like the studio placement „Mitte“, with the metrics of the default preview font.
+  // Many lines are set smaller, so the block fills at most 80 % of the stone height.
+  const metrics={advance:1+.293/.714,ascender:1.069/.714,descender:.293/.714},id=randomUUID(),lines=draft.inscription.split(/\r?\n/).length,stoneHeight=Number(draft.heightMm);
+  const wanted=Math.min(40,Number(draft.widthMm)/15),block=(size:number)=>(lines-1)*(size*metrics.advance+12*size/wanted)+size*(metrics.ascender+metrics.descender);
+  const letter=Number(mm(Math.max(Math.min(10,wanted),wanted*Math.min(1,stoneHeight*.8/block(wanted))))),gap=12*letter/wanted,lastBaseline=stoneHeight/2-((lines-1)*(letter*metrics.advance+gap)+letter*(metrics.ascender-metrics.descender))/2;
+  operations.push({type:'add_element',element:{...base(id,draft.label+' · Inschrift'),kind:'inscription',surfaceElementId:stoneId,originUV:{uMm:mm(Number(draft.widthMm)/2),vMm:mm(lastBaseline)},rotationDeg:'0',exactText:draft.inscription,fontVariantVersionId:'unassigned:font',referenceAssetVersionIds:[],renderingBasis:'shop_image_reference',requestedHeightMeasureId:measure(id,'letter-height',mm(letter)),requestedLowercaseHeightMeasureId:null,requestedMaxWidthMeasureId:measure(id,'max-width',mm(Number(draft.widthMm)*.8)),lineGapMeasureId:measure(id,'line-gap',mm(gap)),supplyForm:'individual_letters',materialSpecVersionId:null,materialArticleReference:null,finishSpecVersionId:null,alignment:'center',glyphPlacements:[],previewFontKey:'notoserif',previewColor:'#c6a56d'},measurements});
  }
  if(draft.materialWish?.trim()){
   const id=randomUUID();operations.push({type:'add_element',element:{...base(id,'Ungeprüfter Materialwunsch'),kind:'technical_note',point:{xMm:'0',yMm:'0',zMm:'-90'},category:'information',ruleVersionId:null,text:'Materialwunsch (ungeprüft): '+draft.materialWish}});

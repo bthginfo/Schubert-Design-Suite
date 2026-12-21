@@ -243,7 +243,7 @@ add('outgoing_messages',{order_id:'uuid',customer_id:'uuid',supplier_id:'uuid',p
 add('threads',{supplier_id:'uuid'});
 add('mail_delivery_evidence',{outgoing_message_id:'uuid',job_id:'uuid',outcome:'text',source:'text',message_id:'text',mail_content_hash:'text',attachment_snapshot:'jsonb',accepted_at:'timestamptz',provider_reference:'text',evidence_document_version_id:'uuid',evidence_hash:'text',reason:'text',content_hash:'text'});
 
-add('inventory_count_observations',{line_id:'uuid',quantity:'numeric(20,6)',actor_id:'text',observed_at:'timestamptz'});
+add('inventory_count_observations',{line_id:'uuid',quantity:'numeric(20,6)',book_quantity:'numeric(20,6)',actor_id:'text',observed_at:'timestamptz'});
 add('inventory_count_lines',{resolved_observation_id:'uuid'});
 
 add('user_onboarding',{actor_id:'text NOT NULL',step:'integer NOT NULL DEFAULT 0',guide_version:'integer NOT NULL DEFAULT 1'});add('legal_entities',{training_mode:'boolean NOT NULL DEFAULT false'});

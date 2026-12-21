@@ -271,8 +271,12 @@
   const protectedStand = $derived(
     (module.slug === "inventory" && record.status === "completed") ||
       (module.slug === "cutovers" && record.status !== "draft") ||
-      (["bank-imports", "datev"].includes(module.slug) &&
+      (module.slug === "payments" &&
+        ["allocated", "partially_allocated"].includes(record.status)) ||
+      (module.slug === "accounting-periods" && record.status === "locked") ||
+      (["bank-imports", "datev", "purchase-orders"].includes(module.slug) &&
         record.status !== "draft") ||
+      (module.slug === "leave" && record.status !== "requested") ||
       [record.legal_status, record.status].some((status) =>
         [
           "issued",
@@ -313,6 +317,10 @@
       return ['Employee','Workshop'].includes(data.context?.role??'')?(priority.includes(a.key)?priority.indexOf(a.key):99)-(priority.includes(b.key)?priority.indexOf(b.key):99):0;
     }),
   );
+  /** Empty fields shrink to one line, so what is known stands out and what is missing stays visible. */
+  const isFilled = (field: Field) => !["", "—"].includes(String(display(record[field.key], field.key, data) ?? ""));
+  const filledFields = $derived(visibleFields.filter(isFilled).toSorted((a, b) => Number(a.key === "currency") - Number(b.key === "currency")));
+  const emptyFields = $derived(visibleFields.filter((field) => !isFilled(field)));
   const actionList = $derived(
     module.actions.filter(
       (a) =>
@@ -324,6 +332,10 @@
         ) &&
         (!a.statuses?.length ||
           a.statuses.includes(record.status || record.legal_status)),
+    ).map((a): Action =>
+      a.name === "documents.document.archive" && record.archived
+        ? { name: "documents.document.unarchive", label: "Aus dem Archiv zurückholen" }
+        : a,
     ),
   );
   const related = $derived(
@@ -580,14 +592,11 @@
 </script>
 
 {#if fieldOrder}<FieldOrderView {data} />{:else}
-<a class="text-link mb" href={`/${module.slug}`}
-  ><Icon name="back" size={16} />{module.label}</a
->
 <div class="page-heading">
   <div>
-    <h1>{recordName(record,data)}</h1>
+    <h1>{recordName(record,data)}{#if record.status}<span class="heading-status"><Status value={record.status}/></span>{/if}</h1>
     <p>
-      {module.singular}{record.number ? ` · ${record.number}` : ""}{typeof record.description === "string" && record.description.trim() && record.description.length <= 160 ? ` · ${record.description}` : ""}
+      {module.singular}{record.number ? ` ${record.number}` : ""}{typeof record.description === "string" && record.description.trim() && record.description.length <= 160 ? ` · ${record.description}` : ""}
     </p>
   </div>
   <div class="page-heading-actions">
@@ -628,7 +637,7 @@
 {#if isOrder && tab === "overview" && orderStep}
   <section class="panel order-next" aria-labelledby="order-next-heading">
     <div>
-      <div class="order-next-kicker"><span>Nächster Schritt</span><Status value={record.status}/></div>
+      <div class="order-next-kicker"><span>Nächster Schritt</span></div>
       <h2 id="order-next-heading">{orderStep.title}</h2>
       <p>{orderStep.detail}</p>
       <p class="order-next-owner"><Icon name="user" size={15}/>{orderStep.owner ? "Zuständig: " + orderStep.owner : "Zuständigkeit offen"}</p>
@@ -728,7 +737,7 @@
         </header>
         <div class="panel-body">
           <dl class="definition-list">
-            {#each visibleFields as field}<div
+            {#each filledFields as field}<div
                 class:full={field.type === "textarea"}
               >
                 <dt>{field.label}{field.internal ? " · intern" : ""}</dt>
@@ -753,6 +762,7 @@
                 </dd>
               </div>{/each}
           </dl>
+          {#if emptyFields.length}<p class="empty-fields"><span>Noch ohne Angabe:</span> {emptyFields.map((field: Field) => field.label).join(", ")}</p>{/if}
           <div class="record-meta">
             <span>Erstellt {display(record.created_at, "created_at")}</span
             ><span
@@ -1085,7 +1095,10 @@
   .created-order { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; width: 100%; }
   .order-next { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.15rem 1.3rem; margin-bottom: 1.1rem; }
   .order-next > div { min-width: 0; }
-  .order-more { margin: 0 0 1rem; padding: 0 .85rem; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+  .order-more { margin: 0 0 1rem; }
+  .heading-status { display: inline-flex; margin-left: 12px; vertical-align: 5px; font-family: var(--font-body, inherit); letter-spacing: 0; font-stretch: 100%; }
+  .empty-fields { margin-top: 20px; font-size: 14.5px; line-height: 1.6; }
+  .empty-fields span { color: var(--ink); font-weight: 550; }
   .order-more nav { padding: .15rem 0 .5rem; }
   .order-next-kicker { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; color: var(--muted); font-size: .85rem; }
   .order-next h2 { font-size: 1.2rem; margin: .3rem 0; overflow-wrap: anywhere; }

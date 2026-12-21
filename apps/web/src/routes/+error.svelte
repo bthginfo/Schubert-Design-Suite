@@ -1,3 +1,24 @@
-<script lang="ts">import {page} from '$app/state';import Icon from '#lib/components/Icon.svelte';</script>
-<svelte:head><title>Arbeitsbereich nicht verfügbar · SCHUBERT</title></svelte:head>
-<main style="max-width:680px;margin:10vh auto;padding:30px"><div class="brand"><div class="brand-name">SCHUBERT</div><div class="brand-sub">DESIGN SUITE</div></div><section class="panel"><div class="empty-state"><div class="empty-icon"><Icon name={page.status===403?'lock':'alert'} size={27}/></div><h1 class="mt" style="font-size:30px">{page.status===404?'Hier ist kein Vorgang erreichbar.':page.status===403?'Dieser Bereich ist geschützt.':'Der Arbeitsbereich ist gerade nicht verfügbar.'}</h1><p class="mt">{page.error?.message||'Bitte versuchen Sie es erneut oder kehren Sie zur Tagesübersicht zurück.'}</p><a class="btn primary" href="/">Zur Tagesübersicht<Icon name="arrow" size={16}/></a></div></section></main>
+<script lang="ts">
+  import {page} from '$app/state';
+  import Icon from '#lib/components/Icon.svelte';
+  const missing=$derived(page.status===404),locked=$derived(page.status===403);
+</script>
+<svelte:head><title>{missing?'Nicht gefunden':locked?'Kein Zugriff':'Nicht verfügbar'} · SCHUBERT</title></svelte:head>
+<main class="public-theme error-page">
+  <div class="error-copy">
+    <div class="brand-name">SCHUBERT</div>
+    <h1>{missing?'Diese Seite gibt es nicht':locked?'Dieser Bereich ist nicht freigegeben':'Die Seite konnte nicht geladen werden'}</h1>
+    <p>{page.error?.message||(missing?'Der Vorgang wurde vielleicht verschoben, oder die Adresse ist unvollständig.':locked?'Ihr Zugang enthält diesen Bereich nicht. Die Verwaltung kann ihn freischalten.':'Bitte laden Sie die Seite neu. Gespeicherte Angaben sind davon nicht betroffen.')}</p>
+    <div class="inline-actions">
+      {#if !missing&&!locked}<button class="btn primary" type="button" onclick={()=>location.reload()}><Icon name="refresh" size={17}/>Neu laden</button>{/if}
+      <a class="btn" class:primary={missing||locked} href="/">Zur Tagesübersicht</a>
+    </div>
+  </div>
+</main>
+<style>
+  .error-page { display: grid; place-items: center; padding: 24px; }
+  .error-copy { width: min(560px, 100%); }
+  .brand-name { margin-bottom: 34px; }
+  h1 { font-size: 30px; }
+  p { max-width: 56ch; margin: 10px 0 24px; color: var(--muted); font-size: 16px; line-height: 1.6; }
+</style>

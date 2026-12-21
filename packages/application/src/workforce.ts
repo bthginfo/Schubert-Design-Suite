@@ -1,8 +1,9 @@
 import {paidLeaveSlots} from './paid-leave.js';
-import {manualTime,proposeCorrection,effectiveSessions} from './time-review.js';
+import {berlinDay} from './business-day.js';
+import {manualTime,proposeCorrection,effectiveSessions,dayTotals} from './time-review.js';
 import {z} from 'zod';
 import {one,rows} from '@schubert/db';
-import {assertVersion,assertPermission,dec,durationSeconds,laborCost,requireRule} from '@schubert/domain';
+import {DomainError,assertVersion,assertPermission,dec,durationSeconds,laborCost,requireRule} from '@schubert/domain';
 import {register,getRecord,nextNumber,hash,assertOrderScope,type Runtime} from './core.js';
 import {assertLegalScope} from './catalog.js';
 async function ownEmployee(r:Runtime,requested?:string){const employeeId=requested??r.ctx.employeeId;requireRule(employeeId,'EMPLOYEE_REQUIRED','Benutzer zuerst einem Beschäftigten zuordnen.');if(employeeId!==r.ctx.employeeId)assertPermission(r.ctx.permissions,'hr');return getRecord(r.db,'employees',employeeId,true);}
@@ -80,10 +81,43 @@ register('workforce.dispatch.update','dispatch',async r=>{
  await validateDispatch(r,payload,record.id);
  return r.update('dispatch_assignments',record.id,payload,record.version);
 });
-register('workforce.leave.create','time',async r=>{const p=z.object({employee_id:z.uuid().nullable().optional(),kind:z.enum(['vacation','unavailable','other']).default('vacation'),starts_on:z.string(),ends_on:z.string(),days:z.string(),notes:z.string().nullable().optional()}).parse(r.payload);const employee=await ownEmployee(r,p.employee_id??undefined);requireRule(p.ends_on>=p.starts_on,'LEAVE_INTERVAL','Zeitraum prüfen.');requireRule(dec(p.days).gt(0),'LEAVE_DAYS','Bestätigte Arbeitstage angeben.');const overlap=await one<any>(r.db,"SELECT to_char(starts_on,'DD.MM.YYYY') starts_on,to_char(ends_on,'DD.MM.YYYY') ends_on,status FROM leave_requests WHERE employee_id=$1 AND status IN('requested','approved') AND starts_on<=$3::date AND ends_on>=$2::date LIMIT 1",[employee.id,p.starts_on,p.ends_on]);requireRule(!overlap,'LEAVE_OVERLAP',overlap?`Für diesen Zeitraum gibt es bereits einen ${overlap.status==='approved'?'genehmigten':'offenen'} Antrag (${overlap.starts_on} bis ${overlap.ends_on}). Bitte den bestehenden Antrag nutzen oder zuerst zurückziehen lassen.`:'Zeitraum überschneidet sich.',409);return r.insert('leave_requests',{...p,employee_id:employee.id,status:'requested'});});
+register('workforce.dispatch.confirmed','dispatch',async r=>{
+ const record=await getRecord(r.db,'dispatch_assignments',r.command.id,true);
+ assertLegalScope(r,record);assertVersion(record.version,r.command.expectedVersion);
+ requireRule(record.status==='draft','INVALID_TRANSITION','Nur ein Einsatzentwurf kann bestätigt werden.',409);
+ // Leave, qualification and other plans may have changed since the draft was written.
+ await validateDispatch(r,dispatchPayload.parse(record),record.id);
+ return r.update('dispatch_assignments',record.id,{status:'confirmed'},record.version);
+});
+const leaveFields=z.object({kind:z.enum(['vacation','unavailable','other']),starts_on:z.iso.date(),ends_on:z.iso.date(),days:z.string(),notes:z.string().nullable().optional()});
+async function validateLeave(r:Runtime,employeeId:string,p:{starts_on:string;ends_on:string;days:string},exceptId?:string){
+ requireRule(p.ends_on>=p.starts_on,'LEAVE_INTERVAL','Zeitraum prüfen.');requireRule(dec(p.days).gt(0),'LEAVE_DAYS','Bestätigte Arbeitstage angeben.');
+ const overlap=await one<any>(r.db,"SELECT to_char(starts_on,'DD.MM.YYYY') starts_on,to_char(ends_on,'DD.MM.YYYY') ends_on,status FROM leave_requests WHERE employee_id=$1 AND status IN('requested','approved') AND starts_on<=$3::date AND ends_on>=$2::date AND id IS DISTINCT FROM $4::uuid LIMIT 1",[employeeId,p.starts_on,p.ends_on,exceptId??null]);
+ requireRule(!overlap,'LEAVE_OVERLAP',overlap?`Für diesen Zeitraum gibt es bereits einen ${overlap.status==='approved'?'genehmigten':'offenen'} Antrag (${overlap.starts_on} bis ${overlap.ends_on}). Bitte den bestehenden Antrag nutzen oder zuerst zurückziehen lassen.`:'Zeitraum überschneidet sich.',409);
+}
+register('workforce.leave.create','time',async r=>{
+ const p=leaveFields.extend({employee_id:z.uuid().nullable().optional(),kind:leaveFields.shape.kind.default('vacation')}).parse(r.payload),employee=await ownEmployee(r,p.employee_id??undefined);
+ await validateLeave(r,employee.id,p);return r.insert('leave_requests',{...p,employee_id:employee.id,status:'requested'});
+});
+register('workforce.leave.update','time',async r=>{
+ const request=await getRecord(r.db,'leave_requests',r.command.id,true);assertVersion(request.version,r.command.expectedVersion);
+ requireRule(request.status==='requested','LEAVE_STATE','Ein entschiedener Antrag bleibt unverändert. Bei Bedarf stornieren lassen und einen neuen Antrag stellen.',409);
+ const employee=await ownEmployee(r,request.employee_id);
+ requireRule(!r.payload.employee_id||r.payload.employee_id===request.employee_id,'LEAVE_EMPLOYEE','Ein Antrag bleibt bei der Person, für die er gestellt wurde.');
+ const day=(value:unknown)=>value instanceof Date?value.toISOString().slice(0,10):String(value).slice(0,10);
+ const p=leaveFields.parse({kind:request.kind??'vacation',notes:request.notes,...r.payload,starts_on:day(r.payload.starts_on??request.starts_on),ends_on:day(r.payload.ends_on??request.ends_on),days:String(r.payload.days??request.days)});
+ await validateLeave(r,employee.id,p,request.id);return r.update('leave_requests',request.id,p,request.version);
+});
 register('workforce.leave.approve','time.approve',async r=>{
  const request=await getRecord(r.db,'leave_requests',r.command.id,true);assertVersion(request.version,r.command.expectedVersion);requireRule(request.status==='requested','LEAVE_STATE','Antrag ist bereits entschieden.');requireRule(request.employee_id!==r.ctx.employeeId,'SELF_APPROVAL','Eigene Anträge benötigen einen anderen Genehmiger.');await getRecord(r.db,'employees',request.employee_id,true);
  const overlap=await one(r.db,"SELECT id FROM leave_requests WHERE employee_id=$1 AND status='approved' AND starts_on<=$3::date AND ends_on>=$2::date AND id<>$4",[request.employee_id,request.starts_on,request.ends_on,request.id]);requireRule(!overlap,'LEAVE_OVERLAP','Für diesen Zeitraum liegt bereits eine bestätigte Abwesenheit vor.');
+ const affected=await rows<any>(r.db,`SELECT d.title,d.starts_at,o.number FROM dispatch_assignments d LEFT JOIN orders o ON o.id=d.order_id
+   WHERE d.employee_id=$1 AND d.status NOT IN('cancelled','deleted') AND (d.starts_at AT TIME ZONE 'Europe/Berlin')::date<=$3::date
+   AND ((d.ends_at-interval '1 microsecond') AT TIME ZONE 'Europe/Berlin')::date>=$2::date ORDER BY d.starts_at,d.id`,[request.employee_id,request.starts_on,request.ends_on]);
+ if(affected.length&&r.payload.confirm_affected_assignments!==true){
+  const date=new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Berlin'}),shown=affected.slice(0,5).map(a=>`„${a.title||'Einsatz'}“${a.number?' ('+a.number+')':''} am ${date.format(new Date(a.starts_at))}`).join('; ');
+  throw new DomainError('LEAVE_ASSIGNMENTS',`In diesem Zeitraum ist die Person bereits eingeplant: ${shown}${affected.length>5?` und ${affected.length-5} weitere`:''}. Einsätze umplanen oder ausdrücklich bestätigen, dass sie danach umgeplant werden.`,409,{confirm_affected_assignments:'Betroffene Einsätze zur Kenntnis nehmen und bestätigen.'});
+ }
  if(request.kind==='vacation'){
   const year=new Date(request.starts_on).getUTCFullYear();requireRule(year===new Date(request.ends_on).getUTCFullYear(),'LEAVE_YEAR','Jahreswechsel in getrennte Anträge aufteilen.');
   const data=await one<any>(r.db,`SELECT
@@ -111,7 +145,10 @@ register('workforce.leave.cancel','time.approve',async r=>{
 register('workforce.leave.reject','time.approve',async r=>{const request=await getRecord(r.db,'leave_requests',r.command.id,true);assertVersion(request.version,r.command.expectedVersion);requireRule(request.status==='requested','LEAVE_STATE','Antrag ist bereits entschieden.');requireRule(r.payload.reason,'REASON_REQUIRED','Begründung angeben.');return r.update('leave_requests',request.id,{status:'rejected',notes:String(r.payload.reason)},request.version);});
 const rawTime=z.object({command_id:z.string().min(8),device_id:z.string().min(1),client_sequence:z.number().int().nonnegative(),time_session_id:z.uuid(),depends_on_command_id:z.string().nullable().optional(),occurred_at:z.string(),local_recorded_at:z.string().optional(),timezone:z.string().default('Europe/Berlin'),order_id:z.uuid().nullable().optional(),activity:z.string().max(100).optional()});
 async function timeCommand(r:Runtime,kind:string){const p=rawTime.parse(r.payload);const resolved=await one<any>(r.db,"SELECT correction_id FROM time_conflicts WHERE actor_id=$1 AND command_id=$2 AND status='resolved'",[r.ctx.actorId,p.command_id]);requireRule(!resolved,'TIME_SOURCE_RESOLVED','Diese Originalaktion ist durch eine genehmigte Korrektur abgeschlossen. Lokale Daten synchronisieren.',409);const employee=await ownEmployee(r);await r.db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['time:'+employee.id]);let expected=r.command.expectedVersion;
-if(p.depends_on_command_id){const previous=await one<any>(r.db,"SELECT result FROM command_receipts WHERE actor_scope=$1 AND result->>'command_id'=$2 AND command_name LIKE 'workforce.time.%' LIMIT 1",[r.ctx.actorId,p.depends_on_command_id]);requireRule(previous,'DEPENDENCY_WAITING','Die vorhergehende lokale Aktion muss zuerst synchronisiert werden.',409);expected=previous.result.version;}
+if(p.depends_on_command_id){const previous=await one<any>(r.db,"SELECT result FROM command_receipts WHERE actor_scope=$1 AND result->>'command_id'=$2 AND command_name LIKE 'workforce.time.%' LIMIT 1",[r.ctx.actorId,p.depends_on_command_id]);
+ // A new session only needs its predecessor settled. A decided correction settles it as well as a confirmed receipt.
+ const settled=!previous&&kind==='start'&&await one(r.db,"SELECT 1 FROM time_conflicts WHERE actor_id=$1 AND command_id=$2 AND status='resolved'",[r.ctx.actorId,p.depends_on_command_id]);
+ requireRule(previous||settled,'DEPENDENCY_WAITING','Die vorhergehende lokale Aktion muss zuerst synchronisiert werden.',409);if(previous)expected=previous.result.version;}
 const at=new Date(p.occurred_at);requireRule(!Number.isNaN(at.getTime()),'TIME_POINT','Erfassungszeitpunkt ist ungültig.');requireRule(at.getTime()<=Date.now()+10*60_000,'CLOCK_REVIEW','Geräteuhr liegt in der Zukunft. Rohaufzeichnung bleibt zur Klärung erhalten.',409);
 if(p.order_id){await getRecord(r.db,'orders',p.order_id);await assertOrderScope(r.db,r.ctx,p.order_id);}let session:any;
 if(kind==='start'){const active=await one(r.db,'SELECT id FROM time_sessions WHERE employee_id=$1 AND active FOR UPDATE',[employee.id]);requireRule(!active,'ACTIVE_TIMER_CONFLICT','Ein anderes Gerät hat bereits eine aktive Erfassung. Beide Aufzeichnungen bleiben zur Klärung erhalten.',409);session=await r.insert('time_sessions',{id:p.time_session_id,employee_id:employee.id,started_at:at,active:true,device_id:p.device_id,timezone:p.timezone,current_order_id:p.order_id??null,current_activity:p.activity??'general',status:'working'});const segment=await r.insert('time_segments',{time_session_id:session.id,employee_id:employee.id,kind:'work',started_at:at,status:'open'});await r.insert('time_allocations',{time_segment_id:segment.id,time_session_id:session.id,employee_id:employee.id,order_id:p.order_id??null,cost_center:p.order_id?null:'unallocated',activity:p.activity??'general',started_at:at,status:'open'});
@@ -123,11 +160,13 @@ return {...session,command_id:p.command_id,received_at:new Date().toISOString()}
 for(const kind of ['start','pause','resume','switch','finish'])register('workforce.time.'+kind,'time',r=>timeCommand(r,kind));
 register('workforce.time.manual','time',manualTime);
 register('workforce.time.submit','time',async r=>{
- const employee=await ownEmployee(r),date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(r.payload.date??r.payload.starts_on??new Date().toISOString().slice(0,10));
+ const employee=await ownEmployee(r),date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(r.payload.date??r.payload.starts_on??berlinDay());
  const sessions=await rows<any>(r.db,"SELECT * FROM time_sessions WHERE employee_id=$1 AND (started_at AT TIME ZONE 'Europe/Berlin')::date=$2 AND status='finished' ORDER BY started_at FOR UPDATE",[employee.id,date]);
  requireRule(sessions.length,'TIME_EMPTY','Keine abgeschlossenen Zeiten zum Einreichen vorhanden.');const snapshot=await effectiveSessions(r.db,sessions.map(x=>x.id));
- let workSeconds=0,breakSeconds=0;
- for(const session of snapshot)for(const segment of session.segments){requireRule(segment.ended_at,'TIME_OPEN','Offene Aufzeichnung zuerst abschließen.');if(segment.kind==='work')workSeconds+=durationSeconds(segment.started_at,segment.ended_at);else breakSeconds+=durationSeconds(segment.started_at,segment.ended_at);}
+ for(const session of snapshot)for(const segment of session.segments)requireRule(segment.ended_at,'TIME_OPEN','Offene Aufzeichnung zuerst abschließen.');
+ // The limits apply to the whole working day, including parts that were already submitted or approved.
+ const whole=await rows<any>(r.db,"SELECT id FROM time_sessions WHERE employee_id=$1 AND (started_at AT TIME ZONE 'Europe/Berlin')::date=$2 AND NOT active",[employee.id,date]);
+ const {workSeconds,breakSeconds}=dayTotals((await effectiveSessions(r.db,whole.map(x=>x.id))).flatMap(session=>session.segments));
  const warnings:string[]=[];if(workSeconds>10*3600)warnings.push('Überlange tatsächliche Arbeitszeit prüfen; Daten bleiben vollständig erhalten.');if(workSeconds>6*3600&&breakSeconds<(workSeconds>9*3600?2700:1800))warnings.push('Tatsächliche Pausen unter Prüfschwelle.');
  const submission=await r.insert('time_submissions',{employee_id:employee.id,starts_on:date,ends_on:date,session_ids:sessions.map(x=>x.id),revision_snapshot:snapshot,warnings,status:'submitted'});
  await r.db.query("UPDATE time_sessions SET status='submitted',version=version+1,updated_at=now() WHERE id=ANY($1::uuid[])",[sessions.map(x=>x.id)]);return submission;
@@ -141,7 +180,7 @@ register('workforce.time.approve','time.approve',async r=>{
  const rates=await rows<any>(r.db,"SELECT * FROM employee_cost_rate_versions WHERE employee_id=$1 AND status='approved' ORDER BY valid_from DESC",[submission.employee_id]);let total=0,index=0;
  for(const session of snapshot)for(const a of session.allocations){
   requireRule(a.ended_at,'TIME_OPEN','Ein Intervall ist noch offen.');const seconds=durationSeconds(a.started_at,a.ended_at);total+=seconds;
-  const date=new Date(a.started_at).toISOString().slice(0,10),rate=rates.find(x=>new Date(x.valid_from).toISOString().slice(0,10)<=date&&(!x.valid_until||new Date(x.valid_until).toISOString().slice(0,10)>=date));
+  const date=berlinDay(a.started_at),rate=rates.find(x=>new Date(x.valid_from).toISOString().slice(0,10)<=date&&(!x.valid_until||new Date(x.valid_until).toISOString().slice(0,10)>=date));
   await r.insert('labor_cost_ledger',{employee_id:submission.employee_id,submission_id:submission.id,allocation_id:a.id??null,time_session_id:session.id,order_id:a.order_id??null,seconds,rate_version_id:rate?.id??null,amount:rate?laborCost(seconds,rate.rate):null,source_version:submission.version,kind:'approval:'+index++,status:'confirmed'});
   if(!rate)await r.insert('data_quality_issues',{entity_type:'time_submission',entity_id:submission.id,code:'MISSING_COST_RATE',severity:'warning',description:'Interner Kostensatz fehlt. Auftragsmarge unvollständig.',status:'open'});
  }

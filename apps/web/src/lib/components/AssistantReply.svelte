@@ -135,7 +135,7 @@
   }
   .reply-summary p {
     margin: 0 0 12px;
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.8;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -147,16 +147,16 @@
     margin-top: 16px;
     padding: 14px;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius:var(--radius-control);
     background: var(--paper);
   }
   h4 {
-    font-size: 13px;
+    font-size: 14px;
     margin: 0 0 6px;
     font-weight: 600;
   }
   .reply-hint {
-    font-size: 12px;
+    font-size:14px;
     line-height: 1.7;
     color: var(--muted);
     margin: 0 0 12px;
@@ -166,7 +166,7 @@
   }
   .clarification label {
     display: block;
-    font-size: 12px;
+    font-size:14px;
     font-weight: 500;
     line-height: 1.6;
     margin-bottom: 7px;
@@ -179,24 +179,24 @@
     border: 1px solid var(--line);
     border-radius: 9px;
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.6;
     color: var(--ink);
     resize: vertical;
   }
   .clarification .text-link {
     min-height: 36px;
-    font-size: 12px;
+    font-size:14px;
     margin-top: 3px;
   }
   .reply-assumptions {
     margin-top: 14px;
-    font-size: 12px;
+    font-size:14px;
     line-height: 1.7;
   }
   .reply-skills {
     margin-top: 10px;
-    font-size: 12px;
+    font-size:14px;
     line-height: 1.7;
     color: var(--muted);
   }
@@ -212,7 +212,7 @@
   }
   .reply-skills small {
     display: block;
-    font-size: 12px;
+    font-size:14px;
   }
   .reply-assumptions summary {
     min-height: 40px;
@@ -231,7 +231,7 @@
   }
   .reply-assumptions li .text-link {
     min-height: 44px;
-    font-size: 12px;
+    font-size:14px;
   }
   @media (max-width: 760px) {
     .clarification textarea {

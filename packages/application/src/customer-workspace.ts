@@ -15,14 +15,14 @@ export async function customerWorkspace(db: DbClient, ctx: ActorContext, custome
     {key:'inquiries', label:'Anfragen', icon:'chat', table:'inquiries', permission:'crm', active:"status NOT IN('won','lost','closed','archived')"},
     {key:'quotes', label:'Angebote', icon:'file', table:'quotes', permission:'sales', active:"status IN('draft','under_review','approved','published')"},
     {key:'studio', label:'Planungen', icon:'pen', table:'planning_projects', permission:'planning', active:"status NOT IN('archived','cancelled','completed')"},
-    {key:'documents', label:'Unterlagen', icon:'file', table:'documents', permission:'documents', active:"status<>'archived'"},
+    {key:'documents', label:'Unterlagen', icon:'file', table:'documents', permission:'documents', active:"archived IS NOT TRUE"},
     {key:'invoices', label:'Rechnungen', icon:'file', table:'invoices', permission:'billing', active:"status IN('draft','review','under_review','approved')"},
   ];
   for (const spec of specs) {
     if (!has(ctx, spec.permission)) continue;
     let scope = 'customer_id=$1';
     if (spec.key === 'studio') scope = customerPlanningScope('planning_projects','$1','$2');
-    if (spec.key === 'documents') scope = customerDocumentScope('documents','$1','$2')+' AND '+documentReadPredicate(ctx);
+    if (spec.key === 'documents') scope = customerDocumentScope('documents','$1','$2')+' AND archived IS NOT TRUE AND '+documentReadPredicate(ctx); // same default as the linked list
     // Operational roles never gain a wider order scope through this read view.
     if (['Employee','Workshop'].includes(ctx.role) && spec.key === 'orders') scope += ' AND EXISTS(SELECT 1 FROM dispatch_assignments da WHERE da.order_id=orders.id AND da.employee_id=$3 AND da.status NOT IN(\'cancelled\',\'deleted\'))';
     if (['Employee','Workshop'].includes(ctx.role) && spec.key === 'studio') scope += ' AND (order_id IS NULL OR EXISTS(SELECT 1 FROM dispatch_assignments da WHERE da.order_id=planning_projects.order_id AND da.employee_id=$3 AND da.status NOT IN(\'cancelled\',\'deleted\')))';

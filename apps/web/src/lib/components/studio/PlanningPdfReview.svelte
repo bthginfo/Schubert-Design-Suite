@@ -162,7 +162,7 @@
   .review-controls { justify-content: space-between; margin-bottom: .7rem; }
   .review-views button[aria-pressed="true"] { background: var(--wash); border-color: var(--forest); color: var(--forest); }
   .review-controls button, .modal-footer :is(a,button) { min-height: 44px; }
-  .review-canvas { max-height: 49dvh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .review-canvas { max-height: 49dvh; overflow: auto; border: 1px solid var(--line); border-radius:var(--radius-panel); background: #fff; }
   svg { width: 100%; display: block; font-family: system-ui, sans-serif; }
   svg.zoom { width: 185%; }
   .review-canvas + p, .findings { margin-top: .85rem; }
@@ -174,7 +174,7 @@
   }
   .review-finding:hover, .review-finding[aria-pressed="true"] { background: var(--wash); }
   .review-finding small { display: block; color: var(--muted); overflow-wrap: anywhere; }
-  .review-finding > span:last-child { display: flex; align-items: center; flex-shrink: 0; gap: .35rem; font-size: .85rem; }
+  .review-finding > span:last-child { display: flex; align-items: center; flex-shrink: 0; gap: .35rem; font-size: 14px; }
   @media(max-width: 500px) {
     .pdf-review { width: 100%; max-height: 94dvh; }
     .review-views .btn { padding-inline: .5rem; }

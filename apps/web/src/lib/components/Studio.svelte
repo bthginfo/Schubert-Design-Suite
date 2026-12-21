@@ -152,6 +152,15 @@
   function projectAction(action:()=>void){projectMenu?.hidePopover();action();}
   let addPurpose=$state<string|null>(null);
   function chooseAdd(kind:string){addMenu?.hidePopover();const[base,purpose]=kind.split(':');addPurpose=purpose??null;addKind=base;}
+  /** Handles only where the outline really bends; a sampled arc would otherwise become a row of squares. */
+  function cornerPoints<P extends{xMm:string|number;yMm:string|number}>(points:P[]):P[]{
+    const ring=points.length>2&&Number(points[0].xMm)===Number(points.at(-1)!.xMm)&&Number(points[0].yMm)===Number(points.at(-1)!.yMm)?points.slice(0,-1):points;
+    return ring.filter((point,index)=>{
+      const before=ring[(index-1+ring.length)%ring.length],after=ring[(index+1)%ring.length];
+      const a=Math.atan2(Number(point.yMm)-Number(before.yMm),Number(point.xMm)-Number(before.xMm)),b=Math.atan2(Number(after.yMm)-Number(point.yMm),Number(after.xMm)-Number(point.xMm));
+      const turn=Math.abs(Math.atan2(Math.sin(b-a),Math.cos(b-a)));return turn>.35;
+    }).slice(0,32);
+  }
   function selectFromTree(id:string,event:MouseEvent){select(id,event);if(!compactWorkbench)rightPanel=true;if(compactWorkbench&&!multiSelect&&!event.shiftKey){leftPanel=false;void tick().then(()=>canvas?.focus({preventScroll:true}));}}
   let projectPresetId:PlanningPreset=$state('memorial_new');
   let projectName=$state(''),projectKind:'memorial'|'room_plan'=$state('memorial'),orderId=$state(''),siteId=$state(''),gravePlotId=$state(''),creating=$state(false);
@@ -465,16 +474,17 @@
   <div class="page-heading"><div><h1>Planungsstudio</h1><p>Grabmale und Räume. Eine Planung verbindet Maße, Gestaltung, Stückliste und Freigaben.</p></div></div>
   {#if projectCustomer}<div class="order-context"><span>Planungen für <strong>{projectCustomer.name}</strong></span><a class="text-link" href={`/customers/${projectCustomer.id}`}>Zur Kundenübersicht<Icon name="arrow" size={14}/></a><a class="text-link" href="/studio">Alle Planungen</a></div>{/if}{#if projectOrder}<div class="order-context"><span>Planungen zu <strong>{projectOrder.name}</strong></span>{#if canViewOrders}<a class="text-link" href={`/orders/${projectOrder.id}`}>Zum Auftrag<Icon name="arrow" size={14}/></a>{/if}<a class="text-link" href="/studio">Alle Planungen</a></div>{/if}
   {#if error}<div class="notice danger" role="alert">{error}</div>{/if}
-  <section class="studio-entry"><div class="entry-intro"><h2>Was möchten Sie planen?</h2><p>Wählen Sie Ihr Vorhaben. Beginnen Sie mit eigenen Maßen oder einem vorhandenen Plan.</p><div class="entry-types" data-tour="studio-types"><button type="button" aria-pressed={projectKind==='memorial'} class:chosen={projectKind==='memorial'} onclick={()=>projectKind='memorial'}><Icon name="pen" size={23}/><span>Grabmalstudio<small>Stein, Inschrift & Erinnerung</small></span><Icon name="arrow" size={18}/></button><button type="button" aria-pressed={projectKind==='room_plan'} class:chosen={projectKind==='room_plan'} onclick={()=>projectKind='room_plan'}><Icon name="box" size={23}/><span>Raum & Naturstein<small>Aufmaß, Bauteile & Material</small></span><Icon name="arrow" size={18}/></button></div></div>{#if projectCustomer&&!customerPlanTargets}<section class="project-form"><h3>Zuerst das Vorhaben zuordnen</h3><p class="small muted">Damit die Planung bei {projectCustomer.name} bleibt, braucht sie einen Auftragsentwurf, ein Objekt oder eine Grabstätte dieses Kunden.</p>{#if data.context?.permissions.includes('orders')}<a class="btn primary" href={'/orders?create=1&customer_id='+projectCustomer.id}>Auftragsentwurf anlegen<Icon name="arrow" size={16}/></a>{:else}<a class="btn" href={`/customers/${projectCustomer.id}`}>Zur Kundenübersicht</a><p class="small muted">Das Büro kann das Vorhaben zuordnen. Hierfür ist noch keine Auftragsbestätigung erforderlich.</p>{/if}</section>{:else}<form class="project-form" onsubmit={createProject}><h3>Ihre neue Planung</h3><label>Projektname<input bind:value={projectName} required placeholder={projectKind==='memorial'?'Zum Beispiel Grabmal Familie Weber':'Zum Beispiel Bad Erdgeschoss'}/></label><label>Vorhaben<select use:searchableSelect={selectedPreset.id} value={selectedPreset.id} onchange={event=>projectPresetId=event.currentTarget.value as PlanningPreset}>{#each planningPresets.filter(preset=>preset.kind===projectKind) as preset}<option value={preset.id}>{preset.label}</option>{/each}</select><small>{selectedPreset.hint}. Maße werden nicht vorgegeben.</small></label><details class="project-associations" open={!!projectCustomer||!!projectOrder}><summary>Kunde &amp; Auftrag zuordnen<span>{orderId||siteId||gravePlotId?'Zugeordnet':'Optional'}</span></summary><label>Auftragsbezug<ReferencePicker id="planning-project-order" reference="orders" bind:value={orderId} initial={data.lookups?.orders??[]} parentId={projectCustomer?.id}/></label><label>{projectKind==='memorial'?'Grabstätte':'Objekt / Baustelle'}<ReferencePicker id="planning-project-object" reference={projectKind==='memorial'?'graves':'sites'} value={projectKind==='memorial'?gravePlotId:siteId} initial={projectKind==='memorial'?(data.lookups?.grave_plots??[]):(data.lookups?.sites??[])} parentId={projectCustomer?.id} onchange={id=>{if(projectKind==='memorial')gravePlotId=id;else siteId=id;}}/></label></details><fieldset class="start-method"><legend>Wie möchten Sie beginnen?</legend><button type="button" aria-pressed={startMethod==='dimensions'} onclick={()=>startMethod='dimensions'}><Icon name="pen" size={17}/>Mit Maßen</button><button type="button" aria-pressed={startMethod==='source'} onclick={()=>startMethod='source'}><Icon name="upload" size={17}/>Mit Plan / Foto</button></fieldset><button class="btn primary" type="submit" disabled={creating||!canEdit}><Icon name="plus" size={17}/>{creating?'Wird angelegt …':'Planung beginnen'}</button><p class="start-hint">{startMethod==='source'?'Nach dem Anlegen wählen Sie Ihren Plan oder Ihr Foto aus und legen den Maßstab fest.':'Im nächsten Schritt geben Sie Form und Grundmaße ein.'}</p></form>{/if}</section>
-  <section class="project-list"><header><h2>{projectOrder?'Planungen zu diesem Auftrag':'Ihre Planungen'}</h2><span>{data.records.length} angezeigt</span></header><form class="project-search" action="/studio" method="GET">{#if projectCustomer}<input type="hidden" name="customer_id" value={projectCustomer.id}/>{/if}{#if projectOrder}<input type="hidden" name="order" value={projectOrder.id}/>{/if}<label class="sr-only" for="studio-project-search">Planung suchen</label><input id="studio-project-search" type="search" name="q" maxlength="120" value={data.summary?.projectSearch??''} placeholder="Projektname suchen …"/><button class="btn" type="submit"><Icon name="search" size={16}/>Suchen</button>{#if data.summary?.projectSearch}<a class="btn" href={projectListHref}>Zurücksetzen</a>{/if}</form>{#each data.records as project}<a href={`/studio/${project.id}`}><span class="project-icon"><Icon name={project.kind==='memorial'?'pen':'box'} size={20}/></span><span><strong>{recordName(project)}</strong><small>{project.kind==='memorial'?'Grabmalstudio':'Raum & Naturstein'} · {statuses[project.status]??'Entwurf'}</small></span><Icon name="arrow" size={18}/></a>{:else}<p class="empty-projects">{data.summary?.projectSearch?'Keine Planung zu diesem Namen gefunden. Ändern Sie den Suchbegriff.':projectOrder?'Zu diesem Auftrag gibt es noch keine Planung. Beginnen Sie oben mit dem ersten Entwurf.':'Hier erscheinen Ihre ersten Planungen. Legen Sie oben ein Projekt an.'}</p>{/each}{#if data.summary?.projectNext}<footer><a class="btn" href={data.summary.projectNext}>Weitere Planungen<Icon name="arrow" size={15}/></a></footer>{/if}</section>
+  <div class="studio-start"><section class="studio-entry"><div class="entry-intro"><h2>Was möchten Sie planen?</h2><div class="entry-types" data-tour="studio-types"><button type="button" aria-pressed={projectKind==='memorial'} class:chosen={projectKind==='memorial'} onclick={()=>projectKind='memorial'}><Icon name="pen" size={23}/><span>Grabmalstudio<small>Stein, Inschrift & Erinnerung</small></span></button><button type="button" aria-pressed={projectKind==='room_plan'} class:chosen={projectKind==='room_plan'} onclick={()=>projectKind='room_plan'}><Icon name="box" size={23}/><span>Raum & Naturstein<small>Aufmaß, Bauteile & Material</small></span></button></div></div>{#if projectCustomer&&!customerPlanTargets}<section class="project-form"><h3>Zuerst das Vorhaben zuordnen</h3><p class="small muted">Damit die Planung bei {projectCustomer.name} bleibt, braucht sie einen Auftragsentwurf, ein Objekt oder eine Grabstätte dieses Kunden.</p>{#if data.context?.permissions.includes('orders')}<a class="btn primary" href={'/orders?create=1&customer_id='+projectCustomer.id}>Auftragsentwurf anlegen<Icon name="arrow" size={16}/></a>{:else}<a class="btn" href={`/customers/${projectCustomer.id}`}>Zur Kundenübersicht</a><p class="small muted">Das Büro kann das Vorhaben zuordnen. Hierfür ist noch keine Auftragsbestätigung erforderlich.</p>{/if}</section>{:else}<form class="project-form" onsubmit={createProject}><label>Projektname<input bind:value={projectName} required placeholder={projectKind==='memorial'?'Zum Beispiel Grabmal Familie Weber':'Zum Beispiel Bad Erdgeschoss'}/></label><label>Vorhaben<select use:searchableSelect={selectedPreset.id} value={selectedPreset.id} onchange={event=>projectPresetId=event.currentTarget.value as PlanningPreset}>{#each planningPresets.filter(preset=>preset.kind===projectKind) as preset}<option value={preset.id}>{preset.label}</option>{/each}</select><small>{selectedPreset.hint}. Maße werden nicht vorgegeben.</small></label><details class="project-associations" open={!!projectCustomer||!!projectOrder}><summary>Kunde &amp; Auftrag zuordnen<span>{orderId||siteId||gravePlotId?'Zugeordnet':'Optional'}</span></summary><label>Auftragsbezug<ReferencePicker id="planning-project-order" reference="orders" bind:value={orderId} initial={data.lookups?.orders??[]} parentId={projectCustomer?.id}/></label><label>{projectKind==='memorial'?'Grabstätte':'Objekt / Baustelle'}<ReferencePicker id="planning-project-object" reference={projectKind==='memorial'?'graves':'sites'} value={projectKind==='memorial'?gravePlotId:siteId} initial={projectKind==='memorial'?(data.lookups?.grave_plots??[]):(data.lookups?.sites??[])} parentId={projectCustomer?.id} onchange={id=>{if(projectKind==='memorial')gravePlotId=id;else siteId=id;}}/></label></details><fieldset class="start-method"><legend>Wie möchten Sie beginnen?</legend><button type="button" aria-pressed={startMethod==='dimensions'} onclick={()=>startMethod='dimensions'}><Icon name="pen" size={17}/>Mit Maßen</button><button type="button" aria-pressed={startMethod==='source'} onclick={()=>startMethod='source'}><Icon name="upload" size={17}/>Mit Plan / Foto</button></fieldset><button class="btn primary" type="submit" disabled={creating||!canEdit}><Icon name="plus" size={17}/>{creating?'Wird angelegt …':'Planung beginnen'}</button><p class="start-hint">{startMethod==='source'?'Nach dem Anlegen wählen Sie Ihren Plan oder Ihr Foto aus und legen den Maßstab fest.':'Im nächsten Schritt geben Sie Form und Grundmaße ein.'}</p></form>{/if}</section>
+  <section class="project-list"><header><h2>{projectOrder?'Planungen zu diesem Auftrag':'Ihre Planungen'}</h2><span>{data.records.length} angezeigt</span></header><form class="project-search" action="/studio" method="GET">{#if projectCustomer}<input type="hidden" name="customer_id" value={projectCustomer.id}/>{/if}{#if projectOrder}<input type="hidden" name="order" value={projectOrder.id}/>{/if}<label class="sr-only" for="studio-project-search">Planung suchen</label><input id="studio-project-search" type="search" name="q" maxlength="120" value={data.summary?.projectSearch??''} placeholder="Projektname suchen …"/><button class="btn" type="submit"><Icon name="search" size={16}/>Suchen</button>{#if data.summary?.projectSearch}<a class="btn" href={projectListHref}>Zurücksetzen</a>{/if}</form>{#each data.records as project}<a href={`/studio/${project.id}`}><span class="project-icon"><Icon name={project.kind==='memorial'?'pen':'box'} size={20}/></span><span><strong>{recordName(project)}</strong><small>{project.kind==='memorial'?'Grabmalstudio':'Raum & Naturstein'} · {statuses[project.status]??'Entwurf'}</small></span><Icon name="arrow" size={18}/></a>{:else}<p class="empty-projects">{data.summary?.projectSearch?'Keine Planung zu diesem Namen gefunden. Ändern Sie den Suchbegriff.':projectOrder?'Zu diesem Auftrag gibt es noch keine Planung. Beginnen Sie oben mit dem ersten Entwurf.':'Hier erscheinen Ihre ersten Planungen. Legen Sie oben ein Projekt an.'}</p>{/each}{#if data.summary?.projectNext}<footer><a class="btn" href={data.summary.projectNext}>Weitere Planungen<Icon name="arrow" size={15}/></a></footer>{/if}</section></div>
   <section class="library-section"><h2>Objekte & Planungsbibliotheken</h2>{#if data.context?.permissions?.some(p=>p==='*'||p==='catalog'||p==='catalog.*')}<button class="btn" onclick={importStoneLibrary}>Steinbibliothek ergänzen</button>{/if}<p>Eigene Quellen, geprüfte Materialien und reale Herstellerfassungen vorbereiten.</p><div>{#each [['buildings','Gebäude'],['floors','Geschosse'],['rooms','Räume'],['materials','Materialien'],['material-versions','Materialstände'],['product-variants','Produktausführungen'],['product-versions','Produktstände'],['product-availability','Verfügbarkeitsauskünfte'],['product-assets','Herstellerdateien'],['fonts','80 Schriftreferenzen'],['glyph-library','Originalzeichen'],['edge-treatments','Kantenprofile'],['material-boards','Materialboards']] as [href,label]}<a href={`/${href}`}>{label}<Icon name="arrow" size={13}/></a>{/each}</div></section>
 {:else if !snapshot}
   <div class="studio-loading"><Icon name="pen" size={32}/><h2>Planstand wird geladen</h2><p>{error||'Eine gültige, kanonische Planrevision ist Voraussetzung für die Bearbeitung.'}</p><a class="btn" href={projectListHref}>Zur Projektübersicht</a></div>
 {:else}
   <header class="studio-heading">
-    <div class="studio-breadcrumb"><a href={projectListHref}>Planungsstudio</a><Icon name="chevron" size={12}/><span>{snapshot.kind==='memorial'?'Grabmal':'Raum & Naturstein'}</span>{#if data.detail.order_id&&canViewOrders}<Icon name="chevron" size={12}/><a href={`/orders/${data.detail.order_id}`}>Zum Auftrag</a>{/if}</div>
     <div class="studio-title-row">
+      <a class="studio-back" href={projectListHref} aria-label="Alle Planungen" title="Alle Planungen"><Icon name="back" size={18}/></a>
       <div class="studio-project-title"><h1 title={data.detail.name??data.detail.title??'Planung'}>{data.detail.name??data.detail.title??'Planung'}</h1><p aria-live="polite"><span class="save-chip" data-state={saveState}>{#if saveState==='failed'}<button type="button" onclick={()=>{saveFailed=false;error='';void save();}}><Icon name="refresh" size={13}/><span class="chip-full">Speichern fehlgeschlagen – erneut versuchen</span><span class="chip-short" aria-hidden="true">Erneut speichern</span></button>{:else}<span class="sync-dot" class:unsaved={saveState==='pending'||saveState==='saving'} class:has-conflict={saveState==='conflict'}></span><span class="sync-label"><span class="chip-full">{saveState==='conflict'?'Konflikt prüfen':saveState==='saving'?'Wird gespeichert …':saveState==='pending'?'Änderungen ausstehend …':'Alle Änderungen gespeichert'}{saveState==='saved'&&lastSaved?' · '+lastSaved:''}</span><span class="chip-short" aria-hidden="true">{saveState==='conflict'?'Konflikt':saveState==='saving'?'Speichert …':saveState==='pending'?'Ausstehend …':'Gespeichert'}</span></span>{/if}</span><span class="compact-variant-name">{variant?.name??'Variante'}</span><span class="revision-chip" title="Gespeicherter Stand (Revision)">Stand {sourceRevision?.revision_number??sourceRevision?.version??baseVersion}</span></p></div>
+      <StudioWorkflow {snapshot} presetId={data.detail?.workflow_preset} step={planningStep} onstep={choosePlanningStep} onadd={chooseAdd} oninspect={openInspector} onai={askForStep} readonly={!canEdit||isHistoric}/>
       <div class="heading-actions"><div class="header-history"><button aria-label="Rückgängig" title="Rückgängig · Strg/⌘ Z" onclick={undo} disabled={!history.length||saving||!!outgoing||isHistoric}><Icon name="rotate-ccw" size={17}/></button><button aria-label="Wiederholen" title="Wiederholen · Strg/⌘ Umschalt Z" onclick={redoAction} disabled={!redo.length||saving||!!outgoing||isHistoric}><Icon name="refresh" size={17}/></button></div>
         <button id="studio-project-actions" class="btn" popovertarget="studio-project-menu" aria-label="Projekt: Aktionen öffnen"><Icon name="file" size={15}/><span>Projekt</span><Icon name="down" size={12}/></button>
         <button class="btn fullscreen-button" aria-label={fullscreen?'Vollbild beenden':'Vollbild'} aria-pressed={fullscreen} onclick={toggleFullscreen}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d={fullscreen?"M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5":"M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"}/></svg><span>{fullscreen?'Vollbild beenden':'Vollbild'}</span></button>
@@ -507,7 +517,6 @@
   {#if !localAvailable}<div class="studio-notice warning">Dieser Browser erlaubt keine Sitzungssicherung. Änderungen vor dem Schließen manuell synchronisieren.</div>{/if}
   {#if conflict}<div class="conflict-panel"><h3>Änderungen sicher erhalten</h3><p>{conflict.message??'Der Server enthält eine neuere Revision. Ihr Entwurf wurde nicht überschrieben.'}</p><div><button class="btn" onclick={downloadLocal}>Lokalen Entwurf herunterladen</button><button class="btn" onclick={()=>{variantName='Konfliktkopie';void createVariant(baseRevisionId);}}>Getrennte Variante anlegen</button><button class="btn" onclick={()=>location.reload()}>Aktuellen Serverstand öffnen</button></div></div>{/if}
   {#if variants.length>1}<nav class="variant-bar" aria-label="Planvarianten"><div class="variant-tabs">{#each variants as v}<a class:active={v.id===snapshot.variantId} href={'/studio/'+snapshot.planningProjectId+'?variant='+v.id}>{v.name??'Variante'}<small>{statuses[v.status]??'Entwurf'}</small></a>{/each}</div><button class="text-button" onclick={()=>{variantName='Variante '+(variants.length+1);openInspector('versions');}}><Icon name="plus" size={14}/>Variante</button><span class="variant-divider"></span><button class="text-button check-count" onclick={()=>openInspector('checks')}><Icon name="alert" size={14}/>{validation.blocking.length+validation.warnings.length} Prüfpunkte</button></nav>{/if}
-  <StudioWorkflow {snapshot} presetId={data.detail?.workflow_preset} step={planningStep} onstep={choosePlanningStep} onadd={chooseAdd} oninspect={openInspector} onai={askForStep} readonly={!canEdit||isHistoric}/>
   <div id="studio-add-menu" class="workbench-popover add-menu" popover="auto" data-workbench-popover bind:this={addMenu} use:workbenchPopover={'studio-add-element'}><h2>Was möchten Sie hinzufügen?</h2><div>{#each snapshot.kind==='memorial'?[['stone_piece','Stein / Sockel','Stele oder Sockel: Form, Außenmaße und Material'],['inscription','Inschrift','Wortlaut, Schrift und Platz auf dem Stein'],['grave_border','Einfassung','Die Begrenzung der Grabfläche'],['catalog_object','Zubehör','Ein vorhandenes Produkt platzieren']]:[['room','Raum','Mit Innenmaßen oder vorhandenen Wänden'],['opening','Tür / Fenster','An eine vorhandene Wand setzen'],['stone_piece','Steinbauteil','Platte, Stufe, Fensterbank oder Wandbauteil'],['catalog_object','Produkt','Ein Herstellerprodukt oder freies Hüllobjekt'],['surface','Belagsfläche','Boden- oder Wandfläche mit Aufbau']] as [kind,name,hint]}<button aria-label={name+' '+hint} onclick={()=>chooseAdd(kind)} disabled={!canEdit||isHistoric}><Icon name="plus" size={17}/><span><strong>{name}</strong>{' '}<small>{hint}</small></span><Icon name="chevron" size={14}/></button>{/each}</div><details class="advanced-tools"><summary>Weitere Werkzeuge</summary><div>{#each snapshot.kind==='memorial'?[['group','Gruppe','Mehrere Bauteile gemeinsam ordnen'],['technical_note','Hinweis','Einen Ausführungshinweis ergänzen']]:[['wall','Wand','Eine zusätzliche Wand mit ihren Maßen'],['connection','Anschluss','Fuge, Anschluss oder technischer Bezug'],['machining','Bearbeitung','Bohrung, Ausschnitt, Nut oder Gehrung'],['clearance','Freifläche','Einen benötigten Abstand freihalten'],['slope','Gefälle','Höhenunterschied und Richtung festlegen'],['group','Gruppe','Mehrere Bauteile gemeinsam ordnen'],['technical_note','Hinweis','Einen Ausführungshinweis ergänzen']] as [kind,name,hint]}<button aria-label={name+' '+hint} onclick={()=>chooseAdd(kind)} disabled={!canEdit||isHistoric}><Icon name="plus" size={16}/><span><strong>{name}</strong>{' '}<small>{hint}</small></span></button>{/each}</div></details><button type="button" class="from-manufacturer" onclick={()=>{addMenu?.hidePopover();manufacturerOpen=true;}}><Icon name="file" size={17}/><span><strong>Aus Herstellerbibliothek</strong></span><Icon name="chevron" size={14}/></button></div>
   <div id="studio-help-menu" class="workbench-popover studio-help-menu" popover="auto" data-workbench-popover use:workbenchPopover={'studio-help-toggle'} aria-label="Bedienhilfe"><h2>In drei Schritten zum Entwurf</h2><ol><li><strong>Etwas hinzufügen</strong><p>„Hinzufügen“ öffnet passende Bauteile. Geben Sie bekannte Maße ein; offene Angaben können später ergänzt werden.</p></li><li><strong>Im Plan auswählen</strong><p>Ein Bauteil anklicken. „Eigenschaften“ (mobil „Details“) öffnet seine Angaben. Unter „Bauteile“ gibt es dieselbe Auswahl als Liste.</p></li><li><strong>Maße und Gestaltung ändern</strong><p>Maße in den Eigenschaften eingeben oder das Bauteil ziehen. „Plan bewegen“ verschiebt nur Ihren Blick. „Rückgängig“ nimmt die letzte Änderung zurück.</p></li></ol><p class="popover-hint">Oben führen vier Schritte von den Maßen bis zur Präsentation. Die KI-Hilfe bezieht sich immer auf den gewählten Schritt.</p><button class="text-button" onclick={()=>{mode='select';document.getElementById('studio-help-menu')?.hidePopover();}}>Nur auswählen, ohne zu verschieben</button></div>
   <div id="studio-display-menu" class="workbench-popover display-menu" popover="auto" data-workbench-popover bind:this={displayMenu} ontoggle={(event)=>displayOptionsOpen=event.newState==='open'} use:workbenchPopover={'studio-display-options'} aria-label="Darstellung"><h2>Darstellung</h2><p class="popover-hint">Die Anzeige verändert keine Maße oder Bauteile.</p><label class="compact-check"><input type="checkbox" bind:checked={snap} disabled={view==='3d'}/><span>An Objekten fangen<small>Kanten und Bezugspunkte beim Ziehen treffen</small></span></label><label class="compact-check"><input type="checkbox" bind:checked={gridSnap} disabled={view==='3d'}/><span>Am Raster einrasten<small>Unabhängig vom sichtbaren Raster</small></span></label><label class="compact-check"><input type="checkbox" bind:checked={grid} disabled={view==='3d'}/><span>Raster anzeigen</span></label><label class="inspector-label grid-width">Rasterweite ({units.unit})<LengthInput bind:value={gridSize} inputmode="decimal" disabled={view==='3d'}/></label><label class="compact-check"><input type="checkbox" bind:checked={showDimensions} disabled={view==='3d'}/><span>Maße</span></label>{#if activeSnapshot?.kind==='room_plan'}<label class="compact-check"><input type="checkbox" bind:checked={axisDimensions} disabled={view==='3d'||!showDimensions}/><span>Achsmaße der Wände<small>Zusätzlich von Wandmitte zu Wandmitte, wie im Bauplan</small></span></label><label class="compact-check"><input type="checkbox" bind:checked={showWalls}/><span>Wände anzeigen</span></label>{/if}<div class="popover-divider"></div><h3>Bedienung</h3><p class="popover-hint">„Bearbeiten“ wählt ein Bauteil aus und verschiebt es beim Ziehen. „Plan bewegen“ verschiebt nur die Ansicht.</p><div class="canvas-disclaimer">{snapshot.kind==='memorial'?'Entwurfsansicht · Text und Bauteile im Plan auswählen und bearbeiten.':'Planmaße und Aufmaß werden getrennt geführt. Katalogobjekte ohne Originaldaten sind vereinfacht.'}<span class="editing-hint keyboard-only">Ziehen oder Pfeiltasten: 1 mm · Umschalt: 10 mm · Alt beim Ziehen: ohne Einrasten.</span></div><p class="popover-hint">Fangradius: 8 Bildschirmpixel. Zoom ändert keine realen Maße.</p></div>
@@ -515,25 +524,29 @@
   {#snippet selectionBar(inline:boolean)}{#if selected}<SelectionBar {inline} label={selected.label} count={selectedIds.length} kind={selected.kind} locked={selected.locked} editable={canEdit&&!isHistoric&&!selected.locked} canFit={view!=='3d'} canMove={view!=='3d'&&canEdit&&!isHistoric&&!selected.locked} hasMaterial={selectedIds.length===1&&selected.kind==='stone_piece'} anchor={view==='3d'?null:selectionAnchor} dragging={!!drag?.id} onedit={()=>void editSelection()} onmaterial={()=>void editMaterial()} onnudge={(dx,dy)=>moveSelection(dx,dy,selectedIds,`nudge:${view}:${selectedIds.join(',')}`)} onremove={removeFromBar} onfit={fitSelection} onduplicate={duplicate} onclear={()=>selectedIds=[]}/>{/if}{/snippet}
   <div class="studio-workspace" class:left-hidden={!leftPanel} class:right-hidden={!rightPanel}>
     {#if leftPanel}<WorkbenchPanel id="studio-elements-panel" side="left" title="Elemente" overlay={compactWorkbench&&!sheetPanels} closeLabel="Elementliste schließen" returnFocusId="studio-elements-toggle" onclose={()=>leftPanel=false}><div class="element-panel"><div class="tree-tools"><input aria-label="Elemente suchen" bind:value={treeFilter} placeholder="Im Plan suchen …"/><select use:searchableSelect={selectedPhase} aria-label="Phase filtern" bind:value={selectedPhase}><option value="all">Alle Phasen</option><option value="existing">Bestand</option><option value="planned">Geplant</option><option value="demolition">Rückbau</option></select></div><div class="selection-tools"><label><input type="checkbox" bind:checked={multiSelect}/>Mehrfachauswahl</label><button type="button" onclick={()=>selectedIds=[]} disabled={!selectedIds.length}>Auswahl aufheben</button></div>{#if technicalElementCount}<label class="technical-elements-toggle"><input type="checkbox" bind:checked={showTechnicalElements}/>Technische Hilfselemente ({technicalElementCount})</label>{/if}<!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable plan elements must be reachable with the keyboard in Safari.) --><div class="element-tree" role="list" tabindex="0" aria-label="Elemente der Planung">{#each elements as element}<div role="listitem"><button class:selected={selectedIds.includes(element.id)} class:child={element.parentId!==snapshot.frames[0].id} class:subtle={element.kind==='dimension'||element.kind==='node'} onclick={(event)=>selectFromTree(element.id,event)}><Icon name={element.kind==='inscription'?'pen':element.kind==='group'?'box':element.kind==='technical_note'?'file':element.kind==='node'?'plus':'box'} size={15}/><span>{element.label}<small>{kindLabels[element.kind]}{element.phase==='existing'?' · Bestand':element.phase==='demolition'?' · Rückbau':''}</small></span>{#if element.locked}<Icon name="lock" size={12}/>{/if}</button></div>{:else}<div class="tree-empty" role="listitem"><p>{treeFilter?'Keine passenden Elemente.':'Dieser Plan ist noch offen.'}</p><span>Beginnen Sie mit einem Stein oder einem bemaßten Raum.</span></div>{/each}</div></div></WorkbenchPanel>{/if}
-    <section class="canvas-panel" aria-label="Planansicht">
-  <div class="editor-toolbar floating-toolbar" role="group" aria-label="Planungswerkzeuge">
+    <section class="canvas-panel" aria-label="Planansicht"><div class="canvas-grid">
+  <div class="editor-toolbar" role="group" aria-label="Planungswerkzeuge">
     <div class="main-tools">
-      <button id="studio-add-element" class="add-tool" aria-label="Hinzufügen" popovertarget="studio-add-menu" disabled={!canEdit||isHistoric}><Icon name="plus" size={19}/><span>Hinzufügen</span><Icon name="down" size={12}/></button>
-      <div class="tool-group tool-modes" role="group" aria-label="Bearbeitung wählen">
-        {#if view!=='3d'}
+      <button id="studio-add-element" class="add-tool" aria-label="Hinzufügen" popovertarget="studio-add-menu" disabled={!canEdit||isHistoric}><Icon name="plus" size={19}/><span>Hinzufügen</span></button>
+      {#if view!=='3d'}<div class="tool-group tool-modes" role="group" aria-label="Bearbeitung wählen">
           <button aria-label="Bearbeiten" aria-pressed={mode!=='pan'} class:active={mode!=='pan'} title="Bauteil anklicken und bei Bedarf direkt ziehen" onclick={()=>mode='move'}><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 16 10 10 11 7 17Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Bearbeiten</span></button>
-          <button aria-label="Plan bewegen" aria-pressed={mode==='pan'} class:active={mode==='pan'} title="Nur den Blick auf den Plan verschieben; Bauteile bleiben stehen" onclick={()=>mode='pan'}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7c0 4-2 6-6 6h-1c-2 0-3-1-4-2l-5-6a1.5 1.5 0 0 1 2-2l3 2"/></svg><span>Plan bewegen</span></button>
-        {:else}<p class="three-tool-hint"><Icon name="box" size={18}/><span>3D ansehen<small>Ziehen dreht · Anklicken wählt</small></span></p>{/if}
-      </div>
+          <button aria-label="Plan bewegen" aria-pressed={mode==='pan'} class:active={mode==='pan'} title="Nur den Blick auf den Plan verschieben; Bauteile bleiben stehen" onclick={()=>mode='pan'}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7c0 4-2 6-6 6h-1c-2 0-3-1-4-2l-5-6a1.5 1.5 0 0 1 2-2l3 2"/></svg><span>Bewegen</span></button>
+        
+      </div>{/if}
       <div class="panel-tools">
         <button id="studio-elements-toggle" aria-expanded={leftPanel} aria-controls="studio-elements-panel" class:active={leftPanel} onclick={toggleElementPanel}><Icon name="menu" size={17}/><span>Bauteile</span></button>
         <button id="studio-properties-toggle" aria-expanded={rightPanel} aria-controls="studio-properties-panel" class:active={rightPanel} onclick={togglePropertiesPanel}><Icon name="settings" size={17}/><span class="desktop-panel-label">Eigenschaften</span><span class="mobile-panel-label">Details</span></button>
       </div>
 
     </div>
-    <div class="tool-hint" class:has-selection={!!selected} class:with-actions={!!selected&&phoneLayout}>{#if selected&&phoneLayout}{@render selectionBar(true)}{/if}<span>{#if selected}{#if selected.locked}<Icon name="lock" size={13}/>{/if}Ausgewählt: <strong>{selectedIds.length>1?selectedIds.length+' Elemente':selected.label}</strong>{:else}{view==='3d'?'Ziehen dreht das Modell. Anklicken wählt ein Bauteil.':mode==='pan'?'Ziehen bewegt die Ansicht.':'Anklicken zum Auswählen · Ziehen zum Verschieben'}{#if !selected&&mode==='pan'&&view!=='3d'}<span class="keyboard-only"> Mit V wieder bearbeiten.</span>{/if}{/if}</span><button id="studio-help-toggle" class="studio-help-tool" popovertarget="studio-help-menu" aria-label="So geht's: Bedienhilfe öffnen"><Icon name="help" size={18}/><span>So geht’s</span></button></div>
+    <div class="tool-hint" class:with-actions={!!selected&&phoneLayout}>{#if selected&&phoneLayout}{@render selectionBar(true)}{/if}<button id="studio-help-toggle" class="studio-help-tool" popovertarget="studio-help-menu" aria-label="So geht's: Bedienhilfe öffnen"><Icon name="help" size={18}/><span>So geht’s</span></button></div>
   </div>
-      <div class="drawing-area" bind:this={drawingArea}>{#if selected&&!phoneLayout}{@render selectionBar(false)}{/if}{#if view==='3d'}{#if ThreePreview}<ThreePreview materials={data.related?.materials??[]} {showWalls} snapshot={activeSnapshot!} resetKey={threeReset} assets={data.related?.assets??[]} glyphs={data.related?.glyphs??[]} navigationCommand={threeCameraCommand} onzoomchange={(value:number)=>threeZoom=value} onselect={(id:string)=>{select(id);if(!compactWorkbench)rightPanel=true;}}>{#snippet children()}{#if snapshot?.kind==='room_plan'}<button class="wall-visibility-tool" role="switch" aria-checked={showWalls} aria-label="Wände in 3D anzeigen" title={showWalls?'Wände ausblenden und in den Raum sehen':'Wände wieder einblenden'} onclick={()=>showWalls=!showWalls}><Icon name="box" size={17}/><span>Wände</span><span class="wall-visibility-state" aria-hidden="true">{showWalls?'Ein':'Aus'}</span></button>{/if}{/snippet}</ThreePreview>{:else}<div class="canvas-empty"><div class="canvas-empty-content"><Icon name="box" size={30}/><h3>{threeLoading?'3D wird geladen …':'3D-Ansicht nicht verfügbar'}</h3><p>Die übrigen Ansichten bleiben bearbeitbar.</p></div></div>{/if}
+      <div class="canvas-bottom view-dock">    <div class="view-tools">
+      <div class="view-toggle" aria-label="Ansicht wählen">{#each [['front','Front'],['side','Seite'],['top',snapshot.kind==='memorial'?'Draufsicht':'Grundriss'],['3d','3D']] as [key,name]}<button class:active={view===key} aria-pressed={view===key} onclick={()=>setView(key as any)}>{name}</button>{/each}</div>
+      <label class="studio-unit-control"><span>Einheit</span><select aria-label="Maßeinheit" value={units.unit} onchange={switchUnit}>{#each units.choices as unit}<option value={unit}>{unit}</option>{/each}</select></label><span class="view-caption">{view==='3d'?'Modellvorschau':'Maßhaltige Ansicht'}</span>
+      <button id="studio-display-options" class="display-tool" aria-label="Darstellung" title="Darstellung und Raster" popovertarget="studio-display-menu" aria-expanded={displayOptionsOpen} aria-controls="studio-display-menu"><Icon name="settings" size={16}/><span>Darstellung</span><Icon name="down" size={12}/></button><button class="fit-button" aria-label="Einpassen" title="Gesamten Plan in die Ansicht einpassen" onclick={fit}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M8 8h8v8H8z"/></svg><span>Einpassen</span></button>
+    </div><div class="zoom-control"><button aria-label="Verkleinern" onclick={()=>changeZoom(false)}>−</button><span>{Math.round((view==='3d'?threeZoom:zoom)*100)} %</span><button aria-label="Vergrößern" onclick={()=>changeZoom(true)}>+</button></div></div>
+      <div class="drawing-area" bind:this={drawingArea}>{#if selected&&!phoneLayout}{@render selectionBar(false)}{/if}{#if view==='3d'}{#if ThreePreview}<ThreePreview materials={data.related?.materials??[]} {showWalls} snapshot={activeSnapshot!} {selectedIds} resetKey={threeReset} assets={data.related?.assets??[]} glyphs={data.related?.glyphs??[]} navigationCommand={threeCameraCommand} onzoomchange={(value:number)=>threeZoom=value} onselect={(id:string)=>{select(id);if(!compactWorkbench)rightPanel=true;}}>{#snippet children()}{#if snapshot?.kind==='room_plan'}<button class="wall-visibility-tool" role="switch" aria-checked={showWalls} aria-label="Wände in 3D anzeigen" title={showWalls?'Wände ausblenden und in den Raum sehen':'Wände wieder einblenden'} onclick={()=>showWalls=!showWalls}><Icon name="box" size={17}/><span>Wände</span><span class="wall-visibility-state" aria-hidden="true">{showWalls?'Ein':'Aus'}</span></button>{/if}{/snippet}</ThreePreview>{:else}<div class="canvas-empty"><div class="canvas-empty-content"><Icon name="box" size={30}/><h3>{threeLoading?'3D wird geladen …':'3D-Ansicht nicht verfügbar'}</h3><p>Die übrigen Ansichten bleiben bearbeitbar.</p></div></div>{/if}
 
       {:else}<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (The focusable planning application implements canvas keyboard commands through onKeys; every element also has equivalent list and form access.) --><svg bind:this={canvas} bind:clientWidth={canvasWidth} bind:clientHeight={canvasHeight} class:move-mode={mode==='move'} class:pan-mode={mode==='pan'} tabindex="0" viewBox={`${vb.x} ${vb.y} ${vb.width} ${vb.height}`} role="application" aria-label="Maßhaltiger Plan. Elemente auch in der Liste auswählen und im Formular bearbeiten." onkeydown={onKeys} onpointerdown={(event)=>startPointer(event)} onpointermove={movePointer} onpointerup={endPointer} onpointercancel={()=>{drag=null;snapLabel='';snapMarker=null;}} onlostpointercapture={()=>{drag=null;snapLabel='';snapMarker=null;}}>
         <defs>{#each activeSnapshot!.elements.filter(e=>e.kind==='stone_piece'||e.kind==='surface'||e.kind==='room') as element}{@const material=shapeMaterial(element.id)}{#if material}{@const appearance=stoneAppearance(material)}<pattern id={`material-${element.id}`} patternUnits="userSpaceOnUse" width="800" height="800"><rect width="800" height="800" fill={appearance.color}/>{#if appearance.path}<image href={appearance.path} width="800" height="800" opacity=".38" preserveAspectRatio="xMidYMid slice" style="mix-blend-mode:multiply"/>{/if}</pattern>{/if}{/each}<pattern id="studio-grid" patternUnits="userSpaceOnUse" width={visibleGridStep} height={visibleGridStep}><circle cx="0" cy="0" r={pixelScale*.8} fill="#a5b1a8"/></pattern><pattern id="stone-hatch" patternUnits="userSpaceOnUse" width="16" height="16" patternTransform="rotate(28)"><line x1="0" x2="0" y1="0" y2="16" stroke="#c4c7bf" stroke-width=".6"/></pattern></defs>
@@ -541,7 +554,7 @@
         {#each drawnShapes as shape}{@const isSelected=selectedIds.includes(shape.elementId)}{@const dragging=drag?.ids.includes(shape.elementId)}
           <g transform={dragging?`translate(${drag!.dx} ${-drag!.dy})`:undefined} class:chosen-shape={isSelected} class:secondary-shape={shape.secondary} class={`plan-shape kind-${shape.kind}`} role="button" tabindex={shape.secondary?-1:0} aria-hidden={shape.secondary?true:undefined} aria-label={`${shape.label}, ${kindLabels[shape.kind]}`} aria-pressed={isSelected} onclick={(event)=>{if(mode==='select'){select(shape.elementId,event);if(!compactWorkbench)rightPanel=true;}}} onkeydown={(event)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();select(shape.elementId,event);if(!compactWorkbench)rightPanel=true;}}} onpointerdown={(event)=>startPointer(event,shape.elementId)}>
             {#if shape.points.length===1}<circle cx={shape.points[0].xMm} cy={-Number(shape.points[0].yMm)} r={pixelScale*4} fill={isSelected?'#315c4c':'#fafbf8'} stroke="#315c4c" stroke-width={pixelScale*1.25}/>{:else}<path d={path(shape)} fill={shape.erase?'#f6f7f2':!shape.closed?'none':shape.kind==='room'?(shapeMaterial(shape.elementId)?`url(#material-${shape.elementId})`:'#f0f0e9'):shape.kind==='clearance'||shape.kind==='machining'||shape.secondary?'none':shape.kind==='catalog_object'?'#dbe4dc':shape.kind==='wall'?'#d6dcd3':shapeMaterial(shape.elementId)?`url(#material-${shape.elementId})`:'#e3e3d9'} fill-rule="evenodd" stroke={shape.erase?'#f6f7f2':isSelected?'#315c4c':shape.kind==='opening'?'#567b65':'#7a857b'} stroke-width={pixelScale*(shape.erase?2:isSelected||shape.kind==='opening'?1.8:1.25)} stroke-dasharray={!shape.erase&&(shape.secondary||shape.estimated||shape.kind==='clearance')?`${pixelScale*5} ${pixelScale*4}`:undefined}/>{/if}
-            {#if isSelected&&!shape.secondary&&shape.points.length>2}{#each shape.points.slice(0,32) as point}<rect x={Number(point.xMm)-vb.width/350} y={-Number(point.yMm)-vb.width/350} width={vb.width/175} height={vb.width/175} fill="#fff" stroke="#315c4c" stroke-width={vb.width/1000}/>{/each}{/if}
+            {#if isSelected&&!shape.secondary&&shape.points.length>2}{#each cornerPoints(shape.points) as point}<rect x={Number(point.xMm)-vb.width/350} y={-Number(point.yMm)-vb.width/350} width={vb.width/175} height={vb.width/175} fill="#fff" stroke="#315c4c" stroke-width={vb.width/1000}/>{/each}{/if}
           </g>
         {/each}
         {#if showDimensions}{#each dimensions as dimension}
@@ -567,11 +580,7 @@
       </svg>
       {#if !snapshot.elements.length}<div class="canvas-empty"><div class="canvas-empty-content"><div class="plan-mark"><Icon name={snapshot.kind==='memorial'?'pen':'box'} size={30}/></div><h3>{selectedPreset.id==='memorial_existing'?'Den vorhandenen Stein erfassen':snapshot.kind==='memorial'?'In drei Schritten zum Grabmal':selectedPreset.firstElement==='room'?'In drei Schritten zum Raumplan':'In drei Schritten zum Bauteil'}</h3><p>{selectedPreset.id==='memorial_existing'?'Erfassen Sie den vorhandenen Stein mit seinen bekannten Maßen und hinterlegen Sie Bestandsunterlagen. Neue Inschrift und bestehende Schrift bleiben getrennt.':snapshot.kind==='memorial'?'Beginnen Sie mit Breite, Höhe und Stärke des Steins. Alles lässt sich später ändern.':selectedPreset.firstElement==='room'?'Beginnen Sie mit den Innenmaßen des Raums. Alles lässt sich später ändern.':selectedPreset.hint+'. Unbekannte Maße bleiben offen.'}</p><ol class="start-steps" aria-label="So gehen Sie vor">{#each selectedPreset.id==='memorial_existing'?['Bestand erfassen','Neue Inschrift','Prüfen']:snapshot.kind==='memorial'?['Maße eingeben','Inschrift','Prüfen']:selectedPreset.firstElement==='room'?['Raummaße eingeben','Türen & Naturstein','Prüfen']:['Maße eingeben','Material & Kanten','Prüfen'] as name,index}<li class:current={index===0}><span aria-hidden="true">{index+1}</span>{name}</li>{/each}</ol><button class="btn primary" onclick={()=>addKind=selectedPreset.firstElement} disabled={!canEdit}><Icon name="plus" size={16}/>{selectedPreset.id==='memorial_existing'?'Bestand erfassen':snapshot.kind==='memorial'?'Ersten Stein anlegen':selectedPreset.firstElement==='room'?'Raum anlegen':'Steinbauteil anlegen'}</button></div></div>{/if}
       {/if}
-      </div><div class="canvas-bottom view-dock">    <div class="view-tools">
-      <div class="view-toggle" aria-label="Ansicht wählen">{#each [['front','Front'],['side','Seite'],['top',snapshot.kind==='memorial'?'Draufsicht':'Grundriss'],['3d','3D']] as [key,name]}<button class:active={view===key} aria-pressed={view===key} onclick={()=>setView(key as any)}>{name}</button>{/each}</div>
-      <label class="studio-unit-control"><span>Einheit</span><select aria-label="Maßeinheit" value={units.unit} onchange={switchUnit}>{#each units.choices as unit}<option value={unit}>{unit}</option>{/each}</select></label><span class="view-caption">{view==='3d'?'Modellvorschau':'Maßhaltige Ansicht'}</span>
-      <button id="studio-display-options" class="display-tool" aria-label="Darstellung" title="Darstellung und Raster" popovertarget="studio-display-menu" aria-expanded={displayOptionsOpen} aria-controls="studio-display-menu"><Icon name="settings" size={16}/><span>Darstellung</span><Icon name="down" size={12}/></button><button class="fit-button" aria-label="Einpassen" title="Gesamten Plan in die Ansicht einpassen" onclick={fit}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M8 8h8v8H8z"/></svg><span>Einpassen</span></button>
-    </div><div class="zoom-control"><button aria-label="Verkleinern" onclick={()=>changeZoom(false)}>−</button><span>{Math.round((view==='3d'?threeZoom:zoom)*100)} %</span><button aria-label="Vergrößern" onclick={()=>changeZoom(true)}>+</button></div></div>
+      </div></div>
     </section>
     {#if rightPanel}<WorkbenchPanel id="studio-properties-panel" side="right" title={inspectorTitle} overlay={compactWorkbench&&!sheetPanels} closeLabel="Eigenschaften schließen" returnFocusId="studio-properties-toggle" onclose={()=>rightPanel=false}><div class="inspector"><nav aria-label="Eigenschaftenbereiche"><button class:active={tab==='properties'} onclick={()=>tab='properties'}>Eigenschaften</button><button class:active={tab==='checks'} onclick={()=>openInspector('checks')}>Prüfen</button><button id="studio-inspector-more" class:active={!['properties','checks'].includes(tab)} aria-label="Mehr Eigenschaftenbereiche" popovertarget="studio-inspector-menu"><Icon name="more" size={18}/><span>Mehr</span></button></nav><div id="studio-inspector-menu" class="workbench-popover inspector-menu" popover="auto" use:workbenchPopover={'studio-inspector-more'} aria-label="Mehr Eigenschaftenbereiche">{#each [['versions','Stände','Varianten und gespeicherte Revisionen'],['images','Bilder','Präsentation, Visualisierung und Exporte'],...(snapshot.kind==='memorial'?[['text','Text','Alle Namen und Inschriften im Überblick']]:[]),['bom','Stückliste','Bauteile und Mengen aus diesem Plan']] as [key,name,hint]}<button onclick={()=>{document.getElementById('studio-inspector-menu')?.hidePopover();if(key==='images')openInspector('images');else tab=key;}}><span><strong>{name}</strong>{' '}<small>{hint}</small></span><Icon name="chevron" size={14}/></button>{/each}</div>
       {#if tab==='properties'}{#if selected}{#key selected.id}<div class="inspector-body"><h2>{selected.label}</h2><p class="inspector-kind">{kindLabels[selected.kind]}{selected.phase==='existing'?' · Bestand':''}</p>{#if selectedIds.length>1}<p class="field-hint">{selectedIds.length} Elemente ausgewählt. Gemeinsame Aktionen betreffen die gesamte Auswahl; Einzelangaben unten gelten für {selected.label}.</p>{/if}{#if selectedIds.length>1||selected.kind==='room'}<SelectionMoveEditor snapshot={activeSnapshot!} {selectedIds} disabled={!canEdit||isHistoric||selectedElements.some(e=>e.locked)} onchange={edit}/>{/if}{#if selected.locked}<div class="inspector-info"><Icon name="lock" size={15}/>Dieses Element ist gesperrt.{selected.kind==='inscription'?' Bestehende Schrift bleibt geschützt.':''}</div>{/if}
@@ -595,7 +604,7 @@
           </details>{/if}
           <details class="placement-details"><summary>Gruppe zuordnen</summary><label class="inspector-label">Gruppe<select use:searchableSelect={selected.parentId??''} value={selected.parentId??''} onchange={(event)=>edit([{type:'reparent_element',elementId:selected!.id,parentId:event.currentTarget.value||null}])}><option value={snapshot.frames[0].id}>Planwurzel</option>{#each snapshot.elements.filter(e=>e.kind==='group'&&e.id!==selected!.id) as g}<option value={g.id}>{g.label}</option>{/each}</select></label>
         </details></fieldset><div class="inspector-footer"><button class="btn small" onclick={duplicate} disabled={!canEdit||isHistoric}>Duplizieren</button><button class="btn small" onclick={()=>edit(selectedIds.map(elementId=>({type:'set_element_lock',elementId,locked:!allSelectionLocked})))} disabled={!canEdit||isHistoric||(allSelectionLocked&&selectedElements.some(e=>e.kind==='inscription'&&e.phase==='existing'))}>{selectedIds.length>1?(allSelectionLocked?'Alle entsperren':'Alle sperren'):(selected.locked?'Entsperren':'Sperren')}</button><button class="delete-element" onclick={removeSelection} disabled={!canEdit||isHistoric||selected.locked}><Icon name="trash" size={15}/>Entfernen</button></div></div>
-        {/key}{:else}<div class="inspector-empty"><Icon name="pen" size={28}/><h3>Im Detail gestalten.</h3><p>Wählen Sie ein Element im Plan oder in der Liste. Hier bearbeiten Sie Maße, Material und Ausführung.</p><p class="small">Alle Drag-Aktionen sind auch über Zahlenfelder möglich.</p></div>{/if}
+        {/key}{:else}<div class="inspector-empty"><Icon name="pen" size={28}/><h3>Im Detail gestalten.</h3><p>Wählen Sie ein Element im Plan oder in der Liste. Hier bearbeiten Sie Maße, Material und Ausführung.</p><p class="small">Statt zu ziehen, können Sie jedes Maß auch als Zahl eingeben.</p></div>{/if}
       {:else if tab==='text'}<div class="inspector-body secondary-inspector">{#if activeSnapshot!.elements.some(e=>e.kind==='inscription')}<section class="literal-preview"><header><div><h2>Namen. Daten. Jedes Zeichen.</h2></div><span>Leseschrift zur Prüfung · keine Herstellerkontur</span></header><div class="literal-groups">{#each activeSnapshot!.elements.filter(e=>e.kind==='inscription') as inscription,index}{#if inscription.kind==='inscription'}<article class:selected={selectedIds.includes(inscription.id)}><button aria-label={`${inscription.label} im Plan auswählen`} onclick={()=>{selectedIds=[inscription.id];openInspector('properties');}}><span>{index+1}</span>{inscription.label}{#if inscription.locked}<Icon name="lock" size={13}/>{/if}</button><p>{inscription.exactText}</p><small>Höhe {measureValue(activeSnapshot!,inscription.requestedHeightMeasureId)??'offen'} mm · Max. Breite {measureValue(activeSnapshot!,inscription.requestedMaxWidthMeasureId)??'offen'} mm</small></article>{/if}{/each}</div></section>{:else}<div class="inspector-empty"><Icon name="pen" size={26}/><h3>Noch keine Inschrift</h3><p>Legen Sie eine Inschrift an. Hier lesen Sie anschließend alle Namen, Daten und Sonderzeichen im Wortlaut.</p><button class="btn" onclick={()=>addKind='inscription'} disabled={!canEdit||isHistoric}>Inschrift hinzufügen</button></div>{/if}</div>
       {:else if tab==='bom'}<div class="inspector-body secondary-inspector">{#if bom}<section class="bom-panel"><header><div><h2>Stück- und Bearbeitungsliste</h2></div><button class="btn small" onclick={()=>exportPlan('bom')}><Icon name="download" size={15}/>Exportieren</button></header><div class="bom-scroll"><table><thead><tr><th>Bauteil</th><th>Ausführung</th><th>Menge</th><th>Nettofläche</th><th>Stärke</th><th>Kante</th></tr></thead><tbody>{#each bom.lines as line}<tr><td><button onclick={()=>{selectedIds=[line.elementId];openInspector('properties');}}>{line.label}</button></td><td>{line.category}{#if activeSnapshot!.elements.some(element=>element.id===line.elementId&&element.kind==='room')} · Wandachsen{/if}</td><td>{line.quantity} {line.unit}</td><td>{line.netAreaM2===null?'—':`${line.netAreaM2} m²`}</td><td>{line.thicknessMm===null?'Offen':`${line.thicknessMm} mm`}</td><td>{line.edgeLengthM===null?'—':`${line.edgeLengthM} m`}</td></tr>{/each}</tbody></table></div><footer>{#if snapshot.kind==='room_plan'}Raumflächen und Bodenschichten beziehen sich auf die Wandachsen. Für Belagsmengen eine eigene Belagsfläche mit bestätigten Innenmaßen anlegen. {/if}Kein pauschaler Verschnitt oder Gewicht ohne bestätigte Regel. {bom.totals.unresolvedVolumeCount} Bauteile mit ungeklärtem Volumen.</footer></section>{/if}</div>
       {:else if tab==='images'}<div id="studio-presentations" class="inspector-body presentation-inspector"><h3>Planungsunterlagen</h3><p class="field-hint">PDF aus dem gespeicherten Stand mit Ansichten, Maßen, Material und der Inschrift in der gewählten Schrift.</p><fieldset class="pdf-audience"><legend>Fassung</legend><label><input type="radio" name="studio-pdf-audience" value="customer" bind:group={pdfAudience}/><span>Kundenansicht<small>„Entwurf zur Abstimmung“ ohne interne Prüfliste und Stückliste</small></span></label><label><input type="radio" name="studio-pdf-audience" value="internal" bind:group={pdfAudience}/><span>Intern<small>Mit Stückliste, Inschriftenspezifikation und Prüfstand</small></span></label></fieldset><button class="btn small primary" onclick={()=>exportPlan('pdf',pdfAudience)} disabled={saving||exporting||!!conflict}><Icon name="download" size={15}/>{pdfAudience==='customer'?'Kunden-PDF herunterladen':'Internes PDF herunterladen'}</button><h3 class="mt">Realistische Bilder</h3><p class="field-hint">Entwickeln Sie eine fotorealistische Ansicht oder bearbeiten Sie ein vorhandenes Foto. Qualität und Kosten wählen Sie vor dem Start.</p><button class="btn small" onclick={()=>openVisualization()} disabled={!canEdit||isHistoric}>Fotorealistisches Bild erstellen</button><button class="btn small" onclick={()=>openVisualization('photo')} disabled={!canEdit||isHistoric}><Icon name="camera" size={15}/>Foto bearbeiten</button><details class="presentation-advanced"><summary>Bestandsinschrift schützen</summary><p class="field-hint">Für die verbindliche Kundenfassung bestehende Schrift über geprüfte Originalpixel erhalten.</p><button class="btn small" onclick={openComposite} disabled={!canEdit||isHistoric}>Konzeptbild mit geschütztem Bestand</button></details><h3 class="mt">Technische Ansichten</h3><p class="field-hint">Die Modelldarstellung gibt die gespeicherte Geometrie wieder.</p><label class="inspector-label">Auflösung<select use:searchableSelect={renderProfile} bind:value={renderProfile}><option value="preview">Kundenansicht · 1440 × 1080</option><option value="final">Finale Ansicht · 3840 × 2880</option></select></label><button class="btn small" onclick={requestRender} disabled={isHistoric||renderRequestBusy}>{renderRequestBusy?'Wird angefordert …':'Renderauftrag anfordern'}</button><button class="btn small" onclick={refreshRenderStatus} disabled={renderStatusBusy}>{renderStatusBusy?'Wird aktualisiert …':'Renderstatus aktualisieren'}</button>{#each renderJobs as job}<div class="render-record"><strong>{job.profile==='concept'?'Geschütztes Konzeptbild':job.profile==='final'?'Finale Ansicht':'Kundenansicht'}</strong><span>{job.status==='completed'?'Fertig':job.status==='running'?'Wird berechnet':job.status==='pending'?'Wartet':job.status==='unavailable'?'Dienst fehlt':job.status==='failed'?'Prüfung erforderlich':job.status}</span><small>{job.revision_id===baseRevisionId?'Aktueller Planstand':'Früherer Planstand'}</small>{#if job.last_error}<p>{job.last_error}</p>{/if}</div>{/each}{#each renderArtifacts as artifact}<a data-sveltekit-reload class="render-record" href={`/api/v1/documents/${artifact.document_id}/download${artifact.document_version_id?'?version='+artifact.document_version_id:''}`} target="_blank" rel="noreferrer"><strong>Gespeicherte Ansicht · {artifact.width_px} × {artifact.height_px} px</strong><small>{artifact.revision_id===baseRevisionId?'Aktueller Planstand':'Früherer Planstand'} · {artifact.kind==='protected_composite'?'Konzept · Originalpixel geschützt':artifact.accuracy==='verified_geometry'?'Geprüfte Plangeometrie':'Modelldarstellung'}</small></a>{/each}<p class="field-hint">Render benötigt einen eingerichteten Worker. Ein generiertes Bild ist keine technische Zeichnung.</p><div class="inspector-actions"><button class="btn small" onclick={()=>exportPlan('svg')}>SVG</button><button class="btn small" onclick={()=>exportPlan('bom')}>Stückliste exportieren</button></div></div>{:else if tab==='checks'}<div class="inspector-body"><h2>Prüfstand</h2><p class="field-hint">{checkSummary} Der Entwurf bleibt bearbeitbar.</p>{#if confirmIds.length&&canRelease&&canEdit&&!isHistoric}<div class="bulk-confirm">{#if bulkConfirmOpen}<p>{confirmIds.length} bekannte Wunschmaße als fachlich bestätigt markieren? Die Bestätigung wird mit Ihrem Namen auf dem Server an diesen Planstand gebunden.</p><div class="inspector-actions"><button class="btn small primary" onclick={confirmAllMeasures} disabled={saving||!!conflict}><Icon name="check" size={15}/>Jetzt bestätigen</button><button class="btn small" onclick={()=>bulkConfirmOpen=false}>Abbrechen</button></div>{:else}<button class="btn small" onclick={()=>bulkConfirmOpen=true} disabled={saving||!!conflict}><Icon name="check" size={15}/>Alle Wunschmaße als bestätigt markieren ({confirmIds.length})</button>{/if}</div>{/if}{#each checkGroups as group (group.key)}<section class="check-group" aria-label={`${group.label}: ${gateLabels[group.gate]}`}><header><h3>{group.label}</h3><span class="gate-chip" data-gate={group.gate}>{gateLabels[group.gate]}</span></header>{#each group.items as item,index (index)}<div class="check-item" class:neutral={item.gate==='note'}><Icon name={item.gate==='note'?'help':'alert'} size={15}/><div><p>{item.text}</p>{#if item.elementId}<button class="text-button" onclick={()=>repairIssue(item.raw,{elementId:item.elementId,measureId:item.measureId})}>{item.measureId?`${item.fieldLabel??'Maß'} bearbeiten`:'Bauteil öffnen'}</button>{/if}</div></div>{/each}</section>{:else}<p class="field-hint">Keine offenen Punkte.</p>{/each}<div class="inspector-section"><h3>Freigaben sind getrennt</h3><p class="field-hint">Kundenbestätigung von Text oder Gestaltung ersetzt keine technische Fachprüfung oder Genehmigung.</p><button class="btn small" onclick={()=>approvalOpen=!approvalOpen} disabled={isHistoric}>Zustimmung dokumentieren</button>{#if approvalOpen}<form class="approval-form" onsubmit={approve}><label class="inspector-label">Art<select use:searchableSelect={approvalKind} bind:value={approvalKind}><option value="design">Gestaltung</option><option value="inscription">Wörtliche Inschrift</option><option value="technical">Technische Prüfung</option></select></label><label class="inspector-label">Konkrete Erklärung<textarea bind:value={statement} required rows="4" placeholder="Prüfumfang und Nachweis für genau diese Revision"></textarea></label><button class="btn small primary" type="submit">An diese Revision binden</button></form>{/if}</div><div class="inspector-section"><button class="btn small" onclick={()=>releaseOpen=!releaseOpen} disabled={!canRelease||releaseValidation.blocking.length>0||isHistoric}>Fertigungsfreigabe vorbereiten</button>{#if releaseOpen}<form onsubmit={release}><label class="inspector-label">Fachlicher Freigabegrund<textarea bind:value={releaseReason} required rows="3"></textarea></label><p class="font-warning">Fertigung erst mit vollständig geprüftem Paket. Diese Aktion ist verbindlich und wird serverseitig autorisiert.</p><button class="btn small primary" type="submit">Diese Revision zur Fertigung freigeben</button></form>{/if}</div><div class="inspector-section"><ReleasePackages packages={data.related?.release_packages??[]} revisionId={baseRevisionId}/><button class="btn small" onclick={()=>openInspector('images')}><Icon name="image" size={15}/>Bilder & Exporte öffnen</button></div></div>
@@ -603,7 +612,7 @@
       {:else}<div class="inspector-body"><h2>Varianten & Revisionen</h2><label class="inspector-label">Neue Variante<input bind:value={variantName} placeholder="Zum Beispiel Heller Naturstein"/></label><button class="btn small primary" onclick={()=>createVariant(historicalId||baseRevisionId)} disabled={!canEdit}>Aus diesem Stand anlegen</button><form class="inspector-section" onsubmit={nameRevision}><h3>Aktuellen Stand benennen</h3><label class="inspector-label">Revisionsbezeichnung<input bind:value={revisionName} maxlength="150" required placeholder="Zum Beispiel Abstimmung vom 17. Oktober" disabled={!canEdit||isHistoric||saving}/></label><button class="btn small" type="submit" disabled={!canEdit||isHistoric||saving||!revisionName.trim()}>Als benannte Revision speichern</button><p class="field-hint">Speichert einen neuen unveränderlichen Planstand. Freigaben bleiben an der jeweils geprüften ursprünglichen Revision.</p></form><div class="inspector-section"><h3>Gespeicherte Revisionen</h3>{#each revisions.filter((r:any)=>r.variant_id===snapshot!.variantId) as revision}<button class="revision-row" class:active={(historicalId||baseRevisionId)===revision.id} onclick={()=>historicalId=revision.id===baseRevisionId?'':revision.id}><strong>{revision.name??revision.label??`Revision ${revision.revision_number??revision.version??revision.id.slice(0,8)}`}</strong><small>{revision.created_at?new Date(revision.created_at).toLocaleString('de-DE'):'Unveränderlicher Planstand'}</small></button>{/each}</div></div>{/if}
     </div></WorkbenchPanel>{/if}
   </div>
-  <footer class="workbench-status"><span>{isHistoric?'Historischer Stand':fullscreenMode==='native'?'Geräte-Vollbild':fullscreenMode==='fallback'?'Browserfenster':'Entwurfsplanung'} · Maße in {units.unit}</span><span class="keyboard-hint">Pfeiltasten: 1 mm · Umschalt: 10 mm · Strg/⌘ S: speichern</span></footer>
+  <footer class="workbench-status"><span>{#if selected}{#if selected.locked}<Icon name="lock" size={13}/>{/if}Ausgewählt: <strong>{selectedIds.length>1?selectedIds.length+' Elemente':selected.label}</strong>{:else}{view==='3d'?'Ziehen dreht das Modell. Anklicken wählt ein Bauteil.':mode==='pan'?'Ziehen bewegt die Ansicht.':'Anklicken zum Auswählen · Ziehen zum Verschieben'}{#if !selected&&mode==='pan'&&view!=='3d'}<span class="keyboard-only"> Mit V wieder bearbeiten.</span>{/if}{/if}</span><span class="keyboard-hint">{isHistoric?'Historischer Stand · ':''}Pfeiltasten: 1 mm · Umschalt: 10 mm · Strg/⌘ S: speichern</span></footer>
 
   {#if addKind}<AddElementDialog initialPurpose={addPurpose??selectedPreset.purpose} initialPhase={selectedPreset.id==='memorial_existing'&&addKind==='stone_piece'&&!snapshot.elements.some(e=>e.kind==='stone_piece'&&e.phase!=='demolition')?'existing':'planned'} kind={addKind} {snapshot} {data} selectedId={selectedIds[0]??null} onprerequisite={(kind,done)=>{prerequisiteKind=kind;prerequisiteDone=done;}} onclose={()=>{addKind='';addPurpose=null;prerequisiteKind='';}} onadd={(ops,id)=>{applyBatch(ops,id);addKind='';addPurpose=null;}}/>{/if}
   {#if prerequisiteKind}<AddElementDialog kind={prerequisiteKind} {snapshot} {data} selectedId={null} onclose={()=>prerequisiteKind=''} onadd={(ops,id)=>{applyBatch(ops,id);prerequisiteDone(id);prerequisiteKind='';}}/>{/if}
@@ -626,539 +635,493 @@
 </dialog>
 </div>
 <style>
-/* The application theme supplies surfaces. Technical drawing paper stays physical. */
-.studio-root{container-type:inline-size;--studio-ink:var(--ink);--studio-green:var(--forest);--studio-muted:var(--muted);--studio-border:var(--line);color:var(--ink);min-width:0}
-.studio-root.workbench{display:flex;flex-direction:column;height:var(--workbench-height,calc(100dvh - 200px));min-height:320px;overflow:hidden;background:var(--workspace-surface);border:1px solid var(--glass-border,var(--line));border-radius:24px;box-shadow:var(--content-shadow);box-sizing:border-box}
-.studio-root.workbench.is-fullscreen,.studio-root.workbench:fullscreen{position:fixed;inset:0;z-index:180;width:100%;height:100dvh;min-height:0;max-height:100dvh;max-width:none;padding:0;margin:0;overflow:hidden;border:0;border-radius:0;background:var(--paper);box-shadow:none;overscroll-behavior:contain}
-.studio-heading{flex:none;min-width:0;padding:11px 16px 12px;border-bottom:1px solid var(--line-soft,var(--line));background:var(--paper)}
-.studio-breadcrumb{display:flex;align-items:center;gap:7px;min-width:0;margin:0 0 7px;font-size:12px;line-height:1.4;color:var(--muted);white-space:nowrap;overflow:auto}
-.studio-breadcrumb a{flex:none;color:var(--muted);text-decoration:none}
-.studio-breadcrumb a:hover{text-decoration:underline;text-underline-offset:3px;color:var(--forest)}
-.studio-breadcrumb :global(svg){flex:none}
-.studio-title-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
-.studio-project-title{flex:1;min-width:0}
-.studio-title-row h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 0 6px;font-size:19px;font-weight:600;line-height:1.3;letter-spacing:-.025em}
-.studio-title-row p{display:flex;align-items:center;gap:6px;min-width:0;margin:0;color:var(--muted);font-size:12px;line-height:1.5}
-.sync-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sync-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--success)}
-.sync-dot.unsaved{background:var(--warning)}
-.sync-dot.has-conflict{background:var(--danger)}
-.revision-chip{flex:none;padding:2px 5px;border-radius:4px;background:var(--wash);font-variant-numeric:tabular-nums;white-space:nowrap}
-.compact-variant-name{display:inline;padding:2px 6px;border-radius:5px;background:var(--wash);font-size:12px}
-.heading-actions{display:flex;flex:none;align-items:center;gap:7px}
-.heading-actions .btn{min-height:38px;padding:8px 11px;gap:6px;font-size:12px;white-space:nowrap}
-.heading-actions :global(svg){flex:none}
-.studio-notice{display:flex;flex:none;align-items:flex-start;gap:10px;max-height:120px;overflow:auto;padding:10px 14px;color:var(--ink);background:var(--wash);font-size:12px;line-height:1.6;border-bottom:1px solid var(--line)}
-.studio-notice span{flex:1;white-space:pre-wrap}
-.studio-notice :global(svg){flex:none;margin-top:2px}
-.studio-notice button{display:grid;place-items:center;flex:none;min-width:32px;min-height:32px;padding:0;border:0;border-radius:6px;background:transparent;color:inherit;font-size:20px;cursor:pointer}
-.studio-notice.danger,.conflict-panel{background:var(--danger-wash);color:var(--danger)}
-.studio-notice.warning{background:var(--warning-wash);color:var(--warning)}
-.conflict-panel{flex:none;max-height:180px;overflow:auto;padding:14px;border-bottom:1px solid var(--line)}
-.conflict-panel h3{margin:0 0 7px;font-size:15px}
-.conflict-panel p{margin:0 0 10px;font-size:13px;line-height:1.6}
-.conflict-panel>div{display:flex;flex-wrap:wrap;gap:8px}
-.variant-bar{display:flex;flex:none;align-items:center;gap:13px;min-height:39px;padding:0 15px;overflow:auto;background:var(--input-surface,var(--paper));border-bottom:1px solid var(--line-soft,var(--line))}
-.variant-tabs{display:flex;flex:none;align-self:stretch;gap:18px;min-width:0;white-space:nowrap}
-.variant-tabs a{display:flex;flex:none;align-items:center;gap:7px;min-height:39px;padding:0 1px;border-bottom:2px solid transparent;color:var(--muted);font-size:12px;font-weight:500;text-decoration:none}
-.variant-tabs a.active{color:var(--forest);border-bottom-color:var(--forest)}
-.variant-tabs small{padding:2px 5px;border-radius:4px;background:var(--wash);color:var(--muted);font-size:12px;font-weight:400}
-.text-button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 3px;border:0;background:transparent;color:var(--forest);font:inherit;font-size:12px;line-height:1.5;cursor:pointer;text-align:left}
-.variant-bar>.text-button{flex:none;white-space:nowrap}
-.variant-divider{flex:none;width:1px;height:17px;background:var(--line)}
-.view-toggle{display:flex;flex:none;gap:2px;padding:3px;border-radius:8px;background:var(--wash)}
-.view-toggle button{min-height:30px;padding:5px 11px;font-size:12px}
-.view-toggle button.active{background:var(--paper);color:var(--forest);box-shadow:0 2px 5px #08111f13}
-.historic-bar{display:flex;flex:none;align-items:center;flex-wrap:wrap;gap:8px 15px;max-height:115px;overflow:auto;padding:9px 15px;border-bottom:1px solid var(--line);background:var(--warning-wash);color:var(--warning);font-size:12px;line-height:1.5}
-.historic-bar button{min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.placement-details{margin:12px 0 18px;padding:11px 12px;border:1px solid var(--line-soft,var(--line));border-radius:11px;background:var(--input-surface)}
-.placement-details>summary{min-height:26px;color:var(--ink);font-size:12px;font-weight:500;cursor:pointer;line-height:1.6}
-.placement-details[open]>summary{margin-bottom:16px}
-.studio-workspace{position:relative;display:grid;flex:1;grid-template-columns:215px minmax(0,1fr) 286px;min-width:0;min-height:0;overflow:hidden;background:var(--input-surface,var(--paper))}
-.studio-workspace.left-hidden{grid-template-columns:minmax(0,1fr) 286px}
-.studio-workspace.right-hidden{grid-template-columns:215px minmax(0,1fr)}
-.studio-workspace.left-hidden.right-hidden{grid-template-columns:minmax(0,1fr)}
-.studio-root[data-compact=true] .studio-workspace{grid-template-columns:minmax(0,1fr)}
-.element-panel{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;overflow:hidden;background:var(--input-surface,var(--paper))}
-.tree-tools{display:grid;flex:none;gap:7px;padding:12px}
-.tree-tools :global(input){box-sizing:border-box;width:100%;min-width:0;min-height:38px;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);font:inherit;font-size:12px}
-.tree-tools select{min-height:36px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);font:inherit;font-size:12px}
-.selection-tools{display:flex;flex:none;align-items:center;justify-content:space-between;gap:8px;padding:0 12px 9px;font-size:12px;line-height:1.5}
-.selection-tools label{display:flex;align-items:center;gap:6px;min-height:36px}
-.selection-tools :global(input){flex:none;accent-color:var(--forest)}
-.selection-tools button{min-height:36px;padding:3px;border:0;background:none;color:var(--forest);font:inherit;font-size:12px;text-align:right;cursor:pointer}
-.selection-tools button:disabled{color:var(--muted);opacity:.5;cursor:default}
-.element-tree{flex:1;min-height:0;padding:0 6px 8px;overflow:auto;overscroll-behavior:contain}
-.element-tree button{display:flex;align-items:center;gap:7px;box-sizing:border-box;width:100%;min-height:47px;padding:9px 8px;border:0;border-radius:7px;background:transparent;color:var(--muted);font:inherit;text-align:left;cursor:pointer}
-.element-tree button:hover{background:var(--wash)}
-.element-tree button>span{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--ink);font-size:12px;font-weight:500;line-height:1.5}
-.element-tree button :global(svg){flex:none}
-.element-tree button small{display:block;margin-top:3px;color:var(--muted);font-size:12px;font-weight:400}
-.element-tree button.selected{background:var(--accent-wash)}
-.element-tree button.selected>span{color:var(--forest)}
-.element-tree button.child{padding-left:16px}
-.element-tree button.subtle{min-height:34px;padding-block:6px}
-.tree-empty{padding:15px 10px;color:var(--muted);font-size:12px;line-height:1.7}
-.tree-empty p{margin:0 0 7px}
-.canvas-panel{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;height:100%;overflow:hidden;background:var(--wash)}
-.canvas-active-element{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
-.drawing-area>svg{display:block;flex:1;width:100%;height:0;min-height:0;touch-action:none;color-scheme:light;background:#f6f7f2;color:#202522;--forest:#315c4c;--muted:#58625b;--ink:#202522}
-.drawing-area>svg:focus-visible{outline:2px solid #315c4c;outline-offset:-3px}
-.plan-shape{cursor:pointer}
-.plan-shape:focus-visible{outline:none;filter:drop-shadow(0 1px 2px #315c4c)}
-.plan-shape:hover path{stroke:#315c4c}
-.secondary-shape{pointer-events:none;opacity:.65}
-.move-mode .plan-shape{cursor:move}
-.pan-mode{cursor:grab}
-.pan-mode:active{cursor:grabbing}
-.text-anchor{cursor:pointer}
-.snap-marker{filter:drop-shadow(0 1px 2px #fff)}
-.canvas-empty{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:16px;text-align:center;pointer-events:none;overflow:auto}
-.canvas-empty-content{display:flex;flex-direction:column;align-items:center;box-sizing:border-box;width:min(100%,430px);margin-block:auto;padding:23px 20px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 8px 28px #08111f12}
-.canvas-empty button{pointer-events:auto;margin-top:12px}
-.canvas-empty h3{margin:14px 0 8px;color:var(--ink);font-size:18px;font-weight:600;letter-spacing:-.025em;line-height:1.4}
-.canvas-empty p{max-width:340px;margin:0;color:var(--muted);font-size:13px;line-height:1.65}
-.start-steps{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin:14px 0 2px;padding:0;list-style:none;color:var(--muted);font-size:13px;line-height:1.4}
-.start-steps li{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.start-steps li span{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:var(--wash);color:var(--muted);font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
-.start-steps li.current{color:var(--ink);font-weight:600}.start-steps li.current span{background:var(--forest);color:var(--on-accent)}
-.plan-mark{display:grid;place-items:center;width:46px;height:50px;border-radius:22px 22px 6px 6px;background:var(--wash);color:var(--forest)}
-.workbench-status{display:flex;flex:none;align-items:center;gap:15px;box-sizing:border-box;min-height:64px;padding:10px 158px 10px 15px;border-top:1px solid var(--line-soft,var(--line));background:var(--input-surface,var(--paper));color:var(--muted);font-size:12px;line-height:1.6}
-.workbench-status>span:first-child{flex:none}
-.keyboard-hint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-.workbench.is-fullscreen :global(.assistant-trigger){right:12px;bottom:10px}
-.workbench.is-fullscreen .workbench-status{min-height:44px;padding-right:150px}
-.workbench.is-fullscreen :global(.assistant-drawer){bottom:12px;right:12px;max-height:calc(100dvh - 24px)}
-.canvas-panel :global(.three-stage){position:relative;flex:1;min-height:0;height:0;overflow:hidden}
-.canvas-panel :global(.three-canvas){flex:1;min-height:0;height:100%}
-.canvas-panel :global(.three-footer){position:relative;inset:auto;flex:0 1 auto;min-height:44px;max-height:35%;overflow:auto;border:0;border-top:1px solid var(--line);border-radius:0;background:var(--paper);box-shadow:none;overscroll-behavior:contain}
-.canvas-panel :global(.three-caption){font-size:12px;padding:0 12px 9px}
-.canvas-panel :global(.three-unresolved){font-size:12px;padding:8px 12px}
-.canvas-panel :global(.camera-disclosure>summary){padding:9px 12px;font-size:12px;min-height:38px}
-.canvas-panel :global(.camera-disclosure>summary span){font-size:12px}
-/* Expanded camera controls occupy their own viewport region. ThreeScene refits
-   the real model when the remaining drawing surface changes size. */
-.canvas-panel :global(.three-stage:has(.camera-disclosure[open])){flex-direction:row}
-.canvas-panel :global(.three-stage:has(.camera-disclosure[open]) .three-canvas){flex:1 1 0;min-width:0;min-height:0}
-.canvas-panel :global(.three-stage:has(.camera-disclosure[open]) .three-footer){position:relative;inset:auto;align-self:stretch;flex:0 0 216px;width:216px;height:100%;max-height:100%;max-width:none;border-width:0 0 0 1px;border-radius:0;box-shadow:none;overflow:auto}
-.canvas-panel :global(.three-stage:has(.camera-disclosure[open]) .camera-disclosure>summary span){display:block;margin:3px 0 0;font-size:12px;line-height:1.5}
-.canvas-panel :global(.three-stage:has(.camera-disclosure[open]) .camera-tools){display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:0 10px 12px}
-.canvas-panel :global(.three-stage:has(.camera-disclosure[open]) .camera-tools>div){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;min-width:0}
-.canvas-panel :global(.three-stage:has(.camera-disclosure[open]) .camera-tools span){grid-column:1/-1;min-width:0;margin-bottom:2px;font-size:12px}
-.canvas-panel :global(.three-stage:has(.camera-disclosure[open]) .camera-tools button){min-width:0;min-height:44px;padding:6px;font-size:12px}
-.inspector{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;overflow:hidden;background:var(--paper)}
-.inspector-body{flex:1;min-height:0;min-width:0;padding:19px 16px 26px;overflow:auto;overscroll-behavior:contain}
-.inspector-body h2{margin:0 0 13px;color:var(--ink);font-size:17px;font-weight:600;letter-spacing:-.025em;line-height:1.4;overflow-wrap:anywhere}
-.inspector-kind{margin:-5px 0 18px;color:var(--muted);font-size:12px;line-height:1.6}
-.inspector-body fieldset{min-width:0;margin:0;padding:0;border:0}
-.inspector-label{display:block;margin:0 0 17px;color:var(--ink);font-size:13px;font-weight:500;line-height:1.6}
-.inspector-label :global(input),.inspector-label select,.inspector-label textarea,.xyz-fields :global(input){display:block;box-sizing:border-box;width:100%;min-width:0;min-height:40px;margin-top:7px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--input-surface,var(--paper));color:var(--ink);font:inherit;font-size:13px;font-weight:400;font-variant-numeric:tabular-nums}
-.inspector-label textarea{line-height:1.7;resize:vertical}
-.inspector-label :global(input):focus,.inspector-label select:focus,.inspector-label textarea:focus,.xyz-fields :global(input):focus{outline:2px solid var(--forest);outline-offset:2px}
-.inspector-label :global(input)[type=color]{max-width:90px;height:44px;padding:5px}
-.inspector-section{margin:21px 0 0;padding:21px 0 0;border-top:1px solid var(--line-soft,var(--line))}
-.inspector-section h3{margin:0 0 13px;color:var(--ink);font-size:13px;font-weight:600;line-height:1.5}
-.xyz-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.xyz-fields.two{grid-template-columns:repeat(2,minmax(0,1fr))}
-.xyz-fields label{color:var(--muted);font-size:12px;line-height:1.5}
-.xyz-fields :global(input){padding:8px}
-.field-hint{margin:10px 0 16px;color:var(--muted);font-size:12px;line-height:1.7;overflow-wrap:anywhere}
-.inspector-info{display:flex;align-items:flex-start;gap:7px;margin-bottom:15px;padding:11px;border-radius:8px;background:var(--wash);color:var(--muted);font-size:12px;line-height:1.7}
-.inspector-info :global(svg){flex:none;margin-top:2px}
-.font-reference{margin:0 0 12px;padding:10px;border-radius:8px;background:var(--wash)}
-.font-reference img{display:block;width:100%;height:90px;object-fit:contain;background:#fff;color-scheme:light}
-.font-reference figcaption{margin-top:7px;color:var(--muted);font-size:12px;line-height:1.7}
-.font-warning{margin:12px 0 18px;padding:11px;border-radius:8px;background:var(--warning-wash);color:var(--warning);font-size:12px;line-height:1.7}
-.supplier-details,.presentation-advanced{margin:20px 0;padding:13px;border-radius:10px;background:var(--wash)}
-.supplier-details summary,.presentation-advanced summary{min-height:30px;color:var(--ink);font-size:12px;font-weight:600;line-height:1.6;cursor:pointer}
-.inspector-actions{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}
-.inspector-actions .btn,.inspector-footer .btn{min-height:36px;padding:8px 9px;font-size:12px;line-height:1.5}
-.inspector-footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:17px;border-top:1px solid var(--line)}
-.delete-element{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:5px;border:0;background:none;color:var(--danger);font:inherit;font-size:12px;cursor:pointer}
-.delete-element:disabled{opacity:.45;cursor:default}
-.inspector-empty{flex:1;min-height:0;padding:30px 20px;overflow:auto;color:var(--muted);text-align:center;font-size:13px;line-height:1.7;overscroll-behavior:contain}
-.inspector-empty h3{margin:12px 0 8px;color:var(--ink);font-size:16px;font-weight:600;letter-spacing:-.02em}
-.inspector-empty p{margin:0 0 13px;font-size:12px;line-height:1.8}
-.check-item{display:flex;align-items:flex-start;gap:8px;padding:12px 0;border-bottom:1px solid var(--line-soft,var(--line));color:var(--muted)}
-.check-group{margin-top:16px;padding:4px 12px 2px;border:1px solid var(--line-soft,var(--line));border-radius:12px;background:var(--paper)}.check-group>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0 2px}.check-group h3{margin:0;flex:1 1 auto;color:var(--ink);font-size:14px;font-weight:600}.check-group .check-item:last-child{border-bottom:0}.gate-chip{flex:none;padding:2px 8px;border-radius:999px;background:var(--wash);color:var(--muted);font-size:12px;font-weight:600;line-height:1.6}.gate-chip[data-gate=production]{background:color-mix(in srgb,var(--warning) 16%,var(--paper));color:var(--ink)}.gate-chip[data-gate=presentation]{background:color-mix(in srgb,var(--danger) 14%,var(--paper));color:var(--danger)}.bulk-confirm{margin:12px 0 4px;padding:10px 12px;border-radius:10px;background:var(--wash)}.bulk-confirm p{margin:0 0 6px;font-size:12px;line-height:1.6;color:var(--ink)}
-.check-item :global(svg){flex:none;margin-top:3px}
-.check-item p{margin:0;font-size:13px;line-height:1.65}
-.check-item .text-button{margin-top:5px;min-height:36px;font-size:12px;text-decoration:underline;text-underline-offset:3px;white-space:normal}
-.revision-row{display:block;width:100%;margin:8px 0;padding:12px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.revision-row strong{display:block;font-size:12px;font-weight:500;line-height:1.5}
-.revision-row small{display:block;margin-top:6px;color:var(--muted);font-size:12px;line-height:1.6}
-.revision-row.active{border-color:var(--forest);background:var(--accent-wash)}
-.compare-table{width:100%;margin:20px 0;border-collapse:collapse;font-size:12px}
-.compare-table th,.compare-table td{padding:10px 4px;border-bottom:1px solid var(--line);line-height:1.7;text-align:left;overflow-wrap:anywhere}
-.compare-table th{color:var(--muted);font-weight:500}
-.presentation-inspector>.btn{width:100%;justify-content:flex-start;margin:5px 0;font-size:12px}
-.pdf-audience{display:grid;gap:6px;margin:10px 0 8px;padding:0;border:0}.pdf-audience legend{margin-bottom:4px;font-size:12px;font-weight:600;color:var(--ink)}.pdf-audience label{display:flex;align-items:flex-start;gap:9px;min-height:44px;padding:8px 10px;border:1px solid var(--line-soft,var(--line));border-radius:10px;background:var(--paper);font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}.pdf-audience label:has(input:checked){border-color:var(--forest);background:var(--wash)}.pdf-audience input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--forest)}.pdf-audience span{display:grid;gap:2px}.pdf-audience small{font-size:12px;font-weight:400;line-height:1.45;color:var(--muted)}
-.render-record{display:grid;gap:5px;padding:12px 0;border-bottom:1px solid var(--line-soft,var(--line));color:inherit;font-size:12px;line-height:1.6;text-decoration:none;overflow-wrap:anywhere}
-.render-record small,.render-record p{margin:0;color:var(--muted);font-size:12px}
-.secondary-inspector{padding:0}
-.literal-preview,.bom-panel{min-width:0;background:var(--paper)}
-.literal-preview>header,.bom-panel>header{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px 16px;border-bottom:1px solid var(--line-soft,var(--line))}
-.literal-preview>header h2,.bom-panel>header h2{margin:0;font-size:16px;font-weight:600;line-height:1.5;letter-spacing:-.02em}
-.literal-preview>header>span{color:var(--muted);font-size:12px;line-height:1.6}
-.literal-groups article{padding:18px 16px;border-bottom:1px solid var(--line-soft,var(--line))}
-.literal-groups article.selected{background:var(--accent-wash)}
-.literal-groups article>button{display:flex;align-items:center;gap:8px;min-height:36px;padding:0;border:0;background:none;color:var(--forest);font:inherit;font-size:12px;line-height:1.5;text-align:left;cursor:pointer}
-.literal-groups article>button span{display:grid;place-items:center;flex:none;min-width:20px;height:20px;border:1px solid var(--line);border-radius:5px;font-size:12px}
-.literal-groups article>p{margin:14px 0;color:var(--ink);font-size:19px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
-.literal-groups small{color:var(--muted);font-size:12px;line-height:1.7}
-.bom-scroll{overflow:auto}
-.bom-panel table{width:100%;border-collapse:collapse;font-size:12px;text-align:left;white-space:nowrap}
-.bom-panel th,.bom-panel td{padding:12px 16px;border-bottom:1px solid var(--line-soft,var(--line))}
-.bom-panel th{color:var(--muted);font-size:12px;font-weight:500;background:var(--input-surface,var(--paper))}
-.bom-panel td{color:var(--muted)}
-.bom-panel td button{min-height:36px;padding:0;border:0;background:none;color:var(--forest);font:inherit;text-align:left;cursor:pointer}
-.bom-panel footer{padding:16px;color:var(--muted);font-size:12px;line-height:1.7}
-.inscription-font-select{box-sizing:border-box;width:100%;min-height:40px;margin:0 0 16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--input-surface,var(--paper));color:var(--ink);font:inherit;font-size:13px}
-.workbench-popover{position:fixed;inset:auto;box-sizing:border-box;width:min(340px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:calc(100dvh - 24px);margin:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:var(--overlay-shadow,0 12px 35px #08111f28);overflow:auto;overscroll-behavior:contain}
-.workbench-popover h2{margin:3px 4px 10px;font-size:14px;font-weight:600;line-height:1.5;letter-spacing:-.015em}
-.workbench-popover h3{margin:13px 4px 7px;font-size:13px;font-weight:600;line-height:1.5}
-.project-menu>button,.project-menu>a{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-height:42px;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:13px;line-height:1.5;text-align:left;text-decoration:none;cursor:pointer}
-.project-menu>button :global(svg),.project-menu>a :global(svg){flex:none;color:var(--muted)}
-.project-menu>button:hover,.project-menu>a:hover{background:var(--wash)}
-.project-menu>button:disabled{opacity:.45;cursor:default}
-.project-menu small{display:block;margin-top:3px;color:var(--muted);font-size:12px;line-height:1.5}
-.project-menu-title{margin:0 4px 5px;color:var(--ink);font-size:15px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
-.project-menu-state{margin:0 4px 10px;color:var(--muted);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
-.project-variants{margin-top:8px;border-top:1px solid var(--line-soft,var(--line))}
-.project-variants summary{min-height:44px;padding:11px 8px;box-sizing:border-box;font-size:13px;font-weight:500;line-height:1.6;cursor:pointer}
-.project-variants nav{display:grid;gap:3px;margin:0 0 8px}
-.project-variants a,.project-variants button{display:flex;align-items:center;gap:7px;box-sizing:border-box;width:100%;min-height:42px;padding:9px 10px;border:0;border-radius:7px;background:transparent;color:var(--ink);font:inherit;font-size:12px;line-height:1.5;text-align:left;text-decoration:none;cursor:pointer}
-.project-variants a{justify-content:space-between;overflow-wrap:anywhere}
-.project-variants a.active{background:var(--accent-wash);color:var(--forest)}
-.project-variants a:hover,.project-variants button:hover{background:var(--wash)}
-.project-variants button:disabled{opacity:.45;cursor:default}
-.popover-divider{height:1px;margin:9px 2px;background:var(--line-soft,var(--line))}
-.popover-hint,.canvas-disclaimer{margin:0 4px 12px;color:var(--muted);font-size:12px;line-height:1.7}
-.editing-hint{display:block;margin-top:7px}
-.compact-check{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 4px;color:var(--ink);font-size:13px;line-height:1.6;cursor:pointer}
-.compact-check :global(input){flex:none;width:17px;height:17px;accent-color:var(--forest)}
-.compact-check small{display:block;color:var(--muted);font-size:12px;line-height:1.6}
-.grid-width{margin:5px 4px 10px}
-.grid-width :global(input){max-width:140px}
-.studio-entry{display:grid;grid-template-columns:1fr 1fr;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
-.entry-intro{padding:29px;border-right:1px solid var(--line);background:var(--input-surface,var(--wash))}
-.entry-intro h2{margin:0 0 14px;color:var(--ink);font-size:27px;line-height:1.25;font-weight:600;letter-spacing:-.03em}
-.entry-intro>p{max-width:400px;color:var(--muted);font-size:14px;line-height:1.75}
-.entry-types{display:grid;gap:10px;margin-top:25px}
-.entry-types>button{display:flex;align-items:center;gap:15px;min-width:0;padding:15px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);text-align:left;cursor:pointer}
-.entry-types>button:hover{background:var(--wash)}
-.entry-types>button.chosen{border-color:var(--forest);background:var(--accent-wash)}
-.entry-types button>span{flex:1;min-width:0;font-size:15px;font-weight:550}
-.entry-types button small{display:block;margin-top:5px;color:inherit;font-size:13px;font-weight:400;line-height:1.6}
-.entry-types button :global(svg){flex:none}
-.project-form{padding:29px}
-.project-form h3{margin:0 0 24px;font-size:17px;font-weight:600}
-.project-form label{display:block;margin-bottom:20px;color:var(--ink);font-size:13px}
-.project-form :global(input),.project-form :global(select){display:block;box-sizing:border-box;width:100%;min-height:44px;margin-top:8px;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--input-surface,var(--paper));color:var(--ink);font:inherit;font-size:14px}
-.project-form>.btn{width:100%;margin-top:10px;justify-content:center}
-.project-form>.small{margin-top:20px;color:var(--muted);font-size:12px;line-height:1.8}
-.project-list{margin-top:25px;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
-.project-list>header{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:20px 23px;border-bottom:1px solid var(--line)}
-.project-list h2{margin:0;font-size:17px;font-weight:500}
-.project-list>header>span{color:var(--muted);font-size:12px}
-.project-list>a{display:flex;align-items:center;gap:15px;padding:20px 23px;border-bottom:1px solid var(--line-soft,var(--line));text-decoration:none}
-.project-list>a:hover{background:var(--input-surface,var(--wash))}
-.project-icon{display:grid;place-items:center;flex:none;width:38px;height:44px;border-radius:9px;background:var(--accent-wash);color:var(--forest)}
-.project-list a>span:nth-child(2){flex:1;min-width:0}
-.project-list strong{color:var(--ink);font-size:14px;font-weight:600;overflow-wrap:anywhere}
-.project-list small{display:block;margin-top:5px;color:var(--muted);font-size:12px;line-height:1.6}
-.empty-projects{padding:25px;color:var(--muted);font-size:13px;line-height:1.7}
-.project-search{display:flex;flex-wrap:wrap;gap:10px;padding:17px 23px;border-bottom:1px solid var(--line-soft,var(--line))}
-.project-search :global(input){flex:1;box-sizing:border-box;min-width:160px;width:100%;max-width:500px;min-height:44px;padding:11px 14px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px}
-.project-list>footer{padding:20px;text-align:right}
-.library-section{margin:28px 0;padding:25px 0;border-top:1px solid var(--line)}
-.library-section h2{margin:0 0 9px;font-size:18px;font-weight:600}
-.library-section p{color:var(--muted);font-size:13px;line-height:1.7}
-.library-section>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:17px}
-.library-section a{display:flex;align-items:center;gap:10px;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--forest);font-size:12px;text-decoration:none}
-.studio-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:400px;color:var(--muted);text-align:center}
-.studio-loading h2{font-weight:500}
-.studio-loading p{max-width:500px;font-size:13px;line-height:1.8}
-.order-context{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin:0 0 20px;padding:12px 16px;border-radius:10px;background:var(--accent-wash);color:var(--ink);font-size:13px;line-height:1.6}
-.order-context>span{flex:1;min-width:180px}
-.order-context a{display:inline-flex;align-items:center;gap:6px;min-height:32px;color:var(--forest);text-underline-offset:3px}
-.studio-leave-dialog{box-sizing:border-box;width:calc(100% - 32px);max-width:620px;max-height:calc(100dvh - 32px);padding:28px;overflow:auto;border:0;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:var(--overlay-shadow)}
-.studio-leave-dialog::backdrop{background:#08111fb3}
-.studio-leave-dialog h2{margin:0 0 12px;font-size:20px;line-height:1.4;letter-spacing:-.025em}
-.studio-leave-dialog p{margin:0 0 16px;color:var(--muted);font-size:14px;line-height:1.7}
-.studio-leave-dialog .leave-backup{font-size:13px}
-.studio-leave-dialog .leave-error{padding:12px 14px;border-radius:8px;background:var(--danger-wash);color:var(--danger)}
-.leave-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:24px}
-.leave-actions button{min-height:44px}
-.studio-root :global(button:focus-visible),.studio-root :global(a:focus-visible){outline:2px solid var(--forest);outline-offset:3px}
-.studio-root :global(input::selection),.studio-root :global(textarea::selection){background:var(--accent-wash);color:var(--ink)}
-.studio-root :global(input),.studio-root :global(textarea){caret-color:var(--forest)}
-.studio-root :global(.element-tree),.studio-root :global(.inspector-body),.studio-root :global(.workbench-popover){scrollbar-color:var(--line) transparent;scrollbar-width:thin}
-@media(min-width:1600px){.studio-workspace{grid-template-columns:235px minmax(0,1fr) 312px}.studio-workspace.left-hidden{grid-template-columns:minmax(0,1fr) 312px}.studio-workspace.right-hidden{grid-template-columns:235px minmax(0,1fr)}}
-.studio-root[data-compact=true] .studio-workspace.left-hidden,.studio-root[data-compact=true] .studio-workspace.right-hidden{grid-template-columns:minmax(0,1fr)}
-.studio-root[data-compact=true][data-sheet=true] .studio-workspace.left-hidden:not(.right-hidden){grid-template-columns:minmax(0,1fr) minmax(260px,min(340px,42%))}
-.studio-root[data-compact=true][data-sheet=true] .studio-workspace.right-hidden:not(.left-hidden){grid-template-columns:minmax(220px,min(280px,36%)) minmax(0,1fr)}
-.studio-root[data-compact=true] .studio-title-row{flex-direction:row;align-items:center;gap:9px}
-.studio-root[data-compact=true] .studio-project-title{flex:1;min-width:0;width:auto}
-.studio-root[data-compact=true] .studio-title-row h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
-.studio-root[data-compact=true] .studio-title-row p{flex-wrap:wrap}
-.studio-root[data-compact=true] .sync-label{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
-.studio-root[data-compact=true] .heading-actions{justify-content:flex-start}
-.studio-root[data-compact=true] .save-plan{margin-left:auto}
-.studio-root[data-compact=true] .element-tree button{min-height:48px}
-.studio-root[data-compact=true] .inspector-label :global(input),.studio-root[data-compact=true] .inspector-label select,.studio-root[data-compact=true] .inspector-label textarea,.studio-root[data-compact=true] .xyz-fields :global(input){min-height:48px;font-size:16px}
-.studio-root[data-compact=true] .tree-tools :global(input),.studio-root[data-compact=true] .tree-tools select{min-height:48px;font-size:16px}
-.studio-root[data-compact=true] .selection-tools label,.studio-root[data-compact=true] .selection-tools button{min-height:48px;font-size:12px}
-.studio-root[data-compact=true] .inspector-actions .btn,.studio-root[data-compact=true] .inspector-footer .btn,.studio-root[data-compact=true] .delete-element,.studio-root[data-compact=true] .check-item .text-button{min-height:48px}
-@media(max-width:1280px){.studio-entry{grid-template-columns:1fr}.entry-intro{border-right:0;border-bottom:1px solid var(--line)}.entry-types{grid-template-columns:1fr 1fr}.keyboard-hint{display:none}}
-@media(max-width:720px){
-  .studio-root.workbench{border-radius:11px}
-  .studio-root.workbench:not(.is-fullscreen):not(:fullscreen){min-height:680px}
-  .studio-heading{padding:9px 10px}
-  .studio-breadcrumb{display:none;margin-bottom:6px;font-size:12px}
-  .studio-title-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
-  .studio-root .heading-actions{width:auto;flex-wrap:nowrap;justify-content:flex-end}
-  .studio-root .heading-actions #studio-project-actions>span,.studio-root .heading-actions .fullscreen-button span{display:none}
-  .studio-title-row h1{margin-bottom:5px;font-size:16px}
-  .studio-root[data-compact=true] .studio-title-row h1{display:block;white-space:nowrap;text-overflow:ellipsis;-webkit-line-clamp:unset;line-clamp:unset}
-  .studio-title-row p{gap:4px;font-size:12px}
-  .revision-chip{display:none}
-  .compact-variant-name{display:inline;padding:2px 5px;border-radius:4px;background:var(--wash);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-  .heading-actions{gap:3px}
-  .heading-actions .btn{gap:4px;min-height:44px;padding:7px 8px;font-size:12px}
-  .heading-actions .btn :global(svg){width:14px;height:14px}
-  .heading-actions #studio-project-actions{padding-inline:7px}
-  .heading-actions #studio-project-actions>:global(svg:first-child){display:block}
-  .fullscreen-button[aria-pressed=true] span{max-width:62px;white-space:normal;line-height:1.35}
-  .variant-bar{display:none}
-  .variant-tabs{gap:13px}
-  .variant-tabs a{min-height:36px;font-size:12px}
-  .variant-tabs small{display:none}
-  .variant-bar .text-button{min-height:36px;font-size:12px}
-  .view-toggle{gap:1px;padding:2px}
-  .view-toggle button{min-width:34px;min-height:40px;padding:6px 7px;font-size:12px}
-  .workbench-status{display:none}
-  .canvas-empty{inset:0;padding:12px}
-  .canvas-empty-content{padding:15px 14px}
-  .canvas-empty h3{margin-top:8px;font-size:16px}
-  .canvas-empty p{font-size:12px;line-height:1.6}
-  .canvas-empty .plan-mark{display:none}
-  .canvas-empty .btn{min-height:44px;font-size:12px}
-  .canvas-panel :global(.camera-disclosure>summary){min-height:44px;padding:9px 10px}
-  .canvas-panel :global(.three-caption){display:none}
-  .canvas-panel :global(.camera-disclosure[open]+.three-caption){display:block}
-  .canvas-panel :global(.three-stage:has(.camera-disclosure[open])){flex-direction:column}
-  .canvas-panel :global(.three-stage:has(.camera-disclosure[open]) .three-canvas){height:0;min-height:0;flex:1 1 0}
-  .canvas-panel :global(.three-stage:has(.camera-disclosure[open]) .three-footer){position:relative;inset:auto;flex:0 1 auto;align-self:stretch;width:100%;height:auto;max-height:min(180px,45%);border-width:1px 0 0;border-radius:0}
-  .canvas-panel :global(.three-stage:has(.camera-disclosure[open]) .camera-disclosure>summary span){display:none}
-  .canvas-panel :global(.three-stage:has(.camera-disclosure[open]) .camera-tools){display:flex;flex-wrap:nowrap;gap:13px;padding:0 10px 10px;overflow-x:auto;scroll-snap-type:x proximity}
-  .canvas-panel :global(.three-stage:has(.camera-disclosure[open]) .camera-tools>div){flex:none;grid-template-columns:repeat(4,44px);scroll-snap-align:start}
-  .inspector-body{padding:20px 17px 25px}
-  .inspector-empty{padding:27px 19px}
-  .inspector-empty p{font-size:13px}
-  .workbench-popover :global(input):not([type=checkbox]){min-height:48px;font-size:16px}
-  .workbench-popover button,.project-menu>a,.project-variants a,.compact-check{min-height:48px}
-  .compact-check :global(input){width:19px;height:19px}
-  .project-menu small{font-size:12px}
-  .entry-intro,.project-form{padding:24px 20px}
-  .entry-intro h2{font-size:26px}
-  .entry-types{grid-template-columns:1fr}
-  .project-form :global(input),.project-form :global(select),.project-search :global(input){min-height:48px;font-size:16px}
-  .project-form>.btn{min-height:52px}
-  .project-search{padding:16px}
-  .project-list>header,.project-list>a{padding:18px}
-  .order-context a{min-height:44px}
-  .leave-actions{display:grid;grid-template-columns:1fr}
-  .leave-actions button{min-height:48px;justify-content:center}
-  .studio-leave-dialog{padding:22px}
-}
-@media(max-height:580px){
-  .studio-root.is-fullscreen .studio-breadcrumb{display:none}
-  .studio-root.is-fullscreen .studio-heading{padding-block:6px}
-  .studio-root.is-fullscreen .variant-bar{min-height:31px}
-  .studio-root.is-fullscreen .variant-tabs a{min-height:31px}
-  .canvas-empty-content{padding:12px 15px}
-  .canvas-empty .plan-mark{display:none}
-  .canvas-empty h3{margin:0 0 6px;font-size:15px}
-}
-@media(prefers-reduced-motion:reduce){.studio-root :global(*){scroll-behavior:auto!important}}
+/* Frame: one header, one tool row, the drawing, one status line. The drawing gets the rest. */
+.studio-root { container-type:inline-size; min-width:0; color:var(--ink); --studio-ink:var(--ink); --studio-green:var(--forest); --studio-muted:var(--muted); --studio-border:var(--line) }
+.studio-root.workbench { display:flex; flex-direction:column; box-sizing:border-box; height:var(--workbench-height,calc(100dvh - 60px)); min-height:320px; overflow:hidden; background:var(--paper) }
+.studio-root.workbench.is-fullscreen, .studio-root.workbench:fullscreen { position:fixed; inset:0; z-index:180; width:100%; height:100dvh; min-height:0; max-height:100dvh; max-width:none; margin:0; padding:0; overscroll-behavior:contain }
+.studio-heading { flex:none; min-width:0; border-bottom:1px solid var(--line); background:var(--paper) }
+.studio-title-row { display:flex; flex-wrap:wrap; align-items:center; gap:0 6px; min-width:0; padding:5px 14px 5px 8px }
+.studio-back { display:grid; place-items:center; flex:none; width:38px; height:42px; border-radius:var(--radius-control); color:var(--muted) }
+.studio-back:hover { background:var(--wash); color:var(--ink) }
+.studio-project-title { flex:1 1 150px; min-width:0 }
+.studio-project-title h1 { margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px; font-weight:650; line-height:1.35; letter-spacing:0 }
+.studio-project-title p { display:flex; align-items:center; gap:9px; min-width:0; margin:0; overflow:hidden; color:var(--muted); font-size:14px; line-height:1.4; white-space:nowrap }
+.save-chip { display:inline-flex; align-items:center; gap:6px; flex:none; color:var(--muted) }
+.save-chip[data-state=conflict], .save-chip[data-state=failed] { color:var(--danger); font-weight:600 }
+.save-chip button { display:inline-flex; align-items:center; gap:5px; min-height:24px; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-decoration:underline; text-underline-offset:2px; cursor:pointer }
+.save-chip .chip-short { display:none }
+.sync-dot { flex:none; width:8px; height:8px; border-radius:50%; background:var(--success) }
+.sync-dot.unsaved { background:var(--warning) }
+.sync-dot.has-conflict { background:var(--danger) }
+.compact-variant-name { min-width:0; overflow:hidden; text-overflow:ellipsis }
+.revision-chip { flex:none; font-variant-numeric:tabular-nums }
+.heading-actions { display:flex; flex:none; align-items:center; gap:6px }
+.heading-actions .btn { min-height:40px; padding:7px 12px; font-size:14px; white-space:nowrap }
+.heading-actions .fullscreen-button { padding-inline:11px }
+.heading-actions .fullscreen-button:not([aria-pressed=true]) span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.header-history { display:flex }
+.header-history button { display:grid; place-items:center; width:36px; height:40px; padding:0; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); cursor:pointer }
+.header-history button:hover:not(:disabled) { background:var(--wash) }
+.header-history button:disabled { opacity:.35; cursor:default }
+/* Steps sit in the header when it is wide enough, otherwise on their own row below. */
+.studio-title-row > :global(.planning-flow) { order:3; flex:1 0 100% }
+@container (min-width:1090px) { .studio-title-row > :global(.planning-flow) { order:0; flex:none } }
+@container (min-width:1090px) and (max-width:1330px) { .heading-actions .save-plan>:global(svg), .heading-actions #studio-project-actions>:global(svg:first-child) { display:none } }
 
+.variant-bar { display:flex; flex:none; align-items:center; gap:16px; min-height:40px; padding:0 16px; overflow:auto; border-bottom:1px solid var(--line); background:var(--input-surface,var(--paper)) }
+.variant-bar>.text-button { flex:none; white-space:nowrap }
+.variant-tabs { display:flex; flex:none; align-self:stretch; gap:18px; white-space:nowrap }
+.variant-tabs a { display:flex; flex:none; align-items:center; gap:7px; min-height:40px; border-bottom:2px solid transparent; color:var(--muted); font-size:14px; font-weight:500; text-decoration:none }
+.variant-tabs a.active { border-bottom-color:var(--forest); color:var(--forest) }
+.variant-tabs small { color:var(--muted); font-size:14px; font-weight:400 }
+.variant-divider { flex:none; width:1px; height:17px; background:var(--line) }
 
-.technical-elements-toggle{display:flex;align-items:center;gap:8px;padding:8px 14px;min-height:44px;font-size:12px;line-height:1.5;color:var(--muted)}.technical-elements-toggle :global(input){accent-color:var(--forest);width:16px;height:16px;flex:none}
-/* The drawing is the workspace; tools share one compact strip. */
-.studio-root.workbench .studio-heading{padding:8px 12px}.workbench .studio-breadcrumb{margin-bottom:4px;font-size:12px}.workbench .studio-title-row{gap:12px}.workbench .studio-project-title h1{font-size:18px;line-height:1.25}.workbench .studio-project-title p{margin-top:5px}.workbench .heading-actions .btn{min-height:36px;padding:7px 11px;font-size:12px}.workbench .view-toggle button{min-height:34px;padding:7px 10px}.workbench .studio-workspace{min-height:0;flex:1}.workbench .workbench-status{min-height:28px;padding:6px 12px;font-size:12px}
-@media(max-width:760px){.workbench .studio-heading{padding:7px 9px}.workbench .studio-title-row{flex-direction:row!important;align-items:center!important;gap:8px!important}.workbench .studio-project-title{min-width:0;flex:1!important;width:auto!important}.workbench .studio-project-title h1{font-size:16px}.workbench .heading-actions{gap:4px}.workbench .heading-actions .btn{min-height:40px;padding:7px}.workbench .heading-actions .save-plan{gap:5px;padding-inline:10px}.workbench .view-toggle button{padding:7px 10px;min-height:40px}.workbench .workbench-status{min-height:24px;padding:5px 9px}.workbench .workbench-status>span:last-child{display:none}}
-.mobile-history{display:none}
-@media(max-width:760px){.mobile-history{display:flex;gap:6px;padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid var(--line)}.mobile-history button{flex:1}}
+.studio-workspace { position:relative; display:grid; flex:1; grid-template-columns:248px minmax(0,1fr) 324px; min-width:0; min-height:0; overflow:hidden }
+.studio-workspace.left-hidden { grid-template-columns:minmax(0,1fr) 324px }
+.studio-workspace.right-hidden { grid-template-columns:248px minmax(0,1fr) }
+.studio-workspace.left-hidden.right-hidden, .studio-root[data-compact=true] .studio-workspace { grid-template-columns:minmax(0,1fr) }
+.studio-root[data-compact=true][data-sheet=true] .studio-workspace.left-hidden:not(.right-hidden) { grid-template-columns:minmax(0,1fr) minmax(260px,min(340px,42%)) }
+.studio-root[data-compact=true][data-sheet=true] .studio-workspace.right-hidden:not(.left-hidden) { grid-template-columns:minmax(220px,min(280px,36%)) minmax(0,1fr) }
 
-/* Two visible tools, a readable add menu and separate view controls. */
-.canvas-panel{container-type:inline-size;container-name:drawing}
-.drawing-area{position:relative;display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
-.floating-toolbar{position:relative;z-index:3;flex:none;display:block;min-width:0;margin:8px 12px 0;padding:0;border:0;background:transparent}
-.floating-toolbar .main-tools{display:flex;align-items:stretch;flex-wrap:wrap;gap:4px;min-width:0;padding:5px;background:var(--paper);border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 15px #17274010}
-.floating-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;min-width:36px;padding:8px 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--ink);font:inherit;font-size:13px;text-align:left;line-height:1.4;cursor:pointer;transition:background .15s ease,border-color .15s ease}
-.floating-toolbar button>span,.three-tool-hint>span{display:grid;gap:3px}.floating-toolbar small,.three-tool-hint small{display:block;color:var(--muted);font-size:12px;font-weight:400;line-height:1.35}
-.floating-toolbar button :global(svg){flex:none}.floating-toolbar button:hover{background:var(--wash)}.floating-toolbar button.active{background:var(--accent-wash);border-color:var(--line);color:var(--forest)}.floating-toolbar button:disabled{opacity:.5;cursor:default}.floating-toolbar button:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
-.floating-toolbar .add-tool{background:var(--forest);color:var(--on-accent);font-weight:550}.floating-toolbar .add-tool:hover{background:var(--forest-dark)}
-.floating-toolbar .tool-group,.floating-toolbar .panel-tools{display:flex;align-items:stretch;gap:3px}.floating-toolbar .tool-group{padding-right:5px;border-right:1px solid var(--line)}.mobile-panel-label{display:none!important}
-.three-tool-hint{display:flex;align-items:center;gap:8px;margin:0;padding:5px 10px;color:var(--muted);font-size:12px}
-.tool-hint{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:27px;padding:1px 6px;color:var(--muted);font-size:12px;line-height:1.5}.tool-hint>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tool-hint strong{color:var(--ink);font-weight:600}.tool-hint>span :global(svg){vertical-align:-2px;margin-right:5px}
-.floating-toolbar .tool-hint.with-actions{gap:2px;padding:1px 2px}.tool-hint.with-actions>span{display:none}.floating-toolbar .tool-hint.with-actions .studio-help-tool{min-width:40px;margin-left:0}.tool-hint.with-actions .studio-help-tool span{display:none}
-/* Keyboard shortcuts are noise where there is no keyboard. */
-@media(pointer:coarse),(hover:none){.keyboard-hint,.keyboard-only{display:none!important}}
-.floating-toolbar .studio-help-tool{margin-left:auto;min-height:30px;padding:4px 6px;font-size:12px;color:var(--forest);flex:none}.floating-toolbar .studio-help-tool:hover{background:var(--paper)}
-.header-history{display:flex;gap:2px;margin-right:5px}.header-history button{display:grid;place-items:center;width:34px;min-height:36px;padding:5px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}.header-history button:hover{background:var(--wash)}.header-history button:disabled{opacity:.4;cursor:default}.header-history button:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
-.wall-visibility-tool{position:absolute;top:12px;right:12px;z-index:2;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:11px;background:var(--paper);color:var(--ink);box-shadow:0 3px 15px #17274018;font:inherit;font-size:13px;cursor:pointer}.wall-visibility-tool:hover{border-color:var(--forest)}.wall-visibility-tool:focus-visible{outline:2px solid var(--forest);outline-offset:3px}.wall-visibility-state{min-width:28px;padding:3px 7px;border-radius:9px;background:var(--wash);color:var(--muted);font-size:13px;text-align:center}.wall-visibility-tool[aria-checked="true"] .wall-visibility-state{background:var(--forest);color:var(--paper)}
-.view-dock{display:flex;flex:none;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;margin:4px 12px 6px;padding:6px 9px;min-height:48px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 3px 15px #17274010;font-size:12px;box-sizing:border-box}
-.view-dock .view-tools{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;min-width:0}.view-dock button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:32px;min-height:34px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}.view-dock button:hover{background:var(--wash)}.view-dock button:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
-.view-dock .view-toggle button.active{background:var(--paper);color:var(--forest)}.view-dock .zoom-control{display:flex;align-items:center;gap:6px;padding-left:8px;border-left:1px solid var(--line);font-size:12px;font-variant-numeric:tabular-nums}.zoom-control button{background:var(--wash);font-size:16px}.view-caption{display:none}
-.studio-unit-control{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}.studio-unit-control select{min-height:34px;min-width:58px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px}
-.add-menu>div,.advanced-tools>div{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}.add-menu button,.inspector-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:53px;padding:11px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.add-menu button>span,.inspector-menu button>span{display:grid;flex:1;gap:4px}.add-menu button strong,.inspector-menu button strong{font-size:13px;font-weight:550}.add-menu button small,.inspector-menu button small{font-size:12px;color:var(--muted);line-height:1.5}.add-menu button:hover,.inspector-menu button:hover{background:var(--wash)}.add-menu button:disabled{opacity:.45;cursor:default}.add-menu button:focus-visible,.inspector-menu button:focus-visible{outline:2px solid var(--forest);outline-offset:-2px}.advanced-tools{margin-top:9px;padding-top:10px;border-top:1px solid var(--line)}.advanced-tools summary{min-height:36px;cursor:pointer;font-size:12px;color:var(--ink);line-height:1.6}
-.studio-help-menu ol{display:grid;gap:18px;margin:18px 0;padding-left:22px}.studio-help-menu li{padding-left:5px;font-size:13px;color:var(--ink)}.studio-help-menu li p{font-size:12px;color:var(--muted);line-height:1.7;margin-top:5px}.studio-help-menu>button{margin-top:10px}
-.inspector>nav{display:grid;grid-template-columns:1fr 1fr auto;gap:3px;flex:none;padding:7px 8px;border-bottom:1px solid var(--line);background:var(--paper)}.inspector>nav button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:40px;padding:7px 9px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}.inspector>nav button.active{background:var(--accent-wash);color:var(--forest)}.inspector>nav button:hover{background:var(--wash)}.inspector>nav button:focus-visible{outline:2px solid var(--forest);outline-offset:-2px}
-.inspector-body fieldset>.inspector-section:first-child{margin-top:4px;padding-top:0;border-top:0}.inspector-body fieldset>.element-metadata{margin-top:24px}.inspector-body fieldset>details>summary{font-size:12px}.inspector-body .inspector-section h3{font-size:14px}.inspector-body .inspector-kind{font-size:12px}
-@container drawing (max-width:1050px){.floating-toolbar small{display:none}.floating-toolbar .main-tools{gap:3px}.floating-toolbar button{padding:7px 8px;min-height:40px}.floating-toolbar .tool-hint{font-size:12px}.view-dock .studio-unit-control>span{display:none}.view-dock .display-tool>span,.view-dock .fit-button>span{display:none}}
-@media(max-width:760px){
- .floating-toolbar{margin:6px 7px 0}.floating-toolbar .main-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:5px;gap:4px;border-radius:13px}.floating-toolbar button{min-width:0;min-height:42px;padding:6px;gap:5px;font-size:12px}.floating-toolbar small{display:none}.floating-toolbar .add-tool{grid-column:1;grid-row:1}.floating-toolbar .tool-modes{display:grid;grid-template-columns:1fr 1fr;grid-column:2;grid-row:1;border:0;padding:0;gap:2px}.floating-toolbar .tool-modes button{flex-direction:column;gap:2px;font-size:12px;padding:3px}.floating-toolbar .tool-modes button span{font-size:12px;line-height:1.2}.floating-toolbar .three-tool-hint{grid-column:2;grid-row:1;font-size:12px;line-height:1.4;padding:3px}
- .floating-toolbar .panel-tools{display:grid;grid-template-columns:1fr 1fr;grid-column:2;grid-row:2;gap:2px}.floating-toolbar .panel-tools button{flex-direction:column;gap:2px;min-width:0;font-size:12px;padding:3px}.floating-toolbar .panel-tools button span{display:block;font-size:12px}.floating-toolbar .panel-tools .desktop-panel-label{display:none!important}.floating-toolbar .panel-tools .mobile-panel-label{display:block!important}
- .floating-toolbar .tool-hint{min-height:29px;padding:2px 4px;gap:6px}.tool-hint>span{display:none}.floating-toolbar .studio-help-tool{min-height:30px;font-size:12px}.header-history{display:none}
- .view-dock{margin:3px 7px 6px;padding:5px 7px;gap:4px;border-radius:12px;min-height:44px}.view-dock .view-tools{width:100%;gap:3px;justify-content:space-between;flex-wrap:nowrap}.view-dock button{min-height:38px;padding:5px 7px;font-size:12px}.view-dock .view-toggle{gap:0;padding:2px}.view-dock .view-toggle button{min-height:34px;padding:5px 8px}.view-dock .studio-unit-control>span{display:none}.view-dock .studio-unit-control select{min-height:38px;font-size:16px;min-width:58px;padding:5px}.view-dock .display-tool>span,.view-dock .fit-button>span{display:none}.view-dock .display-tool>:global(svg:last-child){display:none}.view-dock .zoom-control{justify-content:center;width:100%;border:0;padding:0;gap:9px}.view-dock .zoom-control button{min-height:30px;min-width:40px;font-size:17px}.view-dock .zoom-control span{min-width:40px;text-align:center}
- .inspector>nav button{min-height:44px}.add-menu button,.inspector-menu button{min-height:58px}.add-menu button strong{font-size:14px}.add-menu button small{font-size:12px}
+.canvas-panel { container:drawing / inline-size; position:relative; min-width:0; min-height:0; height:100%; overflow:hidden; background:var(--paper) }
+.canvas-grid { display:grid; grid-template:"tools" auto "paper" minmax(0,1fr) "views" auto / minmax(0,1fr); height:100% }
+.drawing-area { grid-area:paper; position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden }
+.editor-toolbar { grid-area:tools; display:flex; align-items:center; gap:4px; min-width:0; padding:5px 10px; border-bottom:1px solid var(--line) }
+.main-tools { display:flex; align-items:center; gap:4px; min-width:0 }
+.editor-toolbar button, .view-dock button { display:inline-flex; align-items:center; justify-content:center; flex:none; gap:7px; min-width:38px; min-height:38px; padding:6px 10px; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); font:inherit; font-size:14px; font-weight:500; line-height:1.3; white-space:nowrap; cursor:pointer }
+.editor-toolbar button :global(svg), .view-dock button :global(svg) { flex:none }
+.editor-toolbar button:hover:not(:disabled), .view-dock button:hover:not(:disabled) { background:var(--wash) }
+.editor-toolbar button:disabled, .view-dock button:disabled { opacity:.5; cursor:default }
+.editor-toolbar button:focus-visible, .view-dock button:focus-visible { outline:2px solid var(--forest); outline-offset:-2px }
+.editor-toolbar .add-tool { background:var(--forest); color:var(--on-accent); font-weight:600 }
+.editor-toolbar .add-tool:hover:not(:disabled) { background:var(--forest-dark) }
+.tool-modes, .panel-tools { display:flex; align-items:center; gap:2px }
+.tool-modes, .panel-tools { margin-left:6px; padding-left:9px; border-left:1px solid var(--line) }
+.editor-toolbar .tool-modes button.active, .editor-toolbar .panel-tools button.active { background:var(--accent-wash); color:var(--forest) }
+.mobile-panel-label { display:none }
+.tool-hint { display:flex; align-items:center; min-width:0; margin-left:auto }
+.tool-hint.with-actions { flex:1 }
+.editor-toolbar .studio-help-tool { color:var(--forest) }
+.studio-help-tool>span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+
+.view-dock { grid-area:views; display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; padding:5px 10px; border-top:1px solid var(--line); color:var(--ink); font-size:14px }
+.view-tools { display:flex; flex:none; align-items:center; gap:4px }
+.view-toggle { display:flex; flex:none; gap:2px; margin-right:4px; padding:2px; border-radius:var(--radius-control); background:var(--wash) }
+.view-dock .view-toggle button { min-height:34px; padding:5px 10px; border-radius:6px; color:color-mix(in srgb,var(--ink) 78%,var(--muted)) }
+.view-dock .view-toggle button.active { background:var(--paper); color:var(--forest); font-weight:650; box-shadow:var(--surface-shadow) }
+.studio-unit-control select { min-height:36px; min-width:60px; padding:5px 8px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); font:inherit; font-size:14px }
+.studio-unit-control>span, .view-caption { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.view-dock .display-tool>span, .view-dock .fit-button>span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.zoom-control { display:flex; flex:none; align-items:center; gap:0; font-variant-numeric:tabular-nums }
+.zoom-control span { min-width:46px; text-align:center }
+.zoom-control button { font-size:18px }
+
+/* Wide drawing: tools on the left and views on the right share one row. */
+@container drawing (min-width:1000px) {
+  .canvas-grid { grid-template:"tools views" auto "paper paper" minmax(0,1fr) / minmax(0,1fr) auto }
+  .view-dock { padding-left:0; border-top:0; border-bottom:1px solid var(--line) }
 }
-@media(prefers-reduced-motion:reduce){.floating-toolbar *,.view-dock *{transition:none;scroll-behavior:auto}}
-/* Spacious content surfaces and a translucent layer for the working controls. */
-.studio-entry{border-color:var(--line-soft);border-radius:22px;box-shadow:var(--content-shadow)}
-.entry-intro{background:transparent;padding:30px}
-.entry-intro h2{font-size:27px;letter-spacing:-.035em}
-.entry-intro>p{font-size:14px;max-width:42ch;line-height:1.75}
-.entry-types{gap:12px}
-.entry-types button{border-radius:15px;padding:17px;min-height:82px;background:var(--paper);box-shadow:var(--content-shadow)}
-.entry-types button.chosen{background:var(--accent-wash);border-color:color-mix(in srgb,var(--forest) 45%,var(--line));box-shadow:none}
-.project-form{padding:30px;background:var(--paper)}
-.project-form h3{font-size:19px;margin-bottom:19px;letter-spacing:-.025em}
-.project-form :global(input),.project-form select{border-radius:11px}
-.project-associations{margin:19px 0 0}
-.project-associations>summary{gap:8px;background:var(--input-surface);font-size:13px}
-.project-associations>summary span{margin-left:auto;font-size:12px;color:var(--muted)}
-.project-associations>label:last-child{margin-bottom:10px}
-.start-method{display:flex;gap:6px;margin:22px 0 18px;padding:5px;border:1px solid var(--line);border-radius:13px;background:var(--input-surface);min-width:0}
-.start-method legend{float:left;width:100%;padding:0;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
-.start-method button{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-width:0;min-height:44px;padding:9px 8px;border-radius:9px;font:inherit;font-size:13px;line-height:1.4;color:var(--muted)}
-.start-method button[aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:var(--surface-shadow)}
-.project-form .start-hint{font-size:12px;line-height:1.65;color:var(--muted);margin:12px 0 0}
-.project-list{border-color:var(--line-soft);border-radius:20px;box-shadow:var(--content-shadow)}
-.project-list>a{padding:16px 23px}
-.project-list>a:last-of-type{border-bottom:0}
-.project-icon{width:40px;height:40px;border-radius:12px}
-.studio-workspace{gap:10px;padding:10px;background:var(--workspace-surface)}
-.canvas-panel{border-radius:18px;border:1px solid var(--line-soft);background:var(--paper);box-shadow:var(--content-shadow)}
-.studio-root.workbench .studio-heading{padding:5px 16px;background:var(--glass-surface);border-bottom-color:var(--line-soft)}
-.workbench .studio-breadcrumb{display:none}
-.workbench .heading-actions .btn{min-height:42px;border-radius:12px}
-.workbench .studio-title-row h1{font-size:19px}
-.floating-toolbar{margin:10px 10px 0}
-.floating-toolbar .main-tools{gap:3px;background:var(--glass-surface);border-color:var(--glass-border);border-radius:15px;box-shadow:var(--glass-shadow);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)}
-.floating-toolbar small{display:none}
-.floating-toolbar .panel-tools{margin-left:auto}
-.floating-toolbar button{min-height:42px;font-size:12px}
-.tool-hint{min-height:32px;padding-inline:7px}
-.drawing-area>svg{background:#f7f8fa}
-.view-dock{background:var(--glass-surface);border-color:var(--glass-border);border-radius:15px;box-shadow:var(--glass-shadow);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);margin:6px 10px;padding:4px 9px}
-.view-dock .view-toggle{padding:2px}
-.workbench .view-toggle button{min-height:40px;border-radius:10px}
-.workbench-popover{border:1px solid var(--glass-border);border-radius:20px;background:var(--glass-surface);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--overlay-shadow)}
-.workbench .workbench-status{background:var(--workspace-surface);border-color:var(--line-soft)}
-.inspector>nav{background:var(--input-surface);border-color:var(--line-soft);padding:5px}
-.inspector>nav button.active{background:var(--paper);color:var(--forest);box-shadow:var(--surface-shadow)}
-.inspector-body{padding:20px 18px 26px}
-.inspector-body fieldset>details>summary{border-radius:12px}
-@media(min-width:1281px){.studio-entry{grid-template-columns:minmax(0,.85fr) minmax(0,1fr)}}
-@media(max-width:760px){
-  .entry-intro,.project-form{padding:22px}
-  .entry-types{grid-template-columns:minmax(0,1fr)}
-  .entry-types button{min-height:72px}
-  .studio-workspace{padding:5px;gap:6px}
-  .canvas-panel{border-radius:13px}
-  .studio-root.workbench .studio-heading{padding:9px 10px}
-  .floating-toolbar{margin:7px 6px 0}
-  .floating-toolbar button,.workbench .view-toggle button{min-height:44px}
-  .floating-toolbar .panel-tools{margin-left:0}
-  .floating-toolbar .main-tools{gap:3px;padding:4px}
-  .view-dock{margin:5px 6px 7px}
+@container drawing (min-width:1000px) and (max-width:1270px) {
+  .editor-toolbar button, .view-dock button { padding-inline:8px }
+  .tool-modes, .panel-tools { margin-left:2px; padding-left:5px }
+  .view-dock .display-tool>:global(svg:last-child) { display:none }
+}
+@container drawing (min-width:1000px) and (max-width:1130px) {
+  .tool-modes button>span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+}
+/* Below that the views keep their own row. Tool names give way to symbols with accessible names. */
+@container drawing (max-width:700px) {
+  .tool-modes button>span, .panel-tools button>span:not(.mobile-panel-label) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+}
+.wall-visibility-tool { position:absolute; top:12px; right:12px; z-index:2; display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:7px 11px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); font:inherit; font-size:14px; cursor:pointer }
+.wall-visibility-tool:hover { border-color:var(--forest) }
+.wall-visibility-state { color:var(--muted) }
+.wall-visibility-tool[aria-checked="true"] .wall-visibility-state { color:var(--forest); font-weight:650 }
+
+.workbench-status { display:flex; flex:none; align-items:center; justify-content:space-between; gap:20px; box-sizing:border-box; min-height:30px; padding:3px 16px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; line-height:1.4 }
+.workbench-status>span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.workbench-status strong { color:var(--ink); font-weight:600 }
+.workbench-status :global(svg) { margin-right:5px; vertical-align:-2px }
+.workbench.is-fullscreen .workbench-status { min-height:44px; padding-right:150px }
+.workbench.is-fullscreen :global(.assistant-trigger) { top:auto; right:12px; bottom:3px }
+.workbench.is-fullscreen :global(.assistant-drawer) { right:12px; bottom:12px; max-height:calc(100dvh - 24px) }
+@container (max-width:1000px) { .keyboard-hint { display:none } }
+@media(pointer:coarse),(hover:none) { .keyboard-hint { display:none!important } }
+
+/* 3D: the model, and one row of camera tools below it that never covers it. */
+.canvas-panel :global(.three-stage) { flex:1; min-height:0; height:0 }
+
+.inspector>nav { display:flex; flex:none; gap:2px; padding:6px 10px; border-bottom:1px solid var(--line) }
+.inspector>nav button { display:flex; align-items:center; justify-content:center; gap:5px; min-height:38px; padding:6px 11px; border:0; border-radius:var(--radius-control); background:transparent; color:var(--muted); font:inherit; font-size:14px; font-weight:500; white-space:nowrap; cursor:pointer }
+.inspector>nav button:last-of-type { margin-left:auto }
+.inspector>nav button:hover { background:var(--wash) }
+.inspector>nav button.active { background:var(--accent-wash); color:var(--forest); font-weight:600 }
+.inspector>nav button:focus-visible { outline:2px solid var(--forest); outline-offset:-2px }
+
+.workbench-popover { position:fixed; inset:auto; box-sizing:border-box; width:min(340px,calc(100% - 24px)); max-width:calc(100% - 24px); max-height:calc(100dvh - 24px); margin:0; padding:12px; overflow:auto; border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--paper); color:var(--ink); box-shadow:var(--overlay-shadow); overscroll-behavior:contain }
+.workbench-popover h2 { margin:3px 4px 10px; font-size:16px; font-weight:650; line-height:1.4 }
+.workbench-popover h3 { margin:13px 4px 7px; font-size:14px; font-weight:600; line-height:1.5 }
+.studio-help-menu ol { display:grid; gap:16px; margin:14px 0; padding-left:24px }
+.studio-help-menu li { padding-left:4px; color:var(--ink); font-size:14px }
+.studio-help-menu li p { margin:4px 0 0; color:var(--muted); font-size:14px; line-height:1.6 }
+.studio-help-menu>button { margin-top:6px }
+
+/* Overview: existing plans first, starting a new one beside them. */
+.studio-start { display:grid; gap:20px; min-width:0 }
+.studio-entry { min-width:0; padding:20px; border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--paper) }
+.entry-intro h2 { margin:0 0 14px; font-size:19px; font-weight:650; line-height:1.3 }
+.entry-types { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.entry-types>button { display:grid; justify-items:start; align-content:start; gap:8px; min-width:0; padding:13px; border:1px solid color-mix(in srgb,var(--muted) 34%,var(--line)); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); text-align:left; cursor:pointer }
+.entry-types>button:hover { background:var(--wash) }
+.entry-types>button.chosen { border-color:var(--forest); background:var(--accent-wash); box-shadow:inset 0 0 0 1px var(--forest) }
+.entry-types button>span { min-width:0; font-size:15px; font-weight:600; line-height:1.35 }
+.entry-types button small { display:block; margin-top:3px; color:var(--muted); font-size:14px; font-weight:400; line-height:1.45 }
+.entry-types button :global(svg) { color:var(--forest) }
+.project-form { margin-top:20px }
+.project-form h3 { margin:0 0 12px; font-size:16px; font-weight:600 }
+.project-form label { display:block; margin-bottom:16px; color:var(--ink); font-size:14px; font-weight:500 }
+.project-form label small { display:block; margin-top:6px; color:var(--muted); font-size:14px; font-weight:400; line-height:1.5 }
+.project-form :global(input), .project-form :global(select) { display:block; box-sizing:border-box; width:100%; min-height:44px; margin-top:6px; padding:9px 12px; border:1px solid color-mix(in srgb,var(--muted) 42%,var(--line)); border-radius:var(--radius-control); background:var(--input-surface,var(--paper)); color:var(--ink); font:inherit; font-size:15px; font-weight:400 }
+.project-form>.btn { width:100%; justify-content:center }
+.project-form>.small { margin:12px 0 0; color:var(--muted); font-size:14px; line-height:1.55 }
+.project-associations { margin:0 0 16px }
+.project-associations>summary { min-height:44px; padding:9px 12px }
+.project-associations>summary span { margin-left:auto; color:var(--muted); font-size:14px; font-weight:400 }
+.project-associations>label { margin-top:14px }
+.project-associations>label:last-child { margin-bottom:4px }
+.start-method { display:flex; gap:2px; min-width:0; margin:0 0 16px; padding:3px; border:0; border-radius:var(--radius-control); background:var(--wash) }
+.start-method legend { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.start-method button { display:flex; align-items:center; justify-content:center; flex:1; gap:7px; min-width:0; min-height:40px; padding:7px 8px; border-radius:6px; color:color-mix(in srgb,var(--ink) 78%,var(--muted)); font:inherit; font-size:14px }
+.start-method button[aria-pressed=true] { background:var(--paper); color:var(--forest); font-weight:600; box-shadow:var(--surface-shadow) }
+.project-list { min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--paper) }
+.project-list>header { display:flex; align-items:baseline; justify-content:space-between; gap:15px; padding:16px 20px 0 }
+.project-list h2 { margin:0; font-size:17px; font-weight:650 }
+.project-list>header>span { color:var(--muted); font-size:14px }
+.project-search { display:flex; flex-wrap:wrap; gap:8px; padding:12px 20px 16px; border-bottom:1px solid var(--line) }
+.project-search :global(input) { flex:1; box-sizing:border-box; min-width:160px; min-height:42px; padding:8px 12px; border:1px solid color-mix(in srgb,var(--muted) 42%,var(--line)); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); font:inherit; font-size:15px }
+.project-list>a { display:flex; align-items:center; gap:14px; padding:11px 20px; border-bottom:1px solid var(--line-soft,var(--line)); color:var(--muted); text-decoration:none }
+.project-list>a:last-of-type { border-bottom:0 }
+.project-list>a:hover { background:var(--wash) }
+.project-icon { display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:var(--radius-control); background:var(--accent-wash); color:var(--forest) }
+.project-list a>span:nth-child(2) { flex:1; min-width:0 }
+.project-list strong { color:var(--ink); font-size:15px; font-weight:600; overflow-wrap:anywhere }
+.project-list small { display:block; margin-top:1px; color:var(--muted); font-size:14px; line-height:1.5 }
+.empty-projects { margin:0; padding:22px 20px; color:var(--muted); font-size:14px; line-height:1.6 }
+.project-list>footer { padding:14px 20px; border-top:1px solid var(--line); text-align:right }
+@container (min-width:980px) {
+  .studio-start { grid-template-columns:minmax(0,1fr) 400px; align-items:start }
+  .studio-start>.studio-entry { grid-column:2; grid-row:1 }
+  .studio-start>.project-list { grid-column:1; grid-row:1 }
 }
 
-/* Keep the canvas prominent. Sources and rarely used commands live in the menus. */
-.workbench .editor-toolbar .main-tools { gap: 7px; align-items: center; }
-.workbench .editor-toolbar .tool-modes { gap: 2px; background: var(--wash); border-radius: 12px; padding: 2px; }
-.workbench .editor-toolbar .tool-modes button { border-color: transparent; }
-.workbench .editor-toolbar .tool-modes button.active { background: var(--paper); color: var(--forest); box-shadow: var(--surface-shadow); }
+@media(max-width:760px) {
+  .studio-title-row { padding:4px 8px }
+  .studio-back, .header-history { display:none }
+  .studio-project-title { padding-left:4px }
+  .studio-project-title p { gap:7px }
+  .save-chip .chip-full { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+  .save-chip .chip-short { display:inline }
+  .revision-chip { display:none }
+  .heading-actions { gap:4px }
+  .heading-actions .btn { min-height:44px; min-width:44px; padding:7px 10px; gap:5px }
+  .heading-actions #studio-project-actions>span, .heading-actions #studio-project-actions>:global(svg:last-child) { display:none }
+  .heading-actions .fullscreen-button span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+  .variant-bar { display:none }
+  .workbench:not(.is-fullscreen) .workbench-status { display:none }
+  .workbench-status>span:first-child { display:none }
+  .editor-toolbar { flex-wrap:wrap; padding:4px 6px; gap:2px }
+  .main-tools { gap:2px }
+  .editor-toolbar .add-tool { gap:4px; padding-inline:8px 10px }
+  .tool-hint.with-actions { flex:1 0 100% }
+  /* No room in the row: help floats in the free corner of the drawing. */
+  .tool-hint:not(.with-actions) .studio-help-tool { position:absolute; right:8px; bottom:114px; z-index:3; border:1px solid var(--line); background:var(--paper) }
+  .editor-toolbar button { min-height:44px; min-width:44px; padding:6px 9px }
+  .tool-modes, .panel-tools { gap:0; margin-left:2px; padding-left:2px }
+  .editor-toolbar .panel-tools button { flex-direction:column; gap:1px; padding:3px 4px; line-height:1.2 }
+  .panel-tools button>span:not(.desktop-panel-label) { position:static!important; display:block; width:auto!important; height:auto!important; clip-path:none!important }
+  .panel-tools .desktop-panel-label { display:none }
+  .view-dock { flex-wrap:wrap; padding:4px 8px 6px; gap:4px }
+  .view-dock .view-tools { display:contents }
+  .view-dock .view-toggle { display:grid; flex:1 0 100%; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0 }
+  .view-dock .view-toggle button { min-width:0; min-height:40px; padding-inline:4px }
+  .view-dock button, .studio-unit-control select { min-height:44px; min-width:44px }
+  .studio-unit-control select { font-size:16px }
+  .view-dock .display-tool>:global(svg:last-child) { display:none }
+  .inspector>nav button { min-height:44px }
+  .workbench-popover :global(input):not([type=checkbox]) { min-height:48px; font-size:16px }
+  .workbench-popover button { min-height:48px }
+  .studio-entry { padding:16px }
+  .project-form :global(input), .project-form :global(select), .project-search :global(input) { min-height:48px; font-size:16px }
+  .project-list>header { padding:16px 16px 0 }
+  .project-search { padding:12px 16px 14px }
+  .project-list>a { min-height:60px; padding:10px 16px }
+}
+@media(max-width:360px) { .heading-actions .save-plan .save-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap } }
+@media(pointer:coarse) {
+  .heading-actions .btn, .header-history button { min-height:44px; min-width:44px }
+  .view-dock button, .view-dock .view-toggle button, .studio-unit-control select, .editor-toolbar button, .wall-visibility-tool { min-height:44px; min-width:44px }
+  .save-chip button { min-height:44px }
+}
+@media(max-height:580px) { .studio-root.is-fullscreen .variant-bar, .studio-root.is-fullscreen .variant-tabs a { min-height:32px } }
+
+/* Panels and dialogs */
+.studio-notice { display:flex; flex:none; align-items:flex-start; gap:10px; max-height:120px; overflow:auto; padding:10px 14px; color:var(--ink); background:var(--wash); font-size:14px; line-height:1.6; border-bottom:1px solid var(--line) }
+.studio-notice span { flex:1; white-space:pre-wrap }
+.studio-notice :global(svg) { flex:none; margin-top:2px }
+.studio-notice button { display:grid; place-items:center; flex:none; min-width:32px; min-height:32px; padding:0; border:0; border-radius:6px; background:transparent; color:inherit; font-size:20px; cursor:pointer }
+.studio-notice.danger, .conflict-panel { background:var(--danger-wash); color:var(--danger) }
+.studio-notice.warning { background:var(--warning-wash); color:var(--warning) }
+.conflict-panel { flex:none; max-height:180px; overflow:auto; padding:14px; border-bottom:1px solid var(--line) }
+.conflict-panel h3 { margin:0 0 7px; font-size:15px }
+.conflict-panel p { margin:0 0 10px; font-size:14px; line-height:1.6 }
+.conflict-panel>div { display:flex; flex-wrap:wrap; gap:8px }
+.text-button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 3px; border:0; background:transparent; color:var(--forest); font:inherit; font-size:14px; line-height:1.5; cursor:pointer; text-align:left }
+.historic-bar { display:flex; flex:none; align-items:center; flex-wrap:wrap; gap:8px 15px; max-height:115px; overflow:auto; padding:9px 15px; border-bottom:1px solid var(--line); background:var(--warning-wash); color:var(--warning); font-size:14px; line-height:1.5 }
+.historic-bar button { min-height:32px; padding:0; border:0; background:none; color:inherit; font:inherit; font-size:14px; text-decoration:underline; text-underline-offset:3px; cursor:pointer }
+.placement-details { margin:12px 0 18px; padding:11px 12px; border:1px solid var(--line-soft,var(--line)); border-radius:var(--radius-panel); background:var(--input-surface) }
+.placement-details>summary { min-height:26px; color:var(--ink); font-size:14px; font-weight:500; cursor:pointer; line-height:1.6 }
+.placement-details[open]>summary { margin-bottom:16px }
+.element-panel { display:flex; flex:1; flex-direction:column; min-height:0; min-width:0; overflow:hidden; background:var(--input-surface,var(--paper)) }
+.tree-tools { display:grid; flex:none; gap:7px; padding:12px }
+.tree-tools :global(input) { box-sizing:border-box; width:100%; min-width:0; min-height:38px; padding:9px 10px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); font:inherit; font-size:14px }
+.tree-tools select { min-height:36px; padding:6px 8px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); font:inherit; font-size:14px }
+.selection-tools { display:flex; flex:none; align-items:center; justify-content:space-between; gap:8px; padding:0 12px 9px; font-size:14px; line-height:1.5 }
+.selection-tools label { display:flex; align-items:center; gap:6px; min-height:36px }
+.selection-tools :global(input) { flex:none; accent-color:var(--forest) }
+.selection-tools button { min-height:36px; padding:3px; border:0; background:none; color:var(--forest); font:inherit; font-size:14px; text-align:right; cursor:pointer }
+.selection-tools button:disabled { color:var(--muted); opacity:.5; cursor:default }
+.element-tree { flex:1; min-height:0; padding:0 6px 8px; overflow:auto; overscroll-behavior:contain }
+.element-tree button { display:flex; align-items:center; gap:7px; box-sizing:border-box; width:100%; min-height:47px; padding:9px 8px; border:0; border-radius:var(--radius-control); background:transparent; color:var(--muted); font:inherit; text-align:left; cursor:pointer }
+.element-tree button:hover { background:var(--wash) }
+.element-tree button>span { flex:1; min-width:0; overflow-wrap:anywhere; color:var(--ink); font-size:14px; font-weight:500; line-height:1.5 }
+.element-tree button :global(svg) { flex:none }
+.element-tree button small { display:block; margin-top:3px; color:var(--muted); font-size:14px; font-weight:400 }
+.element-tree button.selected { background:var(--accent-wash) }
+.element-tree button.selected>span { color:var(--forest) }
+.element-tree button.child { padding-left:16px }
+.element-tree button.subtle { min-height:34px; padding-block:6px }
+.tree-empty { padding:15px 10px; color:var(--muted); font-size:14px; line-height:1.55 }
+.tree-empty p { margin:0 0 7px }
+.drawing-area>svg { display:block; flex:1; width:100%; height:0; min-height:0; touch-action:none; color-scheme:light; background:#f6f7f2; color:#202522; --forest:#315c4c; --muted:#58625b; --ink:#202522 }
+.drawing-area>svg:focus:not(:focus-visible) { outline:none }
+.drawing-area>svg:focus-visible { outline:2px solid #315c4c; outline-offset:-3px }
+.plan-shape { cursor:pointer }
+.plan-shape:focus-visible { outline:none; filter:drop-shadow(0 1px 2px #315c4c) }
+.plan-shape:hover path { stroke:#315c4c }
+.secondary-shape { pointer-events:none; opacity:.65 }
+.move-mode .plan-shape { cursor:move }
+.pan-mode { cursor:grab }
+.pan-mode:active { cursor:grabbing }
+.text-anchor { cursor:pointer }
+.snap-marker { filter:drop-shadow(0 1px 2px #fff) }
+.canvas-empty { position:absolute; inset:0; display:flex; align-items:flex-start; justify-content:center; padding:16px; text-align:center; pointer-events:none; overflow:auto }
+.canvas-empty-content { display:flex; flex-direction:column; align-items:center; box-sizing:border-box; width:min(100%,430px); margin-block:auto; padding:23px 20px; border-radius:var(--radius-panel); background:var(--paper); color:var(--ink); box-shadow:0 8px 28px #08111f12 }
+.canvas-empty button { pointer-events:auto; margin-top:12px }
+.canvas-empty h3 { margin:14px 0 8px; color:var(--ink); font-size:18px; font-weight:600; line-height:1.4 }
+.canvas-empty p { max-width:340px; margin:0; color:var(--muted); font-size:14px; line-height:1.55 }
+.start-steps { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 14px; margin:14px 0 2px; padding:0; list-style:none; color:var(--muted); font-size:14px; line-height:1.4 }
+.start-steps li { display:inline-flex; align-items:center; gap:6px; white-space:nowrap }
+.start-steps li span { display:inline-grid; place-items:center; flex:none; width:20px; height:20px; border-radius:50%; background:var(--wash); color:var(--muted); font-size:14px; font-weight:650; font-variant-numeric:tabular-nums }
+.start-steps li.current { color:var(--ink); font-weight:600 }
+.start-steps li.current span { background:var(--forest); color:var(--on-accent) }
+.plan-mark { display:grid; place-items:center; width:46px; height:50px; border-radius:22px 22px 6px 6px; background:var(--wash); color:var(--forest) }
+.inspector { display:flex; flex:1; flex-direction:column; min-height:0; min-width:0; overflow:hidden; background:var(--paper) }
+.inspector-body { flex:1; min-height:0; min-width:0; padding:19px 16px 26px; overflow:auto; overscroll-behavior:contain }
+.inspector-body h2 { margin:0 0 13px; color:var(--ink); font-size:17px; font-weight:600; line-height:1.4; overflow-wrap:anywhere }
+.inspector-kind { margin:-5px 0 18px; color:var(--muted); font-size:14px; line-height:1.6 }
+.inspector-body fieldset { min-width:0; margin:0; padding:0; border:0 }
+.inspector-label { display:block; margin:0 0 17px; color:var(--ink); font-size:14px; font-weight:500; line-height:1.6 }
+.inspector-label :global(input), .inspector-label select, .inspector-label textarea, .xyz-fields :global(input) { display:block; box-sizing:border-box; width:100%; min-width:0; min-height:40px; margin-top:7px; padding:9px 10px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--input-surface,var(--paper)); color:var(--ink); font:inherit; font-size:14px; font-weight:400; font-variant-numeric:tabular-nums }
+.inspector-label textarea { line-height:1.55; resize:vertical }
+.inspector-label :global(input):focus, .inspector-label select:focus, .inspector-label textarea:focus, .xyz-fields :global(input):focus { outline:2px solid var(--forest); outline-offset:2px }
+.inspector-label :global(input)[type=color] { max-width:90px; height:44px; padding:5px }
+.inspector-section { margin:21px 0 0; padding:21px 0 0; border-top:1px solid var(--line-soft,var(--line)) }
+.inspector-section h3 { margin:0 0 13px; color:var(--ink); font-size:14px; font-weight:600; line-height:1.5 }
+.xyz-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px }
+.xyz-fields.two { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.xyz-fields label { color:var(--muted); font-size:14px; line-height:1.5 }
+.xyz-fields :global(input) { padding:8px }
+.field-hint { margin:10px 0 16px; color:var(--muted); font-size:14px; line-height:1.55; overflow-wrap:anywhere }
+.inspector-info { display:flex; align-items:flex-start; gap:7px; margin-bottom:15px; padding:11px; border-radius:var(--radius-control); background:var(--wash); color:var(--muted); font-size:14px; line-height:1.55 }
+.inspector-info :global(svg) { flex:none; margin-top:2px }
+.font-reference { margin:0 0 12px; padding:10px; border-radius:var(--radius-control); background:var(--wash) }
+.font-reference img { display:block; width:100%; height:90px; object-fit:contain; background:#fff; color-scheme:light }
+.font-reference figcaption { margin-top:7px; color:var(--muted); font-size:14px; line-height:1.55 }
+.font-warning { margin:12px 0 18px; padding:11px; border-radius:var(--radius-control); background:var(--warning-wash); color:var(--warning); font-size:14px; line-height:1.55 }
+.supplier-details, .presentation-advanced { margin:20px 0; padding:3px 13px; border:1px solid var(--line); border-radius:var(--radius-control) }
+/* One frame per disclosure: the group draws it, not the summary inside. */
+.studio-root .inspector-body :global(details:not(.form-disclosure) > summary) { min-height:40px; padding:6px 0; border:0; border-radius:0; background:transparent; font-size:14px; font-weight:600 }
+.studio-root .inspector-body :global(details[open] > summary) { margin-bottom:10px }
+.supplier-details summary, .presentation-advanced summary { min-height:30px; color:var(--ink); font-size:14px; font-weight:600; line-height:1.6; cursor:pointer }
+.inspector-actions { display:flex; flex-wrap:wrap; gap:7px; margin:14px 0 }
+.inspector-actions .btn, .inspector-footer .btn { min-height:36px; padding:8px 9px; font-size:14px; line-height:1.5 }
+.inspector-footer { display:flex; flex-wrap:wrap; gap:8px; margin-top:20px; padding-top:17px; border-top:1px solid var(--line) }
+.delete-element { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:5px; border:0; background:none; color:var(--danger); font:inherit; font-size:14px; cursor:pointer }
+.delete-element:disabled { opacity:.45; cursor:default }
+.inspector-empty { flex:1; min-height:0; padding:30px 20px; overflow:auto; color:var(--muted); text-align:center; font-size:14px; line-height:1.55; overscroll-behavior:contain }
+.inspector-empty h3 { margin:12px 0 8px; color:var(--ink); font-size:16px; font-weight:600; letter-spacing:0 }
+.inspector-empty p { margin:0 0 13px; font-size:14px; line-height:1.6 }
+.check-item { display:flex; align-items:flex-start; gap:8px; padding:12px 0; border-bottom:1px solid var(--line-soft,var(--line)); color:var(--muted) }
+.check-group { margin-top:16px; padding:4px 12px 2px; border:1px solid var(--line-soft,var(--line)); border-radius:var(--radius-panel); background:var(--paper) }
+.check-group>header { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:8px 0 2px }
+.check-group h3 { margin:0; flex:1 1 auto; color:var(--ink); font-size:14px; font-weight:600 }
+.check-group .check-item:last-child { border-bottom:0 }
+.gate-chip { flex:none; padding:2px 8px; border-radius:999px; background:var(--wash); color:var(--muted); font-size:14px; font-weight:600; line-height:1.6 }
+.gate-chip[data-gate=production] { background:color-mix(in srgb,var(--warning) 16%,var(--paper)); color:var(--ink) }
+.gate-chip[data-gate=presentation] { background:color-mix(in srgb,var(--danger) 14%,var(--paper)); color:var(--danger) }
+.bulk-confirm { margin:12px 0 4px; padding:10px 12px; border-radius:var(--radius-panel); background:var(--wash) }
+.bulk-confirm p { margin:0 0 6px; font-size:14px; line-height:1.6; color:var(--ink) }
+.check-item :global(svg) { flex:none; margin-top:3px }
+.check-item p { margin:0; font-size:14px; line-height:1.55 }
+.check-item .text-button { margin-top:5px; min-height:36px; font-size:14px; text-decoration:underline; text-underline-offset:3px; white-space:normal }
+.revision-row { display:block; width:100%; margin:8px 0; padding:12px 10px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); font:inherit; text-align:left; cursor:pointer }
+.revision-row strong { display:block; font-size:14px; font-weight:500; line-height:1.5 }
+.revision-row small { display:block; margin-top:6px; color:var(--muted); font-size:14px; line-height:1.6 }
+.revision-row.active { border-color:var(--forest); background:var(--accent-wash) }
+.compare-table { width:100%; margin:20px 0; border-collapse:collapse; font-size:14px }
+.compare-table th, .compare-table td { padding:10px 4px; border-bottom:1px solid var(--line); line-height:1.55; text-align:left; overflow-wrap:anywhere }
+.compare-table th { color:var(--muted); font-weight:500 }
+.presentation-inspector>.btn { width:100%; justify-content:flex-start; margin:5px 0; font-size:14px }
+.pdf-audience { display:grid; gap:6px; margin:10px 0 8px; padding:0; border:0 }
+.pdf-audience legend { margin-bottom:4px; font-size:14px; font-weight:600; color:var(--ink) }
+.pdf-audience label { display:flex; align-items:flex-start; gap:9px; min-height:44px; padding:8px 10px; border:1px solid var(--line-soft,var(--line)); border-radius:var(--radius-panel); background:var(--paper); font-size:14px; font-weight:600; color:var(--ink); cursor:pointer }
+.pdf-audience label:has(input:checked) { border-color:var(--forest); background:var(--wash) }
+.pdf-audience input { flex:none; width:18px; height:18px; margin:2px 0 0; accent-color:var(--forest) }
+.pdf-audience span { display:grid; gap:2px }
+.pdf-audience small { font-size:14px; font-weight:400; line-height:1.45; color:var(--muted) }
+.render-record { display:grid; gap:5px; padding:12px 0; border-bottom:1px solid var(--line-soft,var(--line)); color:inherit; font-size:14px; line-height:1.6; text-decoration:none; overflow-wrap:anywhere }
+.render-record small, .render-record p { margin:0; color:var(--muted); font-size:14px }
+.secondary-inspector { padding:0 }
+.literal-preview, .bom-panel { min-width:0; background:var(--paper) }
+.literal-preview>header, .bom-panel>header { display:flex; flex-direction:column; align-items:flex-start; gap:10px; padding:18px 16px; border-bottom:1px solid var(--line-soft,var(--line)) }
+.literal-preview>header h2, .bom-panel>header h2 { margin:0; font-size:16px; font-weight:600; line-height:1.5; letter-spacing:0 }
+.literal-preview>header>span { color:var(--muted); font-size:14px; line-height:1.6 }
+.literal-groups article { padding:18px 16px; border-bottom:1px solid var(--line-soft,var(--line)) }
+.literal-groups article.selected { background:var(--accent-wash) }
+.literal-groups article>button { display:flex; align-items:center; gap:8px; min-height:36px; padding:0; border:0; background:none; color:var(--forest); font:inherit; font-size:14px; line-height:1.5; text-align:left; cursor:pointer }
+.literal-groups article>button span { display:grid; place-items:center; flex:none; min-width:20px; height:20px; border:1px solid var(--line); border-radius:5px; font-size:14px }
+.literal-groups article>p { margin:14px 0; color:var(--ink); font-size:19px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere }
+.literal-groups small { color:var(--muted); font-size:14px; line-height:1.55 }
+.bom-scroll { overflow:auto }
+.bom-panel table { width:100%; border-collapse:collapse; font-size:14px; text-align:left; white-space:nowrap }
+.bom-panel th, .bom-panel td { padding:12px 16px; border-bottom:1px solid var(--line-soft,var(--line)) }
+.bom-panel th { color:var(--muted); font-size:14px; font-weight:500; background:var(--input-surface,var(--paper)) }
+.bom-panel td { color:var(--muted) }
+.bom-panel td button { min-height:36px; padding:0; border:0; background:none; color:var(--forest); font:inherit; text-align:left; cursor:pointer }
+.bom-panel footer { padding:16px; color:var(--muted); font-size:14px; line-height:1.55 }
+.inscription-font-select { box-sizing:border-box; width:100%; min-height:40px; margin:0 0 16px; padding:10px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--input-surface,var(--paper)); color:var(--ink); font:inherit; font-size:14px }
+.project-menu>button, .project-menu>a { display:flex; align-items:center; gap:10px; box-sizing:border-box; width:100%; min-height:42px; padding:9px 10px; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); font:inherit; font-size:14px; line-height:1.5; text-align:left; text-decoration:none; cursor:pointer }
+.project-menu>button :global(svg), .project-menu>a :global(svg) { flex:none; color:var(--muted) }
+.project-menu>button:hover, .project-menu>a:hover { background:var(--wash) }
+.project-menu>button:disabled { opacity:.45; cursor:default }
+.project-menu small { display:block; margin-top:3px; color:var(--muted); font-size:14px; line-height:1.5 }
+.project-menu-title { margin:0 4px 5px; color:var(--ink); font-size:15px; font-weight:600; line-height:1.5; overflow-wrap:anywhere }
+.project-menu-state { margin:0 4px 10px; color:var(--muted); font-size:14px; line-height:1.6; overflow-wrap:anywhere }
+.project-variants { margin-top:8px; border-top:1px solid var(--line-soft,var(--line)) }
+.project-variants summary { min-height:44px; padding:11px 8px; box-sizing:border-box; font-size:14px; font-weight:500; line-height:1.6; cursor:pointer }
+.project-variants nav { display:grid; gap:3px; margin:0 0 8px }
+.project-variants a, .project-variants button { display:flex; align-items:center; gap:7px; box-sizing:border-box; width:100%; min-height:42px; padding:9px 10px; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); font:inherit; font-size:14px; line-height:1.5; text-align:left; text-decoration:none; cursor:pointer }
+.project-variants a { justify-content:space-between; overflow-wrap:anywhere }
+.project-variants a.active { background:var(--accent-wash); color:var(--forest) }
+.project-variants a:hover, .project-variants button:hover { background:var(--wash) }
+.project-variants button:disabled { opacity:.45; cursor:default }
+.popover-divider { height:1px; margin:9px 2px; background:var(--line-soft,var(--line)) }
+.popover-hint, .canvas-disclaimer { margin:0 4px 12px; color:var(--muted); font-size:14px; line-height:1.55 }
+.editing-hint { display:block; margin-top:7px }
+.compact-check { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 4px; color:var(--ink); font-size:14px; line-height:1.6; cursor:pointer }
+.compact-check :global(input) { flex:none; width:17px; height:17px; accent-color:var(--forest) }
+.compact-check small { display:block; color:var(--muted); font-size:14px; line-height:1.6 }
+.grid-width { margin:5px 4px 10px }
+.grid-width :global(input) { max-width:140px }
+.library-section { margin:28px 0; padding:25px 0; border-top:1px solid var(--line) }
+.library-section h2 { margin:0 0 9px; font-size:18px; font-weight:600 }
+.library-section p { color:var(--muted); font-size:14px; line-height:1.55 }
+.library-section>div { display:flex; flex-wrap:wrap; gap:8px; margin-top:17px }
+.library-section a { display:flex; align-items:center; gap:10px; min-height:42px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); color:var(--forest); font-size:14px; text-decoration:none }
+.studio-loading { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:400px; color:var(--muted); text-align:center }
+.studio-loading h2 { font-weight:500 }
+.studio-loading p { max-width:500px; font-size:14px; line-height:1.6 }
+.order-context { display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px; margin:0 0 20px; padding:12px 16px; border-radius:var(--radius-panel); background:var(--accent-wash); color:var(--ink); font-size:14px; line-height:1.6 }
+.order-context>span { flex:1; min-width:180px }
+.order-context a { display:inline-flex; align-items:center; gap:6px; min-height:32px; color:var(--forest); text-underline-offset:3px }
+.studio-leave-dialog { box-sizing:border-box; width:calc(100% - 32px); max-width:620px; max-height:calc(100dvh - 32px); padding:28px; overflow:auto; border:0; border-radius:var(--radius-panel); background:var(--paper); color:var(--ink); box-shadow:var(--overlay-shadow) }
+.studio-leave-dialog::backdrop { background:#08111fb3 }
+.studio-leave-dialog h2 { margin:0 0 12px; font-size:20px; line-height:1.4; letter-spacing:-.025em }
+.studio-leave-dialog p { margin:0 0 16px; color:var(--muted); font-size:14px; line-height:1.55 }
+.studio-leave-dialog .leave-backup { font-size:14px }
+.studio-leave-dialog .leave-error { padding:12px 14px; border-radius:var(--radius-control); background:var(--danger-wash); color:var(--danger) }
+.leave-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:24px }
+.leave-actions button { min-height:44px }
+.studio-root :global(button:focus-visible), .studio-root :global(a:focus-visible) { outline:2px solid var(--forest); outline-offset:3px }
+.studio-root :global(input::selection), .studio-root :global(textarea::selection) { background:var(--accent-wash); color:var(--ink) }
+.studio-root :global(input), .studio-root :global(textarea) { caret-color:var(--forest) }
+.studio-root :global(.element-tree), .studio-root :global(.inspector-body) { scrollbar-color:var(--line) transparent; scrollbar-width:thin }
+.studio-root[data-compact=true] .element-tree button { min-height:48px }
+.studio-root[data-compact=true] .inspector-label :global(input), .studio-root[data-compact=true] .inspector-label select, .studio-root[data-compact=true] .inspector-label textarea, .studio-root[data-compact=true] .xyz-fields :global(input) { min-height:48px; font-size:16px }
+.studio-root[data-compact=true] .tree-tools :global(input), .studio-root[data-compact=true] .tree-tools select { min-height:48px; font-size:16px }
+.studio-root[data-compact=true] .selection-tools label, .studio-root[data-compact=true] .selection-tools button { min-height:48px; font-size:14px }
+.studio-root[data-compact=true] .inspector-actions .btn, .studio-root[data-compact=true] .inspector-footer .btn, .studio-root[data-compact=true] .delete-element, .studio-root[data-compact=true] .check-item .text-button { min-height:48px }
+@media(max-width:720px) {
+  .canvas-empty { inset:0; padding:12px }
+  .canvas-empty-content { padding:15px 14px }
+  .canvas-empty h3 { margin-top:8px; font-size:16px }
+  .canvas-empty p { font-size:14px; line-height:1.6 }
+  .canvas-empty .plan-mark { display:none }
+  .canvas-empty .btn { min-height:44px; font-size:14px }
+  .inspector-body { padding:20px 17px 25px }
+  .inspector-empty { padding:27px 19px }
+  .inspector-empty p { font-size:14px }
+  .project-menu>a, .project-variants a, .compact-check { min-height:48px }
+  .compact-check :global(input) { width:19px; height:19px }
+  .project-menu small { font-size:14px }
+  .order-context a { min-height:44px }
+  .leave-actions { display:grid; grid-template-columns:1fr }
+  .leave-actions button { min-height:48px; justify-content:center }
+  .studio-leave-dialog { padding:22px }
+}
+@media(max-height:580px) {
+  .canvas-empty-content { padding:12px 15px }
+  .canvas-empty .plan-mark { display:none }
+  .canvas-empty h3 { margin:0 0 6px; font-size:15px }
+}
+@media(prefers-reduced-motion:reduce) {
+  .studio-root :global(*) { scroll-behavior:auto!important }
+}
+.technical-elements-toggle { display:flex; align-items:center; gap:8px; padding:8px 14px; min-height:44px; font-size:14px; line-height:1.5; color:var(--muted) }
+.technical-elements-toggle :global(input) { accent-color:var(--forest); width:16px; height:16px; flex:none }
+.mobile-history { display:none }
+@media(max-width:760px) {
+  .mobile-history { display:flex; gap:6px; padding-bottom:9px; margin-bottom:9px; border-bottom:1px solid var(--line) }
+  .mobile-history button { flex:1 }
+}
+@media(pointer:coarse),(hover:none) {
+  .keyboard-only { display:none!important }
+}
+.add-menu>div, .advanced-tools>div { display:grid; grid-template-columns:minmax(0,1fr); gap:5px }
+.add-menu button, .inspector-menu button { display:flex; align-items:center; gap:10px; width:100%; min-height:53px; padding:11px; border:0; border-radius:var(--radius-panel); background:transparent; color:var(--ink); font:inherit; text-align:left; cursor:pointer }
+.add-menu button>span, .inspector-menu button>span { display:grid; flex:1; gap:4px }
+.add-menu button strong, .inspector-menu button strong { font-size:14px; font-weight:550 }
+.add-menu button small, .inspector-menu button small { font-size:14px; color:var(--muted); line-height:1.5 }
+.add-menu button:hover, .inspector-menu button:hover { background:var(--wash) }
+.add-menu button:disabled { opacity:.45; cursor:default }
+.add-menu button:focus-visible, .inspector-menu button:focus-visible { outline:2px solid var(--forest); outline-offset:-2px }
+.advanced-tools { margin-top:9px; padding-top:10px; border-top:1px solid var(--line) }
+.advanced-tools summary { min-height:36px; cursor:pointer; font-size:14px; color:var(--ink); line-height:1.6 }
+.inspector-body fieldset>.inspector-section:first-child { margin-top:4px; padding-top:0; border-top:0 }
+.inspector-body fieldset>.element-metadata { margin-top:24px }
+.inspector-body fieldset>details>summary { font-size:14px }
+.inspector-body .inspector-section h3 { font-size:14px }
+.inspector-body .inspector-kind { font-size:14px }
+@media(max-width:760px) {
+  .add-menu button, .inspector-menu button { min-height:58px }
+  .add-menu button strong { font-size:14px }
+  .add-menu button small { font-size:14px }
+}
+.drawing-area>svg { background:#f7f8fa }
+.inspector-body { padding:20px 18px 26px }
+.inspector-body fieldset>details>summary { border-radius:var(--radius-panel) }
 .workbench .add-menu .from-manufacturer { margin-top: 5px; border-top: 1px solid var(--line-soft); }
-@media (max-width: 760px) {
-  .workbench .editor-toolbar .main-tools { display: flex; flex-wrap: nowrap; gap: 4px; min-width: 0; }
-  .workbench .editor-toolbar .add-tool { min-height: 44px; min-width: 44px; padding-inline: 7px; gap: 5px; flex: 0 1 auto; }
-  .workbench .editor-toolbar .add-tool > :global(svg:last-child) { display: none; }
-  .workbench .editor-toolbar .tool-modes { margin: 0; flex: none; }
-  .workbench .editor-toolbar .tool-modes button { min-height: 44px; min-width: 44px; padding: 6px; }
-  .workbench .editor-toolbar .tool-modes button span { display: none; }
-  .workbench .editor-toolbar .panel-tools { display: flex; flex: 0 0 auto; gap: 2px; margin-inline-start: auto; }
-  .workbench .editor-toolbar .panel-tools button { min-height: 44px; min-width: 44px; padding: 4px; font-size:12px; gap: 2px; }
-  .workbench .editor-toolbar .tool-modes:has(.three-tool-hint) { background: transparent; flex: 1 1 auto; min-width: 0; }
-  .workbench .editor-toolbar .three-tool-hint { margin: 0; padding-inline: 3px; }
-  .workbench .editor-toolbar .three-tool-hint small { display: none; }
-}
-@media (max-width: 355px) {
-  .workbench .editor-toolbar .add-tool span { font-size:12px; }
-}
-/* Save state: a clear chip instead of a faded button. */
-.save-chip{display:inline-flex;align-items:center;gap:6px;min-width:0;padding:2px 9px 2px 7px;border-radius:999px;background:var(--wash);color:var(--muted);font-size:12px;font-weight:550;line-height:1.4}
-.save-chip[data-state=saved]{background:color-mix(in srgb,var(--success) 20%,var(--paper));color:color-mix(in srgb,var(--success) 80%,var(--ink))}
-.save-chip[data-state=pending],.save-chip[data-state=saving]{background:color-mix(in srgb,var(--warning) 15%,var(--paper));color:var(--ink)}
-.save-chip[data-state=conflict],.save-chip[data-state=failed]{background:color-mix(in srgb,var(--danger) 12%,var(--paper));color:var(--danger)}
-.save-chip button{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
-/* Keep the editor toolbar on one row; it scrolls instead of wrapping when both panels are open. */
-.workbench .floating-toolbar .main-tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-.workbench .floating-toolbar .main-tools::-webkit-scrollbar{display:none}
-.workbench .floating-toolbar .main-tools>*{flex:none}
-/* Narrow drawing: icon-only tools; the visible names stay in the accessibility tree. */
-@container drawing (max-width:640px){.workbench .editor-toolbar .tool-modes button span,.workbench .editor-toolbar .panel-tools .desktop-panel-label,.workbench .editor-toolbar .panel-tools button>span:not(.mobile-panel-label){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}}
-/* Touch targets of at least 44 × 44 px on coarse pointers. */
-@media(pointer:coarse){
-  .workbench .heading-actions .btn,.workbench .header-history button,.mobile-history button{min-height:44px;min-width:44px}
-  .view-dock button,.workbench .view-toggle button,.view-dock .zoom-control button,.view-dock .studio-unit-control select{min-height:44px;min-width:44px}
-  .floating-toolbar .studio-help-tool,.floating-toolbar button{min-height:44px;min-width:44px}
-  .save-chip button{min-height:44px}
-}
-
-/* Narrow drawing on tablet or desktop: keep the view dock on one row instead of wrapping into the canvas height. */
-@container drawing (max-width:640px){
-  .studio-root:not([data-compact=true]) .view-dock,.studio-root[data-sheet=true] .view-dock{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;gap:4px}
-  .studio-root:not([data-compact=true]) .view-dock .view-tools,.studio-root[data-sheet=true] .view-dock .view-tools{flex-wrap:nowrap;gap:3px;flex:none}
-  .studio-root:not([data-compact=true]) .view-dock .zoom-control,.studio-root[data-sheet=true] .view-dock .zoom-control{flex:none;width:auto;padding-left:4px;gap:3px}
-  .studio-root:not([data-compact=true]) .view-dock .zoom-control span,.studio-root[data-sheet=true] .view-dock .zoom-control span{display:none}
-}
-.save-chip .chip-short{display:none}
-@media(max-width:760px){.save-chip .chip-full{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.save-chip .chip-short{display:inline}}
-/* Wide drawing: the hint or selection actions share the toolbar row, so the drawing keeps its height. */
-@container drawing (min-width:980px){
-  .workbench .floating-toolbar{display:flex;align-items:center;gap:10px}
-  .workbench .floating-toolbar .main-tools{flex:0 1 auto;min-width:0}
-  .workbench .floating-toolbar .tool-hint{flex:1 1 auto;min-width:0;min-height:0}
-  .workbench .floating-toolbar .tool-hint>span{text-align:right}
-  .workbench .floating-toolbar :global(.selection-bar){flex:1 1 auto;width:auto;min-width:0;padding-top:0}
-}
-.workbench .workbench-status{min-height:24px;padding-block:4px}
-/* Slightly tighter frame around the drawing on larger screens. */
-@media(min-width:761px){.workbench .studio-workspace{padding:8px}.workbench .floating-toolbar{margin-top:5px}.workbench .view-dock{margin-block:3px}}
-/* Very narrow phones: icon only, the name stays available to assistive technology. */
-@media(max-width:360px){.workbench .heading-actions .save-plan .save-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}}
-@media(max-width:760px){.studio-project-title>p{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow:hidden;white-space:nowrap}.studio-project-title>p .revision-chip{display:none}.studio-project-title>p .compact-variant-name{min-width:0;overflow:hidden;text-overflow:ellipsis}}
-/* Phone: the four views get their own row at a readable size; unit, display, fit and zoom share the second row. */
-@media(max-width:760px){
-  /* Left aligned: the lower right corner belongs to the floating assistant button. */
-  .studio-root:not([data-sheet=true]) .view-dock{flex-wrap:wrap;justify-content:flex-start;gap:4px;overflow:visible}
-  .studio-root:not([data-sheet=true]) .view-dock .view-tools{display:contents}
-  .studio-root:not([data-sheet=true]) .view-dock .view-toggle{flex:1 0 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-  .studio-root:not([data-sheet=true]) .view-dock .view-toggle button{min-width:0;padding-inline:4px}
-  .studio-root:not([data-sheet=true]) .view-dock .zoom-control{flex:none;width:auto;margin-left:4px;padding:0;border:0;gap:4px}
-  .studio-root:not([data-sheet=true]) .view-dock .zoom-control span{display:inline;min-width:44px}
+@media(pointer:coarse) {
+  .mobile-history button { min-height:44px; min-width:44px }
 }
 </style>

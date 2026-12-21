@@ -186,27 +186,27 @@
 
 {#if submitReview}<div class="modal-backdrop" role="presentation"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="submit-time-title" use:focusTrap tabindex="-1" onkeydown={e=>{if(e.key==='Escape'&&!busy)submitReview=false;}}><header class="modal-header"><div><h2 id="submit-time-title">Arbeitszeit vor der Abgabe prüfen</h2><p>{display(day,'date')} · {submissionIds.length} {submissionIds.length===1?'beendete Sitzung':'beendete Sitzungen'}</p></div><button class="icon-button" aria-label="Schließen" disabled={busy} onclick={()=>submitReview=false}><Icon name="close"/></button></header><div class="modal-body">{#if error}<div class="notice error" role="alert">{error}</div>{/if}<p class="mb">Arbeit: <strong>{durationText(dayWorkSeconds)}</strong> · Pausen: <strong>{durationText(dayBreakSeconds)}</strong></p><TimeSnapshot {data} snapshot={{segments:daySegments.map(s=>({...s,started_at:s.start_at,ended_at:s.end_at})),allocations:dayAllocations}}/><p class="field-help mt">Prüfen Sie die tatsächlichen Zeiten, Pausen und Zuordnungen. Mit der Abgabe wird dieser Stand zur sachlichen Prüfung eingereicht.</p></div><footer class="modal-footer"><button class="btn" disabled={busy} onclick={()=>submitReview=false}>Weiter bearbeiten</button><button class="btn primary" disabled={busy||selectedDayRunning||!submissionIds.length} onclick={submitDay}>{busy?'Wird eingereicht …':'Tag verbindlich einreichen'}</button></footer></div></div>{/if}
 <style>
-.timer-hero{border-radius:16px;background:var(--surface-raised,var(--paper));box-shadow:var(--panel-shadow,none)}.timer-fields{margin-top:4px}.day-totals{font-size:13px;color:var(--muted);margin-top:6px}.day-totals strong{color:var(--ink);font-weight:550;font-variant-numeric:tabular-nums}
+.timer-hero{border-radius:var(--radius-panel);background:var(--paper)}.timer-fields{margin-top:4px}.day-totals{font-size:14px;color:var(--muted);margin-top:6px}.day-totals strong{color:var(--ink);font-weight:550;font-variant-numeric:tabular-nums}
 .timer-actions .btn{white-space:nowrap;word-break:normal;overflow-wrap:normal;min-width:0}.timer-actions{flex-wrap:wrap}
 .timer-topline{flex-wrap:wrap;row-gap:6px}
 /* One compact save state instead of a chip, a banner and a footer line. */
-.sync-line{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;line-height:1.4;color:var(--muted)}
+.sync-line{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;line-height:1.4;color:var(--muted)}
 .sync-line.subtle{color:var(--muted)}.sync-line.warning{color:var(--warning)}.sync-line.danger{color:var(--danger)}
 .sync-line :global(svg){flex:none}
-.sync-detail{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--warning)}
-.current-assignment{display:flex;flex-direction:column;gap:3px;min-width:0;margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--input-surface)}
-.current-activity{font-size:13px;color:var(--muted)}
-.order-line{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:1.5}
+.sync-detail{margin:6px 0 0;font-size:14px;line-height:1.5;color:var(--warning)}
+.current-assignment{display:flex;flex-direction:column;gap:3px;min-width:0;margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--input-surface)}
+.current-activity{font-size:14px;color:var(--muted)}
+.order-line{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;line-height:1.5}
 .order-line strong{font-weight:600}.order-title{color:var(--muted)}
 .segment-info{min-width:0;flex:1}.segment-orders{display:flex;flex-direction:column;gap:2px}
-.finish-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 20px;padding:18px 20px;border:1px solid color-mix(in srgb,var(--forest) 30%,var(--line));border-radius:16px;background:var(--accent-wash,var(--wash))}
+.finish-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 20px;padding:18px 20px;border:1px solid color-mix(in srgb,var(--forest) 30%,var(--line));border-radius:var(--radius-panel);background:var(--accent-wash,var(--wash))}
 .finish-card:focus-visible{outline:2px solid var(--forest);outline-offset:3px}
-.finish-card h2{font-size:18px;margin:0}.finish-card p{margin:4px 0 0;font-size:14px}.finish-card strong{font-variant-numeric:tabular-nums}
+.finish-card h2{font-size:18px;margin:0}.finish-card p{margin:4px 0 0;font-size:15px}.finish-card strong{font-variant-numeric:tabular-nums}
 .finish-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;max-width:100%}.finish-actions .btn{min-height:44px}
-.finish-card .finish-help{flex-basis:100%;margin:0;font-size:12px;line-height:1.5;color:var(--muted);text-align:right}
-.submission-badge{display:inline-flex;align-items:flex-start;gap:8px;margin:0;padding:8px 12px;border-radius:10px;font-size:13px;line-height:1.5;font-weight:550;background:var(--wash);color:var(--ink)}
+.finish-card .finish-help{flex-basis:100%;margin:0;font-size:14px;line-height:1.5;color:var(--muted);text-align:right}
+.submission-badge{display:inline-flex;align-items:flex-start;gap:8px;margin:0;padding:8px 12px;border-radius:var(--radius-control);font-size:14px;line-height:1.5;font-weight:550;background:var(--wash);color:var(--ink)}
 .submission-badge :global(svg){flex:none;margin-top:2px}
-.submission-badge small{display:block;font-weight:400;font-size:12px;color:var(--ink)}
+.submission-badge small{display:block;font-weight:400;font-size:14px;color:var(--ink)}
 .submission-badge.warning{background:var(--warning-wash);color:var(--warning)}.submission-badge.success{background:var(--success-wash,var(--accent-wash,var(--wash)));color:var(--success,var(--forest))}.submission-badge.danger{background:var(--danger-wash);color:var(--danger)}
 .submission-badge:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
 .day-footer{gap:12px}
@@ -214,15 +214,15 @@
 /* Simple manual entry */
 .day-pick{display:flex;flex-wrap:wrap;gap:8px}.day-pick input{flex:1 1 120px;min-width:0}.day-pick .chip{padding:8px 12px}
 .field-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.chip-field{border:0;margin:0;padding:0;min-width:0}.chip-field legend{padding:0;margin-bottom:8px;font-size:13px;font-weight:500}
+.chip-field{border:0;margin:0;padding:0;min-width:0}.chip-field legend{padding:0;margin-bottom:8px;font-size:14px;font-weight:500}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chip-field .chips{margin-top:0}
-.chip{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.chip{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
 .chip-field .chips{gap:5px}.chip-field .chip{min-width:44px;padding:8px 9px}
 .chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .chip:has(input:checked),.chip[aria-pressed=true]{border-color:var(--forest);background:var(--accent-wash,var(--wash));color:var(--forest);font-weight:600}
 .chip:has(input:focus-visible),.chip:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
 .inline-link{display:inline;min-height:0;padding:0;border:0;background:none;color:var(--forest);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.manual-preview{margin:0;padding:12px 14px;border-radius:10px;background:var(--input-surface,var(--wash));font-size:14px}
+.manual-preview{margin:0;padding:12px 14px;border-radius:var(--radius-control);background:var(--input-surface,var(--wash));font-size:15px}
 @media (max-width:760px){
   /* Keep the timer and its primary action above the fixed navigation. */
   .heading-intro,.heading-manual{display:none}
@@ -233,7 +233,7 @@
   .timer-intro{display:none}
   .timer-hero .timer-description{margin-bottom:0}
   .timer-fields{margin-top:14px}
-  .timer-actions{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:4;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px -8px -8px;padding:8px;border-radius:14px;background:var(--surface-raised,var(--paper))}
+  .timer-actions{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:4;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px -8px -8px;padding:8px;border-radius:var(--radius-panel);background:var(--surface-raised,var(--paper))}
   .timer-actions .btn{width:100%;min-width:0}
   .timer-actions{container-type:scroll-state}
   @container scroll-state(stuck: bottom){.timer-actions::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;box-shadow:0 -10px 22px -12px light-dark(rgb(20 34 56 / .38),rgb(0 0 0 / .7));pointer-events:none}}
@@ -241,6 +241,6 @@
   .timer-actions .btn:not(.primary){min-height:50px}
   .finish-card{padding:16px}.finish-card .btn{width:100%}.finish-actions{width:100%}.finish-card .finish-help{text-align:left}
   .day-footer .btn{width:100%}
-  :global(.app-shell:has(.time-view) .assistant-trigger){display:none}
+  @media(max-width:760px){:global(.app-shell:has(.time-view) .assistant-trigger){display:none}}
 }
 </style>

@@ -21,7 +21,8 @@ export function letteringLayout(snapshot:DesignSnapshot,element:InscriptionEleme
 export function letteringProjection(snapshot:DesignSnapshot,element:InscriptionElement,view:DesignView){
  const m=surfaceMatrix(snapshot,element.surfaceElementId),angle=Number(element.rotationDeg)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
  const p=(x:number,y:number)=>projectPoint(applyMatrix({xMm:String(Number(element.originUV.uMm)+x*c-y*s),yMm:String(Number(element.originUV.vMm)+x*s+y*c),zMm:'0'},m),view);
- const o=p(0,0),x=p(1,0),y=p(0,1),a=Number(x.xMm)-Number(o.xMm),b=-(Number(x.yMm)-Number(o.yMm)),c2=-(Number(y.xMm)-Number(o.xMm)),d=Number(y.yMm)-Number(o.yMm);
+ // Points are rounded to 0.01 mm, so a long basis keeps small angles and true scale.
+ const basis=1000,o=p(0,0),x=p(basis,0),y=p(0,basis),a=(Number(x.xMm)-Number(o.xMm))/basis,b=-(Number(x.yMm)-Number(o.yMm))/basis,c2=-(Number(y.xMm)-Number(o.xMm))/basis,d=(Number(y.yMm)-Number(o.yMm))/basis;
  return Math.abs(a*d-b*c2)<.001?null:`matrix(${a} ${b} ${c2} ${d} ${o.xMm} ${-Number(o.yMm)})`;
 }
 export function inscriptionCenter(snapshot:DesignSnapshot,element:InscriptionElement){

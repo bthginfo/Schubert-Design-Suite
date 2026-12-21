@@ -165,7 +165,7 @@
     margin-bottom: 28px;
     padding: 18px 22px;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius:var(--radius-panel);
     background: var(--paper);
   }
   summary {
@@ -185,7 +185,7 @@
   }
   p,
   small {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.7;
     color: var(--muted);
   }
@@ -197,7 +197,7 @@
   label {
     display: block;
     margin-block: 14px;
-    font-size: 14px;
+    font-size: 15px;
   }
   select,
   textarea {
@@ -219,7 +219,7 @@
     padding: 0;
   }
   legend {
-    font-size: 13px;
+    font-size: 14px;
   }
   .result {
     display: inline-flex;

@@ -30,4 +30,4 @@
     {/each}
   {:else}<div class="empty-state compact"><Icon name="chart" size={27}/><h3>Noch keine bestätigte Monatsreihe</h3><p>Für den gewählten Zeitraum liegen keine berechtigten Auswertungswerte vor. Das ist keine Aussage über Umsatz oder Leistung des Betriebs.</p></div>{/if}
 </div></section>
-<style>.trend-select{max-width:610px;margin-bottom:28px}.trend-table{margin-top:24px}.trend-empty{display:flex;gap:18px;align-items:flex-start;padding:34px 0 26px;border-top:1px solid var(--line)}.trend-empty :global(svg){color:var(--muted);flex:none;margin-top:3px}.trend-empty h3{font-size:17px;font-weight:550;letter-spacing:-.02em}.trend-empty p{font-size:14px;line-height:1.7;margin-top:9px;max-width:65ch}</style>
+<style>.trend-select{max-width:610px;margin-bottom:28px}.trend-table{margin-top:24px}.trend-empty{display:flex;gap:18px;align-items:flex-start;padding:34px 0 26px;border-top:1px solid var(--line)}.trend-empty :global(svg){color:var(--muted);flex:none;margin-top:3px}.trend-empty h3{font-size:17px;font-weight:550;letter-spacing:-.02em}.trend-empty p{font-size:15px;line-height:1.7;margin-top:9px;max-width:65ch}</style>

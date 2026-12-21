@@ -1,0 +1,254 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {withTenant,insertMany,one,rows} from '@schubert/db';
+import {baseData,executeCommand,exportTable,invalidateReads,loadPage} from '@schubert/application';
+import {createSuiteReadScope} from '../packages/application/src/assistant-suite.js';
+import {rolePermissions} from '@schubert/domain';
+import {dispatchNotifications} from '../packages/application/src/notifications.js';
+import type {ActorContext} from '@schubert/contracts';
+
+/** Regression checks for the operations review: stock, purchasing, time, leave, tasks, imports and lists. */
+export async function opsReviewIntegration(actor:(role:string)=>ActorContext,test:(label:string,run:()=>Promise<void>)=>Promise<void>){
+ const owner=actor('Owner');
+ const call=async(ctx:ActorContext,name:string,payload:Record<string,unknown>={},record?:any):Promise<any>=>{const result=await executeCommand(ctx,{name,id:record?.id,expectedVersion:record?.version,idempotencyKey:randomUUID(),payload});invalidateReads(ctx);return result;};
+ const query=(sql:string,params:unknown[]=[])=>withTenant(owner,db=>rows<any>(db,sql,params));
+ const record=(table:string,id:string)=>withTenant(owner,db=>one<any>(db,'SELECT * FROM '+table+' WHERE id=$1',[id])) as Promise<any>;
+ const page=(ctx:ActorContext,path:string):Promise<any>=>{invalidateReads(ctx);const url=new URL('https://test.invalid/'+path);return loadPage(ctx,url.pathname,url);};
+ const code=(expected:string)=>(error:any)=>{assert.equal(error.code,expected);return true;};
+ const person=async(role='Employee'):Promise<ActorContext>=>{const marker=randomUUID(),user=await call(owner,'administration.user.create',{name:'Synthetische Person '+marker,email:'ops-'+marker+'@example.invalid',password:'Synthetic!'+randomUUID(),role}),profile=await call(owner,'workforce.employee.create',{name:user.name,user_id:user.user_id});return{...actor(role),role:role as ActorContext['role'],permissions:rolePermissions[role as keyof typeof rolePermissions],actorId:user.user_id,employeeId:profile.id};};
+ const order=async()=>{const customer=await call(owner,'crm.customer.create',{name:'Synthetischer Kunde '+randomUUID()});return call(owner,'sales.order.create',{title:'Synthetischer Auftrag '+randomUUID(),customer_id:customer.id,currency:'EUR'});};
+ const location=()=>call(owner,'inventory.location.create',{name:'Synthetischer Lagerort '+randomUUID()});
+ const stock=(data:Record<string,unknown>)=>call(owner,'inventory.item.create',{name:'Synthetischer Bestand '+randomUUID(),unit:'m',...data});
+ const file={mime_type:'application/pdf',size_bytes:1,content_hash:'0'.repeat(64)};
+ const actual=(from:string,to:string)=>({started_at:from,ended_at:to,breaks:[],order_id:null,activity:'Allgemeines',reason:'Synthetische Nacherfassung'});
+
+ await test('Paging a list with rows from one transaction reaches every row exactly once',async()=>{
+  const marker='Synthetik Seite '+randomUUID();
+  await withTenant(owner,db=>insertMany(db,'parties',Array.from({length:60},(_,i)=>({...baseData(owner),id:randomUUID(),name:marker+' '+i,is_customer:true,active:true,status:'active'}))));
+  const seen:string[]=[];let cursor:string|null=null;
+  for(let i=0;i<5;i++){const result:any=await page(owner,'customers?q='+encodeURIComponent(marker)+(cursor?'&cursor='+encodeURIComponent(cursor):''));seen.push(...result.records.map((r:any)=>r.id));assert(result.records.every((r:any)=>!('cursor_created' in r)));if(!result.summary.hasMore)break;cursor=result.summary.nextCursor;}
+  assert.equal(seen.length,60);assert.equal(new Set(seen).size,60);
+ });
+ await test('An inventory count compares with the book stock at the moment of counting and settles state and value',async()=>{
+  const place=await location(),job=await order(),used=await stock({quantity:'10',cost_total:'100',location_id:place.id}),empty=await stock({quantity:'2',cost_total:'20',location_id:place.id}),gone=await stock({quantity:'4',cost_total:'40',location_id:place.id});
+  await call(owner,'inventory.stock.move',{kind:'consume',quantity:'2',order_id:job.id,reason:'Vollständig verbraucht'},empty);
+  let count=await call(owner,'inventory.count.create',{name:'Synthetische Zählung '+randomUUID(),count_date:'2026-12-21',location_id:place.id});count=await call(owner,'inventory.count.prepare',{},count);
+  await call(owner,'inventory.stock.move',{kind:'consume',quantity:'3',order_id:job.id,reason:'Entnahme vor dem Zählen'},used);
+  const lines=await query('SELECT * FROM inventory_count_lines WHERE inventory_count_id=$1',[count.id]),counted:Record<string,string>={[used.id]:'7',[empty.id]:'5',[gone.id]:'0'};
+  for(const line of lines)await call(owner,'inventory.count.record',{counted_quantity:counted[line.stock_item_id]},line);
+  await call(owner,'inventory.stock.move',{kind:'consume',quantity:'1',order_id:job.id,reason:'Entnahme nach dem Zählen'},await record('stock_items',used.id));
+  // A second count after that withdrawal confirms the first one, although the plain number differs.
+  await call(owner,'inventory.count.record',{counted_quantity:'6'},await record('inventory_count_lines',lines.find(l=>l.stock_item_id===used.id).id));
+  await call(owner,'inventory.count.close',{reason:'Zählung geprüft'},count);
+  const a=await record('stock_items',used.id),b=await record('stock_items',empty.id),c=await record('stock_items',gone.id);
+  assert.equal(Number(a.quantity),6);assert.equal(Number(a.cost_total),60);
+  assert.equal(Number(b.quantity),5);assert.equal(b.status,'available');assert.equal(b.cost_total,null);
+  assert.equal(Number(c.quantity),0);assert.equal(c.status,'consumed');assert.equal(Number(c.cost_total),0);
+  await call(owner,'inventory.stock.reserve',{order_id:job.id,quantity:'1'},b);
+ });
+ await test('Contradictory counts still need a decision, and the chosen count keeps later withdrawals booked',async()=>{
+  const place=await location(),job=await order(),item=await stock({quantity:'10',cost_total:'100',location_id:place.id});let count=await call(owner,'inventory.count.create',{name:'Synthetische Klärung '+randomUUID(),count_date:'2026-12-21',location_id:place.id});count=await call(owner,'inventory.count.prepare',{},count);
+  const [line]=await query('SELECT * FROM inventory_count_lines WHERE inventory_count_id=$1',[count.id]);await call(owner,'inventory.count.record',{counted_quantity:'10'},line);
+  await call(owner,'inventory.stock.move',{kind:'consume',quantity:'2',order_id:job.id,reason:'Entnahme nach dem Zählen'},item);await call(owner,'inventory.count.record',{counted_quantity:'9'},await record('inventory_count_lines',line.id));
+  await assert.rejects(()=>call(owner,'inventory.count.close',{reason:'Noch ungeklärt'},count),code('COUNT_INCOMPLETE'));
+  const [first]=await query('SELECT id,book_quantity::text FROM inventory_count_observations WHERE line_id=$1 AND quantity=10',[line.id]);assert.equal(Number(first.book_quantity),10);
+  await call(owner,'inventory.count.resolve',{observation_id:first.id,reason:'Erste Zählung nach Prüfung bestätigt'},await record('inventory_count_lines',line.id));await call(owner,'inventory.count.close',{reason:'Widerspruch geklärt'},count);
+  assert.equal(Number((await record('stock_items',item.id)).quantity),8);
+ });
+ await test('A partial transfer splits the stock, keeps the reservation covered and never moves more than exists',async()=>{
+  const from=await location(),to=await location(),job=await order();let item=await stock({quantity:'10',cost_total:'100',location_id:from.id});
+  await assert.rejects(()=>call(owner,'inventory.stock.move',{kind:'transfer',quantity:'999',target_location_id:to.id,reason:'Zu viel'},item),code('STOCK_UNAVAILABLE'));
+  await assert.rejects(()=>call(owner,'inventory.stock.move',{kind:'transfer',quantity:'1',target_location_id:from.id,reason:'Gleicher Ort'},item),code('LOCATION_UNCHANGED'));
+  item=await call(owner,'inventory.stock.reserve',{order_id:job.id,quantity:'7'},item);
+  await assert.rejects(()=>call(owner,'inventory.stock.move',{kind:'transfer',quantity:'4',target_location_id:to.id,reason:'Reserviert'},item),code('STOCK_UNAVAILABLE'));
+  item=await call(owner,'inventory.stock.move',{kind:'transfer',quantity:'2',target_location_id:to.id,reason:'Teilmenge'},item);
+  assert.equal(item.location_id,from.id);assert.equal(Number(item.quantity),8);assert.equal(Number(item.cost_total),80);assert.equal(Number(item.reserved_quantity),7);
+  const [part]=await query('SELECT * FROM stock_items WHERE name=$1 AND id<>$2',[item.name,item.id]);assert.equal(part.location_id,to.id);assert.equal(Number(part.quantity),2);assert.equal(Number(part.cost_total),20);assert.equal(part.status,'available');
+  const moved=await query("SELECT quantity::text FROM stock_movements WHERE kind='transfer' AND stock_item_id=ANY($1::uuid[]) ORDER BY quantity",[[item.id,part.id]]);assert.deepEqual(moved.map(m=>Number(m.quantity)),[-2,2]);
+  item=await call(owner,'inventory.stock.move',{kind:'transfer',quantity:'8',target_location_id:to.id,reason:'Vollständig'},item);assert.equal(item.location_id,to.id);assert.equal(item.status,'reserved');
+ });
+ await test('A consumed slab cannot be cut again and a receipt never silently drops a known valuation',async()=>{
+  const slab=await stock({kind:'slab',quantity:'6',unit:'m2',width_mm:'3000',height_mm:'2000',cost_total:'600'}),outputs=[{name:'Teil',kind:'finished',quantity:'1',width_mm:'2000',height_mm:'2000',unit:'piece'},{name:'Rest',kind:'remnant',quantity:'1',width_mm:'1000',height_mm:'2000',unit:'piece'}];
+  await call(owner,'inventory.cutting.complete',{outputs},slab);await assert.rejects(async()=>call(owner,'inventory.cutting.complete',{outputs},await record('stock_items',slab.id)),code('CUTTING_STOCK'));
+  assert.equal((await query('SELECT count(*)::int n FROM cutting_jobs WHERE stock_item_id=$1',[slab.id]))[0].n,1);
+  const valued=await stock({quantity:'10',cost_total:'100'});
+  await assert.rejects(()=>call(owner,'inventory.stock.move',{kind:'receipt',quantity:'1',reason:'Ohne Kosten'},valued),code('RECEIPT_COST_REQUIRED'));
+  assert.equal(Number((await call(owner,'inventory.stock.move',{kind:'receipt',quantity:'1',receipt_cost:'12,50',reason:'Mit Kosten'},valued)).cost_total),112.5);
+ });
+ await test('Completing an order frees its reserved material and a release needs the shown reservation version',async()=>{
+  const customer=await call(owner,'crm.customer.create',{name:'Synthetischer Kunde '+randomUUID()}),job=await call(owner,'sales.order.create',{title:'Synthetischer Abschluss '+randomUUID(),customer_id:customer.id,currency:'EUR',lines:[{description:'Leistung',quantity:'1',unit:'piece',unit_price:'100',tax_rate:'19'}]}),next=await order(),item=await stock({quantity:'10'});await call(owner,'inventory.stock.reserve',{order_id:job.id,quantity:'10'},item);
+  const shown=(await page(owner,'stock/'+item.id)).related.stock_reservations[0];assert.equal(shown.version,1);
+  await assert.rejects(()=>call(owner,'inventory.stock.release',{},{id:shown.id,version:shown.version+1}),code('VERSION_CONFLICT'));
+  await call(owner,'inventory.stock.release',{},shown);let free=await record('stock_items',item.id);assert.equal(free.status,'available');
+  await call(owner,'inventory.stock.reserve',{order_id:job.id,quantity:'10'},free);
+  await call(owner,'sales.order.confirm',{reason:'Durch Kunden bestätigt',confirmation_channel:'written'},await record('orders',job.id));
+  await call(owner,'sales.order.complete',{},await record('orders',job.id));
+  free=await record('stock_items',item.id);assert.equal(Number(free.reserved_quantity),0);assert.equal(free.status,'available');
+  assert.equal((await query("SELECT count(*)::int n FROM stock_reservations WHERE order_id=$1 AND status='active'",[job.id]))[0].n,0);
+  await call(owner,'inventory.stock.reserve',{order_id:next.id,quantity:'4'},free);
+ });
+ await test('A released purchase order stays unchanged, is received by its goods and can be closed honestly',async()=>{
+  const supplier=await call(owner,'purchasing.supplier.create',{name:'Synthetischer Lieferant '+randomUUID()}),product=await call(owner,'catalog.product.create',{name:'Synthetischer Artikel '+randomUUID(),unit:'piece',kind:'merchandise'});
+  const line=(data:Record<string,unknown>)=>({description:'Position',quantity:'10',unit:'piece',unit_price:'5',tax_rate:'19',...data}),freight=line({description:'Fracht pauschal',quantity:'1',unit:'package'});
+  const approved=async(lines:unknown[])=>{const po=await call(owner,'purchasing.order.create',{title:'Synthetische Bestellung',supplier_id:supplier.id,currency:'EUR',lines});await call(owner,'purchasing.order.approve',{},await record('purchase_orders',po.id));return record('purchase_orders',po.id);};
+  const item=await stock({quantity:'0',unit:'piece',product_id:product.id}),goods=await approved([line({product_id:product.id}),freight]);
+  await assert.rejects(()=>call(owner,'purchasing.order.update',{title:'Nachträglich geändert',lines:[line({unit_price:'1'})]},goods),code('IMMUTABLE_STATE'));
+  await call(owner,'purchasing.goods.receive',{stock_item_id:item.id,quantity:'4',reason:'Teillieferung'},goods);assert.equal((await record('purchase_orders',goods.id)).status,'partially_received');
+  await call(owner,'purchasing.goods.receive',{stock_item_id:item.id,quantity:'6',reason:'Restlieferung'},await record('purchase_orders',goods.id));assert.equal((await record('purchase_orders',goods.id)).status,'received');
+  const service=await approved([freight]);await assert.rejects(()=>call(owner,'purchasing.order.close',{reason:'kurz'},service));assert.equal((await call(owner,'purchasing.order.close',{reason:'Leistung vollständig erbracht'},service)).status,'received');
+  const open=await approved([line({product_id:product.id})]);assert.equal((await call(owner,'purchasing.order.close',{reason:'Lieferant liefert nicht mehr'},open)).status,'closed');
+ });
+ await test('Leave and planned work are reconciled explicitly in both directions',async()=>{
+  const worker=await person(),job=await order(),plan=(title:string,day:string)=>call(owner,'workforce.dispatch.create',{title,employee_id:worker.employeeId,order_id:job.id,starts_at:day+'T07:00:00Z',ends_at:day+'T15:00:00Z'});
+  const draft=await plan('Synthetische Montage','2027-01-12'),leave=await call(worker,'workforce.leave.create',{kind:'unavailable',starts_on:'2027-01-11',ends_on:'2027-01-15',days:'5'});
+  await assert.rejects(()=>call(owner,'workforce.leave.approve',{},leave),(error:any)=>error.code==='LEAVE_ASSIGNMENTS'&&error.message.includes('Synthetische Montage')&&!!error.fields.confirm_affected_assignments);
+  assert.equal((await call(owner,'workforce.leave.approve',{confirm_affected_assignments:true},leave)).status,'approved');
+  await assert.rejects(()=>call(owner,'workforce.dispatch.confirmed',{},draft),code('DISPATCH_ABSENCE'));
+  const free=await plan('Synthetischer Aufbau','2027-01-19');assert.equal((await call(owner,'workforce.dispatch.confirmed',{},free)).status,'confirmed');
+ });
+ await test('Changing a leave request follows the same rules as creating it',async()=>{
+  const worker=await person(),other=await person(),create=(from:string,to:string)=>call(worker,'workforce.leave.create',{kind:'vacation',starts_on:from,ends_on:to,days:'5'}),first=await create('2027-03-01','2027-03-05'),second=await create('2027-03-08','2027-03-12');
+  await assert.rejects(()=>call(other,'workforce.leave.update',{days:'1'},second));
+  await assert.rejects(()=>call(worker,'workforce.leave.update',{starts_on:'2027-03-02'},second),code('LEAVE_OVERLAP'));
+  await assert.rejects(()=>call(worker,'workforce.leave.update',{ends_on:'2027-02-01'},second),code('LEAVE_INTERVAL'));
+  await assert.rejects(()=>call(worker,'workforce.leave.update',{days:'0'},second),code('LEAVE_DAYS'));
+  await assert.rejects(()=>call(worker,'workforce.leave.update',{employee_id:other.employeeId},second),code('LEAVE_EMPLOYEE'));
+  const changed=await call(worker,'workforce.leave.update',{ends_on:'2027-03-11',days:'4'},second);assert.equal(Number(changed.days),4);
+  const rejected=await call(owner,'workforce.leave.reject',{reason:'Betrieblich nicht möglich'},first);await assert.rejects(()=>call(worker,'workforce.leave.update',{days:'4'},rejected),code('LEAVE_STATE'));
+ });
+ await test('The same person can never be credited for overlapping recordings, and a correction can be rejected',async()=>{
+  const worker=await person();await call(worker,'workforce.time.manual',actual('2026-12-14T07:00:00Z','2026-12-14T11:00:00Z'));const second=await call(worker,'workforce.time.manual',actual('2026-12-14T12:00:00Z','2026-12-14T16:00:00Z'));
+  await assert.rejects(()=>call(worker,'workforce.time.manual',actual('2026-12-14T10:00:00Z','2026-12-14T12:00:00Z')),code('TIME_OVERLAP'));
+  const propose=(from:string,to:string)=>call(worker,'workforce.time.propose_correction',{reason:'Beginn war falsch',session_id:second.id,new_snapshot:actual(from,to)},second);
+  await assert.rejects(()=>propose('2026-12-14T07:00:00Z','2026-12-14T16:00:00Z'),code('TIME_OVERLAP'));
+  // Free when requested, taken when decided.
+  const late=await propose('2026-12-14T12:00:00Z','2026-12-14T18:00:00Z');await call(worker,'workforce.time.manual',actual('2026-12-14T17:00:00Z','2026-12-14T19:00:00Z'));
+  await assert.rejects(()=>call(owner,'workforce.time.correction.approve',{reason:'Geprüft'},late),code('TIME_OVERLAP'));
+  await assert.rejects(()=>call(owner,'workforce.time.correction.reject',{reason:''},late),code('REASON_REQUIRED'));
+  await assert.rejects(()=>call(worker,'workforce.time.correction.reject',{reason:'Selbst entschieden'},late));
+  const rejected=await call(owner,'workforce.time.correction.reject',{reason:'Überschneidet sich mit späterer Zeit'},late);assert.equal(rejected.status,'rejected');
+  assert(!(await page(owner,'time?tab=review')).related.review_corrections.some((c:any)=>c.id===late.id));
+  assert.equal((await page(worker,'time')).related.time_corrections.find((c:any)=>c.id===late.id).decision_note,'Überschneidet sich mit späterer Zeit');
+  const submission=await call(worker,'workforce.time.submit',{date:'2026-12-14'});await call(owner,'workforce.time.approve',{reason:'Geprüft und bestätigt'},submission);
+  assert.equal((await query('SELECT sum(seconds)::int s FROM time_account_ledger WHERE employee_id=$1',[worker.employeeId]))[0].s,10*3600);
+ });
+ await test('An approved correction settles unsent recordings, so the next session can start',async()=>{
+  const worker=await person(),op=(kind:string,session:string,command:string,depends:string|null,at:string)=>executeCommand(worker,{name:'workforce.time.'+kind,id:session,idempotencyKey:command,payload:{command_id:command,device_id:'synthetic',client_sequence:1,time_session_id:session,depends_on_command_id:depends,occurred_at:at,timezone:'Europe/Berlin',activity:'general'}});
+  const session=randomUUID(),start=randomUUID(),finish=randomUUID();await op('start',session,start,null,'2026-12-17T07:00:00Z');
+  const next=()=>op('start',randomUUID(),randomUUID(),finish,'2026-12-18T07:00:00Z');await assert.rejects(next,code('DEPENDENCY_WAITING'));
+  const correction=await call(worker,'workforce.time.propose_correction',{reason:'Ende wurde nicht übertragen',session_id:session,new_snapshot:actual('2026-12-17T07:00:00Z','2026-12-17T08:00:00Z'),original_command_ids:[finish],original_commands:[{command_id:finish,command_name:'workforce.time.finish',time_session_id:session,depends_on_command_id:start,occurred_at:'2026-12-17T08:00:00Z',payload:{}}]});
+  await call(owner,'workforce.time.correction.approve',{reason:'Geprüft'},correction);
+  const closed=await record('time_sessions',session);assert.equal(closed.active,false);assert.equal(closed.status,'finished');assert.equal(new Date(closed.ended_at).toISOString(),'2026-12-17T08:00:00.000Z');
+  await next();
+ });
+ await test('Break and overtime checks cover the whole day, and labour cost follows the Berlin calendar day',async()=>{
+  const gap=await person();await call(gap,'workforce.time.manual',actual('2026-12-15T06:00:00Z','2026-12-15T10:00:00Z'));await call(gap,'workforce.time.manual',actual('2026-12-15T11:00:00Z','2026-12-15T15:00:00Z'));
+  assert.deepEqual((await call(gap,'workforce.time.submit',{date:'2026-12-15'})).warnings,[]);
+  await call(gap,'workforce.time.manual',actual('2026-12-16T05:00:00Z','2026-12-16T11:00:00Z'));assert.deepEqual((await call(gap,'workforce.time.submit',{date:'2026-12-16'})).warnings,[]);
+  await call(gap,'workforce.time.manual',actual('2026-12-16T11:00:00Z','2026-12-16T17:00:00Z'));assert.equal((await call(gap,'workforce.time.submit',{date:'2026-12-16'})).warnings.length,2);
+  const night=await person();for(const [from,rate] of [['2026-01-01','40'],['2026-12-01','60']])await call(owner,'workforce.cost_rate.approve',{reason:'Geprüft und bestätigt'},await call(owner,'workforce.cost_rate.create',{employee_id:night.employeeId,valid_from:from,rate,currency:'EUR',kind:'internal'}));
+  await call(night,'workforce.time.manual',actual('2026-11-30T23:30:00Z','2026-12-01T03:30:00Z'));await call(owner,'workforce.time.approve',{reason:'Geprüft und bestätigt'},await call(night,'workforce.time.submit',{date:'2026-12-01'}));
+  assert.equal(Number((await query('SELECT sum(amount)::text a FROM labor_cost_ledger WHERE employee_id=$1',[night.employeeId]))[0].a),240);
+ });
+ await test('People can work on what is assigned to them and see the tasks they created, but not change foreign ones',async()=>{
+  const worker=await person(),stranger=await person(),job=await order(),work=await call(owner,'projects.package.create',{name:'Synthetischer Arbeitsschritt',order_id:job.id,unit:'piece',planned_quantity:'1',assigned_to:worker.employeeId});
+  await assert.rejects(()=>call(stranger,'projects.package.in_progress',{},work),code('NOT_FOUND'));await assert.rejects(()=>call(worker,'projects.package.update',{name:'Umbenannt'},work),code('NOT_FOUND'));
+  assert.equal((await call(worker,'projects.package.in_progress',{},work)).status,'in_progress');
+  const task=await call(worker,'communication.task.create',{title:'Synthetische Aufgabe '+randomUUID(),assigned_to:owner.employeeId});
+  assert((await page(worker,'tasks')).records.some((r:any)=>r.id===task.id));assert.equal((await page(worker,'tasks/'+task.id)).detail.id,task.id);assert(!(await page(stranger,'tasks')).records.some((r:any)=>r.id===task.id));
+  await assert.rejects(()=>call(stranger,'communication.task.done',{},task),code('NOT_FOUND'));assert.equal((await call(owner,'communication.task.done',{},task)).status,'done');
+ });
+ const importBatch=async(count:number,tag:string)=>{const id=randomUUID();await withTenant(owner,async db=>{await insertMany(db,'import_batches',[{...baseData(owner),id,name:'Synthetischer Import '+tag,source_system:'csv',import_kind:'customers',status:'needs_review',mapping:{},validation_report:{}}]);await insertMany(db,'staging_records',Array.from({length:count},(_,i)=>({...baseData(owner),id:randomUUID(),batch_id:id,row_number:i+1,entity_type:'customers',legacy_id:tag+'-'+i,data:{name:'Synthetik '+tag+' '+i,number:tag+'-'+i},errors:[],status:'reviewed'})));});return record('import_batches',id);};
+ await test('Large imports stay fully reachable and a withdrawn import can be repeated',async()=>{
+  let batch=await importBatch(300,'GR'+randomUUID().slice(0,8)),rounds=0;
+  while(batch.status==='needs_review'&&rounds++<5){const open=(await page(owner,'imports/'+batch.id)).related.staging_records.filter((r:any)=>!r.committed_id);assert(open.length>0);batch=await call(owner,'migration.import.commit',{row_ids:open.map((r:any)=>r.id)},batch);}
+  assert.equal(batch.status,'committed');
+  const tag='WD'+randomUUID().slice(0,8),ids=async(id:string)=>(await query('SELECT id FROM staging_records WHERE batch_id=$1',[id])).map(r=>r.id);
+  const wrong=await importBatch(2,tag);await call(owner,'migration.import.rollback',{reason:'Falsche Datei gewählt'},await call(owner,'migration.import.commit',{row_ids:await ids(wrong.id)},wrong));
+  const again=await importBatch(2,tag),result=await call(owner,'migration.import.commit',{row_ids:await ids(again.id)},again);assert.equal(result.validation_report.imported,2);assert.equal(result.validation_report.duplicates,0);
+  const active=await query('SELECT number FROM parties WHERE name LIKE $1 AND active ORDER BY number',['Synthetik '+tag+'%']);assert.deepEqual(active.map(p=>p.number),[tag+'-0',tag+'-1']);
+ });
+ await test('Price lists stay open until every row is decided, and rollback never revives a withdrawn price',async()=>{
+  const supplier=await call(owner,'purchasing.supplier.create',{name:'Synthetischer Preislieferant '+randomUUID()}),product=await call(owner,'catalog.product.create',{name:'Synthetischer Preisartikel '+randomUUID(),unit:'piece',kind:'merchandise'});
+  const list=async(amounts:string[])=>{const id=randomUUID(),documentId=randomUUID();await withTenant(owner,async db=>{await insertMany(db,'documents',[{...baseData(owner),id:documentId,name:'Synthetische Preisliste',original_name:'preise.csv',...file,status:'available'}]);await insertMany(db,'price_import_batches',[{...baseData(owner),id,name:'Synthetische Preise',supplier_id:supplier.id,document_id:documentId,valid_from:'2026-12-01',status:'needs_review'}]);await insertMany(db,'price_import_rows',amounts.map((amount,i)=>({...baseData(owner),id:randomUUID(),batch_id:id,row_number:i+1,product_id:product.id,sku:'S'+i,amount,basis_quantity:'1',unit:'piece',currency:'EUR',errors:[],status:'reviewed'})));});return record('price_import_batches',id);};
+  const shown=async(batch:any)=>(await page(owner,'price-imports/'+batch.id)).related.price_import_rows.filter((r:any)=>!r.approved).map((r:any)=>r.id),approve=async(batch:any,ids?:string[])=>call(owner,'catalog.price_import.approve',{row_ids:ids??await shown(batch)},batch);
+  const active=async()=>(await query('SELECT amount::text FROM supplier_price_versions WHERE supplier_id=$1 AND active',[supplier.id])).map(v=>Number(v.amount)),back=(batch:any)=>call(owner,'catalog.price_import.rollback',{reason:'Falsche Liste'},batch);
+  const base=await approve(await list(['5'])),first=await approve(await list(['10'])),second=await approve(await list(['20','21']));assert.deepEqual(await active(),[21]);
+  await back(first);assert.deepEqual(await active(),[21]);await back(second);assert.deepEqual(await active(),[5]);await back(base);assert.deepEqual(await active(),[]);
+  let big=await list(Array.from({length:260},()=>'1'));big=await approve(big);assert.equal(big.status,'needs_review');big=await approve(big);assert.equal(big.status,'approved');
+  let part=await list(['30','31']);part=await approve(part,(await shown(part)).slice(0,1));assert.equal(part.status,'needs_review');part=await call(owner,'catalog.price_import.close',{reason:'Zweite Zeile entfällt'},part);assert.equal(part.status,'approved');
+ });
+ await test('An archived document leaves the list, is found in the archive and can be brought back',async()=>{
+  const id=randomUUID(),name='Synthetisches Archivblatt '+id;await withTenant(owner,db=>insertMany(db,'documents',[{...baseData(owner),id,name,original_name:'archiv.pdf',...file,status:'available'}]));
+  const found=async(archived:boolean)=>(await page(owner,'documents?q='+encodeURIComponent(name)+(archived?'&archived=true':''))).records.length;
+  assert.deepEqual([await found(false),await found(true)],[1,0]);const archived=await call(owner,'documents.document.archive',{},await record('documents',id));assert.deepEqual([await found(false),await found(true)],[0,1]);
+  await call(owner,'documents.document.unarchive',{},archived);assert.deepEqual([await found(false),await found(true)],[1,0]);
+ });
+ await test('People hear about confirmed work and decided corrections, and approvers about foreign leave requests',async()=>{
+  const worker=await person(),approver=await person('Dispatcher'),job=await order(),work=await call(owner,'workforce.dispatch.create',{title:'Synthetischer Einsatz',employee_id:worker.employeeId,order_id:job.id,starts_at:'2027-02-12T07:00:00Z',ends_at:'2027-02-12T15:00:00Z'});
+  await call(owner,'workforce.dispatch.confirmed',{},work);const ownLeave=await call(approver,'workforce.leave.create',{kind:'other',starts_on:'2027-05-03',ends_on:'2027-05-03',days:'1'}),foreignLeave=await call(worker,'workforce.leave.create',{kind:'other',starts_on:'2027-05-04',ends_on:'2027-05-04',days:'1'});
+  const session=await call(worker,'workforce.time.manual',actual('2026-12-11T07:00:00Z','2026-12-11T11:00:00Z')),correction=await call(worker,'workforce.time.propose_correction',{reason:'Ende war falsch',session_id:session.id,new_snapshot:actual('2026-12-11T07:00:00Z','2026-12-11T12:00:00Z')},session);await call(owner,'workforce.time.correction.reject',{reason:'Beleg fehlt noch'},correction);
+  for(let i=0;i<40&&await dispatchNotifications(owner,500)>0;i++);
+  const mine=async(ctx:ActorContext)=>query('SELECT title,link FROM notifications WHERE user_id=$1',[ctx.actorId]),own=await mine(worker);
+  assert.equal(own.find(n=>n.title==='Ihr Einsatzplan wurde aktualisiert')?.link,'/orders/'+job.id);assert(own.some(n=>n.title==='Ihr Korrekturantrag wurde entschieden'));
+  const requests=(await mine(approver)).filter(n=>n.title==='Urlaubsantrag zur Entscheidung').map(n=>n.link);assert(requests.includes('/leave/'+foreignLeave.id));assert(!requests.includes('/leave/'+ownLeave.id));
+ });
+ await test('The customer overview counts and lists only documents that are not archived',async()=>{
+  const customer=await call(owner,'crm.customer.create',{name:'Synthetischer Aktenkunde '+randomUUID()}),docs=['a','b'].map(name=>({...baseData(owner),id:randomUUID(),name:'Synthetische Akte '+name,original_name:name+'.pdf',...file,status:'available',entity_type:'customers',entity_id:customer.id}));
+  await withTenant(owner,db=>insertMany(db,'documents',docs));const tile=async()=>(await page(owner,'customers/'+customer.id)).summary.customerWorkspace.sections.find((section:any)=>section.key==='documents');
+  assert.equal((await tile()).total,2);await call(owner,'documents.document.archive',{},await record('documents',docs[0]!.id));
+  const after=await tile();assert.equal(after.total,1);assert.deepEqual(after.items.map((item:any)=>item.id),[docs[1]!.id]);
+ });
+ await test('The assistant finds tasks a person created for others, but no foreign tasks',async()=>{
+  const worker=await person(),marker='Synthetische Aufgabe '+randomUUID(),mine=await call(worker,'tasks.task.create',{title:marker+' eigene',priority:'normal'});await call(owner,'tasks.task.create',{title:marker+' fremde',priority:'normal'});
+  assert.notEqual((await record('tasks',mine.id)).assigned_to,worker.employeeId);
+  const found=await withTenant(worker,db=>createSuiteReadScope().search(db,worker,{area:'tasks',query:marker,status:null,from:null,to:null,details:false}));assert.deepEqual(found.items.map(item=>item.id),[mine.id]);
+ });
+ await test('A blocked erasure request ends with a reason, evidence and without erasing anything',async()=>{
+  const admin={...owner,reauthenticatedAt:new Date()},customer=await call(owner,'crm.customer.create',{name:'Synthetisches Profil '+randomUUID()});await call(owner,'sales.order.create',{title:'Synthetischer laufender Auftrag',customer_id:customer.id,currency:'EUR'});
+  const request=()=>call(admin,'privacy.erasure.request',{party_id:customer.id,reason:'Synthetischer Antrag der betroffenen Person'}),open=await request();assert(open.decision.blockers.length);
+  await assert.rejects(call({...owner,reauthenticatedAt:null},'privacy.erasure.reject',{reason:'Laufender Auftrag besteht noch'},open));await assert.rejects(call(admin,'privacy.erasure.reject',{reason:'kurz'},open));await assert.rejects(call(actor('Office'),'privacy.erasure.reject',{reason:'Laufender Auftrag besteht noch'},open));
+  await assert.rejects(call(admin,'privacy.erasure.reject',{reason:'Laufender Auftrag besteht noch'},{...open,version:open.version+1}),code('VERSION_CONFLICT'));
+  const ended=await call(admin,'privacy.erasure.reject',{reason:'Laufender Auftrag besteht noch'},open);assert.equal(ended.status,'rejected');assert.equal(ended.decision.rejection.reason,'Laufender Auftrag besteht noch');assert(ended.decision.blockers.length);
+  assert.equal((await query("SELECT 1 FROM audit_events WHERE aggregate_id=$1 AND action='privacy.erasure.reject'",[open.id])).length,1);assert.equal((await query("SELECT 1 FROM outbox_events WHERE aggregate_id=$1 AND event_type='privacy.erasure.reject.v1'",[open.id])).length,1);
+  await assert.rejects(call(admin,'privacy.erasure.reject',{reason:'Ein zweites Mal beenden'},ended),code('ERASURE_STATE'));await assert.rejects(call(admin,'privacy.erasure.approve',{},ended),code('ERASURE_STATE'));assert.equal((await record('parties',customer.id)).name,customer.name);
+  // Withdrawn after the approval: the waiting erasure is cancelled, a running one can no longer be stopped.
+  const free=await call(owner,'crm.customer.create',{name:'Synthetisches freies Profil '+randomUUID()}),approve=async()=>call(admin,'privacy.erasure.approve',{},await call(admin,'privacy.erasure.request',{party_id:free.id,reason:'Synthetischer Antrag ohne Sperrgrund'})),job=async(id:string)=>(await query("SELECT * FROM job_runs WHERE job_type='privacy.erase' AND payload->>'deletionJobId'=$1",[id]))[0];
+  const withdrawn=await approve();await call(admin,'privacy.erasure.reject',{reason:'Die Person hat den Antrag zurückgezogen'},withdrawn);assert.equal((await job(withdrawn.id)).status,'cancelled');
+  const running=await approve();await query("UPDATE job_runs SET status='running',lease_until=now()+interval '5 minutes' WHERE id=$1",[(await job(running.id)).id]);await assert.rejects(call(admin,'privacy.erasure.reject',{reason:'Die Person hat den Antrag zurückgezogen'},running),code('ERASURE_RUNNING'));
+  await query("UPDATE job_runs SET status='cancelled',lease_until=NULL WHERE id=$1",[(await job(running.id)).id]);
+ });
+ await test('Nobody is notified about their own action, while planned own work and the resulting task remain',async()=>{
+  const office=await person('Office'),planner=await person('Dispatcher'),job=await order(),customer=await call(owner,'crm.customer.create',{name:'Synthetischer Anfragekunde '+randomUUID()});
+  const inquiry=await call(office,'crm.inquiry.create',{title:'Synthetische Anfrage '+randomUUID(),customer_id:customer.id,channel:'phone',business_unit:'bath'});
+  const work=await call(planner,'workforce.dispatch.create',{title:'Eigener synthetischer Einsatz',employee_id:planner.employeeId,order_id:job.id,starts_at:'2027-03-12T07:00:00Z',ends_at:'2027-03-12T15:00:00Z'});await call(planner,'workforce.dispatch.confirmed',{},work);
+  for(let i=0;i<40&&await dispatchNotifications(owner,500)>0;i++);
+  const event=(await query("SELECT id FROM outbox_events WHERE aggregate_id=$1 AND event_type='crm.inquiry.create.v1'",[inquiry.id]))[0],told=(await query('SELECT user_id FROM notifications WHERE event_id=$1',[event.id])).map(row=>row.user_id);
+  assert(!told.includes(office.actorId));assert(told.includes(owner.actorId));assert.equal((await query('SELECT id FROM tasks WHERE source_event_id=$1',[event.id])).length,1);
+  assert((await query('SELECT title FROM notifications WHERE user_id=$1',[planner.actorId])).some(row=>row.title==='Ihr Einsatzplan wurde aktualisiert'));
+ });
+ await test('A changed access right reaches the affected person, not the person who changed it',async()=>{
+  const worker=await person(),membership=(await query('SELECT id,version FROM memberships WHERE user_id=$1',[worker.actorId]))[0];
+  await call({...owner,reauthenticatedAt:new Date()},'administration.membership.update',{role:'Workshop',reason:'Synthetischer Rollenwechsel'},membership);for(let i=0;i<40&&await dispatchNotifications(owner,500)>0;i++);
+  const told=(await query("SELECT n.user_id FROM notifications n JOIN outbox_events e ON e.id=n.event_id WHERE e.aggregate_id=$1 AND n.title='Zugangsberechtigung wurde geändert'",[membership.id])).map(row=>row.user_id);
+  assert(told.includes(worker.actorId));assert(!told.includes(owner.actorId));
+ });
+ await test('An open count shows the current book stock, a blind count reveals none',async()=>{
+  const place=await location(),item=await stock({quantity:'10',location_id:place.id}),job=await order(),prepare=async(blind:boolean)=>call(owner,'inventory.count.prepare',{},await call(owner,'inventory.count.create',{name:'Synthetische Zählung '+randomUUID(),count_date:'2026-12-21',location_id:place.id,blind})),shown=async(id:string)=>(await page(owner,'inventory/'+id)).related;
+  const open=await prepare(false),blind=await prepare(true);await call(owner,'inventory.stock.move',{kind:'consume',quantity:'3',order_id:job.id,reason:'Entnahme vor dem Zählen'},item);
+  const line=(await shown(open.id)).inventory_count_lines[0];assert.deepEqual([Number(line.expected_quantity),Number(line.current_quantity)],[10,7]);await call(owner,'inventory.count.record',{counted_quantity:'7'},line);assert.equal(Number((await shown(open.id)).count_observations[0].book_quantity),7);
+  const hidden=(await shown(blind.id)).inventory_count_lines[0];await call(owner,'inventory.count.record',{counted_quantity:'7'},hidden);const after=await shown(blind.id);
+  for(const row of [hidden,after.inventory_count_lines[0],after.count_observations[0]])for(const key of ['expected_quantity','current_quantity','book_quantity'])assert(!(key in row),key);
+ });
+ await test('An export names people, records and states instead of internal references and keeps amounts exact and protected',async()=>{
+  const marker='=Synthetik '+randomUUID(),customer=await call(owner,'crm.customer.create',{name:marker}),employee=await person(),job=await call(owner,'sales.order.create',{title:marker+' Auftrag',customer_id:customer.id,currency:'EUR',budget_net:'1234.50'}),work=await call(owner,'tasks.task.create',{title:marker+' Aufgabe',priority:'high',assigned_to:employee.employeeId,order_id:job.id});
+  const table=(ctx:ActorContext,slug:string)=>exportTable(ctx,slug,new URL('https://test.invalid/?q='+encodeURIComponent(marker)));
+  const orders=await table(owner,'orders');assert.equal(orders.headers.customer_name,'Kunde');assert.equal(orders.records.length,1);assert.equal(orders.records[0]!.customer_name,marker);assert.notEqual(orders.records[0]!.status,job.status);
+  const row=(await table(owner,'tasks')).records.find(item=>item.title===work.title)!;assert.equal(row.priority,'Hoch');assert.equal(row.status,'Offen');assert.match(String(row.assigned_to),/Synthetische Person/);
+  const estimate=await call({...owner,reauthenticatedAt:new Date()},'purchasing.requirement.create',{order_id:job.id,product_id:(await call(owner,'catalog.product.create',{name:marker+' Produkt',kind:'merchandise',unit:'piece'})).id,quantity:'2.5',unit:'piece',required_on:'2027-01-15'}).catch(error=>{throw error;});
+  const need=(await exportTable(owner,'material-requirements',new URL('https://test.invalid/?order_id='+job.id))).records[0]!;assert.equal(need.order_id,[job.number,job.title].filter(Boolean).join(' · '));assert.equal(need.unit,'Stück');assert.equal(Number(need.quantity),2.5);assert.equal(need.required_on,'2027-01-15');assert(estimate.id);
+  for(const slug of ['orders','tasks','material-requirements','audit','supplier-invoices','invoices','documents','bank-imports','dunning','liquidity-openings','stock','leave']){const data=await exportTable(owner,slug,new URL('https://test.invalid/')).catch(error=>{if(error.code==='EXPORT_SIZE')return null;throw error;});if(!data)continue;assert.equal(new Set(Object.keys(data.headers)).size,data.columns.length);
+   for(const record of data.records)for(const [key,value] of Object.entries(record)){if(slug==='audit'&&key==='aggregate_id')continue;assert(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(String(value)),slug+'.'+key);assert(!(value instanceof Date)&&typeof value!=='object',slug+'.'+key);}}
+  const invoices=await exportTable({...actor('TechAdmin'),permissions:[...actor('TechAdmin').permissions,'finance','billing']},'invoices',new URL('https://test.invalid/'));assert(invoices.records.every(item=>item.gross_total===''));
+ });
+}

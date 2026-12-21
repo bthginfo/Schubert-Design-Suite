@@ -160,7 +160,7 @@
     white-space: normal;
   }
   .planning-proposal h4 {
-    font-size: 13px;
+    font-size: 14px;
     margin: 0 0 12px;
     font-weight: 600;
   }
@@ -174,7 +174,7 @@
     min-width: 0;
   }
   figcaption {
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
     margin-bottom: 6px;
   }
@@ -184,11 +184,11 @@
     height: 160px;
     background: #f6f7f2;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius:var(--radius-control);
   }
   .preview-legend,
   .planning-proposal > .field-help {
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.65;
     color: var(--muted);
     margin: 10px 0;
@@ -198,8 +198,8 @@
     gap: 6px;
     padding: 10px 12px;
     background: var(--wash);
-    border-radius: 10px;
-    font-size: 12px;
+    border-radius:var(--radius-control);
+    font-size: 14px;
     line-height: 1.6;
   }
   .change-list article {
@@ -211,11 +211,11 @@
     flex-wrap: wrap;
     gap: 8px;
     justify-content: space-between;
-    font-size: 13px;
+    font-size: 14px;
     margin: 0 0 8px;
   }
   h5 span {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
     font-weight: 400;
   }
@@ -223,7 +223,7 @@
     margin-top: 10px;
   }
   .change-field > strong {
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 500;
   }
   dl {
@@ -236,18 +236,18 @@
     min-width: 0;
   }
   dt {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
   }
   dd {
     margin: 4px 0 0;
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.65;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
   .dependent-changes {
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.6;
     margin: 12px 0;
   }

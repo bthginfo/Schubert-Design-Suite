@@ -132,7 +132,7 @@ test('Short fullscreen keeps the 3D model separate from its open camera controls
  const root=page.locator('.studio-root'),revision=await page.locator('.revision-chip').innerText();
  await page.getByRole('button',{name:'Vollbild',exact:true}).click();await expect(root).toHaveAttribute('data-fullscreen-mode','native');
  await page.getByRole('button',{name:'3D',exact:true}).click();await expect(root.locator('.three-stage canvas')).toBeVisible();
- await root.locator('.camera-disclosure summary').click();
+ await root.locator('.camera-toggle').click();
  await expect(page.getByRole('button',{name:'Kamera nach links drehen',exact:true})).toBeVisible();
  await expect.poll(async()=>root.evaluate(node=>{
   const scene=node.querySelector('.three-canvas')!.getBoundingClientRect(),camera=node.querySelector('.three-footer')!.getBoundingClientRect(),panel=node.querySelector('.canvas-panel')!.getBoundingClientRect();

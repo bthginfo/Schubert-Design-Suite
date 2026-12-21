@@ -62,10 +62,10 @@
 <style>
   .quote-progress { padding: 1.1rem 1.3rem 1.2rem; margin-bottom: 1.1rem; }
   .quote-steps { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; counter-reset: none; }
-  .quote-steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: .35rem; text-align: center; color: var(--muted); font-size: .8rem; min-width: 0; }
+  .quote-steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: .35rem; text-align: center; color: var(--muted); font-size:.875rem; min-width: 0; }
   .quote-steps li + li::before { content: ""; position: absolute; top: 13px; right: calc(50% + 17px); width: calc(100% - 30px); height: 2px; background: var(--line); }
   .quote-steps li.done + li::before, .quote-steps li.done + li.current::before { background: var(--forest); }
-  .quote-step-marker { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); background: var(--paper); font-weight: 600; font-size: .78rem; position: relative; z-index: 1; }
+  .quote-step-marker { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); background: var(--paper); font-weight: 600; font-size:.875rem; position: relative; z-index: 1; }
   .quote-steps li.done .quote-step-marker { border-color: var(--forest); background: var(--forest); color: var(--paper); }
   .quote-steps li.current .quote-step-marker { border-color: var(--forest); color: var(--forest); box-shadow: 0 0 0 4px var(--success-wash); }
   .quote-steps li.current.done .quote-step-marker { color: var(--paper); }
@@ -81,6 +81,8 @@
   @media (max-width: 560px) {
     .quote-progress { padding: 1rem; }
     .quote-steps li:not(.current) .quote-step-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .quote-steps li.current .quote-step-label { white-space: nowrap; }
+    .quote-steps li.current:last-child { align-items: flex-end; }
     .quote-next { flex-direction: column; align-items: stretch; }
   }
 </style>

@@ -1,7 +1,7 @@
-import { designSnapshotSchema, designOperationSchema, type DesignSnapshot, type DesignOperation, type DesignElement, type Point3, type Measure } from '@schubert/contracts';
+import { designSnapshotSchema, designOperationSchema, type DesignSnapshot, type DesignOperation, type DesignElement, type Point3, type Measure, type Transform } from '@schubert/contracts';
 import { D, GEOMETRY_ENGINE_VERSION, mm, targetMeasure } from './precision.js';
 import { IDENTITY_TRANSFORM, worldPoint,worldMatrix,multiplyMatrix,inverseRigidMatrix,applyMatrix,matrixToTransform } from './transforms.js';
-import { validateDesign } from './validation.js';
+import { validateDesign, introducedConflicts, restoredConflictKey } from './validation.js';
 import { contourBounds,contourEdges } from './contours.js';
 import{miterCut}from'./machining.js';
 import{selectionMoveOperations}from'./selection.js';
@@ -103,6 +103,8 @@ function driveDimension(snapshot:DesignSnapshot,dim:Extract<DesignElement,{kind:
     if(new D(value).lte(0)||new D(size).lte(0))throw new Error('Treibendes Außenmaß muss positiv sein.');if(new D(size).eq(value))continue;
     if(contourEdges(driven.finishedContour).some(e=>e.kind==='circular_arc'))throw new Error('Bogenkonturen benötigen echte Konturparameter; keine nichtuniforme Bogenskalierung.');
     delete driven.finishedContour.importProvenance;const scale=new D(value).div(size);for(const edge of contourEdges(driven.finishedContour)){edge.from={...edge.from,[key]:mm(new D(edge.from[key]).minus(min).times(scale).plus(min))};edge.to={...edge.to,[key]:mm(new D(edge.to[key]).minus(min).times(scale).plus(min))};}
+    // A centred inscription stays centred; deliberately placed or protected text does not move.
+    if(ref.feature==='width'){const center=(width:string)=>new D(width).div(2).plus(min);for(const text of snapshot.elements)if(text.kind==='inscription'&&text.surfaceElementId===driven.id&&text.alignment==='center'&&!text.locked&&text.phase!=='existing'&&center(size).minus(text.originUV.uMm).abs().lte('0.01'))text.originUV={...text.originUV,uMm:mm(center(value))};}
   }
 }
 function driveSlope(snapshot:DesignSnapshot,slope:Extract<DesignElement,{kind:'slope'}>,measureId:string,value:string){
@@ -143,6 +145,37 @@ function duplicateTree(snapshot:DesignSnapshot,element:DesignElement,newId:strin
   // Host-related objects can have an independent parent; keep their placement relative to the copy.
   for(const clone of clones)if(clone.id!==root.id&&'transform'in clone&&!mapping.has(originals.find(e=>mapping.get(e.id)===clone.id)?.parentId??'')&&['connection','clearance'].includes(clone.kind))move(snapshot,clone,offset);
 }
+/** Offsets of openings behind a wall split were stored as derived values of the planned offset. */
+function isSplitOffset(snapshot:DesignSnapshot,measureId:string):boolean{
+  const measure=snapshot.measurements[measureId];
+  return measure?.semantic==='derived'&&measure.sourceMeasureIds.length===1&&(snapshot.measurements[measure.sourceMeasureIds[0]]?.semantic==='design_target'||isSplitOffset(snapshot,measure.sourceMeasureIds[0]))
+    &&snapshot.elements.some(e=>e.kind==='opening'&&e.offsetAlongWallMeasureId===measureId);
+}
+/** Connections and clearances keep their place relative to a host that is moved or turned. */
+function hostedFollowers(snapshot:DesignSnapshot,host:DesignElement):Array<Extract<DesignElement,{kind:'connection'|'clearance'}>>{
+  const moved=descendants(snapshot,host.id);for(const e of snapshot.elements)if(e.kind==='opening'&&moved.has(e.wallId))moved.add(e.id);
+  const followers=snapshot.elements.filter((e):e is Extract<DesignElement,{kind:'connection'|'clearance'}>=>(e.kind==='connection'||e.kind==='clearance')&&!!e.hostElementId&&moved.has(e.hostElementId)&&!moved.has(e.id));
+  // A protected element may refer to a follower only, not to the host.
+  guardLockedDependencies(snapshot,followers.map(e=>e.id));return followers;
+}
+/** Operation deltas are local to the element; its followers may belong to another group. */
+function moveWithFollowers(snapshot:DesignSnapshot,element:DesignElement,delta:Point3,carryHosted:boolean):void{
+  const followers=carryHosted?hostedFollowers(snapshot,element):[],values=[delta.xMm,delta.yMm,delta.zMm].map(Number);let world=[0,0,0];
+  if(followers.length&&element.kind==='opening'){
+    const wall=snapshot.elements.find(e=>e.id===element.wallId);if(wall?.kind==='wall'){const a=worldPoint(snapshot,wall.startNodeId),b=worldPoint(snapshot,wall.endNodeId),dx=Number(b.xMm)-Number(a.xMm),dy=Number(b.yMm)-Number(a.yMm),length=Math.hypot(dx,dy)||1;world=[dx/length*values[0],dy/length*values[0],0];}
+  }else if(followers.length){
+    const local=element.kind==='inscription'?[values[0],values[2],0]:values,m=worldMatrix(snapshot,element.kind==='inscription'?element.surfaceElementId:element.kind==='machining'||element.kind==='slope'?element.hostElementId:element.parentId);
+    world=[0,1,2].map(row=>m[row*4]*local[0]+m[row*4+1]*local[1]+m[row*4+2]*local[2]);
+  }
+  groupChange(snapshot,element,()=>move(snapshot,element,delta));
+  for(const follower of followers){const m=worldMatrix(snapshot,follower.parentId),local=[0,1,2].map(col=>mm(m[col]*world[0]+m[4+col]*world[1]+m[8+col]*world[2]));move(snapshot,follower,{xMm:local[0],yMm:local[1],zMm:local[2]});}
+}
+function rotateWithFollowers(snapshot:DesignSnapshot,element:DesignElement&{transform:Transform},rotationDeg:Transform['rotationDeg']):void{
+  const followers=hostedFollowers(snapshot,element),before=worldMatrix(snapshot,element.id);
+  groupChange(snapshot,element,()=>{element.transform.rotationDeg=rotationDeg;});
+  const turn=multiplyMatrix(worldMatrix(snapshot,element.id),inverseRigidMatrix(before));if(turn.every((v,i)=>Math.abs(v-(i%5?0:1))<1e-12))return;
+  for(const follower of followers)follower.transform=matrixToTransform(multiplyMatrix(inverseRigidMatrix(worldMatrix(snapshot,follower.parentId)),multiplyMatrix(turn,worldMatrix(snapshot,follower.id))));
+}
 function move(snapshot: DesignSnapshot, element: DesignElement, delta: Point3): void {
   const add = (p: Point3): Point3 => ({ xMm: mm(new D(p.xMm).plus(delta.xMm)), yMm: mm(new D(p.yMm).plus(delta.yMm)), zMm: mm(new D(p.zMm).plus(delta.zMm)) });
   if ('transform' in element) element.transform.position = add(element.transform.position);
@@ -156,7 +189,8 @@ function move(snapshot: DesignSnapshot, element: DesignElement, delta: Point3): 
   else if (element.kind === 'inscription') element.originUV = { uMm: mm(new D(element.originUV.uMm).plus(delta.xMm)), vMm: mm(new D(element.originUV.vMm).plus(delta.zMm)) };
   else if (element.kind === 'opening') {
     const measure = snapshot.measurements[element.offsetAlongWallMeasureId];
-    if (!measure || measure.valueMm === null || measure.semantic !== 'design_target') throw new Error('Öffnungsposition braucht ein bekanntes Planmaß.');
+    if (!measure || measure.valueMm === null || measure.semantic !== 'design_target' && !isSplitOffset(snapshot, element.offsetAlongWallMeasureId)) throw new Error('Öffnungsposition braucht ein bekanntes Planmaß.');
+    if (measure.semantic !== 'design_target') { snapshot.measurements[element.offsetAlongWallMeasureId] = targetMeasure(mm(new D(measure.valueMm).plus(delta.xMm)), measure.isEstimated); return; }
     measure.valueMm = mm(new D(measure.valueMm).plus(delta.xMm)); measure.reviewStatus = 'unreviewed'; measure.confirmedAt = null; measure.confirmedBy = null;
   } else if (element.kind === 'wall') {
     const source=worldMatrix(snapshot,element.parentId),world=[source[0]*Number(delta.xMm)+source[1]*Number(delta.yMm)+source[2]*Number(delta.zMm),source[4]*Number(delta.xMm)+source[5]*Number(delta.yMm)+source[6]*Number(delta.zMm),source[8]*Number(delta.xMm)+source[9]*Number(delta.yMm)+source[10]*Number(delta.zMm)];
@@ -167,7 +201,8 @@ function move(snapshot: DesignSnapshot, element: DesignElement, delta: Point3): 
     }
   } else throw new Error('Dieses Element wird über seine Bezugsgeometrie verschoben.');
 }
-export function applyOperations(input: DesignSnapshot, operations: DesignOperation[],options:{validate?:boolean}={}): DesignSnapshot {
+/** `carryHosted: false` applies an already complete list of moves, as selectionMoveOperations returns it. */
+export function applyOperations(input: DesignSnapshot, operations: DesignOperation[],options:{validate?:boolean;carryHosted?:boolean}={}): DesignSnapshot {
   const snapshot = structuredClone(designSnapshotSchema.parse(input));
   for (const raw of operations) {
     syncHostBackReferences(snapshot);
@@ -188,7 +223,7 @@ export function applyOperations(input: DesignSnapshot, operations: DesignOperati
       case'move_selection':{
         for(const id of operation.elementIds)if(!snapshot.elements.some(e=>e.id===id))throw Error('Ein Element der Auswahl fehlt.');
         guardLockedDependencies(snapshot,operation.elementIds);
-        Object.assign(snapshot,applyOperations(snapshot,selectionMoveOperations(snapshot,operation.elementIds,operation.deltaWorld)));break;
+        Object.assign(snapshot,applyOperations(snapshot,selectionMoveOperations(snapshot,operation.elementIds,operation.deltaWorld),{validate:false,carryHosted:false}));break;
       }
       case 'set_plan_calibration':
         if(element!.kind!=='plan_reference')throw new Error('Keine Quellplanreferenz.');mergeMeasurements(snapshot,operation.measurements);element!.calibration=operation.calibration;element!.opacity=operation.opacity;break;
@@ -210,14 +245,15 @@ export function applyOperations(input: DesignSnapshot, operations: DesignOperati
         snapshot.elements = snapshot.elements.filter(e => !removal.has(e.id));for(const kept of snapshot.elements)if(kept.kind==='surface')kept.movementJointElementIds=kept.movementJointElementIds.filter(id=>!removal.has(id));
         snapshot.constraints = snapshot.constraints.filter(c => !c.refs.some(r => removal.has(r.elementId))); break;
       }
-      case 'move_element': groupChange(snapshot,element!,()=>move(snapshot, element!, operation.delta)); break;
+      case 'move_element': moveWithFollowers(snapshot, element!, operation.delta, options.carryHosted !== false); break;
       case 'set_element_position': {
         const current = 'transform' in element! ? element.transform.position : element!.kind === 'node' || element!.kind === 'technical_note' ? element!.point : null;
         if (!current) throw new Error('Position ist aus dem Bezugselement abgeleitet.');
-        groupChange(snapshot,element!,()=>move(snapshot, element!, { xMm: mm(new D(operation.position.xMm).minus(current.xMm)), yMm: mm(new D(operation.position.yMm).minus(current.yMm)), zMm: mm(new D(operation.position.zMm).minus(current.zMm)) })); break;
+        const delta = { xMm: mm(new D(operation.position.xMm).minus(current.xMm)), yMm: mm(new D(operation.position.yMm).minus(current.yMm)), zMm: mm(new D(operation.position.zMm).minus(current.zMm)) };
+        moveWithFollowers(snapshot, element!, delta, options.carryHosted !== false); break;
       }
       case 'rotate_element':
-        if ('transform' in element!) groupChange(snapshot,element!,()=>{if('transform'in element!)element.transform.rotationDeg=operation.rotationDeg;});
+        if ('transform' in element!) rotateWithFollowers(snapshot, element, operation.rotationDeg);
         else if (element!.kind === 'inscription') element!.rotationDeg = operation.rotationDeg.z;
         else throw new Error('Dieses Element wird über seine Knoten ausgerichtet.'); break;
       case 'duplicate_element': {
@@ -231,7 +267,7 @@ export function applyOperations(input: DesignSnapshot, operations: DesignOperati
       case 'set_design_target': {
         guardLockedMeasure(snapshot,operation.measureId);
         const previous = snapshot.measurements[operation.measureId];
-        if (previous && previous.semantic !== 'design_target') throw new Error('Aufmaß, Katalognennmaß und Referenzmaß werden nicht durch einen Planwunsch überschrieben.');
+        if (previous && previous.semantic !== 'design_target' && !isSplitOffset(snapshot, operation.measureId)) throw new Error('Aufmaß, Katalognennmaß und Referenzmaß werden nicht durch einen Planwunsch überschrieben.');
         snapshot.measurements[operation.measureId] = {...targetMeasure(operation.valueMm, operation.isEstimated ?? previous?.isEstimated ?? false),origin:operation.origin??'manual'};
         for (const dim of snapshot.elements) if (dim.kind === 'dimension' && dim.mode === 'driving' && dim.measureId === operation.measureId && operation.valueMm !== null) driveDimension(snapshot,dim,operation.valueMm);
         for(const slope of snapshot.elements)if(slope.kind==='slope'&&[slope.riseMeasureId,slope.runMeasureId].includes(operation.measureId)&&operation.valueMm!==null)driveSlope(snapshot,slope,operation.measureId,operation.valueMm);
@@ -294,7 +330,7 @@ export function applyOperations(input: DesignSnapshot, operations: DesignOperati
         else throw new Error('Katalogobjekte werden nicht verzerrt. Für dieses Element ist keine freie Konturbearbeitung zulässig.');
         if(element!.kind==='stone_piece')for(const dim of snapshot.elements)if(dim.kind==='dimension'&&dim.mode==='driving'&&dim.refs.some(r=>r.elementId===element!.id)){
           const ref=dim.refs.find(r=>r.elementId===element!.id),key=ref?.feature==='width'?'xMm':ref?.feature==='height'?'yMm':null;
-          if(key){const bounds=contourBounds(operation.contour);const value=key==='xMm'?bounds.width:bounds.height;const previous=snapshot.measurements[dim.measureId];if(previous?.semantic==='design_target')snapshot.measurements[dim.measureId]=targetMeasure(value);}
+          if(key){const bounds=contourBounds(operation.contour);const value=key==='xMm'?bounds.width:bounds.height;const previous=snapshot.measurements[dim.measureId];if(previous?.semantic==='design_target'&&(previous.valueMm===null||!new D(previous.valueMm).eq(value)))snapshot.measurements[dim.measureId]=targetMeasure(value);}
         }break;
       case 'set_technical_note':case 'set_connection_spec':case 'set_room_spec':case 'set_grave_border_spec':case 'set_clearance_spec':case 'set_slope_spec':{
         const expected={set_technical_note:'technical_note',set_connection_spec:'connection',set_room_spec:'room',set_grave_border_spec:'grave_border',set_clearance_spec:'clearance',set_slope_spec:'slope'}[operation.type];
@@ -320,8 +356,9 @@ export function applyOperations(input: DesignSnapshot, operations: DesignOperati
           if (new D(offset).lt(d) && new D(offset).plus(width).gt(d)) throw new Error('Teilung schneidet eine Öffnung.');
           if (new D(offset).gte(d)) {
             const source = snapshot.measurements[opening.offsetAlongWallMeasureId], nextId = `${operation.newWallId}:offset:${opening.id}`;
-            snapshot.measurements[nextId] = { ...targetMeasure(mm(new D(offset).minus(d))), semantic: 'derived', origin: source.origin,
-              sourceMeasureIds: [opening.offsetAlongWallMeasureId], derivedByKernelVersion: GEOMETRY_ENGINE_VERSION };
+            // A planned offset stays an editable planned offset on the new wall; only a surveyed one stays derived.
+            snapshot.measurements[nextId] = { ...targetMeasure(mm(new D(offset).minus(d)), source.isEstimated), origin: source.origin,
+              ...(source.semantic === 'design_target' ? {} : { semantic: 'derived' as const, sourceMeasureIds: [opening.offsetAlongWallMeasureId], derivedByKernelVersion: GEOMETRY_ENGINE_VERSION }) };
             opening.offsetAlongWallMeasureId = nextId; opening.wallId = second.id;
           }
         }
@@ -342,6 +379,11 @@ export function applyOperations(input: DesignSnapshot, operations: DesignOperati
   for(const feature of snapshot.elements)if(feature.kind==='machining'&&feature.machiningType==='miter'&&feature.miter){const host=snapshot.elements.find(e=>e.id===feature.hostElementId);if(host?.kind==='stone_piece')feature.contour=miterCut(snapshot,host,feature.miter.edgeIndex,feature.miter.angleDeg,feature.face).contour;}
   const parsed = designSnapshotSchema.parse(snapshot), issues = options.validate===false?{blocking:[]}:validateDesign(parsed);
   if (issues.blocking.length) throw new Error(issues.blocking.join('\n'));
+  // Stored plans may already contain such a conflict. They stay editable; only a new one is refused.
+  if (options.validate !== false) {
+    const restored = new Set(operations.map(restoredConflictKey)), added = introducedConflicts(input, parsed).filter(conflict => !restored.has(conflict.key));
+    if (added.length) throw new Error(added.map(conflict => conflict.message).join('\n'));
+  }
   return parsed;
 }
 /** The server uses these IDs to enforce tenant-local frozen-version references and evidence rights. */

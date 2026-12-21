@@ -50,7 +50,7 @@
 .save-result{display:flex;align-items:flex-start;gap:8px;flex:1 1 220px;min-width:0;color:var(--forest)}
 .save-result:empty{flex:0 1 0}
 .save-result :global(svg){flex:none;margin-top:3px}
-.save-result p{min-width:0;margin:0;font-size:13px;line-height:1.5}
+.save-result p{min-width:0;margin:0;font-size:14px;line-height:1.5}
 .save-result strong{display:block;font-weight:600}
 .save-summary{display:block;overflow:hidden;color:var(--ink);text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:760px){.save-row .btn{width:100%}.save-result{flex-basis:100%}}

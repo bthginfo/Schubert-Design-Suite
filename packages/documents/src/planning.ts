@@ -4,7 +4,7 @@ import {planningFontBase64}from'./planning-fonts.js';
 import { inscriptionPreviewDefaults, type DesignSnapshot, type InscriptionElement } from '@schubert/contracts';
 import { placeSheetLabels, type PlacedSheetLabel, type SheetBox, type SheetLabel, type SheetLine } from './planning-dimensions.js';
 import { glyphOutline, loadPreviewFont, previewFontLabel, type PreviewFont } from './planning-lettering.js';
-import { applyMatrix, calculateBOM, mm, projectDesign, projectDimensions, withoutRepeatedWallAxes, projectPoint, dimensionTextAnchor, layoutDimension, measureValue, surfaceMatrix, validateDesign,contourParts, type DesignView, type ViewShape } from '@schubert/geometry';
+import { applyMatrix, calculateBOM, mm, projectDesign, projectedBodyBounds, projectDimensions, withoutRepeatedWallAxes, projectPoint, dimensionTextAnchor, layoutDimension, measureValue, surfaceMatrix, validateDesign,contourParts, type DesignView, type ViewShape } from '@schubert/geometry';
 
 export type PlanningPdfMeta = {
   title: string; revision: string; status: string; audience?: 'internal' | 'customer' | 'supplier';
@@ -14,9 +14,9 @@ export type PlanningPdfMeta = {
   fontReferences?: Record<string,{sourceUrl?:string; selectionRef?:string; materialArticleRef?:string}>;
   referenceImages?: Array<{fontVersionId:string;bytes:Uint8Array;mime:'image/png'|'image/jpeg';rightsVerified:boolean}>;
 };
-const ink=rgb(0.125,0.145,0.133),green=rgb(0.192,0.361,0.298),muted=rgb(0.32,0.35,0.33),line=rgb(0.82,0.85,0.82),warm=rgb(0.965,0.961,0.949);
+const ink=rgb(0.125,0.145,0.133),green=rgb(0.192,0.361,0.298),muted=rgb(0.32,0.35,0.33),line=rgb(0.82,0.85,0.82),warm=rgb(0.965,0.961,0.949),removed=rgb(0.62,0.25,0.16);
 const PT_PER_MM=72/25.4, A4:[number,number]=[595.28,841.89], A3:[number,number]=[1190.55,841.89];
-type ReviewOutline = { path: string; erase: boolean; dashed: boolean; opening: boolean; secondary: boolean };
+type ReviewOutline = { path: string; erase: boolean; dashed: boolean; opening: boolean; secondary: boolean; demolition: boolean };
 export type PlanningPdfReview = {
   revision: string;
   views: Array<{
@@ -120,13 +120,13 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
     if (shape.points.length < 2) return;
     const parts = (shape.erase ? [shape.points] : [shape.points, ...shape.holes])
       .map(ring => ring.map(p => point(Number(p.xMm), Number(p.yMm))));
-    const dashed = Boolean(shape.secondary || shape.estimated || shape.kind === 'clearance');
+    const dashed = Boolean(shape.secondary || shape.estimated || shape.demolition || shape.kind === 'clearance');
     const opening = shape.kind === 'opening';
     const path = (ring: { x: number; y: number }[], invert = false) =>
       ring.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + (invert ? -p.y : p.y)).join(' ') + (shape.closed || shape.erase ? ' Z' : '');
     if (inspect) outlines.push({
       path: parts.map(part => path(part)).join(' '), erase: Boolean(shape.erase),
-      dashed, opening, secondary: Boolean(shape.secondary),
+      dashed, opening, secondary: Boolean(shape.secondary), demolition: Boolean(shape.demolition),
     });
     if (shape.erase) {
       page.drawSvgPath(path(parts[0], true), { color: rgb(1,1,1), borderColor: rgb(1,1,1), borderWidth: 1.4 });
@@ -137,13 +137,13 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
         const segment = { start: part[i], end: part[(i+1) % part.length] };
         obstacles.push(segment);
         page.drawLine({ ...segment, thickness: shape.secondary ? .35 : opening ? 1.3 : .65,
-          color: opening ? green : ink, ...(dashed ? { dashArray: [4,3] } : {}) });
+          color: shape.demolition ? removed : opening ? green : ink, ...(dashed ? { dashArray: shape.demolition ? [7,4] : [4,3] } : {}) });
       }
     }
   }
   const names:Record<DesignView,string>={front:'Vorderansicht',side:'Seitenansicht',top:'Grundriss / Draufsicht'};
   for(const view of (snapshot.kind==='memorial'?['front','side','top']:['top','front','side']) as DesignView[]){
-    const projected=projectDesign(snapshot,view),b=projected.bounds;
+    const projected=projectDesign(snapshot,view),b=projected.bounds,body=projectedBodyBounds(snapshot,projected);
     const scale=[1,2,5,10,20,25,50,100,200,500,1000].find(s=>b.width*PT_PER_MM/s<950&&b.height*PT_PER_MM/s<480)??Math.ceil(Math.max(b.width/300,b.height/160)/10)*10;
     const page=newPage(names[view],A3,`1:${scale}`),drawWidth=b.width*PT_PER_MM/scale,drawHeight=b.height*PT_PER_MM/scale;
     const origin={x:Math.max(90,(A3[0]-drawWidth)/2),y:Math.max(200,(A3[1]-drawHeight)/2-15)};
@@ -152,7 +152,9 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
     const outlines: ReviewOutline[] = [];
     const obstacles: SheetLine[] = [], guides: SheetLine[] = [], ticks: SheetLine[] = [];
     const dimensionLabels: SheetLabel[] = [];
-    projected.shapes.forEach(shape => stroke(page, shape, p, outlines, obstacles));
+    // Where both coincide, the solid line of the planned part stays on top.
+    const behind = (shape: ViewShape) => Boolean(shape.demolition && shape.kind !== 'opening');
+    [...projected.shapes.filter(behind), ...projected.shapes.filter(shape => !behind(shape))].forEach(shape => stroke(page, shape, p, outlines, obstacles));
     // Inscriptions appear in the chosen preview font wherever the view shows their surface
     // true to scale and unmirrored (front view of an upright stone, top view of a slab).
     const letteringBoxes: SheetBox[] = [], drawnInscriptions = new Set<string>();
@@ -207,28 +209,42 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
       const x = anchor === 'start' ? at.x+4 : anchor === 'end' ? at.x-w-4 : at.x-w/2;
       dimensionLabels.push({id:view+'-'+index,description:dimension.label,text,x,y:at.y+4,width:w,size:8,anchor:at});
     }
-    const x0 = origin.x, x1 = x0+drawWidth, y0 = origin.y, y1 = y0+drawHeight;
-    // The overall measure stays outside every element measure on the same side.
+    const x0 = origin.x, y0 = origin.y;
+    // The sheet fits everything drawn; the overall measure spans only the planned bodies.
+    const from = p(body.minX, body.minY), to = p(body.maxX, body.maxY);
+    // It stays outside every element measure on the same side.
     const beyond = (n: {x:number;y:number}, edge: number) => Math.max(45, ...lanes.filter(l => sameNormal(l.n, n)).map(l => l.s - edge + 18));
     const bottom = beyond({x:0,y:-1}, -y0), left = beyond({x:-1,y:0}, -x0);
-    guides.push({start:{x:x0,y:y0-bottom},end:{x:x1,y:y0-bottom}},
-      {start:{x:x0-left,y:y0},end:{x:x0-left,y:y1}});
-    for (const x of [x0,x1]) {
+    guides.push({start:{x:from.x,y:y0-bottom},end:{x:to.x,y:y0-bottom}},
+      {start:{x:x0-left,y:from.y},end:{x:x0-left,y:to.y}});
+    for (const x of [from.x,to.x]) {
       guides.push({start:{x,y:y0-5},end:{x,y:y0-bottom-5}});
       ticks.push({start:{x:x-3,y:y0-bottom-3},end:{x:x+3,y:y0-bottom+3}});
     }
-    for (const y of [y0,y1]) ticks.push({start:{x:x0-left-3,y:y-3},end:{x:x0-left+3,y:y+3}});
-    const externalWidth = `${b.width.toLocaleString('de-DE',{maximumFractionDigits:2})} mm · ${customer ? 'Gesamtbreite' : 'geometrisches Außenmaß'}`;
-    const externalHeight = `${b.height.toLocaleString('de-DE',{maximumFractionDigits:2})} mm`;
+    for (const y of [from.y,to.y]) ticks.push({start:{x:x0-left-3,y:y-3},end:{x:x0-left+3,y:y+3}});
+    const externalWidth = `${body.width.toLocaleString('de-DE',{maximumFractionDigits:2})} mm · ${customer ? 'Gesamtbreite' : 'geometrisches Außenmaß'}`;
+    const externalHeight = `${body.height.toLocaleString('de-DE',{maximumFractionDigits:2})} mm`;
     const widthLabel = width(externalWidth,9), heightLabel = width(externalHeight,9);
     dimensionLabels.push(
       {id:view+'-outside-width',description:'Geometrisches Außenmaß, Breite',text:externalWidth,
-        x:Math.max(37,(x0+x1-widthLabel)/2),y:y0-bottom-15,width:widthLabel,size:9,anchor:{x:(x0+x1)/2,y:y0-bottom}},
+        x:Math.max(37,(from.x+to.x-widthLabel)/2),y:y0-bottom-15,width:widthLabel,size:9,anchor:{x:(from.x+to.x)/2,y:y0-bottom}},
       {id:view+'-outside-height',description:'Geometrisches Außenmaß, Höhe',text:externalHeight,
-        x:Math.max(37,x0-left-55),y:y1+10,width:heightLabel,size:9,anchor:{x:x0-left,y:y1}},
+        x:Math.max(37,x0-left-55),y:to.y+10,width:heightLabel,size:9,anchor:{x:x0-left,y:to.y}},
     );
     const markers = projected.texts.map((entry,index)=>({...p(Number(entry.point.xMm),Number(entry.point.yMm)),index:index+1,elementId:entry.elementId}))
       .filter(marker=>!drawnInscriptions.has(marker.elementId)).map(({elementId,...marker})=>marker);
+    // Parts to be removed are named on the sheet; the dash alone also stands for hidden edges.
+    const demolished = projected.shapes.filter(shape => shape.demolition && !shape.erase && shape.points.length > 1);
+    const edges = (shape: ViewShape) => shape.points.slice(shape.closed ? 0 : 1).map((q, i) => [q, shape.points.at(shape.closed ? i-1 : i)!].map(end => `${end.xMm}/${end.yMm}`).sort().join('|'));
+    const planned = new Set(projected.shapes.filter(shape => !shape.demolition).flatMap(edges));
+    for (const id of new Set(demolished.map(shape => shape.elementId))) {
+      const own = demolished.filter(shape => shape.elementId === id), points = own.flatMap(shape => shape.points).map(q => p(Number(q.xMm), Number(q.yMm)));
+      // Seen from this side the part may disappear behind a planned one of the same outline.
+      const hidden = own.flatMap(edges).every(edge => planned.has(edge)) ? ' (deckungsgleich)' : '';
+      const text = wrap(`Rückbau: ${own[0].label}`, 9, 220)[0] + hidden, w = width(text, 9), xs = points.map(q => q.x), ys = points.map(q => q.y);
+      const at = {x: (Math.min(...xs) + Math.max(...xs))/2, y: (Math.min(...ys) + Math.max(...ys))/2};
+      dimensionLabels.push({id: `${view}-demolition-${id}`, description: `${own[0].label}, Rückbau`, text, x: at.x - w/2, y: at.y - 3, width: w, size: 9, anchor: at});
+    }
     const labels = placeSheetLabels(dimensionLabels, [...obstacles,...guides,...ticks],
       [...markers.map(({x,y})=>({x:x-7,y:y-7,width:14,height:14})),...letteringBoxes],
       {x:36,y:127,width:A3[0]-72,height:A3[1]-238});
@@ -242,13 +258,17 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
     for (const annotation of labels) if(annotation.leader)page.drawLine({...annotation.leader,thickness:.35,dashArray:[2,2],color:muted});
     for (const annotation of labels) {
       page.drawRectangle({...annotation.box,color:rgb(1,1,1)});
-      draw(page,annotation.text,annotation.x,annotation.y,annotation.size,annotation.size===9?ink:green);
+      draw(page,annotation.text,annotation.x,annotation.y,annotation.size,annotation.id.startsWith(view+'-demolition-')?removed:annotation.size===9?ink:green);
     }
     if (inspect) review.views.push({id:view,title:names[view],width:A3[0],height:A3[1],scale,outlines,lines:guides,ticks,markers,labels});
     const barMm=scale*40/PT_PER_MM,barX=45,barY=105;
     page.drawLine({start:{x:barX,y:barY},end:{x:barX+40,y:barY},thickness:2,color:ink});
     for(const x of [barX,barX+40])page.drawLine({start:{x,y:barY-4},end:{x,y:barY+4},thickness:1,color:ink});
     draw(page,`${barMm.toLocaleString('de-DE',{maximumFractionDigits:2})} mm · Maßstab 1:${scale}`,barX,barY-18,9);
+    if (demolished.length) {
+      page.drawLine({start:{x:180,y:barY},end:{x:208,y:barY},thickness:.9,color:removed,dashArray:[7,4]});
+      draw(page,'Rückbau (entfällt)',214,barY-3,9,removed);
+    }
     const note = customer
       ? 'Maße in mm. Entwurf zur Abstimmung von Form, Maßen, Material und Inschrift. Maße, Material und Schrift werden vor der Fertigung vor Ort und fachlich geprüft; dieser Entwurf ist keine Fertigungsfreigabe.'
       : snapshot.kind==='memorial'?'Maße in mm. Planmaße sind kein bestätigtes Aufmaß. Schrift wird nicht durch ähnliche Zeichensätze ersetzt. Wortlaut und Herstellerreferenz stehen im Inschriftenplan. Speicherpräzision 0,01 mm ist keine Fertigungstoleranz.':'Maße in mm. „Achse“ bezeichnet die Wandachse; „innen“ das modellierte lichte Innenmaß. Planmaße sind kein bestätigtes Aufmaß. Wandaufbau und Einbaumaße vor Ort prüfen. Speicherpräzision 0,01 mm ist keine Fertigungstoleranz.';
