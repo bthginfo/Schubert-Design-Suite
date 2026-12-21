@@ -221,7 +221,9 @@ export function createSuiteReadScope(message = "") {
       }
       if (area === "contacts" || area === "addresses") scope.push("p.is_customer");
       if (config.order) {
-        join.push(`LEFT JOIN orders o ON o.id=r.order_id AND ${entity("o")}`);
+        // Order data of a task is only named for orders the person is assigned to.
+        const orderVisible = orderScoped.has(actor.role) ? " AND " + assignScope("o.id") : "";
+        join.push(`LEFT JOIN orders o ON o.id=r.order_id AND ${entity("o")}${orderVisible}`);
         search.push("o.number", "o.title");
         select.push("o.id order_id", "o.number order_number");
       }
@@ -252,7 +254,8 @@ export function createSuiteReadScope(message = "") {
       // Same scope as the task list: assigned to the person or created by them.
       const personalTasks = area === "tasks" && ownTasks.has(actor.role);
       if (personalTasks) scope.push("(r.assigned_to=$7::uuid OR r.created_by=$9::text)");
-      if (orderScoped.has(actor.role) && (area === "orders" || config.order))
+      // Own tasks stay visible without an assigned order, exactly as in the task list.
+      if (orderScoped.has(actor.role) && !personalTasks && (area === "orders" || config.order))
         scope.push(assignScope(area === "orders" ? "r.id" : "r.order_id"));
       scope.push("($7::uuid IS NULL OR $7::uuid IS NOT NULL)", searchable(search));
       const customerDirectory = area === "contacts" || area === "addresses";

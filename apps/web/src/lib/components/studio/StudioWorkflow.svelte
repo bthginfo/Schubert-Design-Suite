@@ -84,13 +84,11 @@
   .ai-reply.proposal strong { color: var(--forest); }
   .ai-reply button { display: grid; place-items: center; flex: none; min-height: 34px; min-width: 34px; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted); cursor: pointer; }
   .ai-reply button:hover { background: var(--paper); }
-  /* Header shared with the title: the reply opens below it instead of widening the row. */
+  /* One header row with the title; an AI reply gets its own row below and never covers tools. */
   @container (min-width: 1090px) {
-    .planning-flow { flex-wrap: nowrap; }
+    .planning-flow { display: contents; }
+    .ai-reply-row { order: 9; }
     .flow-ai span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .ai-reply-row { position: absolute; top: calc(100% + 60px); right: 0; z-index: 6; width: min(460px, 100%); }
-    .ai-reply { margin: 0; border: 1px solid var(--line); background: var(--paper); box-shadow: var(--overlay-shadow); }
-    .ai-reply.proposal { background: var(--paper); }
   }
   @container (min-width: 1090px) and (max-width: 1330px) {
     .step-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -163,19 +163,14 @@
 <style>
   .practice-test {
     margin-bottom: 28px;
-    padding: 18px 22px;
-    border: 1px solid var(--line);
-    border-radius:var(--radius-panel);
-    background: var(--paper);
   }
   summary {
-    min-height: 32px;
     cursor: pointer;
     font-weight: 600;
   }
   .practice-body {
     max-width: 760px;
-    padding-top: 18px;
+    padding: 6px 16px 18px;
   }
   h2 {
     font-size: 20px;

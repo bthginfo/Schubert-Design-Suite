@@ -118,3 +118,37 @@ const help:Record<string,string>={
   hours:'Stunden als Dezimalzahl, zum Beispiel 1,5 für 1 Stunde 30 Minuten. Ein Minuszeichen bezeichnet eine Verringerung.'
 };
 export function fieldHelp(field:Field){return help[field.key]||(field.type==='money'?'Betrag in der angegebenen Beleg- oder Kontowährung, zum Beispiel 125,50. Tragen Sie nur einen bestätigten Wert ein.':field.type==='number'?'Dezimalzahlen mit Komma sind möglich, zum Beispiel 1,5.':field.type==='reference'?'Einen bestehenden Eintrag auswählen, damit die Vorgänge richtig verknüpft bleiben.':'');}
+/**
+ * Beside the input only what the label does not already say. The full explanation stays
+ * available on the help page and in the assistant.
+ */
+const beside:Record<string,string>={
+  name:'',street:'',postal_code:'',city:'',country:'',phone:'',email:'',assigned_to:'',customer_id:'',supplier_id:'',order_id:'',site_id:'',grave_plot_id:'',
+  location_id:'',work_package_id:'',ends_at:'',starts_on:'',employment_start:'',employment_end:'',planned_quantity:'',unit:'',due_date:'',invoice_date:'',effective_on:'',
+  title:'Zum Beispiel „Aufmaß Küche“.',
+  party_type:'Organisation steht für Firmen, Vereine und Behörden.',
+  vat_id:'Noch unbekannt? Dann bitte frei lassen.',
+  payment_days:'In Kalendertagen.',
+  document_id:'Dateien in Quarantäne müssen zuerst geprüft werden.',
+  manufacturer_id:'Legt weder Liefervertrag noch Preis fest.',
+  employee_id:'Für eigene Anträge gilt automatisch Ihr Profil.',
+  equipment_id:'Überschneidungen werden beim Speichern geprüft.',
+  starts_at:'Geplanter Beginn, noch keine erfasste Arbeitszeit.',
+  ends_on:'Der letzte Tag zählt mit.',
+  user_id:'Verbindet das Profil mit diesem Zugang.',
+  planned_hours:'1,5 bedeutet eineinhalb Stunden.',
+  quantity:'Bestandsänderungen buchen Sie später als Bewegung.',
+  width_mm:'Ein unbekanntes Maß frei lassen.',height_mm:'Ein unbekanntes Maß frei lassen.',depth_mm:'Ein unbekanntes Maß frei lassen.',thickness_mm:'Ein unbekanntes Maß frei lassen.',
+  cost_total:'Unbekannt? Dann frei lassen, nicht 0 eintragen.',
+  budget_net:'Vereinbarter Wert ohne Umsatzsteuer, kein Anfragebudget.',
+  valid_until:'Bis zu diesem Tag gilt das Angebot.',
+  service_date:'Tag der Leistung, nicht das Rechnungsdatum.',
+  corrects_invoice_id:'Nur bei einer Korrektur oder Gutschrift.',
+  active:'Bestehende Vorgänge bleiben beim Deaktivieren erhalten.',
+  mon:'',tue:'',wed:'',thu:'',fri:'',sat:'',sun:''
+};
+export function inlineHelp(field:Field){
+  if(field.key in beside)return beside[field.key];
+  if(help[field.key])return help[field.key];
+  return field.type==='money'?'Zum Beispiel 125,50.':'';
+}

@@ -33,7 +33,8 @@ export function assertPermission(permissions:string[],permission:string){require
 export function assertVersion(actual:number,expected?:number){requireRule(expected!==undefined&&actual===expected,'VERSION_CONFLICT','Der Datensatz wurde inzwischen geändert. Aktuellen Stand laden und Änderungen prüfen.',409);}
 export function assertFreshAuth(at?:Date|null){requireRule(at&&Date.now()-new Date(at).getTime()<5*60_000,'REAUTH_REQUIRED','Passwort für diesen sensiblen Vorgang erneut bestätigen.',403);}
 export function earliestErasureDate(date:string,years:number){const year=new Date(date).getUTCFullYear();return new Date(Date.UTC(year+years+1,0,1));}
-export function escapeCsv(value:unknown){let text=String(value??'');if(/^[\s]*[=+@-]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"';}
+/** Text that a spreadsheet could run as a formula is neutralised; a plain negative number is data and stays one. */
+export function escapeCsv(value:unknown){let text=String(value??'');if(/^[\s]*[=+@-]/.test(text)&&!/^-\d+(\.\d+)?$/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"';}
 export function htmlEscape(v:unknown){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));}
 
 export {invoicePolicySchema,invoicePolicyDecision} from './invoice-policy.js';

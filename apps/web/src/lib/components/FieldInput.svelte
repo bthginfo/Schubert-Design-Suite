@@ -3,13 +3,13 @@
   import {valueLabels} from '#lib/client/api.ts';
   import {countries,normalizeCountry} from '@schubert/contracts';
   import type {Field} from '#lib/client/types.ts';
-  import {fieldHelp} from '#lib/client/field-help.ts';
+  import {inlineHelp} from '#lib/client/field-help.ts';
   import WorkPattern from './WorkPattern.svelte';import MappingEditor from './MappingEditor.svelte';import CuttingOutputs from './CuttingOutputs.svelte';import DatevMapping from './DatevMapping.svelte';
   import TaxSplits from './TaxSplits.svelte';
   import ReferencePicker from './ReferencePicker.svelte';
   let {field,value=$bindable(),lookups={},error='',prefix='field',mappingKind='customers',referenceParentId,referenceAsOf,referenceKind,helpText}:{field:Field;value?:any;lookups?:Record<string,{id:string;name:string}[]>;error?:string;prefix?:string;mappingKind?:string;referenceParentId?:string;referenceAsOf?:string;referenceKind?:string;helpText?:string}=$props();
   const id=$derived(`${prefix}-${field.key}`);
-  const help=$derived(helpText??fieldHelp(field));
+  const help=$derived(helpText??inlineHelp(field));
   const descriptions=$derived([help?`${id}-help`:'',error?`${id}-error`:''].filter(Boolean).join(' ')||undefined);
   const emptyReference=$derived(({ 'report-rules':'Noch keine freigegebene Bewertungsregel auswählbar. Lassen Sie die fachliche Grundlage im Bereich Regeln & Freigaben prüfen.', 'design-revisions':'Noch kein technisch freigegebener Planstand auswählbar. Prüfen und bestätigen Sie die passende Revision im Planungsstudio.', 'documents':'Noch kein geprüftes Original auswählbar. Laden Sie die Datei hoch und warten Sie ihre Sicherheitsprüfung ab.', 'document-versions':'Noch keine geprüfte Originalversion auswählbar. Laden Sie den Nachweis privat hoch und warten Sie seine Sicherheitsprüfung ab.', 'bank-accounts':'Noch keine bestätigte eigene Bankverbindung auswählbar. Die Geschäftsführung prüft und bestätigt das Konto in den Betriebseinstellungen.', 'receivables':'Für diesen Kunden gibt es keine offene Forderung. Forderungen entstehen erst, wenn eine Rechnung ausgestellt ist: Rechnungsentwurf unter Büro → Rechnungen ausstellen, dann hier zuordnen.', 'orders':'Kein passender Auftrag gefunden. Nach Auftragsnummer (z. B. AUF-2026-00060) oder Kundenname suchen.', 'customers':'Kein passender Kunde gefunden. Nach Name oder Kundennummer suchen oder den Kunden zuerst anlegen.', 'team':'Keine passende Person gefunden. Nach Namen suchen.'} as Record<string,string>)[field.reference||'']||'Noch kein Eintrag auswählbar. Suchbegriff ändern oder den passenden Eintrag zuerst anlegen.');
 </script>

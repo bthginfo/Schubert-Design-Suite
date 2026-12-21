@@ -53,8 +53,8 @@
     {#if !selected}<section class="customer-next" aria-labelledby="customer-next-title"><h2 id="customer-next-title">Als Nächstes</h2>{#if nextActions.length}<div>{#each nextActions as action}<a class="next-action" href={action.href}><span class="next-action-copy"><strong>{action.title}</strong><span>{action.detail}</span><small>{action.owner??'Noch nicht zugewiesen'} · {action.dueDate?'Termin '+display(action.dueDate,'date'):'Ohne festen Termin'}</small></span><span class="next-action-end">{#if action.overdue}<small class="overdue">Überfällig</small>{/if}<span>{action.action}<Icon name="arrow" size={14}/></span></span></a>{/each}</div>{:else}<p class="next-empty">Keine offenen Aufgaben oder Rückmeldungen in den Vorgängen, die Sie sehen dürfen.</p>{/if}</section>{/if}
     <nav class="customer-tiles" aria-label="Vorgänge dieses Kunden">
       {#each sections as section}<button class="customer-tile" class:chosen={selected?.key===section.key} aria-pressed={selected?.key===section.key} onclick={()=>select(section)}>
-        <strong>{section.total}</strong>
         <span class="tile-label">{section.label}</span>
+        <strong>{section.total}</strong>
         <span class="tile-description">{section.key==='documents'?(section.total===1?'Datei':'Dateien'):section.active?`${section.active} ${descriptions[section.key]||'aktiv'}`:'keine offen'}</span>
       </button>{/each}
     </nav>
@@ -113,7 +113,8 @@
   .customer-tile:hover { background: var(--accent-wash); }
   .customer-tile.chosen { background: var(--accent-wash); box-shadow: inset 0 -3px 0 var(--forest), -1px 0 0 var(--line-soft); }
   .customer-tile:focus-visible, .next-action:focus-visible, .customer-record:focus-visible { outline-offset: -3px; }
-  .customer-tile strong { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  /* Read as „Aufträge 1“, shown with the number first. */
+  .customer-tile strong { order: -1; font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
   .tile-label { font-size: 15.5px; font-weight: 600; overflow-wrap: anywhere; }
   .tile-description { grid-column: 1 / -1; color: var(--muted); font-size: 14px; line-height: 1.45; }
   .customer-columns { display: grid; grid-template-columns: minmax(0, 1fr) 310px; align-items: start; gap: 20px; }

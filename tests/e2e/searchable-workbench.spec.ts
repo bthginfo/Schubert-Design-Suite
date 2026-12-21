@@ -1,3 +1,4 @@
+import {openQaRoom} from './qa-room.js';
 import {studioPanel,studioAdd,studioMetadata} from './select-choice.js';
 import {test,expect,type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -20,11 +21,7 @@ async function openedList(page:Page,input:Awaited<ReturnType<typeof visibleSelec
  const list=page.locator(`[id=${JSON.stringify(id)}]`);await expect(list).toBeVisible();return list;
 }
 
-async function room(page:Page){
- await page.goto('/studio?q=Synthetische%20Studio-QA');
- await page.getByRole('link',{name:/Synthetische Studio-QA Raum /}).click();
- await expect(page.locator('.studio-workspace')).toBeVisible();
-}
+const room=openQaRoom;
 
 async function viewportWorkbench(page:Page){
  const geometry=await page.locator('.studio-root').evaluate(root=>{const rect=root.getBoundingClientRect(),canvas=root.querySelector('.canvas-panel')!.getBoundingClientRect();return {x:rect.x,y:rect.y,width:rect.width,height:rect.height,viewportWidth:innerWidth,viewportHeight:innerHeight,scroll:root.scrollHeight-root.clientHeight,canvasWidth:canvas.width,canvasHeight:canvas.height};});

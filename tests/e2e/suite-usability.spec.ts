@@ -1,3 +1,4 @@
+import {openQaRoom} from './qa-room.js';
 import {studioPanel,studioAdd,studioMetadata} from './select-choice.js';
 import {chooseSelect,nativeSelect} from './select-choice.js';
 import {test,expect,type Page} from '@playwright/test';
@@ -6,7 +7,7 @@ import {randomUUID} from 'node:crypto';
 import {login} from './login.js';
 
 async function open(page:Page,path:string){await page.goto(path);await page.waitForLoadState('networkidle');}
-async function room(page:Page){await open(page,'/studio?q=Synthetische%20Studio-QA');await page.getByRole('link',{name:/Synthetische Studio-QA Raum /}).click();await expect(page.locator('.studio-workspace')).toBeVisible();}
+const room=openQaRoom;
 
 test('Suite search opens a real draft without writing and returns keyboard focus', async ({ page }) => {
   await login(page, 'OWNER');
@@ -58,6 +59,9 @@ test('List controls reveal options on demand and mobile search stays within role
   await filter.click();
   await expect(page.getByRole('combobox', { name: 'Status filtern' })).toBeVisible();
   await filter.click();
+  // Without a bulk action there is nothing to select for; lists with one offer the selection.
+  await expect(page.getByRole('button', { name: 'Auswählen', exact: true })).toHaveCount(0);
+  await open(page, '/quotes');
   await page.getByRole('button', { name: 'Auswählen', exact: true }).click();
   const bulk = page.getByRole('checkbox', { name: 'Alle sichtbaren Einträge auswählen', exact: true });
   await bulk.check();
@@ -92,11 +96,11 @@ test('Collapsible navigation persists per user, keeps keyboard labels and leaves
  const shell=page.locator('.app-shell'),sidebar=page.locator('#workspace-sidebar');
  if(await page.getByRole('button',{name:'Seitenleiste ausklappen',exact:true}).isVisible())await page.getByRole('button',{name:'Seitenleiste ausklappen',exact:true}).click();
  const requests:string[]=[];const observe=(r:any)=>{if(r.url().includes('/api/'))requests.push(r.method()+' '+new URL(r.url()).pathname);};page.on('request',observe);
- await page.getByRole('button',{name:'Seitenleiste einklappen',exact:true}).click();await expect(shell).toHaveAttribute('data-sidebar-collapsed','true');await expect(sidebar).toHaveCSS('width','68px');expect(requests).toEqual([]);page.off('request',observe);
+ await page.getByRole('button',{name:'Seitenleiste einklappen',exact:true}).click();await expect(shell).toHaveAttribute('data-sidebar-collapsed','true');await expect(sidebar).toHaveCSS('width','72px');expect(requests).toEqual([]);page.off('request',observe);
  const office=sidebar.getByRole('link',{name:'Büro',exact:true});await office.focus();await expect(page.locator('.rail-tooltip')).toContainText('Büro');await office.click();await expect(page).toHaveURL(/\/office$/);await expect(shell).toHaveAttribute('data-sidebar-collapsed','true');
  await page.reload();await expect(shell).toHaveAttribute('data-sidebar-collapsed','true');await expect(sidebar.getByRole('button',{name:'Feedback',exact:true})).toBeVisible();await expect(sidebar.getByRole('button',{name:'Abmelden',exact:true})).toBeVisible();
  await page.setViewportSize({width:375,height:812});await page.locator('.mobile-nav').getByRole('button',{name:'Mehr',exact:true}).click();await expect(sidebar).toHaveCSS('width','280px');await expect(sidebar.getByRole('link',{name:'Kunden & Projekte',exact:true})).toBeVisible();await page.keyboard.press('Tab');expect(await page.evaluate(()=>!!document.activeElement?.closest('#workspace-sidebar'))).toBe(true);await page.keyboard.press('Escape');await expect(page.locator('.mobile-nav').getByRole('button',{name:'Mehr',exact:true})).toBeFocused();await expect(sidebar).toHaveAttribute('inert','');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- await page.setViewportSize({width:1440,height:1000});await expect(sidebar).toHaveCSS('width','68px');
+ await page.setViewportSize({width:1440,height:1000});await expect(sidebar).toHaveCSS('width','72px');
  await login(page,'EMPLOYEE');await expect(shell).toHaveAttribute('data-sidebar-collapsed','false');await expect(sidebar.getByRole('link',{name:'Büro',exact:true})).toHaveCount(0);
  await login(page,'OWNER');await expect(shell).toHaveAttribute('data-sidebar-collapsed','true');await page.getByRole('button',{name:'Seitenleiste ausklappen',exact:true}).click();await expect(shell).toHaveAttribute('data-sidebar-collapsed','false');expect(errors).toEqual([]);
 });

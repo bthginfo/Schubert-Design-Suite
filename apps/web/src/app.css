@@ -377,6 +377,8 @@ a { text-underline-offset: 4px; }
 .data-table input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--forest); }
 .empty-state { max-width: 560px; margin: 0 auto; padding: 50px 24px; text-align: center; }
 .empty-icon { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 18px; border-radius: 13px; color: var(--muted); background: var(--wash); }
+.empty-state h1 { margin-bottom: 8px; font-size: 24px; }
+.empty-state .inline-actions { justify-content: center; }
 .empty-state h3 { margin-bottom: 8px; font-size: 18px; font-weight: 600; }
 .empty-state p { max-width: 58ch; margin-bottom: 20px; font-size: 15px; line-height: 1.75; }
 .empty-state.compact { padding: 29px 22px; }
@@ -431,6 +433,12 @@ a { text-underline-offset: 4px; }
 .app-shell details:not(.form-disclosure) > summary:has(>svg:last-child)::after { display: none; }
 .app-shell details[open] > summary { margin-bottom: 14px; }
 .app-shell .form-disclosure[open] > summary { margin-bottom: 0; }
+/* Disclosures listed directly in a panel are its rows, not boxes of their own. */
+.app-shell .panel > details:not(.form-disclosure) > summary { border: 0; border-radius: 0; background: none; }
+.app-shell .panel > details:not(.form-disclosure) > summary:hover { background: var(--wash); }
+/* A panel that only holds one disclosure is the frame already; a second box inside adds nothing. */
+.app-shell .panel-body > details:only-child:not(.form-disclosure) > summary { min-height: 44px; padding: 0; border: 0; background: none; }
+.app-shell .panel-body:has(> details:only-child:not([open])) { padding-block: 6px; }
 .app-shell summary svg { flex: none; }
 .modal-backdrop { display: grid; place-items: center; position: fixed; inset: 0; z-index: 100; padding: 28px; background: light-dark(rgb(16 22 20 / .5), rgb(0 0 0 / .66)); }
 .modal { display: flex; flex-direction: column; width: 100%; max-width: 760px; max-height: 90dvh; border: 1px solid var(--line); border-radius: var(--radius-dialog); overflow: hidden; background: var(--paper); box-shadow: var(--overlay-shadow); }
@@ -632,9 +640,11 @@ select[data-searchable-control][hidden] { display: none !important; }
 /* Keep the plan usable while the non-modal desktop companion is open. */
 @media (min-width:761px){
  .app-shell:has(.studio-root.workbench){--studio-companion-width:clamp(320px,35vw,460px)}
- .app-shell:has(.studio-root.workbench) .assistant-drawer:not(.expanded){width:var(--studio-companion-width)}
- body:has(#assistant-drawer:not(.expanded)) .studio-root.workbench:not(.is-fullscreen):not(:fullscreen){margin-right:calc(var(--studio-companion-width) + 12px)}
- .studio-root.workbench.is-fullscreen:has(#assistant-drawer:not(.expanded)),.studio-root.workbench:fullscreen:has(#assistant-drawer:not(.expanded)){padding-right:calc(var(--studio-companion-width) + 24px)}
+ /* Docked beside the drawing: same edge, no gap, nothing underneath. */
+ .app-shell:has(.studio-root.workbench) #assistant-drawer:not(.expanded){inset:var(--topbar) 0 0 auto;width:var(--studio-companion-width);max-height:none;border-left:1px solid var(--line);border-radius:0;box-shadow:none}
+ .app-shell .studio-root.workbench:is(.is-fullscreen,:fullscreen) #assistant-drawer:not(.expanded){top:0}
+ body:has(#assistant-drawer:not(.expanded)) .studio-root.workbench:not(.is-fullscreen):not(:fullscreen){margin-right:var(--studio-companion-width)}
+ .studio-root.workbench.is-fullscreen:has(#assistant-drawer:not(.expanded)),.studio-root.workbench:fullscreen:has(#assistant-drawer:not(.expanded)){padding-right:var(--studio-companion-width)}
 }
 
 /* Public pages (login, customer portal, withdrawal) follow the device's light or dark preference. */

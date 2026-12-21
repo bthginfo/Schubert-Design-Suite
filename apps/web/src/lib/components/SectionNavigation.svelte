@@ -32,7 +32,7 @@
 <svelte:window onkeydown={(event)=>{if(expanded&&event.key==='Escape'){expanded=false;trigger?.focus();}}} onpointerdown={dismiss}/>
 <nav class="section-navigation" aria-label={`Bereiche in ${label}`} bind:this={root}>
   <div class="section-measure" aria-hidden="true" inert bind:this={links}>{#each items as item}<span>{item.label}</span>{/each}</div>
-  <div class="section-links">{#each visible as item (item.slug)}<a href={`/${item.slug}`} aria-current={active===item.slug?'page':undefined} class:active={active===item.slug}>{item.label}</a>{/each}</div>
+  <div class="section-links" class:measuring={!measured.length}>{#each visible as item (item.slug)}<a href={`/${item.slug}`} aria-current={active===item.slug?'page':undefined} class:active={active===item.slug}>{item.label}</a>{/each}</div>
   <button class="section-trigger" class:fits={items.length===visible.length&&measured.length>0} bind:this={trigger} aria-expanded={expanded} aria-controls="section-directory" onclick={toggle}><span class="trigger-label">Alle Bereiche</span><span class="trigger-current">{current?.label??label}</span><Icon name="down" size={16}/></button>
   {#if expanded}<div id="section-directory" class="section-directory" role="group" aria-label={`Alle Bereiche in ${label}`}>
     {#if items.length>8}<div class="directory-search"><Icon name="search" size={17}/><label class="sr-only" for="section-search">Bereich suchen</label><input id="section-search" type="search" placeholder="Bereich suchen" bind:value={search} bind:this={field}/></div>{/if}
@@ -43,6 +43,8 @@
 <style>
   .section-navigation { position: relative; display: flex; align-items: stretch; flex: 1; min-width: 0; margin-left: -12px; }
   .section-links { display: flex; align-items: stretch; min-width: 0; overflow: hidden; }
+  /* Until the browser has measured the tabs, the last one fades out instead of being cut. */
+  .section-links.measuring { mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent calc(100% - 8px)); }
   .section-links a, .section-measure span { display: flex; align-items: center; flex: none; padding: 0 12px; font-size: 15px; font-weight: 550; white-space: nowrap; }
   .section-links a { position: relative; color: var(--muted); }
   .section-links a:hover { color: var(--ink); }
@@ -54,7 +56,7 @@
   .section-trigger:hover, .section-trigger[aria-expanded=true] { background: var(--wash); color: var(--ink); }
   .section-trigger[aria-expanded=true] :global(svg) { rotate: 180deg; }
   .trigger-current { display: none; }
-  @media (min-width: 761px) { .section-trigger.fits { display: none; } }
+  @media (min-width: 961px) { .section-trigger.fits { display: none; } }
   .section-directory { position: absolute; top: calc(100% - 4px); right: 0; z-index: 40; width: min(620px, calc(100vw - 32px)); max-height: min(70dvh, 560px); overflow: auto; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--overlay-shadow); }
   .directory-search { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--muted) 42%, var(--line)); border-radius: var(--radius-control); background: var(--input-surface); color: var(--muted); }
   .directory-search:focus-within { outline: 2px solid var(--forest); outline-offset: 1px; }
@@ -64,13 +66,17 @@
   .directory-links a:hover { background: var(--wash); }
   .directory-links a.active { background: var(--accent-wash); color: var(--forest); font-weight: 600; }
   .directory-empty { padding: 12px; font-size: 15px; }
-  @media (max-width: 760px) {
+  @media (max-width: 960px) {
     /* One labelled switch instead of clipped tabs. */
-    .section-navigation { margin-left: -8px; }
     .section-links { display: none; }
-    .section-trigger { flex: 0 1 auto; min-width: 0; min-height: 44px; padding-inline: 8px; color: var(--ink); font-size: 16px; font-weight: 600; }
+    .section-trigger { flex: 0 1 auto; min-width: 0; color: var(--ink); font-size: 16px; font-weight: 600; }
     .trigger-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .trigger-current { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .section-directory { right: auto; left: 0; }
+  }
+  @media (max-width: 760px) {
+    .section-navigation { margin-left: -8px; }
+    .section-trigger { min-height: 44px; padding-inline: 8px; }
     .section-directory { position: fixed; inset: 58px 10px auto; width: auto; max-height: calc(100dvh - 150px); }
     .directory-links { grid-template-columns: 1fr; }
     .directory-links a { min-height: 48px; font-size: 16px; }

@@ -1,18 +1,19 @@
 import type {ActorContext,ModuleDefinition} from '@schubert/contracts';
-import {fieldName,isStatusKey,moduleBySlug,modules,statusNames,valueName} from '@schubert/contracts';
+import {fieldName,isStatusKey,listColumns,moduleBySlug,modules,statusNames,valueName} from '@schubert/contracts';
 import {ident,rows,withTenant,type DbClient} from '@schubert/db';
 import {requireRule} from '@schubert/domain';
 import {documentReadPredicate} from './document-access.js';
 import {amountsHidden,exportRecords} from './queries.js';
 
 const secretColumns=['password_hash','token_hash','snapshot'];
-const headers:Record<string,string>={invoice_number:'Belegnummer',action:'Vorgang',aggregate_type:'Bereich',aggregate_id:'Datensatz',actor_id:'Ausgeführt von',selection_ref:'Schriftreferenz',supply_form:'Lieferform',geometry_status:'Geometriestand',rights_status:'Nutzungsrechte',value_date:'Wertstellung',booking_date:'Buchungstag',external_id:'Bankreferenz',bic:'BIC',valid_from:'Gültig ab',revision:'Version',source_revision_id:'Planungsstand',document_id:'Dokument',source_document_version_id:'Originalnachweis',manufacturer_name:'Hersteller',buyer_reference:'Käuferreferenz',blocked:'Gesperrt',disputed:'Strittig',fee:'Gebühr'};
+const headers:Record<string,string>={customer_name:'Kunde',supplier_name:'Lieferant',party_name:'Geschäftspartner',invoice_number:'Belegnummer',action:'Vorgang',aggregate_type:'Bereich',aggregate_id:'Datensatz',actor_id:'Ausgeführt von',selection_ref:'Schriftreferenz',supply_form:'Lieferform',geometry_status:'Geometriestand',rights_status:'Nutzungsrechte',value_date:'Wertstellung',booking_date:'Buchungstag',external_id:'Bankreferenz',bic:'BIC',valid_from:'Gültig ab',revision:'Version',source_revision_id:'Planungsstand',document_id:'Dokument',source_document_version_id:'Originalnachweis',manufacturer_name:'Hersteller',buyer_reference:'Käuferreferenz',blocked:'Gesperrt',disputed:'Strittig',fee:'Gebühr'};
 /** Columns whose reference is not an input field of the module. */
-const references:Record<string,string>={customer_id:'customers',supplier_id:'suppliers',party_id:'parties',order_id:'orders',employee_id:'team',assigned_to:'team',product_id:'products',document_id:'documents',actor_id:'users'};
+const references:Record<string,string>={customer_id:'customers',supplier_id:'suppliers',party_id:'parties',order_id:'orders',employee_id:'team',assigned_to:'team',product_id:'products',document_id:'documents',source_document_version_id:'document-versions',source_revision_id:'design-revisions',receivable_id:'receivables',bank_account_id:'bank-accounts',actor_id:'users'};
 /** Coded values that are no selection field of their module. */
 const codedColumns=['kind','direction','unit','priority','cost_level','source_system','supply_form'];
 /** The list itself already shows these names to everyone who may read the record; every other target needs its own permission. */
 const listedReferences=['customers','suppliers','parties','team','orders','products','stock','invoices','work-packages'];
+const unnamed='Bezeichnung nicht verfügbar';
 const uuid=(value:unknown):value is string=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const allowed=(ctx:ActorContext,permission:string)=>ctx.permissions.includes(permission)||ctx.permissions.includes(permission+'.read');
 
@@ -49,7 +50,9 @@ export function exportValue(m:ModuleDefinition,key:string,value:unknown):unknown
 /** One list as people read it: German headings, names instead of internal references and the labels of the screen. Rights and money redaction are those of exportRecords. */
 export async function exportTable(ctx:ActorContext,slug:string,url:URL){
  const m=moduleBySlug(slug);requireRule(m,'EXPORT_KIND','Exportart ist nicht verfügbar.');
- const records=await exportRecords(ctx,slug,url) as Record<string,any>[],columns=m.columns.filter(key=>!secretColumns.includes(key));
+ const records=await exportRecords(ctx,slug,url) as Record<string,any>[],shown=listColumns[slug]??[];
+ // First what the list shows, then the remaining details; a name replaces its bare reference.
+ const columns=[...new Set([...shown,...m.columns])].filter(key=>!secretColumns.includes(key)&&!shown.includes(key.replace(/_id$/,'_name'))&&!(key==='id')||shown.includes(key));
  const sourceKey=(key:string)=>['customer_name','supplier_name','party_name'].includes(key)?key.replace(/_name$/,'_id'):key;
  const referenceOf=(key:string)=>{const source=sourceKey(key);return source!==key?references[source]:m.fields.find(field=>field.key===key)?.reference??references[key];};
  const tableSlug=(table:unknown)=>modules.find(item=>item.table===table)?.slug;
@@ -63,10 +66,10 @@ export async function exportTable(ctx:ActorContext,slug:string,url:URL){
   if(key==='aggregate_type')return record[key]==='parties'?'Geschäftspartner':moduleBySlug(tableSlug(record[key])??'')?.singular??record[key];
   if(key==='aggregate_id')return names.get(tableSlug(record.aggregate_type)??'')?.get(record[key])??record[key];
   const reference=referenceOf(key);
-  if(!reference)return exportValue(m,key,record[key]);
+  if(!reference)return key.endsWith('_id')&&uuid(record[key])?unnamed:exportValue(m,key,record[key]);
   if(sourceKey(key)!==key&&record[key])return record[key];
   const id=record[sourceKey(key)];if(!id)return '';
-  return names.get(reference)?.get(id)??(uuid(id)?'Bezeichnung nicht verfügbar':id);
+  return names.get(reference)?.get(id)??(uuid(id)?unnamed:id);
  };
  return {columns,headers:Object.fromEntries(columns.map(key=>[key,m.fields.find(field=>field.key===key)?.label??headers[key]??fieldName(key)])),records:records.map(record=>Object.fromEntries(columns.map(key=>[key,cell(record,key)])))};
 }
