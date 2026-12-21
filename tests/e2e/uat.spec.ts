@@ -119,7 +119,7 @@ test('Form UX: optional accordions, keyboard operation, inline error and narrow 
 test('Employee access: finance pages and direct finance commands stay blocked',async({page})=>{
   await login(page,'EMPLOYEE');await navigate(page,'/time');await expect(page.getByRole('heading',{name:'Meine Arbeitszeit',exact:true})).toBeVisible();
   const result=await page.request.post('/api/v1/commands',{headers:{origin:new URL(page.url()).origin},data:{name:'billing.invoice.create',idempotencyKey:randomUUID(),payload:{title:'Unzulässiger UAT-Zugriff'}}});expect([403,404]).toContain(result.status());expect((await result.json()).error.code).toBe('FORBIDDEN');
-  await navigate(page,'/invoices');await expect(page.getByRole('button',{name:'Rechnung anlegen',exact:true})).toHaveCount(0);await expect(page.locator('main')).toContainText(/Berechtigung|Zugriff|verfügbar/);
+  await navigate(page,'/invoices');await expect(page.getByRole('button',{name:'Rechnung anlegen',exact:true})).toHaveCount(0);await expect(page.locator('main')).toContainText('Dieser Bereich ist nicht freigegeben.');
 });
 
 test('Employee mobile: offline work, pause and finish sync once connection returns',async({page,context})=>{

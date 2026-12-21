@@ -268,7 +268,7 @@
         >
       </div>
       <div class="field mb">
-        <label for="new-user-password">Initiale Passphrase *</label><div class="passphrase-row"><input
+        <label for="new-user-password">Initiales Passwort *</label><div class="passphrase-row"><input
           id="new-user-password"
           type={showPassphrase ? "text" : "password"}
           bind:value={password}
@@ -278,7 +278,7 @@
           required
           aria-describedby="new-user-password-help"
         /><button type="button" class="btn small" onclick={generatePassphrase}>Vorschlag erzeugen</button>{#if password}<button type="button" class="btn small" onclick={copyPassphrase}>{copied ? "Kopiert" : "Kopieren"}</button>{/if}</div><span class="field-help" id="new-user-password-help"
-          >Mindestens 15 Zeichen. Übergeben Sie die Passphrase persönlich oder telefonisch, nicht per E-Mail oder Chat. Die Person ändert sie nach der ersten Anmeldung unter „Meine Einstellungen“. Den persönlichen Zugang nicht mit einem
+          >Mindestens 15 Zeichen. Übergeben Sie das Passwort persönlich oder telefonisch, nicht per E-Mail oder Chat. Die Person ändert sie nach der ersten Anmeldung unter „Meine Einstellungen“. Den persönlichen Zugang nicht mit einem
           Portalzugang verwechseln.</span
         >
       </div>

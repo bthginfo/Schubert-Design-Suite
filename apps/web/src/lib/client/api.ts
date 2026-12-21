@@ -1,5 +1,6 @@
 import type { Row } from './types';
 import {fieldName,fieldNames,isStatusKey,statusNames,valueName,valueNames} from '@schubert/contracts';
+import {authErrorMessage} from './auth-errors';
 import {feedbackRequestAction,recordFeedbackStep} from './feedback-context';
 
 export class RequestError extends Error {
@@ -21,6 +22,7 @@ export async function request(path:string, body?:unknown, method='POST', signal?
   const result=await response.json().catch(()=>null);
   if (!response.ok || result?.ok===false || result?.error) {
     const error=result?.error || {};
+    if(path.startsWith('/api/auth/'))throw new RequestError(authErrorMessage(response.status,result?.code,response.headers.get('x-retry-after')),{code:result?.code});
     throw new RequestError(typeof error==='string'?error:error.message || result?.message || `Die Anfrage konnte nicht abgeschlossen werden (${response.status}).`,typeof error==='object'?error:{});
   }
   if(trace)recordFeedbackStep(trace.kind,trace.action,'succeeded');

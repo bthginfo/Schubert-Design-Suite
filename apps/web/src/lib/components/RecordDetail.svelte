@@ -309,7 +309,7 @@
       "execution_status",
       "acceptance_status",
       "financial_status",
-    ].filter((k) => record[k]),
+    ].filter((k) => record[k] && !(k === "legal_status" && record.legal_status === record.status)),
   );
   const visibleFields = $derived(
     (module.fields || []).filter((f) => !f.key.includes("status")).toSorted((a,b)=>{
@@ -594,7 +594,7 @@
 {#if fieldOrder}<FieldOrderView {data} />{:else}
 <div class="page-heading">
   <div>
-    <h1>{recordName(record,data)}{#if record.status}<span class="heading-status"><Status value={record.status}/></span>{/if}</h1>
+    <div class="heading-line"><h1>{recordName(record,data)}</h1>{#if record.status}<Status value={record.status}/>{/if}</div>
     <p>
       {module.singular}{record.number ? ` ${record.number}` : ""}{typeof record.description === "string" && record.description.trim() && record.description.length <= 160 ? ` · ${record.description}` : ""}
     </p>
@@ -1027,7 +1027,7 @@
     <section class="panel">
       <header class="panel-header"><h2>Aktueller Stand</h2></header>
       <div class="panel-body">
-        <dl class="definition-list" style="grid-template-columns:1fr">
+        <dl class="status-rows">
           {#each statusKeys as key}<div>
               <dt>{key === "artifact_status" && module.slug === "supplier-invoices" ? "Eingangsbeleg" : label(key)}</dt>
               <dd><Status value={record[key]} /></dd>
@@ -1096,7 +1096,13 @@
   .order-next { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.15rem 1.3rem; margin-bottom: 1.1rem; }
   .order-next > div { min-width: 0; }
   .order-more { margin: 0 0 1rem; }
-  .heading-status { display: inline-flex; margin-left: 12px; vertical-align: 5px; font-family: var(--font-body, inherit); letter-spacing: 0; font-stretch: 100%; }
+  .status-rows { display: grid; margin: -8px 0; }
+  .status-rows > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 9px 0; }
+  .status-rows > div + div { border-top: 1px solid var(--line-soft); }
+  .status-rows dt { color: var(--muted); font-size: 14px; }
+  .status-rows dd { margin: 0; font-size: 15px; }
+  .heading-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .heading-line h1 { min-width: 0; }
   .empty-fields { margin-top: 20px; font-size: 14.5px; line-height: 1.6; }
   .empty-fields span { color: var(--ink); font-weight: 550; }
   .order-more nav { padding: .15rem 0 .5rem; }

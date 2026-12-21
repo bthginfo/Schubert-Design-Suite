@@ -1624,11 +1624,11 @@
       margin: 0 !important;
     }
     .record-editor-footer > .btn {
-      flex: 1 1 130px;
+      flex: 1 1 110px;
       min-height: 48px;
     }
     .record-editor-footer > .btn.primary {
-      flex-basis: 100%;
+      flex: 2 1 170px;
     }
   }
 </style>

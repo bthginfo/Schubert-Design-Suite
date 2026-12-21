@@ -98,9 +98,9 @@
             <g transform={`translate(0 ${current.height}) scale(1 -1)`}>
               {#each current.outlines as outline}
                 <path d={outline.path} fill={outline.erase ? 'white' : 'none'}
-                  stroke={outline.erase ? 'white' : outline.opening ? '#315c4c' : '#202522'}
+                  stroke={outline.erase ? 'white' : outline.demolition ? '#9e4029' : outline.opening ? '#315c4c' : '#202522'}
                   stroke-width={outline.secondary ? .35 : outline.opening ? 1.3 : .65}
-                  stroke-dasharray={outline.dashed ? '4 3' : undefined}/>
+                  stroke-dasharray={outline.demolition ? '7 4' : outline.dashed ? '4 3' : undefined}/>
               {/each}
               {#each current.lines as line}
                 <line x1={line.start.x} y1={line.start.y} x2={line.end.x} y2={line.end.y} stroke="#657168" stroke-width=".5"/>
@@ -130,6 +130,9 @@
             {/each}
           </svg>
         </div>
+        {#if current.outlines.some(outline => outline.demolition)}
+          <p class="demolition-key"><svg width="30" height="8" aria-hidden="true"><line x1="0" y1="4" x2="30" y2="4" stroke="#9e4029" stroke-width="2" stroke-dasharray="7 4"/></svg>Rückbau: Diese Teile werden entfernt.</p>
+        {/if}
         {#if findings.length}
           <section class="findings" aria-label="Maßtexte und Überlagerungen">
             <p class:field-error={unresolved > 0}>{unresolved ? unresolved + ' Maßtexte vor der Ausgabe prüfen.' : 'Überlagerungen automatisch aufgelöst.'}</p>
@@ -156,6 +159,8 @@
 </div>
 
 <style>
+  .demolition-key { display: flex; align-items: center; gap: 9px; margin: 10px 0 0; font-size: 14px; }
+  .demolition-key svg { flex: none; padding: 3px 5px; box-sizing: content-box; border-radius: 4px; background: #fff; }
   .pdf-review { width: min(65rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1rem); }
   .review-body { min-width: 0; }
   .review-controls, .review-views { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }

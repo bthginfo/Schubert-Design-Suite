@@ -27,7 +27,7 @@ export const guides = [
     steps: [
       "Rechnungen, Angebote oder einen anderen Nummernkreis auswählen. Die Vorschau zeigt die nächste Nummer, ohne sie zu verbrauchen.",
       "Mit {NR}, {JJJJ}, {JJ} und {MM} den Aufbau festlegen. Bei einer letzten Nummer 347 im alten System ist die nächste freie Nummer 348.",
-      "Grundlage dokumentieren und mit Ihrer Passphrase speichern. Bereits vergebene Nummern bleiben erhalten; ein jährlicher Neustart benötigt das Jahr im Aufbau.",
+      "Grundlage dokumentieren und mit Ihrem Passwort speichern. Bereits vergebene Nummern bleiben erhalten; ein jährlicher Neustart benötigt das Jahr im Aufbau.",
     ],
   },
   {
