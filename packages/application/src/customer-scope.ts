@@ -1,6 +1,6 @@
 /** Static SQL fragments; callers supply placeholders and an allowlisted alias only. */
 export function customerPlanningScope(alias:string, customer:string, entity:string) {
-  return `(${alias}.customer_id=${customer} OR EXISTS(SELECT 1 FROM orders co WHERE co.id=${alias}.order_id AND co.customer_id=${customer} AND co.legal_entity_id=${entity})
+  return `((${alias}.order_id IS NULL AND ${alias}.customer_id=${customer}) OR EXISTS(SELECT 1 FROM orders co WHERE co.id=${alias}.order_id AND co.customer_id=${customer} AND co.legal_entity_id=${entity})
     OR EXISTS(SELECT 1 FROM sites cs WHERE cs.id=${alias}.site_id AND cs.customer_id=${customer} AND cs.legal_entity_id=${entity})
     OR EXISTS(SELECT 1 FROM grave_plots cg WHERE cg.id=${alias}.grave_plot_id AND cg.customer_id=${customer} AND cg.legal_entity_id=${entity}))`;
 }

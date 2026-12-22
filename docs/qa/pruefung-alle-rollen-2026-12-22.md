@@ -19,8 +19,23 @@ Geprüft wurden Code, Abläufe und Bedienung. Grundlage: lokaler Produktionsbau 
 | Mittel | Name und Auftrag einer Planung waren nach dem Anlegen fest. | „Name & Zuordnung“ im Projektmenü. |
 | Mittel | Beim Lösen einer Zahlung fehlte, um welchen Beleg es geht. | Beleg und Betrag stehen im Fenster. |
 | Mittel | Eine laufende Zeit ließ sich nach Absage des Einsatzes nicht beenden. | Pause und Feierabend gehen weiter. |
-| Niedrig | Kopfzeile im Studio sprang beim Speichern um eine Zeile. | Bleibt einzeilig. |
+| Niedrig | Kopfzeile im Studio sprang beim Speichern um eine Zeile. | Bleibt einzeilig; ein KI-Hinweis bekommt eine eigene Zeile. Die erste Fassung verdeckte dabei Schritte, gefunden im Browsertest und behoben. |
 | Niedrig | Eingabefelder im Datenwechsel ohne Gestaltung; Beträge im Storno-Fenster am Handy abgeschnitten. | Behoben. |
 | Niedrig | Abgesagtes Angebot bot weiter „Per E-Mail senden“ an. | Entfällt. |
 
 Fehlalarme: „null“ in der Auswertung ist das Zahlwort („Balken beginnen bei null“); Kennungen in Dateinamen stammen aus älteren Testdaten.
+
+## Prüfungen
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| `pnpm check` | 0 Fehler, 0 Warnungen |
+| `pnpm test` (Vitest) | 884 von 884 bestanden |
+| PostgreSQL-Integration | 207 von 207 bestanden |
+| Browsertests (Playwright, Chromium), vollständig | 125 bestanden, 2 fehlgeschlagen, 3 übersprungen |
+| Betroffene Browsertests nach der Korrektur wiederholt | 20 von 20 bestanden, darunter beide zuvor roten |
+| `pnpm build`, `pnpm security:check`, `pnpm requirements` | erfolgreich |
+
+Die zwei roten Tests: Der eine zeigte den Fehler in der Studio-Kopfzeile. Der andere wartete unter hoher Rechnerlast zu kurz auf das 3D-Bild; die Inschrift stand im Fehlerbild richtig. Nach der Korrektur lief nicht noch einmal der ganze Browserlauf, sondern die drei betroffenen Testdateien.
+
+Nicht geprüft: Safari und iPhone, echter Mailversand, echter Dokumentdienst, echte KI-Antworten in diesem Durchgang. Kauf mit Wareneingang, Urlaubsentscheidung durch die Personalstelle und das Kundenportal wurden diesmal nicht von Hand durchgespielt; dafür liefen die automatischen Tests.

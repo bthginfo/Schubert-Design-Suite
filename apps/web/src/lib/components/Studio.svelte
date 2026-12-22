@@ -736,7 +736,8 @@
 .header-history button:disabled { opacity:.35; cursor:default }
 /* Steps sit in the header when it is wide enough, otherwise on their own row below. */
 .studio-title-row > :global(.planning-flow) { order:3; flex:1 0 100% }
-@container (min-width:1090px) { .studio-title-row { flex-wrap:nowrap } .studio-title-row > :global(.planning-flow) { order:0; flex:none } }
+/* The title gives way first, so the header stays one line; only an AI reply opens a second one. */
+@container (min-width:1090px) { .studio-project-title { flex-basis:0 } .studio-title-row > :global(.planning-flow) { order:0; flex:none } }
 @container (min-width:1090px) and (max-width:1330px) { .heading-actions .save-plan>:global(svg), .heading-actions #studio-project-actions>:global(svg:first-child) { display:none } }
 
 .variant-bar { display:flex; flex:none; align-items:center; gap:16px; min-height:40px; padding:0 16px; overflow:auto; border-bottom:1px solid var(--line); background:var(--input-surface,var(--paper)) }
