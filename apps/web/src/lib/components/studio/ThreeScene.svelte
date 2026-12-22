@@ -24,10 +24,18 @@
   let still:StillRenderer|undefined,moved=true,lastFrame=0,slowFrames=0;
   function touch(){moved=true;context.invalidate();}
   let paused=false;
+  /**
+   * While textures, light and lettering still arrive one by one, every arrival asks for a new frame. Slow
+   * computers would spend the whole start on them, so they are gathered; turning the view is always drawn at once.
+   */
+  let arriving=true,urgent=false,nextArrival=0,arrivalTimer:ReturnType<typeof setTimeout>|undefined;
+  const ready=async()=>{await stage?.settled;await stage?.dressingReady;await planReady;await library?.settled();};
+  async function gatherArrivals(){await Promise.race([ready().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,12000))]);clearTimeout(arrivalTimer);arriving=false;if(mounted)touch();}
   const lens=()=>stage?.current==='garden'&&snapshot.kind==='memorial'&&controls?{radius:camera.position.distanceTo(controls.target)*.0022,focus:camera.position.distanceTo(controls.target)}:null;
   context.autoRender.set(false);
   useTask(()=>{
     if(!still||!mounted||paused)return;const canvas=context.renderer.domElement;if(!canvas.width||!canvas.height)return;
+    if(arriving&&!urgent){const wait=nextArrival-performance.now();if(nextArrival<0){nextArrival=performance.now()+1500;clearTimeout(arrivalTimer);arrivalTimer=setTimeout(touch,1500);return;}if(wait>0)return;nextArrival=-1;}urgent=false;
     const moving=moved,now=performance.now();moved=false;if(moving&&lastFrame&&now-lastFrame<900)slowFrames=THREE.MathUtils.clamp(slowFrames+(now-lastFrame>75?1:-.25),0,8);lastFrame=moving?now:0;stage?.lighten(moving&&slowFrames>=4);
     if(still.draw(camera,canvas.width,canvas.height,{moving,total:stage?.small?40:72,budgetMs:3600,lens:lens()}))context.invalidate();
   },{stage:context.renderStage,autoInvalidate:false});
@@ -35,7 +43,7 @@
   let fittedDistance=1,lastCommand:CameraCommand|null=null;
   let letteringStates:Record<string,'loading'|'ready'|'unavailable'>={};
   function letteringState(id:string,state:'loading'|'ready'|'unavailable'){letteringStates={...letteringStates,[id]:state};onletteringstate(letteringStates);}
-  function cameraChanged(){if(controls)onzoomchange(fittedDistance/Math.max(.00001,camera.position.distanceTo(controls.target)));applyCutaway();touch();}
+  function cameraChanged(){if(controls)onzoomchange(fittedDistance/Math.max(.00001,camera.position.distanceTo(controls.target)));applyCutaway();urgent=true;touch();}
   /**
    * Looking into a room: walls between the viewer and the room turn translucent, so the floor and
    * the far walls stay visible from every side without switching walls off.
@@ -112,7 +120,7 @@
     hangOnWalls();
     untrack(applyWallVisibility);untrack(applySelection);
     updateStage();
-    if(!fitted){fitCamera(true);fitted=true;}else untrack(applyCutaway);
+    if(!fitted){fitCamera(true);fitted=true;urgent=false;void gatherArrivals();}else untrack(applyCutaway);
     touch();
   }
   /** Mirrors and radiators belong to their wall: when it turns see-through, their backs must not block the view. */
@@ -189,8 +197,8 @@
     still=new StillRenderer(renderer,scene,()=>stage);
     scene.add(highlight,mirrors);
     controls=new OrbitControls(camera,canvas);controls.enableDamping=false;controls.maxPolarAngle=Math.PI*.497;controls.addEventListener('change',cameraChanged);mounted=true;
-    onscene({renderer,scene,camera,get lens(){return lens();},get subject(){return photoSubject();},openTo(shot){if(shot)applyCutaway(shot.camera.position,shot.target);else applyCutaway();},decorate(shown){const wanted=shown??furnish;if(wanted!==decorated)dress(wanted);},pause(value){paused=value;if(!value)touch();},get root(){return root;},stage,ready:async()=>{await stage!.settled;await stage!.dressingReady;await planReady;await library!.settled();}});
-    return()=>{canvas.removeEventListener('pointerdown',pickDown);canvas.removeEventListener('pointermove',pickMove);canvas.removeEventListener('pointerup',pickUp);canvas.removeEventListener('pointercancel',pickCancel);mounted=false;onscene(null);dispose();controls?.dispose();for(const child of [...highlight.children])disposeObject(child);scene.remove(highlight,mirrors);for(const child of mirrors.children as Reflector[]){child.geometry.dispose();child.dispose();}stage?.dispose();stage=undefined;still?.dispose();still=undefined;library?.dispose();library=undefined;};
+    onscene({renderer,scene,camera,get lens(){return lens();},get subject(){return photoSubject();},openTo(shot){if(shot)applyCutaway(shot.camera.position,shot.target);else applyCutaway();},decorate(shown){const wanted=shown??furnish;if(wanted!==decorated)dress(wanted);},pause(value){paused=value;if(!value)touch();},get root(){return root;},stage,ready});
+    return()=>{clearTimeout(arrivalTimer);canvas.removeEventListener('pointerdown',pickDown);canvas.removeEventListener('pointermove',pickMove);canvas.removeEventListener('pointerup',pickUp);canvas.removeEventListener('pointercancel',pickCancel);mounted=false;onscene(null);dispose();controls?.dispose();for(const child of [...highlight.children])disposeObject(child);scene.remove(highlight,mirrors);for(const child of mirrors.children as Reflector[]){child.geometry.dispose();child.dispose();}stage?.dispose();stage=undefined;still?.dispose();still=undefined;library?.dispose();library=undefined;};
   });
   $effect(()=>{snapshot;assets;glyphs;materials;letteringRetryKey;if(mounted)rebuild();});
   $effect(()=>{const reset=resetKey;if(mounted&&reset!==lastReset){fitCamera(true);lastReset=reset;}});

@@ -51,14 +51,34 @@ Alle Dateien wurden im Browser heruntergeladen und geöffnet oder ausgelesen.
 
 Produkte sind nach veröffentlichten Außenmaßen neutral nachgebildet und tragen „Darstellung vereinfacht“ sowie den Hinweis, dass Marken und Designs den jeweiligen Herstellern gehören und die Darstellung unverbindlich ist. Es werden keine CAD-Dateien oder Fotos der Hersteller verwendet. Ein Hinweis ersetzt keine Erlaubnis: Für Originalmodelle und Plattenfotos ist eine schriftliche Freigabe nötig.
 
+## Nachtrag: Fotoregie, Suche und eigene Einträge
+
+| Bereich | Was geht | Beleg |
+| --- | --- | --- |
+| Foto | Licht, Blickwinkel und Format mit einem Tipp, ohne KI und ohne Kosten | `stonemason.spec.ts`, `shot.test.ts` |
+| Fotoregie | Wunsch in eigenen Worten; Claude wählt nur Licht und Kamera. Namen und Inschriften werden nicht übertragen, das Foto nur nach Ankreuzen | `stonemason.spec.ts`, `ai-tools-integration.ts` |
+| Produktsuche | Alltagswörter, Maße, Artikelnummern und Tippfehler. Fehlendes wird im selben Fenster angelegt | `stonemason.spec.ts`, `ux-flow-integration.ts` |
+| Steinsuche | Name, Gesteinsart, Herkunft, Farbe und Tippfehler. Eigene Steine mit Name, Gesteinsart und Farbe | `stonemason.spec.ts`, `stone-search.test.ts` |
+| Hersteller | 131 Produkte und 23 Plattenformate aus 24 von 39 Marken, siehe [Übersicht](../research/manufacturer-coverage-2026-12-22.md) | `ux-workflows.test.ts` |
+
+Die Fotoregie wurde nur gegen einen lokalen Ersatz für Claude geprüft. Wie gut Claude Wünsche tatsächlich trifft, ist nicht belegt.
+
+| Beobachtung | Änderung |
+| --- | --- |
+| Reservierungen im KI-Budget mit mehr als sechs Nachkommastellen führten nach einer bezahlten Anfrage zu einem Fehler; die Reservierung blieb stehen | Beträge werden auf sechs Stellen aufgerundet gespeichert |
+| Beim Anlegen eines Produkts erschienen Name und Maße doppelt | Während Suche und Anlegen steht nur das im Fenster |
+| Zwei Suchfelder für Steine; ein Teil der Bibliothek war nicht durchsuchbar, neue Steine blieben bis zum Neuladen grau | Ein Suchfeld über die ganze Bibliothek, neue Steine erscheinen sofort im Plan |
+| Beim Öffnen der 3D-Ansicht wurde für jede eintreffende Datei ein ganzes Bild gerechnet | Zwischenbilder werden zusammengefasst; ohne Grafikkarte sinkt der Start von rund 19 auf 14 Sekunden |
+| Drei Schaltflächen im Foto-Fenster liefen am Handy ineinander | Zweizeilige Anordnung |
+
 ## Abschließende Prüfläufe
 
 | Prüfung | Ergebnis |
 | --- | --- |
 | `pnpm check` | 0 Fehler, 0 Warnungen |
-| Unit-Tests | 766 bestanden |
-| Integrationstests gegen PostgreSQL | 184 bestanden. Danach änderte sich nur noch die 3D-Anzeige im Browser |
-| Browsertests | 110 bestanden, 3 übersprungen |
+| Unit-Tests | 783 bestanden |
+| Integrationstests gegen PostgreSQL | 187 bestanden |
+| Browsertests | 113 bestanden, 3 übersprungen |
 | `pnpm build`, `pnpm security:check` | bestanden |
 
 Übersprungen sind die Tests, die den echten Dokumentdienst mit Virenprüfung oder die Live-Suche bei Herstellern brauchen.
