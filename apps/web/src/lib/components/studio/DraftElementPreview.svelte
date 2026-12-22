@@ -85,7 +85,7 @@
   <header><Icon name={kind === 'room' ? 'box' : 'pen'} size={16}/><h3>{kind === 'inscription' ? 'Ihre Inschrift' : 'Ihre Maße im Überblick'}</h3></header>
   {#if drawing}
     <svg viewBox={drawing.box} role="img" aria-label={kind === 'room' ? 'Raumform aus den eingegebenen Maßen' : kind === 'inscription' ? 'Inschrift auf der gewählten Fläche' : 'Bauteilform aus den eingegebenen Maßen'}>
-      {#if appearance}<defs><pattern id={patternId} patternUnits="userSpaceOnUse" width="800" height="800"><rect width="800" height="800" fill={appearance.color}/>{#if appearance.path}<image href={appearance.path} width="800" height="800" opacity=".38" preserveAspectRatio="xMidYMid slice" style="mix-blend-mode:multiply"/>{/if}</pattern></defs>{/if}
+      {#if appearance}<defs><pattern id={patternId} patternUnits="userSpaceOnUse" width={appearance.tileMm} height={appearance.tileMm}><rect width={appearance.tileMm} height={appearance.tileMm} fill={appearance.color}/>{#if appearance.path}<image href={appearance.path} width={appearance.tileMm} height={appearance.tileMm} preserveAspectRatio="none"/>{/if}</pattern></defs>{/if}
       <path d={drawing.path} fill={appearance ? `url(#${patternId})` : 'var(--preview-fill)'} stroke="var(--preview-stroke)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
       {#if inscription && text}
         <g transform={`translate(${inscription.x} ${inscription.y}) scale(${inscription.layout.scale} 1)`}>

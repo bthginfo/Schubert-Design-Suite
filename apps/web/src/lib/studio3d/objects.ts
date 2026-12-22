@@ -1,0 +1,105 @@
+import * as THREE from 'three';
+import {objectShape,type ObjectShape} from '@schubert/contracts';
+
+/**
+ * Neutral sanitary, kitchen and grave objects. Every shape fills exactly the
+ * stated width, depth and height in metres (x, y, z with z upwards); the back,
+ * normally the wall side, lies at y = depth. They show the kind of object and
+ * its space, never the design of a particular manufacturer.
+ */
+export type ObjectPart={geometry:THREE.BufferGeometry;role:'body'|'chrome'|'dark'|'glass'|'mirror'|'warm'|'metal'};
+type Size={w:number;d:number;h:number};
+type Ring=(u:number)=>[number,number];
+const TAU=Math.PI*2,SEGMENTS=72;
+/** Superellipse with half axes 1; a larger exponent gives a squarer outline. */
+const superellipse=(n:number):Ring=>u=>{const c=Math.cos(u*TAU),s=Math.sin(u*TAU);return[Math.sign(c)*Math.abs(c)**(2/n),Math.sign(s)*Math.abs(s)**(2/n)];};
+/** Straight back, round front, as with wall-hung ceramics. */
+const wallRound:Ring=u=>{const c=Math.cos(u*TAU),s=Math.sin(u*TAU);return s>0?[Math.sign(c)*Math.abs(c)**(2/9),Math.abs(s)**(2/9)]:[Math.sign(c)*Math.abs(c)**(2/2.6),-(Math.abs(s)**(2/2.2))];};
+type Row={z:number;a:number;b:number;x?:number;y?:number};
+/** Skin over stacked outlines. A repeated height or outline with `null` between starts a crisp edge. */
+function loft(ring:Ring,rows:(Row|null)[],closeStart=false,closeEnd=false){
+ const positions:number[]=[],indices:number[]=[];let previous=-1;
+ const add=(row:Row)=>{const base=positions.length/3;for(let i=0;i<=SEGMENTS;i++){const[x,y]=ring(i/SEGMENTS);positions.push((row.x??0)+x*row.a,(row.y??0)+y*row.b,row.z);}return base;};
+ for(const row of rows){if(!row){previous=-1;continue;}const base=add(row);if(previous>=0)for(let i=0;i<SEGMENTS;i++)indices.push(previous+i,previous+i+1,base+i+1,previous+i,base+i+1,base+i);previous=base;}
+ const cap=(row:Row,up:boolean)=>{const base=add(row),center=positions.length/3;positions.push(row.x??0,row.y??0,row.z);for(let i=0;i<SEGMENTS;i++)indices.push(center,base+(up?i:i+1),base+(up?i+1:i));};
+ const solid=rows.filter(Boolean) as Row[];if(closeStart)cap(solid[0]!,false);if(closeEnd)cap(solid.at(-1)!,true);
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setIndex(indices);geometry.computeVertexNormals();
+ // The seam vertex exists twice; give both the same normal.
+ const normal=geometry.getAttribute('normal');for(let at=0;at+SEGMENTS<normal.count;at+=SEGMENTS+1){const n=new THREE.Vector3(normal.getX(at)+normal.getX(at+SEGMENTS),normal.getY(at)+normal.getY(at+SEGMENTS),normal.getZ(at)+normal.getZ(at+SEGMENTS)).normalize();if(positions[at*3]===positions[(at+SEGMENTS)*3]){normal.setXYZ(at,n.x,n.y,n.z);normal.setXYZ(at+SEGMENTS,n.x,n.y,n.z);}}
+ return geometry;
+}
+const at=(geometry:THREE.BufferGeometry,x:number,y:number,z:number)=>geometry.translate(x,y,z);
+/** Box with softly broken edges, positioned by its lower corner. */
+function box(x:number,y:number,z:number,w:number,d:number,h:number,edge=.0015){
+ const r=Math.min(edge,w/4,d/4,h/4),shape=new THREE.Shape();shape.moveTo(r,r).lineTo(w-r,r).lineTo(w-r,d-r).lineTo(r,d-r).closePath();
+ const geometry=new THREE.ExtrudeGeometry(shape,{depth:h-2*r,bevelEnabled:true,bevelSize:r,bevelThickness:r,bevelSegments:1});return at(geometry,x,y,z+r);
+}
+const rod=(x:number,y:number,z:number,r:number,h:number,segments=28)=>at(new THREE.CylinderGeometry(r,r,h,segments).rotateX(Math.PI/2),x,y,z+h/2);
+const bar=(x:number,y:number,z:number,r:number,length:number,axis:'x'|'y')=>at(axis==='x'?new THREE.CylinderGeometry(r,r,length,20).rotateZ(Math.PI/2):new THREE.CylinderGeometry(r,r,length,20),x,y,z);
+const lathe=(points:[number,number][],w:number,d:number)=>new THREE.LatheGeometry(points.map(([r,z])=>new THREE.Vector2(r,z)),56).rotateX(Math.PI/2).scale(w/2,d/2,1).translate(w/2,d/2,0);
+
+/** Vessel with real wall thickness: outer skin, rounded rim, basin and drain. */
+function vessel(ring:Ring,{w,d,h}:Size,o:{foot:number;wall:number;depth:number;floor:number;rim?:number;drain?:number;shiftY?:number}):ObjectPart[]{
+ const a=w/2,b=d/2,wall=Math.min(o.wall,a*.4,b*.4),rim=Math.min(o.rim??wall*.45,wall*.49,h*.2),bottom=Math.max(h-o.depth,h*.06),rows:(Row|null)[]=[];
+ for(let i=0;i<=10;i++){const t=i/10,k=o.foot+(1-o.foot)*Math.sin(t*Math.PI/2)**.85;rows.push({z:t*(h-rim),a:a*k,b:b*k});}
+ for(let i=1;i<=5;i++){const t=i/5*Math.PI/2;rows.push({z:h-rim+rim*Math.sin(t),a:a-rim*(1-Math.cos(t)),b:b-rim*(1-Math.cos(t))});}
+ for(let i=0;i<=5;i++){const t=i/5*Math.PI/2;rows.push({z:h-rim+rim*Math.cos(t),a:a-wall+rim*(1-Math.sin(t)),b:b-wall+rim*(1-Math.sin(t))});}
+ for(let i=1;i<=12;i++){const t=i/12,k=o.floor+(1-o.floor)*Math.cos(t*Math.PI/2)**.55;rows.push({z:h-rim-(h-rim-bottom)*Math.sin(t*Math.PI/2)**1.1,a:(a-wall)*k,b:(b-wall)*k});}
+ const drain=o.drain??.022;rows.push({z:bottom-.002,a:drain*1.1,b:drain*1.1});
+ const body=at(loft(ring,rows,true,true),a,b,0);return[{geometry:body,role:'body'},{geometry:rod(a,b,bottom-.002,Math.min(drain,a/3,b/3),.005),role:'chrome'}];
+}
+const builders:Record<string,(s:Size)=>ObjectPart[]>={
+ bathtub:s=>vessel(superellipse(s.w/s.d>2.1?3.4:2.7),s,{foot:.84,wall:.045,depth:s.h-.11,floor:.74,drain:.028}),
+ washbasin:s=>vessel(superellipse(5),s,{foot:.8,wall:.016,depth:Math.min(s.h*.8,.13),floor:.7}),
+ sink:s=>vessel(superellipse(11),s,{foot:.99,wall:.008,depth:s.h-.006,floor:.95,rim:.002,drain:.045}).map(part=>part.role==='body'?{...part,role:'metal' as const}:part),
+ bowl:s=>vessel(superellipse(2),s,{foot:.45,wall:Math.min(s.w,s.d)*.07,depth:s.h*.72,floor:.6,drain:.004}).slice(0,1),
+ shower_tray:s=>{const drain=Math.min(.045,s.d*.08);return[{geometry:at(loft(superellipse(26),[{z:0,a:s.w/2,b:s.d/2},{z:s.h-.003,a:s.w/2,b:s.d/2},{z:s.h,a:s.w/2-.003,b:s.d/2-.003},{z:s.h,a:s.w/2-.02,b:s.d/2-.02},{z:s.h*.72,a:s.w/2-.05,b:s.d/2-.05},{z:s.h*.55,a:drain,b:drain}],true,true),s.w/2,s.d/2,0),role:'body'},{geometry:rod(s.w/2,s.d/2,s.h*.55,drain*.92,.004),role:'chrome'}];},
+ wc:s=>ceramic(s,true),bidet:s=>ceramic(s,false),
+ faucet:({w,d,h})=>{const r=Math.min(w/2,d*.16),y=d-r,spout=r*.52,parts:ObjectPart[]=[{geometry:rod(w/2,y,0,r,h*.86),role:'chrome'},{geometry:rod(w/2,y,0,Math.min(w/2,r*1.0),.004),role:'chrome'}];
+  parts.push({geometry:bar(w/2,(d-r)/2,h*.62,spout,d-r,'y'),role:'chrome'},{geometry:rod(w/2,spout*1.15,h*.62-spout*1.5,spout*.72,spout),role:'chrome'},{geometry:rod(w/2,y,h*.875,r*.96,h*.075),role:'chrome'},{geometry:box(w/2-r*.22,y-d*.42,h*.95,r*.44,d*.42,h*.05,.0008),role:'chrome'});return parts;},
+ mirror:({w,d,h})=>[{geometry:box(0,.004,0,w,d-.004,h),role:'metal'},{geometry:box(.002,0,.002,w-.004,.004,h-.004,.001),role:'mirror'}],
+ radiator:({w,d,h})=>{const r=Math.min(.016,d/4),post=Math.min(.02,w/8,d/2.2),parts:ObjectPart[]=[post,w-post].map(x=>({geometry:rod(x,d-post-.02>post?d-post-.02:d/2,0,post,h),role:'body' as const})),y=Math.max(r,d-post-.02-post-r*.4),count=Math.max(3,Math.floor(h/.052));
+  for(let i=0,index=0;i<count;i++){if(count>12&&i%8===7)continue;index++;parts.push({geometry:bar(w/2,y,r+(h-2*r)*(i+.5)/count,r,w,'x'),role:'body'});}for(const z of[h*.12,h*.88])for(const x of[post,w-post])parts.push({geometry:bar(x,d-.012,z,.007,.024,'y'),role:'body'});parts.push({geometry:bar(w/2,r,h*.5,Math.min(.0001,r),.001,'y'),role:'body'});return parts;},
+ cabinet:({w,d,h})=>{const plinth=Math.min(.1,h*.14),gap=.003,front=.019,count=h>.95?1:w>1.4?4:2,columns=count===4?2:1,rows=count===1?1:2,parts:ObjectPart[]=[{geometry:box(0,front+gap,plinth,w,d-front-gap,h-plinth),role:'body'},{geometry:box(.02,Math.min(.06,d/4),0,w-.04,d-Math.min(.06,d/4)-.01,plinth),role:'dark'}];
+  for(let c=0;c<columns;c++)for(let r=0;r<rows;r++){const cw=(w-gap*(columns-1))/columns,ch=(h-plinth-gap*(rows-1))/rows;parts.push({geometry:box(c*(cw+gap),0,plinth+r*(ch+gap),cw,front,ch,.0012),role:'body'});}return parts;},
+ cooktop:({w,d,h})=>{const glass=Math.min(.006,h),parts:ObjectPart[]=[{geometry:box(0,0,h-glass,w,d,glass,.002),role:'dark'}];if(h>glass*1.5)parts.push({geometry:box(w*.03,d*.03,0,w*.94,d*.94,h-glass),role:'metal'});
+  for(const[x,y,r]of[[.27,.28,.15],[.27,.72,.18],[.73,.28,.18],[.73,.72,.15]] as const){const radius=Math.min(w,d)*r;parts.push({geometry:at(new THREE.RingGeometry(radius-.0012,radius,64),w*x,d*y,h-.00005).translate(0,0,0),role:'chrome'});}return parts;},
+ shower_screen:({w,d,h})=>[{geometry:box(0,d*.1,0,w,d*.8,h,.0008),role:'glass'},{geometry:box(0,0,0,Math.min(.02,w*.05),d,h,.0008),role:'chrome'}],
+ lantern:({w,d,h})=>{const base=h*.08,roof=h*.26,post=Math.min(w,d)*.075,body=h-base-roof,parts:ObjectPart[]=[{geometry:box(0,0,0,w,d,base),role:'warm'},{geometry:box(w*.04,d*.04,h-roof,w*.92,d*.92,h*.035),role:'warm'}];
+  for(const x of[w*.08,w*.92-post])for(const y of[d*.08,d*.92-post])parts.push({geometry:box(x,y,base,post,post,body),role:'warm'});
+  const pyramid=loft(superellipse(24),[{z:h-roof+h*.035,a:w*.46,b:d*.46},{z:h-h*.075,a:w*.1,b:d*.1},{z:h-h*.06,a:w*.07,b:d*.07}],true,true);parts.push({geometry:at(pyramid,w/2,d/2,0),role:'warm'},{geometry:at(new THREE.SphereGeometry(1,24,16).scale(w*.07,d*.07,h*.035),w/2,d/2,h*.965),role:'warm'});
+  parts.push({geometry:box(w*.1,d*.1,base,w*.8,d*.8,body,.0005),role:'glass'},{geometry:rod(w/2,d/2,base,Math.min(w,d)*.17,body*.5),role:'body'});return parts;},
+ vase:({w,d,h})=>[{geometry:lathe([[0,0],[.62,0],[.66,.012*h/.2],[.5,h*.07],[.42,h*.14],[.6,h*.32],[.8,h*.56],[.82,h*.7],[.7,h*.85],[.74,h*.93],[1,h],[.92,h],[.66,h*.93],[.62,h*.84],[.7,h*.66],[0,h*.4]],w,d),role:'warm'}],
+ cross:({w,d,h})=>{const arm=Math.min(w*.17,h*.1);return[{geometry:box((w-arm)/2,0,0,arm,d,h),role:'warm'},{geometry:box(0,d*.04,h*.66,w,d*.92,arm),role:'warm'}];},
+ portrait:({w,d,h})=>{const oval=(a:number,b:number,z0:number,z1:number)=>at(loft(superellipse(2),[{z:z0,a,b},{z:z1-.0006,a,b},{z:z1,a:a-.0008,b:b-.0008}],true,true).rotateX(Math.PI/2),w/2,0,h/2);return[{geometry:oval(w/2,h/2,-d,-d*.35),role:'warm'},{geometry:oval(w/2*.93,h/2*.94,-d*.6,0),role:'body'}].map(p=>({...p,geometry:p.geometry})) as ObjectPart[];},
+ bench:({w,d,h})=>{const seat=Math.min(.08,h*.2),leg=Math.min(.08,w*.1);return[{geometry:box(0,0,h-seat,w,d,seat,.003),role:'body'},{geometry:box(w*.1,d*.06,0,leg,d*.88,h-seat),role:'body'},{geometry:box(w*.9-leg,d*.06,0,leg,d*.88,h-seat),role:'body'}];},
+};
+function ceramic({w,d,h}:Size,lid:boolean):ObjectPart[]{
+ const seat=lid?Math.min(.035,h*.12):0,top=h-seat,a=w/2,b=d/2,rows:(Row|null)[]=[];
+ // Wall-hung body: narrow and set back at the bottom, full size at the rim.
+ for(let i=0;i<=12;i++){const t=i/12,k=.5+.5*Math.sin(t*Math.PI/2)**.7,back=b*(1-k)*.92;rows.push({z:t*top*.985,a:a*(.66+.34*Math.sin(t*Math.PI/2)**.8),b:b*k,y:back});}
+ if(lid){rows.push({z:top,a:a-.004,b:b-.004});
+  return[{geometry:at(loft(wallRound,rows,true,true),a,b,0),role:'body'},{geometry:at(loft(wallRound,[{z:top+.002,a:a-.006,b:b-.004,y:-.001},{z:top+seat*.45,a:a-.001,b:b-.001},{z:top+seat*.5,a:a-.004,b:b-.003},{z:top+seat*.54,a:a,b:b},{z:h-.005,a:a,b:b},{z:h-.0015,a:a-.002,b:b-.002},{z:h,a:a-.007,b:b-.007}],true,true),a,b,0),role:'body'}];}
+ const wall=.03;rows.push({z:top,a:a-.006,b:b-.006},{z:top,a:a-wall,b:b-wall},{z:top-.012,a:a-wall-.008,b:b-wall-.008});for(let i=1;i<=8;i++){const t=i/8;rows.push({z:top-.012-top*.45*Math.sin(t*Math.PI/2),a:(a-wall-.008)*(1-.6*t*t),b:(b-wall-.008)*(1-.6*t*t)});}rows.push({z:top*.53,a:.02,b:.02});
+ return[{geometry:at(loft(wallRound,rows,true,true),a,b,0),role:'body'},{geometry:rod(a,b,top*.53,.019,.005),role:'chrome'}];
+}
+export function objectParts(shape:ObjectShape['key'],size:Size):ObjectPart[]|null{
+ const build=builders[shape];if(!build||!(size.w>0&&size.d>0&&size.h>0))return null;const parts=build(size);
+ // Rounded profiles may stay a hair inside the envelope; stretch to the documented outer dimensions.
+ const all=new THREE.Box3();for(const part of parts){part.geometry.computeBoundingBox();all.union(part.geometry.boundingBox!);}
+ const span=all.getSize(new THREE.Vector3()),fit=new THREE.Matrix4().makeScale(size.w/span.x,size.d/span.y,size.h/span.z).multiply(new THREE.Matrix4().makeTranslation(-all.min.x,-all.min.y,-all.min.z));
+ for(const part of parts)part.geometry.applyMatrix4(fit);return parts;
+}
+export const objectColor=(shape:string,color?:string|null)=>color??objectShape(shape)?.color??'#e8e8e4';
+export function objectMaterial(role:ObjectPart['role'],shape:string,color?:string|null):THREE.MeshPhysicalMaterialParameters{
+ const own=objectColor(shape,color),furniture=['cabinet','bench'].includes(shape),powder=shape==='radiator';
+ switch(role){
+  case'body':return shape==='lantern'?{color:'#f3e6cf',roughness:.5}:shape==='bowl'?{color:own,roughness:.7}:furniture?{color:own,roughness:.55}:powder?{color:own,roughness:.45}:{color:own,roughness:.12,clearcoat:.6,clearcoatRoughness:.05};
+  case'chrome':return{color:shape==='faucet'?own:'#cfd2d3',roughness:.09,metalness:1};
+  case'metal':return{color:shape==='sink'?own:'#b9bdbe',roughness:.3,metalness:1};
+  case'warm':return{color:'#'+new THREE.Color(own).offsetHSL(0,-.12,-.03).getHexString(),roughness:.46,metalness:.82};
+  case'dark':return shape==='cooktop'?{color:own,roughness:.06}:{color:'#3a3b3a',roughness:.7};
+  case'mirror':return{color:'#eef1f1',roughness:.015,metalness:1};
+  case'glass':return{color:'#eaf3f1',roughness:.03,transparent:true,opacity:.22,ior:1.5};
+ }
+}

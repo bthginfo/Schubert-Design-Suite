@@ -71,16 +71,16 @@ export const letteringFinishSchema=z.enum(keys(letteringFinishes));
 export type ObjectShape={key:string;label:string;group:'bath'|'kitchen'|'grave'|'other';sizeMm:[number,number,number];color:string;words:RegExp};
 /** Neutral shapes drawn exactly inside the stated outer dimensions. Not manufacturer models. */
 export const objectShapes:readonly ObjectShape[]=[
+ {key:'faucet',label:'Armatur, Standmodell',group:'bath',sizeMm:[50,170,210],color:'#c9cccd',words:/armatur|mischer|faucet|wasserhahn|mixer/i},
+ {key:'cabinet',label:'Unterschrank',group:'kitchen',sizeMm:[600,560,760],color:'#8b7a66',words:/schrank|cabinet|kommode|möbel|unterbau/i},
  {key:'bathtub',label:'Badewanne',group:'bath',sizeMm:[1700,750,570],color:'#f4f4f1',words:/badewanne|wanne|bathtub|\btub\b|bath\b/i},
  {key:'shower_tray',label:'Duschwanne',group:'bath',sizeMm:[1200,900,30],color:'#f1f1ee',words:/dusch(wanne|fläche|tasse)|shower tray/i},
  {key:'shower_screen',label:'Glaswand',group:'bath',sizeMm:[1000,10,2000],color:'#dfe9e8',words:/glaswand|duschwand|walk.?in|glasscheibe|duschabtrennung/i},
  {key:'wc',label:'WC, wandhängend',group:'bath',sizeMm:[370,540,360],color:'#f4f4f1',words:/\bwc\b|toilette|klosett|toilet/i},
  {key:'bidet',label:'Bidet, wandhängend',group:'bath',sizeMm:[370,540,300],color:'#f4f4f1',words:/bidet/i},
  {key:'washbasin',label:'Waschtisch',group:'bath',sizeMm:[650,490,160],color:'#f4f4f1',words:/waschtisch|waschbecken|handwasch|washbasin|aufsatzbecken|basin/i},
- {key:'faucet',label:'Armatur, Standmodell',group:'bath',sizeMm:[50,170,210],color:'#c9cccd',words:/armatur|mischer|faucet|wasserhahn|mixer/i},
  {key:'mirror',label:'Spiegel',group:'bath',sizeMm:[900,25,800],color:'#dfe5e6',words:/spiegel|mirror/i},
  {key:'radiator',label:'Handtuchheizkörper',group:'bath',sizeMm:[600,90,1500],color:'#e9e9e6',words:/heizk[öo]rper|radiator/i},
- {key:'cabinet',label:'Unterschrank',group:'kitchen',sizeMm:[600,560,760],color:'#8b7a66',words:/schrank|cabinet|kommode|möbel|unterbau/i},
  {key:'sink',label:'Spülbecken',group:'kitchen',sizeMm:[540,440,200],color:'#c3c6c6',words:/spüle|spülbecken|\bsink\b/i},
  {key:'cooktop',label:'Kochfeld',group:'kitchen',sizeMm:[590,520,55],color:'#17191a',words:/kochfeld|induktion|cooktop/i},
  {key:'lantern',label:'Grablaterne',group:'grave',sizeMm:[140,140,240],color:'#7a5a38',words:/laterne|grablicht|lantern|ewiglicht/i},

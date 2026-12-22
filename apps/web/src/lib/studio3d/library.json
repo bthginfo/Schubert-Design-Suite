@@ -459,6 +459,25 @@
      "bytes": 325866
     }
    }
+  },
+  {
+   "id": "soil",
+   "tileMm": 1400,
+   "source": "https://polyhaven.com/a/farm_soil",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://polyhaven.com/license",
+   "files": {
+    "color": {
+     "path": "/planning-materials/ground/soil-color.webp",
+     "sha256": "ee105b336cd4c4680fb4ce52af583e2bfcc69f005ec10470dd3f13cfe3654015",
+     "bytes": 98476
+    },
+    "normal": {
+     "path": "/planning-materials/ground/soil-normal.webp",
+     "sha256": "5fc774d0715ce776e404d81099dd8e958f3d8c5c6d63d3db692e8254ab3fad63",
+     "bytes": 570534
+    }
+   }
   }
  ],
  "lights": [
@@ -469,7 +488,14 @@
    "license": "CC0-1.0",
    "licenseUrl": "https://polyhaven.com/license",
    "sha256": "e7cfda5f4e98e623db12b8bfd0184e048488e4855d9c83e2751fb44a32e80c45",
-   "bytes": 1615248
+   "bytes": 1615248,
+   "sun": [
+    0.531,
+    0.792,
+    -0.303
+   ],
+   "meanLuminance": 0.852,
+   "peak": 517.7
   },
   {
    "id": "garden",
@@ -478,7 +504,19 @@
    "license": "CC0-1.0",
    "licenseUrl": "https://polyhaven.com/license",
    "sha256": "da663ab988f41e9403014b4f5435c1712246c0d12ce1489a7d5c6a971bbd2915",
-   "bytes": 1681170
+   "bytes": 1681170,
+   "sun": [
+    0.33,
+    0.912,
+    0.242
+   ],
+   "meanLuminance": 0.555,
+   "peak": 59182.5,
+   "backdrop": {
+    "path": "/planning-materials/light/garden-backdrop.webp",
+    "sha256": "66e6d735f921a6b494959571494fe494edb61f4b911b64a095ff3c976b638e22",
+    "bytes": 220728
+   }
   },
   {
    "id": "interior",
@@ -487,7 +525,86 @@
    "license": "CC0-1.0",
    "licenseUrl": "https://polyhaven.com/license",
    "sha256": "29b358b2cfa594022254e8fedeec545179575808939fa05c19b9aac5a0d044d6",
-   "bytes": 1623200
+   "bytes": 1623200,
+   "sun": [
+    0.749,
+    0.054,
+    0.66
+   ],
+   "meanLuminance": 0.906,
+   "peak": 59.1
+  }
+ ],
+ "plants": [
+  {
+   "id": "groundcover",
+   "source": "https://polyhaven.com/a/shrub_sorrel_01",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://polyhaven.com/license",
+   "changes": "reduced triangle count, textures resized to WebP",
+   "path": "/planning-materials/plants/groundcover.glb",
+   "sha256": "1edde49cc0463db59fc7ba81c7ca862c9e472c07e6f4f43d58a652a118915b1c",
+   "bytes": 141740
+  },
+  {
+   "id": "periwinkle",
+   "source": "https://polyhaven.com/a/periwinkle_plant",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://polyhaven.com/license",
+   "changes": "reduced triangle count, textures resized to WebP",
+   "path": "/planning-materials/plants/periwinkle.glb",
+   "sha256": "ac23d96f6a33abd83cbfa0ad686588e0a6cdf0bf2614c99b4f85b3d1868ad575",
+   "bytes": 556432
+  },
+  {
+   "id": "shrub",
+   "source": "https://polyhaven.com/a/shrub_04",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://polyhaven.com/license",
+   "changes": "reduced triangle count, textures resized to WebP",
+   "path": "/planning-materials/plants/shrub.glb",
+   "sha256": "b7cbb651ef411ea05610b077350fbaab6aef0bb67f6120952b5432256567a6ad",
+   "bytes": 230788
+  },
+  {
+   "id": "fern",
+   "source": "https://polyhaven.com/a/fern_02",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://polyhaven.com/license",
+   "changes": "reduced triangle count, textures resized to WebP",
+   "path": "/planning-materials/plants/fern.glb",
+   "sha256": "df72ff96e8f5e240e0d5380612f32fc997af86959f229dedb67832c11d92ce25",
+   "bytes": 203616
+  },
+  {
+   "id": "gazania",
+   "source": "https://polyhaven.com/a/flower_gazania",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://polyhaven.com/license",
+   "changes": "reduced triangle count, textures resized to WebP",
+   "path": "/planning-materials/plants/gazania.glb",
+   "sha256": "670a9694e5d4fe1297776163c2b5813d0a690af8ca889352ffd09ef4408f640e",
+   "bytes": 480508
+  },
+  {
+   "id": "potted",
+   "source": "https://polyhaven.com/a/potted_plant_02",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://polyhaven.com/license",
+   "changes": "reduced triangle count, textures resized to WebP",
+   "path": "/planning-materials/plants/potted.glb",
+   "sha256": "bd10b79b76e956d66760bd9b410987ec66d88a38ac972ccb27b9b56c3f2e8a13",
+   "bytes": 821428
+  },
+  {
+   "id": "succulent",
+   "source": "https://polyhaven.com/a/potted_plant_04",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://polyhaven.com/license",
+   "changes": "reduced triangle count, textures resized to WebP",
+   "path": "/planning-materials/plants/succulent.glb",
+   "sha256": "2b594b7ddd7078c941a46fb7f73be0f2af997944198dac621c9fc962f5aa6b78",
+   "bytes": 255328
   }
  ]
 }

@@ -34,7 +34,7 @@ const rows:Row[]=[
  ['basaltina-classico','gabbro',1.6,'3a3b3b 0 4d4e4e .35 5b5c5b .7 717270 1'],
  ['lavagrigia-gebandert','sandstone-band',1,'5a5a58 0 767672 .4 8b8a85 .75 a19f98 1'],
  ['peperino','stone-pore',.8,'8c7468 0 ab9184 .35 bfa698 .7 d3beb1 1'],
- ['star-galaxy','galaxy',1,'050505 0 0c0c0d .5 121213 .73 7e6236 .78 d0a765 .92 efd9a8 1'],
+ ['star-galaxy','galaxy',.5,'050506 0 0b0b0c .5 111112 .86 3a2f20 .93 a37f4c .97 e2c794 1'],
  ['labrador-emerald-pearl','feldspar',1,'0b1210 0 17231f .3 2b3f39 .58 4a665e .8 7e9c93 .93 b3cac4 1',{shimmer:'#6fa8a2'}],
  ['labrador-blue-gt','feldspar',1.1,'14191f 0 2c3741 .25 526370 .52 7d8f9d .78 a9bac8 .93 cfdbe6 1',{shimmer:'#7fa9d6'}],
  ['labrador-antic','feldspar',1,'15110e 0 2b2520 .3 493f37 .58 6b5e53 .8 8292a8 .94 a6b9d2 1',{shimmer:'#6f8fc4'}],

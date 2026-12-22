@@ -9,7 +9,7 @@ import { layTiles } from './tiles.js';
 const fan: Triangulate = outer => outer.slice(2).map((_, i) => [0, i + 1, i + 2]);
 const all = (profile: EdgeProfileUse['profile'], sizeMm: string, bothSides = false): EdgeProfileUse[] => [0, 1, 2, 3].map(edgeIndex => ({ edgeIndex, profile, sizeMm, bothSides }));
 const slab = (profiles: EdgeProfileUse[]) => buildStoneSolid({ contour: rectangleContour('1000', '600'), bottomMm: 0, topMm: 100, heightMm: 100, profiles, triangulate: fan });
-const extent = (solid: ReturnType<typeof slab>, axis: number) => { const v = [solid.face, solid.side, solid.back].flatMap(m => m.positions.filter((_, i) => i % 3 === axis)); return [Math.min(...v), Math.max(...v)].map(n => Math.round(n * 1e6) / 1e6 + 0); };
+const extent = (solid: ReturnType<typeof slab>, axis: number) => { const v = [solid.face, solid.side, solid.rough, solid.back].flatMap(m => m.positions.filter((_, i) => i % 3 === axis)); return [Math.min(...v), Math.max(...v)].map(n => Math.round(n * 1e6) / 1e6 + 0); };
 
 describe('stone solid', () => {
   it('keeps the finished outer dimensions with every profile', () => {

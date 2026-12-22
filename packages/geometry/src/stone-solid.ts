@@ -8,7 +8,8 @@ import { contourEdges, contourParts, sampleRing } from './contours.js';
  * fine here because nothing is written back.
  */
 export type SolidMesh = { positions: number[]; normals: number[]; uvs: number[]; indices: number[] };
-export type StoneSolid = { face: SolidMesh; side: SolidMesh; back: SolidMesh };
+/** `rough` holds hand-broken edges, so they can carry their own surface. */
+export type StoneSolid = { face: SolidMesh; side: SolidMesh; rough: SolidMesh; back: SolidMesh };
 export type Triangulate = (outer: [number, number][], holes: [number, number][][]) => number[][];
 type ProfileUse = { profile: string; size: number; both: boolean };
 type Segment = { ax: number; ay: number; length: number; nx: number; ny: number; use: ProfileUse; start: number };
@@ -76,7 +77,7 @@ export function buildStoneSolid(input: { contour: Contour; host?: Contour; botto
   const xs = contourEdges(host).flatMap(e => [Number(e.from.xMm), Number(e.to.xMm)]), ys = contourEdges(host).flatMap(e => [Number(e.from.yMm), Number(e.to.yMm)]);
   const span = Math.max(1, Math.min(Math.max(...xs) - Math.min(...xs) || 1e9, Math.max(...ys) - Math.min(...ys) || 1e9));
   const build = (scale: number): StoneSolid | null => {
-    const mesh: StoneSolid = { face: emptyMesh(), side: emptyMesh(), back: emptyMesh() }; let valid = true;
+    const mesh: StoneSolid = { face: emptyMesh(), side: emptyMesh(), rough: emptyMesh(), back: emptyMesh() }; let valid = true;
     const useOf = (edge: PathEdge): ProfileUse => {
       const chosen = byEdge.get(edgeKey(edge)), fallback = input.defaultProfile ?? { profile: 'arris', sizeMm: 1.5 };
       const profile = chosen?.profile ?? fallback.profile, both = chosen ? !!chosen.bothSides || profile === 'arris' : true;
@@ -109,12 +110,12 @@ export function buildStoneSolid(input: { contour: Contour; host?: Contour; botto
         }));
         for (const line of grid) for (let i = 0; i < count; i++) { const a = line[i]!, b = line[(i + 1) % count]!, s = segments[i]!; if ((b[0] - a[0]) * -s.ny + (b[1] - a[1]) * s.nx < -1e-6) valid = false; }
         if (!valid) return null;
-        const side = mesh.side, smooth = (i: number) => { const a = segments[(i + count - 1) % count]!, b = segments[i]!; return a.nx * b.nx + a.ny * b.ny > .88 && a.use.profile !== 'rock_face' && b.use.profile !== 'rock_face'; };
+        const smooth = (i: number) => { const a = segments[(i + count - 1) % count]!, b = segments[i]!; return a.nx * b.nx + a.ny * b.ny > .88 && a.use.profile !== 'rock_face' && b.use.profile !== 'rock_face'; };
         const corner = (i: number, own: Segment): [number, number] => { if (!smooth(i)) return [own.nx, own.ny]; const a = segments[(i + count - 1) % count]!, b = segments[i]!, x = a.nx + b.nx, y = a.ny + b.ny, l = Math.hypot(x, y); return [x / l, y / l]; };
         for (let i = 0; i < count; i++) {
           const segment = segments[i]!, next = (i + 1) % count, depths = rows.map(row => inset(segment, row, 0)), rough = segment.use.profile === 'rock_face' && segment.use.size > 0;
           const slopes = rows.slice(1).map((row, k) => { const dz = row.depth - rows[k]!.depth, di = depths[k + 1]! - depths[k]!, l = Math.hypot(dz, di); return l < 1e-7 ? null : [dz / l, -di / l] as [number, number]; });
-          const n0 = corner(i, segment), n1 = corner(next, segment); let v = 0;
+          const side = rough ? mesh.rough : mesh.side, n0 = corner(i, segment), n1 = corner(next, segment); let v = 0;
           for (let k = 0; k + 1 < rows.length; k++) {
             const slope = slopes[k]; if (!slope) continue;
             const blend = (other: [number, number] | null | undefined) => { if (!other || other[0] * slope[0] + other[1] * slope[1] < .82) return slope; const x = other[0] + slope[0], y = other[1] + slope[1], l = Math.hypot(x, y); return [x / l, y / l] as [number, number]; };
@@ -145,11 +146,11 @@ export function buildStoneSolid(input: { contour: Contour; host?: Contour; botto
     }
     return mesh;
   };
-  return build(1) ?? build(.5) ?? build(.2) ?? build(0) ?? { face: emptyMesh(), side: emptyMesh(), back: emptyMesh() };
+  return build(1) ?? build(.5) ?? build(.2) ?? build(0) ?? { face: emptyMesh(), side: emptyMesh(), rough: emptyMesh(), back: emptyMesh() };
 }
 /** Signed volume of the closed body in mm³; used to prove that profiles only remove material. */
 export function solidVolumeMm3(solid: StoneSolid): number {
-  let sum = 0; for (const part of [solid.face, solid.side, solid.back]) for (let i = 0; i < part.indices.length; i += 3) {
+  let sum = 0; for (const part of [solid.face, solid.side, solid.rough, solid.back]) for (let i = 0; i < part.indices.length; i += 3) {
     const [a, b, c] = [0, 1, 2].map(k => { const at = part.indices[i + k]! * 3; return part.positions.slice(at, at + 3); }) as [number[], number[], number[]];
     sum += (a[0]! * (b[1]! * c[2]! - b[2]! * c[1]!) - a[1]! * (b[0]! * c[2]! - b[2]! * c[0]!) + a[2]! * (b[0]! * c[1]! - b[1]! * c[0]!)) / 6;
   }
