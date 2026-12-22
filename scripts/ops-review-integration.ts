@@ -171,7 +171,7 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   assert.deepEqual((await view()).related.messages.map((row:any)=>[row.body,row.from_company]),[['Synthetische Antwort',true],['Synthetische Frage',false]]);assert.equal((await view(await session(other.id))).related.messages.length,0);
   await portalDeclaration(ctx,{kind:'change_request',publication_id:publication.id,statement:'Bitte die Kante polieren',person_name:'Synthetische Kundin',confirmed:true,idempotencyKey:randomUUID()});
   for(let round=0;round<50&&await dispatchNotifications(owner,500);round++);
-  const tasks=await query("SELECT title,action_link FROM tasks WHERE action_link LIKE $1 ORDER BY title",['/customers/'+customer.id+'%']);assert.deepEqual(tasks.map(row=>row.title),['Nachricht aus dem Kundenportal','Änderungswunsch des Kunden prüfen']);
+  const tasks=await query("SELECT title,action_link FROM tasks WHERE action_link LIKE $1",['/customers/'+customer.id+'%']);assert.deepEqual(tasks.map(row=>row.title).sort(),['Nachricht aus dem Kundenportal','Änderungswunsch des Kunden prüfen'].sort(),'compared without the database collation');
   const file=await page(owner,'customers/'+customer.id);assert.equal(file.related.portal_declarations.length,1);assert.equal(file.related.portal_publications.length,1);assert(file.related.messages.some((row:any)=>row.from_customer&&row.portal_contact==='Synthetische Kundin'));
   await call(owner,'sales.quote.accept',{person_name:'Synthetische Kundin',statement:'Ich nehme das Angebot an.',channel:'written',selected_options:[]},quote);
   item=(await view()).records[0];assert.equal(item.state,'accepted');assert(item.allowed_actions.includes('withdrawal'));assert(!item.allowed_actions.includes('change_request'));
