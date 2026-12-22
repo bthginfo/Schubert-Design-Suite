@@ -67,6 +67,3 @@ Nicht ausgeführt: zwei Tests mit dem echten Dokumentdienst und ein Test mit Liv
 ## Bewusst offen
 
 - Früher hängen gebliebene Kontoauszug-Importe werden nicht automatisch repariert. Seit dem Nachtrag vom selben Tag lassen sie sich mit „Erneut einlesen“ neu starten.
-- Zugeordnete Zahlungen haben keinen Weg, nur die Notiz zu ändern.
-- Ein Angebot mit offenen Wahlpositionen lässt sich nur aus der Akte annehmen, nicht aus der Liste.
-- Die Auswahlkarte im Studio kann Maßzahlen verdecken. Sie lässt sich schließen.
