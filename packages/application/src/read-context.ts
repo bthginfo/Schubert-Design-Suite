@@ -3,6 +3,7 @@ import {commandName,moduleBySlug} from '@schubert/contracts';
 import {ident,one,rows,type DbClient} from '@schubert/db';
 import {referenceNames} from './reference-names.js';
 import {documentReadPredicate} from './document-access.js';
+import {orderProgress} from './order-progress.js';
 
 const has=(ctx:ActorContext,p:string)=>ctx.permissions.includes(p)||ctx.permissions.includes(p+'.read');
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -47,6 +48,7 @@ export async function recordRelations(db:DbClient,ctx:ActorContext,m:ModuleDefin
   {slug:'purchase-orders',key:'purchase_orders',where:'supplier_id',columns:'id,number,title,status,created_at'},
   {slug:'supplier-invoices',key:'supplier_invoices',where:'supplier_id',columns:'id,number,title,status,created_at'},
  );
+ if(slug==='orders')Object.assign(record,(await orderProgress(db,ctx,[id])).get(id));
  if(['orders','work-packages'].includes(slug)){
   const orderId=slug==='orders'?id:record.order_id;
   specs.push({slug:'dispatch',key:'dispatch_assignments',where:'order_id',value:orderId,columns:'id,title,employee_id,starts_at,ends_at,status'});

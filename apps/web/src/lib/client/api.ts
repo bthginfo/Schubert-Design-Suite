@@ -103,8 +103,8 @@ export function recordName(row:Row={},data?:{lookups?:Record<string,{id:string;n
 /** Tones mean: danger = stopped or refused, warning = someone has to act, info = running, success = settled, neutral = not started or closed without result. */
 export function statusTone(value:string){
   if(['failed','blocked','conflict','rejected','overdue','disputed','invalid'].includes(value))return 'danger';
-  if(['pending','under_review','needs_review','quarantine','waiting','partially_paid','partially_received','unpaid','retry','outcome_unknown','cost_review','needs_clarification','requested','received_unchecked','qualifying'].includes(value))return 'warning';
-  if(['in_progress','running','processing','scanning','sending','working','counting','queued','published','sent','issued','planned','scheduled','planning','quoted','new'].includes(value))return 'info';
+  if(['pending','under_review','needs_review','quarantine','waiting','partially_paid','partially_received','unpaid','retry','outcome_unknown','cost_review','needs_clarification','requested','received_unchecked','qualifying','needed','partially_ordered','rework_open','changed_after_release'].includes(value))return 'warning';
+  if(['in_progress','running','processing','scanning','sending','working','counting','queued','published','sent','issued','planned','scheduled','planning','quoted','new','in_planning','ordered','order_prepared','work_done'].includes(value))return 'info';
   return ['approved','approved_for_accounting','accepted','confirmed','completed','closed','paid','clean','ready','available','active','validated','export_ready','exported','finished','reviewed','received','done','won','settled','supplier_confirmed','allocated'].includes(value)?'success':'neutral';
 }
 export function displayTimestamp(value:any){if(!value)return '—';const date=new Date(value);return Number.isFinite(date.getTime())?new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'medium',timeZone:'Europe/Berlin'}).format(date):'—';}

@@ -328,4 +328,22 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
    for(const record of data.records)for(const [key,value] of Object.entries(record)){if(slug==='audit'&&key==='aggregate_id')continue;assert(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(String(value)),slug+'.'+key);assert(!(value instanceof Date)&&typeof value!=='object',slug+'.'+key);}}
   const invoices=await exportTable({...actor('TechAdmin'),permissions:[...actor('TechAdmin').permissions,'finance','billing']},'invoices',new URL('https://test.invalid/'));assert(invoices.records.every(item=>item.gross_total===''));
  });
+ await test('An order shows how far planning, purchasing, work and payment really are',async()=>{
+  const job=await order(),state=async(ctx=owner)=>{const {planning_status,procurement_status,execution_status,payment_status}=(await page(ctx,'orders/'+job.id)).detail;return[planning_status,procurement_status,execution_status,payment_status];};
+  assert.deepEqual(await state(),['not_started','no_need','unplanned','not_invoiced']);
+  const survey=await call(owner,'projects.package.create',{name:'Aufmaß vor Ort',order_id:job.id,kind:'survey',planned_quantity:'1',unit:'h',completion_criteria:'Erledigt'}),mount=await call(owner,'projects.package.create',{name:'Montage',order_id:job.id,kind:'assembly',planned_quantity:'1',unit:'h',completion_criteria:'Erledigt'});
+  assert.equal((await state())[0],'survey_open');
+  await call(owner,'planning.project.create',{name:'Synthetische Planung '+randomUUID(),kind:'room_plan',order_id:job.id});
+  assert.equal((await state())[0],'in_planning');
+  const supplier=await call(owner,'purchasing.supplier.create',{name:'Synthetischer Lieferant '+randomUUID()}),product=await call(owner,'catalog.product.create',{name:'Synthetisches Produkt '+randomUUID(),sku:'SYN-'+randomUUID(),unit:'piece',kind:'merchandise'});
+  const po=await call(owner,'purchasing.order.create',{title:'Synthetische Bestellung',supplier_id:supplier.id,order_id:job.id,currency:'EUR',lines:[{description:'Ware',product_id:product.id,quantity:'2',unit:'piece',unit_price:'10',tax_rate:'19'}]});
+  assert.equal((await state())[1],'order_prepared');
+  await call(owner,'purchasing.order.approve',{},await record('purchase_orders',po.id));assert.equal((await state())[1],'ordered');
+  await withTenant(owner,db=>db.query("UPDATE purchase_orders SET status='partially_received' WHERE id=$1",[po.id]));assert.equal((await state())[1],'partially_received');
+  await withTenant(owner,db=>db.query("UPDATE purchase_orders SET status='received' WHERE id=$1",[po.id]));assert.equal((await state())[1],'received');
+  const finish=async(id:string)=>withTenant(owner,db=>db.query("UPDATE work_packages SET status='done' WHERE id=$1",[id]));
+  await finish(survey.id);assert.equal((await state())[2],'in_progress');await finish(mount.id);assert.equal((await state())[2],'work_done');
+  assert.equal((await state(actor('Planner')))[3],rolePermissions.Planner.some(p=>/^(finance|sales)/.test(p))?'not_invoiced':null);
+  const list=await page(owner,'orders?q='+encodeURIComponent(job.title));assert.equal(list.records.length,1);
+ });
 }

@@ -608,8 +608,8 @@
     if (complete && data.related.work_packages?.length && data.related.work_packages.every(item => item.status === 'done')) {
       return { title: "Abschluss prüfen", detail: "Die angezeigten Arbeitspakete sind erledigt.", owner, action: complete, label: complete.label };
     }
-    if (canPlan && plans.length && record.planning_status === "survey_open") {
-      return { title: "Aufmaß prüfen", detail: "Beim Auftrag ist der Aufmaßstand noch offen.", owner,
+    if (canPlan && plans.length && ["in_planning", "changed_after_release"].includes(record.planning_status)) {
+      return { title: "Planung weiterführen", detail: record.planning_status === "changed_after_release" ? "Der Plan wurde nach der Freigabe geändert und braucht eine neue Freigabe." : "Der Plan ist noch nicht zur Fertigung freigegeben.", owner,
         label: plans.length === 1 ? "Plan öffnen" : "Auftragsplanung öffnen", href: planHref };
     }
     return { title: "Nächsten Schritt abstimmen", detail: "Legen Sie die nächste Leistung für diesen Auftrag fest.", owner,

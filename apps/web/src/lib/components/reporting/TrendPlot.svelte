@@ -13,11 +13,13 @@
   const width=920,left=88,right=22,upper=20,lower=248,height=300;
   const slot=$derived((width-left-right)/Math.max(1,points.length));
   function y(value:number){return lower-(value-bottom)/(top-bottom)*(lower-upper);}
+  /** Where the months do not fit side by side, the latest one is in view first. */
+  function latest(node:HTMLElement){requestAnimationFrame(()=>{node.scrollLeft=node.scrollWidth;});}
   const active=$derived(selected===null?null:points[selected]);
   const missing=$derived(points.filter(point=>point.value===null).length);
 </script>
 {#if allZero}<div class="plot-empty" role="status"><strong>{actual.length?'In diesem Zeitraum noch keine Werte über null.':'Für diesen Zeitraum liegen noch keine bestätigten Werte vor.'}</strong><span>Sobald Belege bestätigt sind, erscheint hier der Verlauf je Monat.</span></div>{/if}<div class="plot-desktop"><div class="plot-readout" aria-live="polite"><span>{active?active.label:label}</span>{#if active}<strong>{active.value===null?'Noch nicht bestätigt':format(active.value)}</strong>{:else}<span class="plot-hint">Balken zeigen oder antippen für den Monatswert</span>{/if}</div>
-<div class="plot-scroll" use:scrollRegion={label}>
+<div class="plot-scroll" use:scrollRegion={label} use:latest>
   <svg class="trend-plot" viewBox={`0 0 ${width} ${height}`} aria-label={`${label}. Monatsbalken führen zu den zugehörigen Belegen.`}>
     {#each ticks as value}<g aria-hidden="true"><line x1={left} x2={width-right} y1={y(value)} y2={y(value)} class:zero={value===0}/><text x={left-14} y={y(value)+4} text-anchor="end" class="axis-number">{new Intl.NumberFormat('de-DE',{notation:'compact',maximumFractionDigits:1}).format(value)}</text></g>{/each}
     {#each points as point,index}{@const x=left+slot*index}{@const barWidth=Math.min(44,slot*.6)}

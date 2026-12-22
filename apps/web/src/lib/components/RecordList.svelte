@@ -117,7 +117,7 @@ import CatalogReferenceBanner from './CatalogReferenceBanner.svelte';
   }
 </script>
 <div class="page-heading" data-tour="records-heading"><h1>{module.label}</h1><div class="page-heading-actions">{#if canExport}<button class="btn" onclick={()=>exporting=true}><Icon name="download" size={17}/>Export</button>{/if}{#if canCreate}<button class="btn" class:primary={!createSecondary} onclick={()=>openEditor()}><Icon name="plus" size={17}/>{createLabel}</button>{/if}</div></div>
-{#if module.slug==='products'}<CatalogReferenceBanner {data}/>{/if}{#if !rows.length&&!appliedQuery&&!contextFilters.length}<WorkflowGuide {data}/>{/if}{#if module.slug==='credit-offsets'}<CreditOffset {data}/>{/if}{#if ['documents','imports','price-imports'].includes(module.slug)&&!module.readOnly&&!module.readonly}<UploadPanel {data} importMode={module.slug!=='documents'} entityType={uploadCustomer?'customers':undefined} entityId={uploadCustomer?.id} entityName={uploadCustomer?.name}/>{/if}
+{#if module.slug==='products'}<CatalogReferenceBanner {data}/>{/if}{#if !rows.length&&!appliedQuery&&!contextFilters.length&&!createBlocked}<WorkflowGuide {data}/>{/if}{#if module.slug==='credit-offsets'}<CreditOffset {data}/>{/if}{#if ['documents','imports','price-imports'].includes(module.slug)&&!module.readOnly&&!module.readonly}<UploadPanel {data} importMode={module.slug!=='documents'} entityType={uploadCustomer?'customers':undefined} entityId={uploadCustomer?.id} entityName={uploadCustomer?.name}/>{/if}
 {#if module.slug==='dispatch'}<DispatchCalendar {data} oncreate={canCreate?createDispatch:undefined}/>{/if}
 <section class="panel records-workspace" aria-label={module.label}>
   <form class="record-toolbar" onsubmit={search} role="search">
@@ -207,6 +207,7 @@ import CatalogReferenceBanner from './CatalogReferenceBanner.svelte';
   .mobile-select input { width: 22px; height: 22px; }
   .mobile-record-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0; }
   .mobile-record-head a { min-width: 0; color: var(--ink); font-weight: 600; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+  .mobile-record-head .record-subtitle { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; font-weight: 400; }
   .mobile-record-details { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 5px; color: var(--muted); font-size: 15px; }
   .mobile-record-details .strong { color: var(--ink); font-weight: 600; }
   @media (max-width: 760px) {

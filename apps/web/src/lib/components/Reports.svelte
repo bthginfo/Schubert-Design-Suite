@@ -566,7 +566,7 @@
   </section>
 </details>
 <p class="data-stamp">
-  <Icon name="refresh" size={11} />Alle Ansichten verwenden den oben
+  Alle Ansichten verwenden den oben
   ausgewiesenen Zeitraum und Ihre Zugriffsrechte. Fehlende Grundlagen bleiben
   offen.
 </p>
