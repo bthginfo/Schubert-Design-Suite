@@ -23,6 +23,7 @@
   import Icon from './Icon.svelte';
   import StudioWorkflow from './studio/StudioWorkflow.svelte';
   import SelectionBar from './studio/SelectionBar.svelte';
+  import type {Box} from '#lib/client/card-place.ts';
   import StoneWorkEditor from './studio/StoneWorkEditor.svelte';
   import CoveringEditor from './studio/CoveringEditor.svelte';
   import WorkshopPanel from './studio/WorkshopPanel.svelte';
@@ -263,9 +264,9 @@
   const dimensions=$derived.by(()=>{if(!activeSnapshot||view==='3d')return[];return planDimensions(activeSnapshot,view,{axes:axisDimensions,hidden:hiddenWalls});});
   const snapTargets=$derived.by(()=>activeSnapshot&&view!=='3d'?buildDesignSnapTargets(activeSnapshot,view,projection??undefined):[]);
   // Where the selection sits inside the drawing area, so its action bar can appear next to it.
-  let drawingArea:HTMLDivElement|undefined=$state(),selectionAnchor:{right:number;top:number;bottom:number;hostWidth:number;hostHeight:number}|null=$state(null);
+  let drawingArea:HTMLDivElement|undefined=$state(),selectionAnchor:(Box&{hostWidth:number;hostHeight:number;measures:Box[]})|null=$state.raw(null);
   $effect(()=>{
-    void selectedIds;void vb;void canvasWidth;void canvasHeight;void activeSnapshot;void drag;void rightPanel;void leftPanel;
+    void selectedIds;void vb;void canvasWidth;void canvasHeight;void activeSnapshot;void drag;void dimensions;void showDimensions;void rightPanel;void leftPanel;
     if(view==='3d'||!selectedIds.length){selectionAnchor=null;return;}
     let cancelled=false;
     void tick().then(()=>{
@@ -273,8 +274,10 @@
       const nodes=[...canvas.querySelectorAll<SVGGraphicsElement>('.plan-shape[aria-pressed="true"],.lettering-preview[aria-pressed="true"]')];
       if(!nodes.length){selectionAnchor=null;return;}
       const host=drawingArea.getBoundingClientRect(),boxes=nodes.map(node=>node.getBoundingClientRect());
-      const next={right:Math.round(Math.max(...boxes.map(b=>b.right))-host.left),top:Math.round(Math.min(...boxes.map(b=>b.top))-host.top),bottom:Math.round(Math.max(...boxes.map(b=>b.bottom))-host.top),hostWidth:Math.round(host.width),hostHeight:Math.round(host.height)};
-      if(!selectionAnchor||Object.entries(next).some(([key,value])=>selectionAnchor![key as keyof typeof next]!==value))selectionAnchor=next;
+      const within=(b:DOMRect):Box=>({left:Math.round(b.left-host.left),top:Math.round(b.top-host.top),right:Math.round(b.right-host.left),bottom:Math.round(b.bottom-host.top)});
+      const measures=[...canvas.querySelectorAll<SVGGraphicsElement>('.dimension-annotation text')].map(node=>{const box=within(node.getBoundingClientRect());return{left:box.left-5,top:box.top-5,right:box.right+5,bottom:box.bottom+5};});
+      const next={left:Math.round(Math.min(...boxes.map(b=>b.left))-host.left),right:Math.round(Math.max(...boxes.map(b=>b.right))-host.left),top:Math.round(Math.min(...boxes.map(b=>b.top))-host.top),bottom:Math.round(Math.max(...boxes.map(b=>b.bottom))-host.top),hostWidth:Math.round(host.width),hostHeight:Math.round(host.height),measures};
+      if(JSON.stringify(next)!==JSON.stringify(selectionAnchor))selectionAnchor=next;
     });
     return()=>{cancelled=true;};
   });

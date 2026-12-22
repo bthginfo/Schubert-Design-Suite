@@ -251,6 +251,8 @@ add('user_onboarding',{actor_id:'text NOT NULL',step:'integer NOT NULL DEFAULT 0
 
 add('numbering_profiles',{scope:'text NOT NULL',template:'text NOT NULL',padding:'integer NOT NULL',annual:'boolean NOT NULL DEFAULT true'});
 
+add('planning_quote_defaults',{waste_percent:'numeric(5,2)',delivery_enabled:'boolean NOT NULL DEFAULT true',delivery_product_id:'uuid',delivery_basis:"text NOT NULL DEFAULT 'fixed'",delivery_quantity:'numeric(20,6) NOT NULL DEFAULT 1',assembly_enabled:'boolean NOT NULL DEFAULT true',assembly_product_id:'uuid',assembly_basis:"text NOT NULL DEFAULT 'fixed'",assembly_quantity:'numeric(20,6) NOT NULL DEFAULT 1'});
+
 add('demo_datasets',{records:'jsonb',coverage:'jsonb',dataset_version:'integer NOT NULL DEFAULT 1'});
 
 add('user_preferences',{actor_id:'text NOT NULL',accent:'text NOT NULL',mode:'text NOT NULL'});

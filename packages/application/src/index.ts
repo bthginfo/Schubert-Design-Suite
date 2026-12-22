@@ -5,6 +5,7 @@ export * from './document-processing.js';
 export * from './manufacturer-deliveries.js';
 export * from './assistant-records.js';
 import './numbering-settings.js';
+import './planning-quote-defaults.js';
 import './onboarding.js';
 export * from './feedback.js';
 import './billing-profiles.js';

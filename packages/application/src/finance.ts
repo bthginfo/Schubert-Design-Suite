@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {rows,one} from '@schubert/db';
+import {rows,one,type DbClient} from '@schubert/db';
 import {assertFreshAuth,assertVersion,dec,money,requireRule} from '@schubert/domain';
 import {register,getRecord,hash,nextNumber,type Runtime} from './core.js';
 import {allocatePayment} from './sales.js';
@@ -21,6 +21,14 @@ register('finance.bank.import.stage','finance',async r=>{
  const batch=await locked(r,'bank_statement_imports');const mapping=z.record(z.string(),z.string()).optional().parse(r.payload.mapping);requireRule(batch.status==='draft','BANK_IMPORT_STATE','Dieser Auszug wurde bereits eingelesen.');
  await r.insert('job_runs',{name:'Kontoauszug mit Dublettenprüfung einlesen',job_type:'bank.statement.stage',payload:{batchId:batch.id},status:'pending'});
  return r.update('bank_statement_imports',batch.id,{status:'processing',...(mapping?{mapping}: {})},batch.version);
+});
+/** While a job waits or runs it still owns the statement; only an abandoned one may be read again. */
+export const bankImportStuck=async(db:DbClient,batchId:string)=>!await one(db,"SELECT id FROM job_runs WHERE job_type='bank.statement.stage' AND payload->>'batchId'=$1 AND status IN('pending','retry','running') LIMIT 1",[batchId]);
+register('finance.bank.import.restart','finance',async r=>{
+ const batch=await locked(r,'bank_statement_imports');requireRule(batch.status==='processing','BANK_IMPORT_STATE','Nur ein unterbrochener Auszug lässt sich erneut einlesen.',409);
+ requireRule(await bankImportStuck(r.db,batch.id),'BANK_IMPORT_RUNNING','Dieser Auszug wird gerade eingelesen. Bitte einen Moment warten.',409);
+ await r.insert('job_runs',{name:'Kontoauszug mit Dublettenprüfung einlesen',job_type:'bank.statement.stage',payload:{batchId:batch.id},status:'pending'});
+ return r.update('bank_statement_imports',batch.id,{notes:null},batch.version);
 });
 register('finance.bank.transaction.confirm','finance',async r=>{
  const tx=await locked(r,'bank_transactions');requireRule(tx.status==='needs_review'&&!tx.payment_id,'BANK_REVIEW','Diese Transaktion wurde bereits entschieden.');

@@ -121,7 +121,9 @@ export async function financeReviewIntegration(test:(label:string,run:()=>Promis
     const acceptance={person_name:'Auftraggeber',statement:'Schriftlich angenommen.',channel:'written'};
     await assert.rejects(()=>call('sales.quote.accept',acceptance,quote),refused('QUOTE_OPTIONS_REQUIRED'));
     const position=(await page('quotes/'+quote.id)).related.lines.find((item:any)=>item.optional).position;
+    const options=await referenceSearch(ctx,'quote-options',{parentId:quote.id});assert.deepEqual(options.map((item:any)=>Number(item.position)),[position]);
     assert.equal((await call('sales.quote.accept',{...acceptance,selected_options:[position]},quote)).budget_net,'1250.00');
+    assert.equal((await referenceSearch(ctx,'quote-options',{parentId:quote.id})).length,0);
   });
 
   await test('Finance: accepted change orders reach the invoice proposal and count once in the report',async()=>{
@@ -172,6 +174,15 @@ export async function financeReviewIntegration(test:(label:string,run:()=>Promis
     await assert.rejects(()=>call('finance.bank.transaction.confirm',decision,second),refused('BANK_DUPLICATE_REVIEW'));
     assert.equal((await call('finance.bank.transaction.confirm',{...decision,duplicate_confirmed:true},second)).status,'confirmed');
     assert.equal((await query('SELECT id FROM payments WHERE party_id=$1',[customer.id])).length,2);
+  });
+
+  await test('Finance: an abandoned bank statement can be read again, a running one cannot',async()=>{
+    const account=await add('bank_account_versions',{name:'Konto',iban:'DE89370400440532013000',holder:'Testbetrieb',verified_by:ctx.actorId,verified_at:new Date(),valid_from:'2025-01-01',status:'verified'}),doc=await original('text/csv');
+    let batch=await call('finance.bank.import.create',{name:'Alter Auszug',document_id:doc.id,bank_account_id:account.id});await assert.rejects(()=>call('finance.bank.import.restart',{},batch),refused('BANK_IMPORT_STATE'));
+    batch=await call('finance.bank.import.stage',{},batch);await assert.rejects(()=>call('finance.bank.import.restart',{},batch),refused('BANK_IMPORT_RUNNING'));
+    await withTenant(ctx,db=>db.query("UPDATE job_runs SET status='failed' WHERE job_type='bank.statement.stage' AND payload->>'batchId'=$1",[batch.id]));
+    batch=await call('finance.bank.import.restart',{},batch);assert.equal(batch.status,'processing');
+    assert.equal((await query("SELECT id FROM job_runs WHERE job_type='bank.statement.stage' AND payload->>'batchId'=$1 AND status='pending'",[batch.id])).length,1);
   });
 
   await test('Finance: a dispute never lifts a manual dunning block and a closed case can be reopened as a new one',async()=>{

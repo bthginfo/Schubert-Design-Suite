@@ -1,15 +1,16 @@
 <script lang="ts">
   import Icon from '../Icon.svelte';
+  import {placeCard,type Box} from '#lib/client/card-place.ts';
   import {usePlanningUnits} from '#lib/client/planning-units.svelte.ts';
   import {lengthLabel} from '@schubert/geometry';
   /**
    * The few things people do with a selected part, in plain words, right next to it.
-   * `anchor` is the selection's box inside the drawing area. Measures are drawn left,
-   * above and below a part, so the card stands to its right. Without an anchor (3D)
+   * `anchor` is the selection's box inside the drawing area together with the measures
+   * drawn there, so the card can keep clear of the numbers. Without an anchor (3D)
    * it docks in the upper left corner. `inline` (phone) puts the same actions into the
    * toolbar row above the plan, so nothing covers the small drawing.
    */
-  type Anchor = { right: number; top: number; bottom: number; hostWidth: number; hostHeight: number };
+  type Anchor = Box & { hostWidth: number; hostHeight: number; measures: Box[] };
   let {
     label, count, kind, locked, editable, canFit, canMove, hasMaterial, anchor = null, dragging = false, inline = false,
     onedit, onmaterial, onnudge, onremove, onfit, onduplicate, onclear,
@@ -27,12 +28,9 @@
   const editShort = $derived(editName.split(' ')[0]);
   const title = $derived(count > 1 ? count + ' Elemente' : label);
   const steps = [1, 10, 100];
-  const margin = 6, gap = 14;
   const place = $derived.by(() => {
     if (!anchor || !width || !height) return null;
-    const left = Math.max(margin, Math.min(anchor.right + gap, anchor.hostWidth - width - margin));
-    const top = Math.max(margin, Math.min(anchor.top, anchor.hostHeight - height - margin));
-    return { top, left };
+    return placeCard(anchor, { width, height }, { width: anchor.hostWidth, height: anchor.hostHeight }, anchor.measures);
   });
   async function show(next: '' | 'move' | 'more') {
     panel = next;

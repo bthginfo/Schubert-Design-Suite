@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { currencyAmount } from "#lib/client/finance.ts";
   import { countBasis } from "#lib/client/inventory-count.ts";
   import { focusTrap } from "#lib/client/focus-trap.ts";
@@ -91,9 +91,25 @@
     }
   }
   // The customer's choice of optional positions is part of the acceptance and must be visible here.
+  // Outside the opened quote its positions are not on the page yet, so the options are fetched.
+  const fetchOptions = untrack(() => action.name === "sales.quote.accept" && records.length === 1 && data.detail?.id !== records[0].id);
+  let fetchedOptions: Row[] | null = $state(null);
+  let optionsError = $state("");
+  async function loadOptions() {
+    optionsError = "";
+    try {
+      const found = await request("/api/v1/lookups/quote-options?" + new URLSearchParams({ parent_id: batch[0].id }), undefined, "GET");
+      fetchedOptions = Array.isArray(found) ? found : [];
+    } catch (cause) {
+      optionsError = cause instanceof Error ? cause.message : "Die Optionen konnten nicht geladen werden.";
+    }
+  }
+  if (fetchOptions) onMount(loadOptions);
   const quoteOptions = $derived(
     action.name === "sales.quote.accept" && records.length === 1
-      ? ((data.related?.lines || []) as Row[]).filter(
+      ? fetchOptions
+        ? (fetchedOptions ?? [])
+        : ((data.related?.lines || []) as Row[]).filter(
           (line) => line.optional && (line.line_type ?? "item") === "item",
         )
       : [],
@@ -521,7 +537,7 @@
             Angaben zu. Ein CAMT-Auszug enthält bereits strukturierte Angaben.
             Hierdurch wird noch keine Zahlung gebucht.
           </p>{#if records[0]?.validation_report?.error}<div class="notice warning mb"><Icon name="alert" /><div><strong>Letzter Versuch fehlgeschlagen</strong><p>{records[0].validation_report.error}</p></div></div>{/if}{/if}
-        {#if action.name === "inventory.count.close" && records.length === 1}<div class="mb">{#if records[0].blind}<p class="field-help">Bei einer Blindzählung sehen Sie die Differenzen nach dem Abschluss.</p>{:else if countDifferences.length}<strong>Diese Differenzen werden gebucht</strong><ul class="goods-open mt" aria-label="Differenzen">{#each countDifferences as line}<li><span>{line.name}</span><strong>{line.difference}</strong></li>{/each}</ul>{:else}<p>Alle Mengen stimmen mit dem Bestand überein. Es wird nichts gebucht.</p>{/if}</div>{/if}{#if quoteOptions.length}<fieldset class="mb" style="border:0;padding:0;margin-inline:0">
+        {#if action.name === "inventory.count.close" && records.length === 1}<div class="mb">{#if records[0].blind}<p class="field-help">Bei einer Blindzählung sehen Sie die Differenzen nach dem Abschluss.</p>{:else if countDifferences.length}<strong>Diese Differenzen werden gebucht</strong><ul class="goods-open mt" aria-label="Differenzen">{#each countDifferences as line}<li><span>{line.name}</span><strong>{line.difference}</strong></li>{/each}</ul>{:else}<p>Alle Mengen stimmen mit dem Bestand überein. Es wird nichts gebucht.</p>{/if}</div>{/if}{#if fetchOptions && !fetchedOptions}{#if optionsError}<div class="notice error mb" role="alert"><Icon name="alert" /><div>{optionsError}<div class="inline-actions mt"><button type="button" class="btn small" onclick={loadOptions}>Erneut laden</button></div></div></div>{:else}<p class="field-help mb" role="status">Optionen des Angebots werden geladen …</p>{/if}{/if}{#if quoteOptions.length}<fieldset class="mb" style="border:0;padding:0;margin-inline:0">
             <legend><strong>Vom Kunden beauftragte Optionen</strong></legend>
             <p class="field-help">
               Nur angekreuzte Optionen werden in den Auftrag übernommen. Ohne Auswahl gilt das Angebot ohne Optionen als angenommen.
@@ -601,7 +617,7 @@
         ><button
           class="btn primary"
           type="submit"
-          disabled={busy || !!(action.confirmation && !confirmed)}
+          disabled={busy || (fetchOptions && !fetchedOptions) || !!(action.confirmation && !confirmed)}
           >{busy ? "Wird ausgeführt …" : action.prefill ? "Speichern" : action.label}<Icon
             name={busy ? "refresh" : "arrow"}
             size={16}

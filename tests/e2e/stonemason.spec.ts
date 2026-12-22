@@ -133,11 +133,11 @@ test('A bathroom is furnished in one step and its plan becomes a saved quote',as
  await expect(page.locator('.plan-shape.kind-catalog_object[tabindex="0"]').first()).toBeVisible();
  // The quote takes the saved state, so the open changes are stored first.
  await page.getByRole('button',{name:/^Projekt/}).first().click();await page.getByRole('button',{name:/^Angebot erstellen/}).first().click();await page.waitForURL(/\/quotes\?/,{timeout:30000});
- await expect(page.getByText(/^9 Positionen aus der Planung übernommen$/)).toBeVisible();await expect(page.getByLabel('Titel *')).toHaveValue(name);const lines=page.locator('.line-item');await expect(lines).toHaveCount(9);
+ await expect(page.getByText(/^9 Positionen aus der Planung übernommen$/)).toBeVisible();await expect(page.getByLabel('Titel *')).toHaveValue(name);const lines=page.locator('.line-item');await expect(lines).toHaveCount(11);await expect(page.locator('#line-description-9')).toHaveValue('Lieferung');await expect(page.locator('#line-description-10')).toHaveValue('Montage');
  await expect(page.locator('#line-description-0')).toHaveValue(/Duschwanne/);await expect(page.locator('#line-price-0')).toHaveValue('');await audit(page);
- for(let i=0;i<9;i++)await page.locator('#line-price-'+i).fill('100');
+ for(let i=0;i<11;i++)await page.locator('#line-price-'+i).fill('100');
  await chooseSelect(page,page.getByLabel('Kunde *'),{index:1});await page.getByRole('button',{name:'Speichern',exact:true}).click();await page.waitForURL(/\/quotes\/[0-9a-f-]{36}/,{timeout:30000});
- await expect(page.getByText(/1\.071,00\s€ brutto/).first()).toBeVisible();await expect(page.getByText(/Duschwanne/).first()).toBeVisible();
+ await expect(page.getByText(/1\.309,00\s€ brutto/).first()).toBeVisible();await expect(page.getByText(/Duschwanne/).first()).toBeVisible();
  await page.getByRole('link',{name:'Planung öffnen'}).click();await page.waitForURL(/\/studio\/[0-9a-f-]{36}\?variant=/);
 });
 test('A plan opened on the phone leads to a readable quote without sideways scrolling',async({page})=>{

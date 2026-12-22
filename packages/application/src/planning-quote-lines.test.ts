@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {createDesign,applyOperations} from '@schubert/geometry';
 import {planningDraftOperations} from '../../ai/src/planning-draft.js';
-import {clearPrice,quoteLinesFromPlan,type QuotePrice} from './planning-quote-lines.js';
+import {clearPrice,quoteLinesFromPlan,quoteServiceLines,type QuotePrice,type QuoteServices} from './planning-quote-lines.js';
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const price=(over:Partial<QuotePrice>={}):QuotePrice=>({id:id(90),product_id:id(50),amount:'250.50',basis_quantity:'1',min_quantity:'0',currency:'EUR',unit:'piece',tax_rate:'19.0000',...over});
 function memorial(){
@@ -23,6 +23,28 @@ describe('quote positions from a plan',()=>{
  it('names equal edges once',()=>{
   const plan=memorial(),snapshot={...plan,elements:plan.elements.map((element:any)=>element.kind==='stone_piece'?{...element,surfaceFinish:'polished',edgeProfiles:[0,1,2,3].map(edgeIndex=>({edgeIndex,profile:'chamfer',sizeMm:'3',bothSides:false}))}:element)} as any;
   expect(quoteLinesFromPlan(snapshot,{},{},[],'EUR')[0]!.description.split('\n')).toEqual(expect.arrayContaining(['Kanten umlaufend: Gefast 3 mm']));
+ });
+ const services=(over:Partial<QuoteServices>={}):QuoteServices=>({waste_percent:null,delivery:{enabled:true,product_id:null,basis:'fixed',quantity:'1'},assembly:{enabled:true,product_id:null,basis:'fixed',quantity:'1'},...over});
+ it('proposes delivery and installation without a price until a service is chosen',()=>{
+  const lines=quoteLinesFromPlan(memorial(),{},{},[],'EUR'),extra=quoteServiceLines(lines,services(),{},[price()],'EUR');
+  expect(extra.lines.map(line=>[line.description,line.quantity,line.unit,line.unit_price])).toEqual([['Lieferung','1','piece',undefined],['Montage','1','piece',undefined]]);
+  expect(quoteServiceLines([],services(),{},[],'EUR').lines).toEqual([]);expect(quoteServiceLines(lines,services({delivery:{...services().delivery,enabled:false}}),{},[],'EUR').lines.map(line=>line.service)).toEqual(['assembly']);
+ });
+ it('takes the confirmed price of the chosen service only in its own unit',()=>{
+  const lines=quoteLinesFromPlan(memorial(),{},{},[],'EUR'),hour=price({unit:'h',amount:'68'}),chosen=services({assembly:{enabled:true,product_id:id(50),basis:'fixed',quantity:'6.5'}}),service={[id(50)]:{name:'Montagestunde',description:'Zwei Personen',unit:'h'}};
+  expect(quoteServiceLines(lines,chosen,service,[hour],'EUR').lines[1]).toMatchObject({description:'Montagestunde\nZwei Personen',quantity:'6.5',unit:'h',unit_price:'68',price_version_id:id(90)});
+  const perPiece=quoteServiceLines(lines,{...chosen,assembly:{...chosen.assembly,basis:'piece'}},service,[hour],'EUR').lines[1]!;expect(perPiece).toMatchObject({quantity:'1',unit:'piece'});expect(perPiece.unit_price).toBeUndefined();
+ });
+ it('names a service that cannot be measured in this plan',()=>{
+  const extra=quoteServiceLines(quoteLinesFromPlan(memorial(),{},{},[],'EUR'),services({assembly:{enabled:true,product_id:null,basis:'area',quantity:'1'}}),{},[],'EUR');
+  expect(extra.lines.map(line=>line.service)).toEqual(['delivery']);expect(extra.skipped).toEqual(['Montage: kein Belag im Plan']);
+ });
+ it('adds the own waste rate to coverings and states both numbers',()=>{
+  const base=createDesign('room_plan',{planningProjectId:id(1),variantId:id(2),revisionId:id(3)}),surface={id:id(80),kind:'surface',label:'Wandbelag',phase:'planned',contour:{outer:[{kind:'line',from:{xMm:'0',yMm:'0'},to:{xMm:'2000',yMm:'0'}},{kind:'line',from:{xMm:'2000',yMm:'0'},to:{xMm:'2000',yMm:'1000'}},{kind:'line',from:{xMm:'2000',yMm:'1000'},to:{xMm:'0',yMm:'1000'}},{kind:'line',from:{xMm:'0',yMm:'1000'},to:{xMm:'0',yMm:'0'}}],holes:[]},layers:[{id:id(81),materialSpecVersionId:id(82),thicknessMeasureId:id(83),surfaceFinish:'polished'}]};
+  const plan={...base,elements:[surface]} as any,without=quoteLinesFromPlan(plan,{},{},[],'EUR')[0]!,withWaste=quoteLinesFromPlan(plan,{},{},[],'EUR','12.5')[0]!;
+  expect(without).toMatchObject({quantity:'2',unit:'m2'});expect(without.description).toContain('ohne Verschnitt');
+  expect(withWaste).toMatchObject({quantity:'2.25',plannedM2:'2'});expect(withWaste.description).toContain('Fläche laut Plan 2 m², zuzüglich 12,5 % Verschnitt');
+  expect(quoteServiceLines([withWaste],services({assembly:{enabled:true,product_id:null,basis:'area',quantity:'1'}}),{},[],'EUR').lines[1]).toMatchObject({quantity:'2',unit:'m2'});
  });
  it('takes the fitting quantity stage and never chooses between two equal prices',()=>{
   const stage=price({id:id(91),min_quantity:'5',amount:'200'});expect(clearPrice([price(),stage],id(50),'5','piece','EUR')?.id).toBe(id(91));expect(clearPrice([price(),stage],id(50),'4','piece','EUR')?.id).toBe(id(90));

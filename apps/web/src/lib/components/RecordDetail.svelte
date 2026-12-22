@@ -351,6 +351,8 @@
       (a) =>
         // The deadline of the last letter comes first.
         !(deadlineRunning && a.name === "finance.dunning.case.advance") &&
+        // A statement that is being read needs no second start.
+        !(a.name === "finance.bank.import.restart" && !data.summary?.importStuck) &&
         // Only a single slab can be cut.
         !(a.name === "inventory.cutting.complete" && !["slab", "remnant"].includes(record.kind)) &&
         // The cost is entered once, while it is still unknown.
@@ -652,7 +654,7 @@
     return state.overdue ? { href: "/dunning?" + new URLSearchParams({ create: "1", receivable_id: record.id }), label: "Zahlungserinnerung vorbereiten" } : undefined;
   });
   /** Corrections and holds are exceptions. They never look like the expected next step. */
-  const exceptional = new Set(["billing.invoice.correct", "finance.receivable.dispute", "finance.dunning.case.block", "finance.dunning.case.close", "workforce.dispatch.draft"]);
+  const exceptional = new Set(["billing.invoice.correct", "finance.receivable.dispute", "finance.dunning.case.block", "finance.dunning.case.close", "workforce.dispatch.draft", "billing.payment.update"]);
   /** An approved purchase order waits for its goods; without any stocked product it can only be closed after delivery. */
   const goodsLines = $derived(module.slug === "purchase-orders" ? lineRows.filter((line: Row) => line.product_id) : []);
   const purchaseStep = $derived(module.slug === "purchase-orders" ? actionList.find(action => action.name === (goodsLines.length ? "purchasing.goods.receive" : "purchasing.order.close")) : undefined);
@@ -720,7 +722,7 @@
 {#if protectedStand && !isQuote && !isOrder}<div class="notice info">
     <Icon name="lock" />
     <div>
-      {#if module.slug === "dispatch" && record.status === "confirmed"}Dieser Einsatz ist bestätigt. Zum Ändern „Zur Umplanung öffnen“ wählen, zum Absagen „Einsatz stornieren“.{:else if module.slug === "payments"}{record.status === "allocated" ? "Die Zahlung ist vollständig zugeordnet und bleibt unverändert." : "Ein Teil der Zahlung ist zugeordnet. Den Rest ordnen Sie mit „Zahlung zuordnen“ zu."}{:else if module.slug === "purchase-orders"}{goodsLines.length ? "Die Bestellung ist freigegeben. Artikel, Mengen und Preise bleiben unverändert, Lieferungen buchen Sie als Wareneingang." : "Die Bestellung ist freigegeben und bleibt unverändert. Ihre Positionen sind keine Lagerartikel: Nach der Lieferung „Bestellung abschließen“."}{:else if actionList.length}Dieser Stand ist geschützt. Zum Ändern gibt es „{actionList[0].label}“.{:else if module.slug === "leave"}Über diesen Antrag ist entschieden. Für einen anderen Zeitraum stellen Sie einen neuen Antrag.{:else}Dieser Stand ist abgeschlossen und bleibt unverändert.{/if}
+      {#if module.slug === "dispatch" && record.status === "confirmed"}Dieser Einsatz ist bestätigt. Zum Ändern „Zur Umplanung öffnen“ wählen, zum Absagen „Einsatz stornieren“.{:else if module.slug === "bank-imports" && record.status === "processing"}{data.summary?.importStuck ? "Das Einlesen wurde unterbrochen. „Erneut einlesen“ startet es neu; dabei wird nichts doppelt gebucht." : "Der Auszug wird gerade eingelesen."}{:else if module.slug === "payments"}{record.status === "allocated" ? "Die Zahlung ist vollständig zugeordnet. Verwendungszweck und Notiz lassen sich noch ändern." : "Ein Teil der Zahlung ist zugeordnet. Den Rest ordnen Sie mit „Zahlung zuordnen“ zu."}{:else if module.slug === "purchase-orders"}{goodsLines.length ? "Die Bestellung ist freigegeben. Artikel, Mengen und Preise bleiben unverändert, Lieferungen buchen Sie als Wareneingang." : "Die Bestellung ist freigegeben und bleibt unverändert. Ihre Positionen sind keine Lagerartikel: Nach der Lieferung „Bestellung abschließen“."}{:else if actionList.length}Dieser Stand ist geschützt. Zum Ändern gibt es „{actionList[0].label}“.{:else if module.slug === "leave"}Über diesen Antrag ist entschieden. Für einen anderen Zeitraum stellen Sie einen neuen Antrag.{:else}Dieser Stand ist abgeschlossen und bleibt unverändert.{/if}
     </div>
   </div>{/if}
 {#if actionError}<div class="notice error" role="alert">

@@ -50,8 +50,8 @@ export const guides:HelpGuide[]=[
  {id:'plan-quote',section:'sales',permission:'sales',title:'Aus einer Planung ein Angebot machen',intro:'Maße, Material und Mengen übernehmen statt abtippen.',href:'/studio',action:'Planungsstudio öffnen',words:'planung studio stückliste übernehmen positionen kalkulation angebot preis',steps:[
   'Die Planung öffnen und unter „Projekt“ den Eintrag „Angebot erstellen“ wählen. Offene Änderungen werden dabei gespeichert.',
   'Steine, Beläge, Inschriften und Produkte stehen als Positionen bereit. Bestätigte Verkaufspreise sind eingetragen, alle anderen Preise ergänzen Sie.',
-  'Lieferung und Montage hinzufügen, bei Belägen den Verschnitt berücksichtigen und speichern.',
- ],tip:'Der Kunde ist schon eingetragen, wenn zur Planung ein Auftrag, ein Objekt oder eine Grabstätte gehört.'},
+  'Lieferung und Montage stehen am Ende als Vorschlag. Menge und Preis prüfen, Unnötiges entfernen und speichern.',
+ ],tip:'Welche Leistung für Lieferung und Montage steht und wie viel Verschnitt Beläge bekommen, legt die Verwaltung unter „Angebote aus Planungen“ einmal fest.'},
  {id:'portal',section:'sales',permission:'portal.publish',title:'Dem Kunden etwas im Portal zeigen',intro:'Angebote, Rechnungen und Unterlagen teilen, Fragen beantworten.',href:'/customers',action:'Kunden öffnen',words:'kundenportal zugang teilen freigeben nachricht passwort link widerruf',steps:[
   'In der Kundenakte unter „Kundenportal“ einen „Portalzugang anlegen“. Link und Passwort auf zwei verschiedenen Wegen weitergeben.',
   'Das Angebot oder die Unterlage öffnen und „Für Kunden sichtbar machen“ wählen. Der Kunde sieht nur, was Sie so geteilt haben.',
