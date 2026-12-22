@@ -49,6 +49,10 @@
     paymentDefaults = true;
     const payment = records[0];
     if (!payload.target_kind) payload.target_kind = payment.direction === "outgoing" ? "payable" : "receivable";
+    // The reference names the document: propose it, the person checks and confirms.
+    const reference = String(payment.reference ?? "").trim();
+    const named = reference ? (data.lookups?.[payload.target_kind === "payable" ? "payables" : "receivables"] || []).filter((item) => item.name.startsWith(reference + " · ")) : [];
+    if (!payload.target_id && named.length === 1) payload.target_id = named[0].id;
   });
   // Corrections start from the stored values of one record; several records only take what is typed.
   const prefilled = $derived(!!action.prefill && records.length === 1);
@@ -141,7 +145,9 @@
             field.key === "target_id" &&
             action.name === "finance.bank.transaction.confirm" &&
             payload.target_kind === "unallocated"
-          ),
+          ) &&
+          // The written basis belongs to a split and appears together with it.
+          !(field.key === "tax_basis" && !(Array.isArray(payload.tax_splits) && payload.tax_splits.length)),
       )
       .map((field) =>
         field.key === "target_id" &&
@@ -470,7 +476,9 @@
                 ? data.module?.slug === "purchase-orders"
                   ? records[0]?.id
                   : payload.purchase_order_id || records[0]?.purchase_order_id
-                : undefined}
+                : action.name === "billing.payment.allocate" && field.key === "target_id"
+                  ? records[0]?.party_id
+                  : undefined}
               referenceKind={field.key === "warranty_rule_version_id"
                 ? "warranty"
                 : undefined}

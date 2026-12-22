@@ -28,8 +28,9 @@
     </li>{/each}</ul>
   </section>{:else if record.status==='validated'}<div class="notice {report.formatValidated&&!report.warnings?.length?'success':'info'}"><Icon name={report.formatValidated?'check':'clock'}/><div>
     <strong>{report.formatValidated?'Alle Angaben sind vollständig.':'Alle Angaben sind vollständig. Die Prüfung der E-Rechnung steht noch aus.'}</strong>
-    {#if !report.formatValidated}<p>Ausstellen können Sie die Rechnung, sobald diese Prüfung bestanden ist. Den Stand zeigt „Verarbeitung“ in der Administration.</p>{/if}
+    {#if !report.formatValidated}<p>Ausgestellt wird erst, wenn diese Prüfung bestanden ist.{#if permitted(data,'system')} <a class="text-link" href="/jobs">Stand unter „Verarbeitung“ ansehen</a>{/if}</p>{/if}
     {#each report.warnings??[] as warning}<p>{warning}</p>{/each}
+    {#if !permitted(data,'billing.invoice.issue')}<p>Zum Ausstellen geben Sie die Rechnung an Leitung oder Buchhaltung weiter.</p>{/if}
   </div></div>{/if}
 {/if}
 <style>

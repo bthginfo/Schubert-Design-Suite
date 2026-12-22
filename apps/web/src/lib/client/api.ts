@@ -93,7 +93,7 @@ export function display(value:any,key='',data?:{lookups?:Record<string,{id:strin
   return valueName(key,value);
 }
 export function recordName(row:Row={},data?:{lookups?:Record<string,{id:string;name:string}[]>;module?:{singular?:string}|null}) {
- const title=row.title||row.name||row.display_name||row.original_name||row.document_number||row.counterparty||row.invoice_number||row.quote_number||row.order_number||row.number||row.customer_number||row.supplier_number;
+ const title=row.action_name||row.title||row.name||row.display_name||row.original_name||row.document_number||row.counterparty||row.invoice_number||row.quote_number||row.order_number||row.number||row.customer_number||row.supplier_number||row.document_name;
  if(title)return title;
  if(row.employee_id&&data?.lookups)return [display(row.employee_id,'employee_id',data),row.kind?display(row.kind):''].filter(Boolean).join(' · ');
  return row.job_type?display(row.job_type,'job_type'):data?.module?.singular||row.id||'Eintrag';
@@ -103,7 +103,7 @@ export function statusTone(value:string){
   if(['failed','blocked','conflict','rejected','overdue','disputed','invalid'].includes(value))return 'danger';
   if(['pending','under_review','needs_review','quarantine','waiting','partially_paid','partially_received','unpaid','retry','outcome_unknown','cost_review','needs_clarification','requested','received_unchecked','qualifying'].includes(value))return 'warning';
   if(['in_progress','running','processing','scanning','sending','working','counting','queued','published','sent','issued','planned','scheduled','planning','quoted','new'].includes(value))return 'info';
-  return ['approved','approved_for_accounting','accepted','confirmed','completed','closed','paid','clean','ready','available','active','validated','export_ready','exported','finished','reviewed','received','done','won','settled','supplier_confirmed'].includes(value)?'success':'neutral';
+  return ['approved','approved_for_accounting','accepted','confirmed','completed','closed','paid','clean','ready','available','active','validated','export_ready','exported','finished','reviewed','received','done','won','settled','supplier_confirmed','allocated'].includes(value)?'success':'neutral';
 }
 export function displayTimestamp(value:any){if(!value)return '—';const date=new Date(value);return Number.isFinite(date.getTime())?new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'medium',timeZone:'Europe/Berlin'}).format(date):'—';}
 export function permitted(data:AppDataLike,permission:string){return !!data.context?.permissions?.some(p=>p==='*'||p===permission||p===permission.split('.')[0]+'.*');}

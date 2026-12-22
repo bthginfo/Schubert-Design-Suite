@@ -568,6 +568,8 @@
         values.valid_until = berlinDate(30);
       if (data.module?.slug === "invoices" && has("kind") && !values.kind)
         values.kind = "normal";
+      if (data.module?.slug === "payments" && has("direction") && !values.direction)
+        values.direction = "incoming";
       if (data.module?.slug === "customers" && has("country") && !values.country)
         values.country = "DE";
       if (data.module?.slug === "leave" && has("kind") && !values.kind)
@@ -680,7 +682,7 @@
     return net === null ? "–" : currencyAmount(net, values.currency || record?.currency || "EUR");
   }
   const quickCustomerModules = new Set(["inquiries", "quotes", "orders"]);
-  const continuedRecords = new Set(["customers", "suppliers", "inquiries", "quotes", "orders", "work-packages", "change-orders", "deliveries", "acceptances", "defects", "invoices", "supplier-invoices", "purchase-orders", "inventory"]);
+  const continuedRecords = new Set(["customers", "suppliers", "inquiries", "quotes", "orders", "work-packages", "change-orders", "deliveries", "acceptances", "defects", "invoices", "supplier-invoices", "payments", "purchase-orders", "inventory"]);
   beforeNavigate((navigation) => {
     if (
       leaving ||

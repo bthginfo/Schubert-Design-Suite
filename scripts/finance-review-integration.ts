@@ -5,7 +5,7 @@ import type {ActorContext} from '@schubert/contracts';
 import {activeStatusGroups} from '@schubert/contracts';
 import {insert,one,rows,withTenant} from '@schubert/db';
 import {rolePermissions} from '@schubert/domain';
-import {baseData,executeCommand,invalidateReads,loadPage,processPending} from '@schubert/application';
+import {baseData,executeCommand,exportTable,invalidateReads,loadPage,processPending,referenceSearch} from '@schubert/application';
 import {invoiceValidationModel} from '../packages/application/src/invoice-model.js';
 import {reportDetails} from '../packages/application/src/report-data.js';
 
@@ -189,6 +189,31 @@ export async function financeReviewIntegration(test:(label:string,run:()=>Promis
     await call('purchasing.invoice.approve',{review_exception:'Preisnachlass wegen Kratzern, Menge bleibt abgerechnet.'},await document('credit','G-2','-6','-1.14','-7.14',[item('6','-1')]));
     await assert.rejects(async()=>call('purchasing.invoice.approve',{},await document('invoice','L-2','50','9.5','59.5',[item('5','10')])),refused('THREE_WAY_MATCH'));
     assert.equal((await call('purchasing.invoice.approve',{},await document('invoice','L-3','40','7.6','47.6',[item('4','10')]))).validation_report.quantityMatch,true);
+  });
+
+  await test('Finance: an issued invoice leads to its payment, and open items are recognisable in every picker',async()=>{
+    const customer=await newCustomer(),other=await newCustomer(),invoice=await issue(await draft('normal',customer,'100')),foreign=await issue(await draft('normal',other,'50')),item=await receivable(invoice);
+    const detail=await page('invoices/'+invoice.id);assert.deepEqual(detail.summary.openItem,{kind:'receivable',id:item.id,open_amount:'119.00',currency:'EUR'});
+    const issued=await record('invoices',invoice.id);assert(detail.lookups['finance-rules'].some((row:any)=>row.id===issued.rule_version_id&&row.name==='Format'));
+    const start=(await page('payments','create=1&receivable_id='+item.id)).summary.createInitialValues;
+    assert.deepEqual(start,{party_id:customer.id,direction:'incoming',amount:'119.00',currency:'EUR',reference:issued.number});
+    // Only the open item decides: free text in the address proposes nothing.
+    assert.equal((await page('payments','create=1&amount=5&reference=x')).summary.createInitialValues,undefined);
+    assert.equal((await page('payments','create=1&receivable_id='+randomUUID())).summary.createInitialValues,undefined);
+    const choices=await referenceSearch(ctx,'receivables',{parentId:customer.id}) as any[];
+    assert.deepEqual(choices.map(row=>row.name),[`${issued.number} · ${customer.name} · offen 119,00 €`]);
+    assert.deepEqual((await referenceSearch(ctx,'receivables',{q:other.name}) as any[]).map(row=>row.id),[(await receivable(foreign)).id]);
+    await referenceSearch(ctx,'payables',{});await referenceSearch(ctx,'planning-projects',{});
+    const payment=await call('billing.payment.create',{...start,booking_date:today});
+    await call('billing.payment.allocate',{target_kind:'receivable',target_id:item.id},payment);
+    assert.equal((await page('invoices/'+invoice.id)).summary.openItem,undefined);
+    await assert.rejects(async()=>call('billing.payment.allocate',{target_kind:'receivable',target_id:(await receivable(foreign)).id},await record('payments',payment.id)));
+    // The audit names what happened, to which record and by whom; the export keeps the recorded identifiers.
+    const entry=(await page('audit')).records.find((row:any)=>row.aggregate_id===payment.id&&row.action==='billing.payment.allocate');
+    assert.equal(entry.action_name,'Zahlung zuordnen');assert.match(entry.record_name,/^Zahlung · /);assert.equal(entry.actor_name,'Synthetische Finanzprüfung');assert.equal(entry.record_href,'/payments/'+payment.id);
+    assert((await page('audit','q=zahlung zuordnen')).records.every((row:any)=>row.action==='billing.payment.allocate'));
+    const exported=(await exportTable(ctx,'audit',new URL('https://test.invalid/?q=billing.payment.allocate'))).records.find((row:any)=>row.aggregate_id===payment.id)!;
+    assert.equal(exported.action_name,'Zahlung zuordnen');assert.equal(exported.actor_name,'Synthetische Finanzprüfung');
   });
 
   await test('Finance: status=active lists exactly what the dashboard counts',async()=>{

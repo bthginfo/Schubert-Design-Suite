@@ -123,7 +123,7 @@ import CatalogReferenceBanner from './CatalogReferenceBanner.svelte';
       </button>
       {#if rows.length&&module.actions.length}<button type="button" class="btn record-select-toggle" aria-pressed={selectionMode}
         onclick={()=>{selectionMode=!selectionMode;if(!selectionMode)selected=[];}}>{selectionMode?'Fertig':'Auswählen'}</button>{/if}
-      <p class="record-result-count" role="status">{shownTotal??rows.length} {(shownTotal??rows.length)===1?'Eintrag':'Einträge'}</p>
+      <p class="record-result-count" role="status">{#if shownTotal===undefined&&data.summary?.hasMore}{rows.length} Einträge je Seite{:else}{shownTotal??rows.length} {(shownTotal??rows.length)===1?'Eintrag':'Einträge'}{/if}</p>
   </form>
   <div id="record-filters" class="record-filters" hidden={!filtersOpen}>
     <form class="record-filter-form" onsubmit={search}>

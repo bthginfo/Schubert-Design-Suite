@@ -4,6 +4,8 @@
  * `*_name` columns are resolved from the matching reference.
  */
 export const listColumns:Record<string,string[]>={
+ audit:['action_name','record_name','actor_name','created_at'],
+ 'document-versions':['document_name','revision','created_at','status'],
  customers:['name','city','phone','email','status'],
  suppliers:['name','city','phone','email','status'],
  inquiries:['title','customer_name','business_unit','next_contact','status'],

@@ -1,6 +1,7 @@
 import type {ActorContext,ModuleDefinition} from '@schubert/contracts';
-import {moduleBySlug,modules} from '@schubert/contracts';
+import {commandName,moduleBySlug} from '@schubert/contracts';
 import {ident,one,rows,type DbClient} from '@schubert/db';
+import {referenceNames} from './reference-names.js';
 import {documentReadPredicate} from './document-access.js';
 
 const has=(ctx:ActorContext,p:string)=>ctx.permissions.includes(p)||ctx.permissions.includes(p+'.read');
@@ -19,6 +20,15 @@ export async function visibleReferenceLabels(db:DbClient,ctx:ActorContext,data:a
   if(!ids.length)continue;
   const choices=await rows<any>(db,`SELECT id,COALESCE(NULLIF(concat_ws(' · ',number,COALESCE(name,title)),''),'Bezeichnung fehlt') name FROM ${ident(ref.table)} WHERE id=ANY($1::uuid[]) AND(legal_entity_id=$2 OR legal_entity_id IS NULL)`,[ids,ctx.legalEntityId]);
   data.lookups[slug]=[...new Map([...(data.lookups[slug]??[]),...choices].map((r:any)=>[r.id,r])).values()];
+ }
+}
+
+/** A reference chosen earlier keeps its name in the record even when it is no longer offered, such as a file still under review. */
+export async function chosenReferenceLabels(db:DbClient,ctx:ActorContext,m:ModuleDefinition,data:any){
+ for(const field of m.fields){
+  const value=data.detail[field.key];if(!field.reference||!uuid(value)||Object.values(data.lookups).flat().some((item:any)=>item.id===value))continue;
+  const name=(await referenceNames(db,ctx,field.reference,[value])).get(value);
+  if(name)data.lookups[field.reference]=[...(data.lookups[field.reference]??[]),{id:value,name}];
  }
 }
 
@@ -54,12 +64,7 @@ export async function recordRelations(db:DbClient,ctx:ActorContext,m:ModuleDefin
   if(has(ctx,'inventory'))related.stock_reservations=await rows(db,`SELECT r.id,r.version,s.name,r.order_id,r.quantity,s.unit,r.status,r.created_at FROM stock_reservations r JOIN stock_items s ON s.id=r.stock_item_id WHERE r.${slug==='stock'?'stock_item_id':'order_id'}=$1 AND r.legal_entity_id=$2 ORDER BY r.created_at DESC LIMIT 50`,[id,ctx.legalEntityId]);
  }
  for(const spec of specs){const target=moduleBySlug(spec.slug);if(!target||!has(ctx,target.permission))continue;related[spec.key]=await rows(db,`SELECT ${spec.columns} FROM ${ident(target.table)} WHERE ${ident(spec.where)}=$1 AND legal_entity_id=$2 ORDER BY created_at DESC LIMIT 50`,[spec.value??id,ctx.legalEntityId]);}
- const actionLabels=new Map(modules.flatMap(module=>[
-  [`${module.commandPrefix}.create`,`${module.singular} angelegt`],
-  [`${module.commandPrefix}.update`,`${module.singular} geändert`],
-  ...module.actions.map(action=>[action.name,action.label]),
- ] as string[][]).map(([key,value])=>[key,value]));
- related.audit_events=(await rows<any>(db,'SELECT a.action,a.aggregate_version,a.created_at,u.name actor_name FROM audit_events a LEFT JOIN "user" u ON u.id=a.actor_id WHERE a.aggregate_id=$1 AND(a.legal_entity_id=$2 OR a.legal_entity_id IS NULL) ORDER BY a.created_at DESC,a.audit_sequence DESC LIMIT 50',[id,ctx.legalEntityId])).map(event=>({...event,label:actionLabels.get(event.action)??'Vorgang aktualisiert'}));
+ related.audit_events=(await rows<any>(db,'SELECT a.action,a.aggregate_version,a.created_at,u.name actor_name FROM audit_events a LEFT JOIN "user" u ON u.id=a.actor_id WHERE a.aggregate_id=$1 AND(a.legal_entity_id=$2 OR a.legal_entity_id IS NULL) ORDER BY a.created_at DESC,a.audit_sequence DESC LIMIT 50',[id,ctx.legalEntityId])).map(event=>({...event,label:commandName(event.action)??'Vorgang aktualisiert'}));
 }
 
 /** Field view of an order: customer contact, the place of work and the reader's own

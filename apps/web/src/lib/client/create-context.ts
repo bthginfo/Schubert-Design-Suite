@@ -15,11 +15,18 @@ export function createContext(fields:Field[],lookups:Lookups,params:URLSearchPar
   }else if(field.type==='date'&&calendarDate(proposed))result[field.key]=proposed;
   // Editable text comes from explicit in-app start values, never URL text.
   else if(Object.hasOwn(initialValues,field.key)&&['title','notes'].includes(field.key)&&['text','textarea'].includes(field.type)&&proposed.length<=20000)result[field.key]=proposed;
+  // A payment that starts at an open document proposes its direction, amount and reference; all of them stay editable.
+  else if(Object.hasOwn(initialValues,field.key)&&field.type==='select'&&field.key==='direction'&&field.options?.some(option=>option.value===proposed))result[field.key]=proposed;
+  else if(Object.hasOwn(initialValues,field.key)&&field.type==='money'&&field.key==='amount'&&/^\d{1,12}\.\d{2}$/.test(proposed))result[field.key]=proposed.replace('.',',');
+  else if(Object.hasOwn(initialValues,field.key)&&field.type==='text'&&['currency','reference'].includes(field.key)&&proposed.length<=140)result[field.key]=proposed;
   // Calendar suggestions are local editable form values, never timestamps from URL input.
   else if(field.type==='datetime-local'&&Object.hasOwn(initialValues,field.key)&&['starts_at','ends_at'].includes(field.key)&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(proposed)&&calendarDate(proposed.slice(0,10)))result[field.key]=proposed;
  }
  return result;
 }
+
+/** Way from an open document to its payment. */
+export function paymentHref(kind:'receivable'|'payable',id:string):string{return '/payments?'+new URLSearchParams({create:'1',[kind+'_id']:id});}
 
 export function dispatchCreateContext(day:string,employeeId?:string):Row{
  if(!calendarDate(day))return {};

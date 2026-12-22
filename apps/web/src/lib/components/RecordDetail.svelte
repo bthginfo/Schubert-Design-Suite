@@ -1,10 +1,11 @@
 <script lang="ts">
  import StockReservations from './StockReservations.svelte';
  import TaskContext from './TaskContext.svelte';
+ import TraceDetails from './TraceDetails.svelte';
  import JobDiagnosis from './JobDiagnosis.svelte';
  import WorkReport from './WorkReport.svelte';
   import { refreshAll, goto } from "$app/navigation";
-  import { createHref } from "#lib/client/create-context.ts";
+  import { createHref, paymentHref } from "#lib/client/create-context.ts";
   import type { AppData, Action, Row, Field } from "#lib/client/types.ts";
   import { currencyAmount } from "#lib/client/finance.ts";
   import {
@@ -41,19 +42,24 @@
   let activeAction: Action | null = $state(null);
   let actionBusy = $state(false);
   let actionError = $state("");
-  function actionBlocked(action: Action) {
-    return (
+  /** Why an action would be refused right now, in words; empty when it can go ahead. */
+  function blockedReason(action: Action) {
+    if (
       action.name === "inventory.count.close" &&
       (Number(data.summary?.inventoryCountIncomplete ?? 0) > 0 ||
         (data.related?.inventory_count_lines || []).some(
           (line) => line.counted_quantity === null || line.status !== "counted",
         ))
-    );
+    )
+      return "Zählpositionen vollständig erfassen und abweichende Belege zuerst klären.";
+    if (action.name === "billing.invoice.issue" && (!record.validation_report?.formatValidated || record.validation_report?.warnings?.length))
+      return "Vor dem Ausstellen ist noch etwas offen. Den Stand sehen Sie in der Übersicht.";
+    return "";
   }
+  const actionBlocked = (action: Action) => !!blockedReason(action);
   async function perform(action: Action) {
     if (actionBlocked(action)) {
-      actionError =
-        "Zählpositionen vollständig erfassen und abweichende Belege zuerst klären.";
+      actionError = blockedReason(action);
       return;
     }
     if (action.confirmation || action.requiresReason || action.fields?.length) {
@@ -81,6 +87,7 @@
     const name = action.name;
     const created = result?.number && result.number !== record.number ? ` ${result.number} wurde angelegt.` : "";
     if (name === "billing.invoice.validate") return result?.validation_report?.blocking?.length ? "Geprüft. Es fehlen noch Angaben." : "Geprüft. Alle Angaben sind vollständig.";
+    if (name === "billing.payment.allocate") return "Zahlung zugeordnet.";
     if (/\.reject$/.test(name)) return "Abgelehnt. Die Begründung ist gespeichert.";
     if (/\.(approve|approved)$/.test(name)) return (/freigeb/i.test(action.label) ? "Freigegeben." : "Genehmigt.") + created;
     if (/\.(cancel|cancelled|void)$/.test(name)) return "Storniert. Der Grund ist im Verlauf gespeichert.";
@@ -264,6 +271,9 @@
           { id: "communication", name: "Kommunikation" },
           { id: "timeline", name: "Verlauf" },
         ]
+      : ["audit", "jobs", "document-versions"].includes(module.slug)
+        // A trace is one entry: it has no files, relations or history of its own.
+        ? [{ id: "overview", name: "Übersicht" }]
       : [
           { id: "overview", name: "Übersicht" },
           { id: "linked", name: "Verknüpfte Vorgänge" },
@@ -315,7 +325,7 @@
       "execution_status",
       "acceptance_status",
       "financial_status",
-    ].filter((k) => record[k] && !(k === "legal_status" && record.legal_status === record.status)),
+    ].filter((k) => module.slug !== "audit" && record[k] && !(k === "legal_status" && record.legal_status === record.status)),
   );
   const visibleFields = $derived(
     (module.fields || []).filter((f) => !f.key.includes("status")).toSorted((a,b)=>{
@@ -600,10 +610,22 @@
     : undefined);
   // Responsibility and date stay editable in the header where other records have „Bearbeiten“.
   const organize = $derived(actionList.find(action => action.name === "sales.order.organize"));
-  const secondaryActions = $derived(isOrder
+  // An open document is waiting for its payment; corrections and holds stay available as further steps.
+  const paymentStart = $derived.by(() => {
+    if (!permitted(data, "finance")) return undefined;
+    const openItem = data.summary?.openItem;
+    if (openItem) return paymentHref(openItem.kind, openItem.id);
+    if (["receivables", "payables"].includes(module.slug) && !["0", "0.00"].includes(String(record.open_amount ?? "0")) && !record.transferred_to_id)
+      return paymentHref(module.slug === "receivables" ? "receivable" : "payable", record.id);
+    return undefined;
+  });
+  /** Corrections and holds are exceptions. They never look like the expected next step. */
+  const exceptional = new Set(["billing.invoice.correct", "finance.receivable.dispute"]);
+  const primaryAction = $derived(paymentStart || isOrder || quoteNextAction || exceptional.has(actionList[0]?.name) ? undefined : actionList[0]);
+  const secondaryActions = $derived(paymentStart ? actionList : isOrder
     ? actionList.filter(action => action !== organize && (tab !== "overview" || action.name !== orderStep?.action?.name))
     : quoteNextAction ? actionList.filter(action => action.name !== quoteNextAction.name)
-    : actionList.slice(1));
+    : actionList.filter(action => action !== primaryAction));
   const relationTitle = (key: string) => isQuote ? ({orders:"Daraus entstandener Auftrag",customers:"Kunde"} as Record<string,string>)[key] || relationNames[key] || label(key) : relationNames[key] || label(key);
 </script>
 
@@ -634,7 +656,7 @@
 {#if fieldOrder}<FieldOrderView {data} />{:else}
 <div class="page-heading">
   <div>
-    <div class="heading-line"><h1>{recordName(record,data)}</h1>{#if record.status}<Status value={record.status}/>{/if}</div>
+    <div class="heading-line"><h1>{recordName(record,data)}</h1>{#if record.status && module.slug !== "audit"}<Status value={record.status}/>{/if}</div>
     <p>
       {module.singular}{record.number ? ` ${record.number}` : ""}{#if documentTotal}<span class="heading-total">{documentTotal}</span>{/if}{typeof record.description === "string" && record.description.trim() && record.description.length <= 160 ? ` · ${record.description}` : ""}
     </p>
@@ -643,14 +665,12 @@
     {#if module.slug === "dispatch" && tab === "overview"}<a class="btn" href={"/assignments/" + record.id}><Icon name="eye" size={16}/>Einsatzansicht öffnen</a>{/if}
     {#if editable}<button class="btn" onclick={() => (editor = true)}
         ><Icon name="edit" size={15} />Bearbeiten</button
-      >{/if}{#if organize}<button class="btn" disabled={actionBusy} onclick={() => organize && perform(organize)}><Icon name="user" size={15} />{organize.label}</button>{/if}{#if module.slug === "inquiries"}{#each contextActions as action}<a class="btn" href={createHref(action.slug, downstreamContext)}><Icon name="plus" size={15} />{action.label}</a>{/each}{/if}{#if actionList.length && !isOrder && !quoteNextAction}<button
+      >{/if}{#if organize}<button class="btn" disabled={actionBusy} onclick={() => organize && perform(organize)}><Icon name="user" size={15} />{organize.label}</button>{/if}{#if module.slug === "inquiries"}{#each contextActions as action}<a class="btn" href={createHref(action.slug, downstreamContext)}><Icon name="plus" size={15} />{action.label}</a>{/each}{/if}{#if paymentStart}<a class="btn primary" href={paymentStart}>Zahlung erfassen<Icon name="arrow" size={16}/></a>{:else if primaryAction}<button
         class="btn primary"
-        disabled={actionBusy || actionBlocked(actionList[0])}
-        title={actionBlocked(actionList[0])
-          ? "Zählpositionen vollständig erfassen und Konflikte zuerst klären."
-          : undefined}
-        onclick={() => perform(actionList[0])}
-        >{actionList[0].label}<Icon name="arrow" size={16} /></button
+        disabled={actionBusy || actionBlocked(primaryAction)}
+        title={blockedReason(primaryAction) || undefined}
+        onclick={() => perform(primaryAction)}
+        >{primaryAction.label}<Icon name="arrow" size={16} /></button
       >{/if}
   </div>
 </div>
@@ -665,7 +685,7 @@
 {#if protectedStand && !isQuote && !isOrder}<div class="notice info">
     <Icon name="lock" />
     <div>
-      {#if module.slug === "dispatch" && record.status === "confirmed"}Dieser Einsatz ist bestätigt. Zum Ändern „Zur Umplanung öffnen“ wählen, zum Absagen „Einsatz stornieren“.{:else if actionList.length}Dieser Stand ist geschützt. Änderungen erfolgen über die Aktionen oben, zum Beispiel „{actionList[0].label}“.{:else}Dieser Stand ist geschützt. Änderungen erfolgen über eine neue Version
+      {#if module.slug === "dispatch" && record.status === "confirmed"}Dieser Einsatz ist bestätigt. Zum Ändern „Zur Umplanung öffnen“ wählen, zum Absagen „Einsatz stornieren“.{:else if module.slug === "payments"}{record.status === "allocated" ? "Die Zahlung ist vollständig zugeordnet und bleibt unverändert." : "Ein Teil der Zahlung ist zugeordnet. Den Rest ordnen Sie mit „Zahlung zuordnen“ zu."}{:else if actionList.length}Dieser Stand ist geschützt. Zum Ändern gibt es „{actionList[0].label}“.{:else}Dieser Stand ist geschützt. Änderungen erfolgen über eine neue Version
       oder den vorgesehenen Korrekturvorgang.{/if}
     </div>
   </div>{/if}
@@ -685,7 +705,7 @@
     {:else if orderStep.label}<button class="btn" onclick={() => tab = "timeline"}>{orderStep.label}<Icon name="arrow" size={16}/></button>{/if}
   </section>
 {/if}
-<nav class="tabs" aria-label="Bereiche der Akte">
+{#if tabs.length > 1}<nav class="tabs" aria-label="Bereiche der Akte">
   {#each tabs as item}<button
       class="tab"
       class:active={tab === item.id}
@@ -695,7 +715,7 @@
           class="count">{documents.length}</span
         >{:else if areaCount(item.id)}<span class="count">{areaCount(item.id)}</span>{/if}</button
     >{/each}
-</nav>
+</nav>{/if}
 {#if tab === "overview" && !isOrder && contextActions.length && module.slug !== "inquiries"}<nav
     class="record-context-actions inline-actions mb"
     aria-label="Mit diesem Vorgang weiterarbeiten"
@@ -731,6 +751,7 @@
       </section>{/if}
     {#if tab==='overview'&&module.slug==='tasks'}<TaskContext {record} {data}/>{/if}
     {#if tab==='overview'&&module.slug==='jobs'}<JobDiagnosis {record}/>{/if}
+    {#if tab==='overview'&&['audit','document-versions'].includes(module.slug)}<TraceDetails {record} kind={module.slug}/>{/if}
 
     {#if tab === "overview" && isQuote}<QuoteOutput {data} />{/if}
     {#if tab === "overview" && module.slug === "invoices"}<InvoiceReadiness {data} {record} onedit={editable ? () => (editor = true) : undefined} />{/if}
@@ -1023,7 +1044,7 @@
     {/if}
   </div>
   <aside class="stack">
-    <section class="panel">
+    {#if module.slug !== "audit"}<section class="panel">
       <header class="panel-header"><h2>Aktueller Stand</h2></header>
       <div class="panel-body">
         <dl class="status-rows">
@@ -1038,7 +1059,7 @@
             </div>{/if}
         </dl>
       </div>
-    </section>
+    </section>{/if}
     {#if secondaryActions.length}<section class="panel">
         <header class="panel-header"><h2>Weitere Schritte</h2></header>
         <div class="panel-body stack action-menu" style="gap:10px">

@@ -7,6 +7,7 @@ export * from './assistant-actions.js';
 import { z } from 'zod';
 export * from './modules.js';
 export * from './labels.js';
+export * from './command-names.js';
 export * from './time-batch.js';
 export * from './list-columns.js';
 export * from './status-groups.js';
