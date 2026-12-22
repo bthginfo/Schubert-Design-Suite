@@ -66,7 +66,7 @@ test('Office to workshop handoff keeps the approval pinned and prefills a person
   await page.locator('#studio-project-menu').getByRole('button', { name: /^PDF-Vorschau prüfen/ }).click();
   const review = page.getByRole('dialog', { name: 'Planungs-PDF prüfen' });
   await expect(review.getByText('Maßansichten der gespeicherten Revision ' + change.revision.revision_number)).toBeVisible();
-  const finding = review.locator('.review-finding').filter({ hasText: '3.580 · Achse' }).first();
+  const finding = review.locator('.review-finding').filter({ hasText: '3.400' }).first();
   await expect(finding).toBeVisible();
   const previous = await review.getByRole('img').getAttribute('viewBox');
   await finding.click();
