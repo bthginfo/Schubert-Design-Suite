@@ -1,4 +1,5 @@
 export * from './input-errors.js';
+export {errorPageSummary} from './appearance.js';
 export * from './database-errors.js';
 export * from './document-processing.js';
 export * from './manufacturer-deliveries.js';

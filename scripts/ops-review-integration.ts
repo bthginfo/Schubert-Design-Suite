@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {withTenant,insertMany,one,rows} from '@schubert/db';
-import {baseData,executeCommand,exportTable,invalidateReads,loadPage} from '@schubert/application';
+import {baseData,executeCommand,exportTable,invalidateReads,loadPage,referenceSearch} from '@schubert/application';
 import {createSuiteReadScope} from '../packages/application/src/assistant-suite.js';
 import {rolePermissions} from '@schubert/domain';
 import {dispatchNotifications} from '../packages/application/src/notifications.js';
@@ -94,6 +94,10 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   const item=await stock({quantity:'0',unit:'piece',product_id:product.id}),goods=await approved([line({product_id:product.id}),freight]);
   await assert.rejects(()=>call(owner,'purchasing.order.update',{title:'Nachträglich geändert',lines:[line({unit_price:'1'})]},goods),code('IMMUTABLE_STATE'));
   await call(owner,'purchasing.goods.receive',{stock_item_id:item.id,quantity:'4',reason:'Teillieferung'},goods);assert.equal((await record('purchase_orders',goods.id)).status,'partially_received');
+  // The order shows what is still missing and the receipt offers only stock items of the ordered product.
+  const other=await stock({quantity:'0',unit:'piece'}),shownLines=(await page(owner,'purchase-orders/'+goods.id)).related.lines;assert.equal(Number(shownLines[0].received_quantity),4);assert.equal(shownLines[1].received_quantity,undefined);
+  assert.deepEqual((await referenceSearch(owner,'stock',{parentId:goods.id})).map((row:any)=>row.id),[item.id]);
+  await assert.rejects(()=>call(owner,'purchasing.goods.receive',{stock_item_id:other.id,quantity:'1',reason:'Falscher Artikel'},{id:goods.id,version:goods.version+1}));
   await call(owner,'purchasing.goods.receive',{stock_item_id:item.id,quantity:'6',reason:'Restlieferung'},await record('purchase_orders',goods.id));assert.equal((await record('purchase_orders',goods.id)).status,'received');
   const service=await approved([freight]);await assert.rejects(()=>call(owner,'purchasing.order.close',{reason:'kurz'},service));assert.equal((await call(owner,'purchasing.order.close',{reason:'Leistung vollständig erbracht'},service)).status,'received');
   const open=await approved([line({product_id:product.id})]);assert.equal((await call(owner,'purchasing.order.close',{reason:'Lieferant liefert nicht mehr'},open)).status,'closed');

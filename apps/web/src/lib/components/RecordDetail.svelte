@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { actionDoneText } from "#lib/client/action-done.ts";
  import StockReservations from './StockReservations.svelte';
  import TaskContext from './TaskContext.svelte';
  import TraceDetails from './TraceDetails.svelte';
@@ -71,7 +72,7 @@
     actionError = "";
     try {
       const result = await command(action.name, data.detail?.id, {}, data.detail?.version);
-      showSavedToast(actionDoneText(action, result));
+      showSavedToast(actionDoneText(action, result, record.number));
       await refreshAll().catch(() => {});
     } catch (e) {
       actionError =
@@ -82,28 +83,12 @@
       actionBusy = false;
     }
   }
-  /** Say what actually happened instead of one generic confirmation for every action. */
-  function actionDoneText(action: { name: string; label: string }, result?: Row) {
-    const name = action.name;
-    const created = result?.number && result.number !== record.number ? ` ${result.number} wurde angelegt.` : "";
-    if (name === "billing.invoice.validate") return result?.validation_report?.blocking?.length ? "Geprüft. Es fehlen noch Angaben." : "Geprüft. Alle Angaben sind vollständig.";
-    if (name === "billing.payment.allocate") return "Zahlung zugeordnet.";
-    if (/\.reject$/.test(name)) return "Abgelehnt. Die Begründung ist gespeichert.";
-    if (/\.(approve|approved)$/.test(name)) return (/freigeb/i.test(action.label) ? "Freigegeben." : "Genehmigt.") + created;
-    if (/\.(cancel|cancelled|void)$/.test(name)) return "Storniert. Der Grund ist im Verlauf gespeichert.";
-    if (action.name === "sales.order.organize") return "Gespeichert.";
-    if (name === "workforce.dispatch.draft") return "Der Einsatz ist wieder offen. Jetzt bearbeiten und erneut bestätigen.";
-    if (/\.(confirm|confirmed)$/.test(name)) return "Bestätigt." + created;
-    if (/\.(publish|published)$/.test(name)) return "Veröffentlicht." + created;
-    if (/\.(issue|issued)$/.test(name)) return "Ausgestellt." + created;
-    return `Erledigt: ${action.label}.` + created;
-  }
   async function actionSaved(results: Row[]) {
     const name = activeAction?.name || "",
       result = results[0]?.record || results[0],
       id = result?.id;
     // Acceptance creates the order in the same transaction; the progress card above leads there.
-    showSavedToast(name === "sales.quote.accept" && result?.number ? `Annahme dokumentiert. Auftrag ${result.number} angelegt.` : activeAction ? actionDoneText(activeAction, result) : "Erledigt.");
+    showSavedToast(activeAction ? actionDoneText(activeAction, result, record.number) : "Erledigt.");
     if (
       id &&
       id !== data.detail?.id &&
@@ -620,12 +605,15 @@
     return undefined;
   });
   /** Corrections and holds are exceptions. They never look like the expected next step. */
-  const exceptional = new Set(["billing.invoice.correct", "finance.receivable.dispute"]);
-  const primaryAction = $derived(paymentStart || isOrder || quoteNextAction || exceptional.has(actionList[0]?.name) ? undefined : actionList[0]);
+  const exceptional = new Set(["billing.invoice.correct", "finance.receivable.dispute", "workforce.dispatch.draft"]);
+  /** An approved purchase order waits for its goods; without any stocked product it can only be closed after delivery. */
+  const goodsLines = $derived(module.slug === "purchase-orders" ? lineRows.filter((line: Row) => line.product_id) : []);
+  const purchaseStep = $derived(module.slug === "purchase-orders" ? actionList.find(action => action.name === (goodsLines.length ? "purchasing.goods.receive" : "purchasing.order.close")) : undefined);
+  const primaryAction = $derived(paymentStart || isOrder || quoteNextAction || exceptional.has(actionList[0]?.name) ? undefined : purchaseStep ?? actionList[0]);
   const secondaryActions = $derived(paymentStart ? actionList : isOrder
     ? actionList.filter(action => action !== organize && (tab !== "overview" || action.name !== orderStep?.action?.name))
     : quoteNextAction ? actionList.filter(action => action.name !== quoteNextAction.name)
-    : actionList.filter(action => action !== primaryAction));
+    : actionList.filter(action => action !== primaryAction && !(module.slug === "purchase-orders" && !goodsLines.length && action.name === "purchasing.goods.receive")));
   const relationTitle = (key: string) => isQuote ? ({orders:"Daraus entstandener Auftrag",customers:"Kunde"} as Record<string,string>)[key] || relationNames[key] || label(key) : relationNames[key] || label(key);
 </script>
 
@@ -685,7 +673,7 @@
 {#if protectedStand && !isQuote && !isOrder}<div class="notice info">
     <Icon name="lock" />
     <div>
-      {#if module.slug === "dispatch" && record.status === "confirmed"}Dieser Einsatz ist bestätigt. Zum Ändern „Zur Umplanung öffnen“ wählen, zum Absagen „Einsatz stornieren“.{:else if module.slug === "payments"}{record.status === "allocated" ? "Die Zahlung ist vollständig zugeordnet und bleibt unverändert." : "Ein Teil der Zahlung ist zugeordnet. Den Rest ordnen Sie mit „Zahlung zuordnen“ zu."}{:else if actionList.length}Dieser Stand ist geschützt. Zum Ändern gibt es „{actionList[0].label}“.{:else}Dieser Stand ist geschützt. Änderungen erfolgen über eine neue Version
+      {#if module.slug === "dispatch" && record.status === "confirmed"}Dieser Einsatz ist bestätigt. Zum Ändern „Zur Umplanung öffnen“ wählen, zum Absagen „Einsatz stornieren“.{:else if module.slug === "payments"}{record.status === "allocated" ? "Die Zahlung ist vollständig zugeordnet und bleibt unverändert." : "Ein Teil der Zahlung ist zugeordnet. Den Rest ordnen Sie mit „Zahlung zuordnen“ zu."}{:else if module.slug === "purchase-orders"}{goodsLines.length ? "Die Bestellung ist freigegeben. Artikel, Mengen und Preise bleiben unverändert, Lieferungen buchen Sie als Wareneingang." : "Die Bestellung ist freigegeben und bleibt unverändert. Ihre Positionen sind keine Lagerartikel: Nach der Lieferung „Bestellung abschließen“."}{:else if actionList.length}Dieser Stand ist geschützt. Zum Ändern gibt es „{actionList[0].label}“.{:else}Dieser Stand ist geschützt. Änderungen erfolgen über eine neue Version
       oder den vorgesehenen Korrekturvorgang.{/if}
     </div>
   </div>{/if}
@@ -827,7 +815,7 @@
         class="panel"
       >
         <header class="panel-header">
-          <h2>Leistungsumfang</h2>
+          <h2>{module.slug === "purchase-orders" ? "Bestellte Positionen" : "Leistungsumfang"}</h2>
           <span class="count">{lineRows.length} {lineRows.length === 1 ? "Position" : "Positionen"}</span>
         </header>
         {#if isOrder && protectedStand}<p class="scope-note"><Icon name="lock" size={14} /><span>Mit der Bestätigung verbindlich.{#if areaAllowed("change-orders") && permitted(data, "orders")}{" "}Mehr- oder Minderleistung als <a class="text-link" href={createHref("change-orders", downstreamContext)}>Nachtrag</a> erfassen.{/if}</span></p>{/if}
@@ -835,7 +823,7 @@
           <table class="data-table">
             <thead
               ><tr
-                ><th>Leistung</th><th class="number">Menge</th><th>Einheit</th
+                ><th>{module.slug === "purchase-orders" ? "Artikel" : "Leistung"}</th><th class="number">Menge</th><th>Einheit</th
                 ><th class="number">Einzelpreis netto</th><th class="number"
                   >Steuer</th
                 ><th class="number">Nettobetrag</th></tr
@@ -867,7 +855,7 @@
                           Optional · {line.selected
                             ? "im Umfang enthalten"
                             : "nicht ausgewählt"}
-                        </div>{/if}{#if line.price_version_id}<div
+                        </div>{/if}{#if line.received_quantity !== undefined}<div class="record-subtitle">{display(line.received_quantity, "quantity")} von {display(line.quantity, "quantity")} erhalten</div>{/if}{#if line.price_version_id}<div
                           class="record-subtitle"
                         >
                           Konkreter freigegebener Preisstand gebunden

@@ -86,7 +86,7 @@ import {appearanceStyle,defaultAppearance,roleNames} from '@schubert/contracts';
     </div>
     <div class="top-actions">
       {#if data.summary?.trainingMode}<a class="training-chip" href="/help?from=test" title="Beispieldaten zum Ausprobieren. Hinweise zum Testen öffnen." aria-label="Testbetrieb: Beispieldaten zum Ausprobieren, Hinweise öffnen">Testbetrieb</a>{/if}
-      <ActiveTime {data}/>
+      {#if data.view!=='time'}<ActiveTime {data}/>{/if}
       {#if !online}<span class="online-indicator" role="status"><span class="online-dot"></span>Offline</span>{/if}
       <WorkspaceSearch {data} areas={searchAreas}/>
       <a class="icon-button" href={'/help?from='+encodeURIComponent(slug)+(slug==='settings'&&page.url.searchParams.get('tab')?'&tab='+encodeURIComponent(page.url.searchParams.get('tab')!):'')} aria-label="Hilfe zu dieser Seite" title="Hilfe zu dieser Seite"><Icon name="help" size={20}/></a>

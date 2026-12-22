@@ -81,6 +81,17 @@
   let fieldErrors: Record<string, string> = $state({});
   let completed = $state(0);
   let results: Row[] = $state([]);
+  const goodsReceipt = $derived(action.name === "purchasing.goods.receive");
+  const orderedGoods = $derived(goodsReceipt ? ((data.related?.lines || []) as Row[]).filter((line) => line.product_id && (line.line_type ?? "item") === "item" && (!line.optional || line.selected)) : []);
+  const conversionKeys = ["ordered_quantity", "unit_conversion_statement"];
+  let conversionOpen = $state(false);
+  const goodsHelp: Record<string, string> = {
+    stock_item_id: "Nur Bestandsartikel der bestellten Produkte.",
+    purchase_order_line_id: "Nur nötig, wenn derselbe Artikel mehrfach bestellt ist.",
+    quantity: "In der Einheit des Bestandsartikels.",
+    reason: "", source_document_id: "Erscheint hier nach der Sicherheitsprüfung.", ordered_quantity: "",
+    unit_conversion_statement: "Zum Beispiel „2 Platten je 2,80 × 0,65 m, Lieferschein 4711“.",
+  };
   const documentaryAction = $derived(
     ["sales.delivery.confirmed", "projects.acceptance.confirmed"].includes(
       action.name,
@@ -125,6 +136,7 @@
       .filter(
         (field) =>
           !(field.key === "reason" && action.requiresReason) &&
+          !(field.key === "purchase_order_line_id" && action.name === "purchasing.goods.receive" && orderedGoods.length < 2) &&
           // A first date needs no explanation, a changed one does.
           !(field.key === "reason" && action.name === "sales.order.organize" && (!records.some((record) => record.due_date) || (prefilled && (payload.due_date || "") === records[0].due_date))) &&
           !(
@@ -376,7 +388,7 @@
           </div>{/each}{#if action.name === "sales.delivery.confirmed" && records.length === 1}<DeliverySummary
             rows={data.related?.lines || []}
             compact
-          />{:else if records.length === 1 && data.related?.lines?.length && !action.prefill}<div
+          />{:else if records.length === 1 && data.related?.lines?.length && !action.prefill && !goodsReceipt}<div
             class="table-scroll mb"
           >
             <table class="data-table">
@@ -433,15 +445,7 @@
             Maschinen- und Transportleistungen zum Auftrag. Eine Gutschrift wird
             mit negativem Betrag verrechnet. Diese Zuordnung erzeugt keine
             zweite Zahlung.
-          </p>{/if}{#if action.name === "purchasing.goods.receive"}<p
-            class="field-help mb"
-          >
-            Wählen Sie bei mehreren gleichen Artikeln die genaue
-            Bestellposition. Die Menge gehört zur Einheit des Bestandsartikels.
-            Nur bei einer abweichenden Bestelleinheit ergänzen Sie den geprüften
-            Lieferschein, die Bestellmenge und die bestätigte geometrische
-            Umrechnungsgrundlage.
-          </p>{/if}{#if action.name === "workforce.leave.cancel"}<p
+          </p>{/if}{#if goodsReceipt}{#if orderedGoods.length}<ul class="goods-open" aria-label="Offene Mengen">{#each orderedGoods as line}<li><span>{line.description}</span><strong>{display(line.received_quantity ?? "0", "quantity")} von {display(line.quantity, "quantity")} {display(line.unit)} erhalten</strong></li>{/each}</ul>{:else}<div class="notice warning mb"><Icon name="alert" /><div><strong>Keine Position mit Lagerartikel</strong><p>Der Wareneingang bucht Lagerbestand und braucht dafür ein Produkt aus „Produkte & Leistungen“. Diese Bestellung enthält nur frei beschriebene Positionen. Ist die Lieferung da, beenden Sie die Bestellung mit „Bestellung abschließen“.</p></div></div>{/if}{/if}{#if action.name === "workforce.leave.cancel"}<p
             class="field-help mb"
           >
             Die bestätigte Abwesenheit erhält nachvollziehbare Gegenbuchungen.
@@ -466,13 +470,16 @@
               >{/each}
           </fieldset>{/if}
         <div class="field-grid">
-          {#each fields as field}<FieldInput
+          {#snippet input(field: Field)}<FieldInput
               {field}
               bind:value={payload[field.key]}
               lookups={actionLookups}
               error={fieldErrors[field.key]}
               prefix="action"
-              referenceParentId={field.reference === "purchase-order-lines"
+              helpText={goodsReceipt ? goodsHelp[field.key] : undefined}
+              referenceParentId={goodsReceipt && field.reference === "stock"
+                ? records[0]?.id
+                : field.reference === "purchase-order-lines"
                 ? data.module?.slug === "purchase-orders"
                   ? records[0]?.id
                   : payload.purchase_order_id || records[0]?.purchase_order_id
@@ -488,7 +495,7 @@
               mappingKind={action.name === "finance.bank.import.stage"
                 ? "bank"
                 : undefined}
-            />{/each}{#if action.requiresReason}<div class="field full">
+            />{/snippet}{#each fields.filter((field) => !conversionKeys.includes(field.key)) as field}{@render input(field)}{/each}{#if goodsReceipt}<details class="field full conversion" bind:open={conversionOpen}><summary>In einer anderen Einheit bestellt</summary><p class="field-help">Nur nötig, wenn zum Beispiel m² bestellt sind und Platten eingelagert werden. Die Menge wird mit den Maßen des Bestandsartikels abgeglichen; der geprüfte Lieferschein gehört dann dazu.</p><div class="field-grid mt">{#each fields.filter((field) => conversionKeys.includes(field.key)) as field}{@render input(field)}{/each}</div></details>{/if}{#if action.requiresReason}<div class="field full">
               <label for="action-reason">Begründung *</label><textarea
                 id="action-reason"
                 bind:value={reason}
@@ -539,3 +546,12 @@
     </form>
   </div>
 </div>
+
+<style>
+  .goods-open { list-style: none; margin: 0 0 18px; padding: 0; border-block: 1px solid var(--line); }
+  .goods-open li { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 10px 0; font-size: 14px; }
+  .goods-open li + li { border-top: 1px solid var(--line); }
+  .goods-open strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .conversion summary { min-height: 44px; display: flex; align-items: center; color: var(--forest); font-weight: 600; cursor: pointer; }
+  .conversion > .field-help { margin-top: 0; }
+</style>

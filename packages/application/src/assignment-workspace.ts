@@ -11,7 +11,7 @@ type Assignment = {
   order_id: string; order_name: string; starts_at: string; ends_at: string;
   location?: string | null; site_address?: string | null;
   cemetery_location?: string | null; grave_number?: string | null;
-  contact_name?: string | null; contact_phone?: string | null;
+  customer_address?: string | null; contact_name?: string | null; contact_phone?: string | null;
 };
 
 async function getAssignment(db: DbClient, ctx: ActorContext, id: string) {
@@ -21,6 +21,7 @@ async function getAssignment(db: DbClient, ctx: ActorContext, id: string) {
       concat_ws(' · ', o.number, o.title) order_name, a.starts_at, a.ends_at, a.location,
       nullif(concat_ws(', ', s.street, nullif(concat_ws(' ', s.postal_code, s.city), '')), '') site_address,
       nullif(concat_ws(', ', c.name, c.city), '') cemetery_location, g.grave_number,
+      nullif(concat_ws(', ', p.street, nullif(concat_ws(' ', p.postal_code, p.city), '')), '') customer_address,
       p.name contact_name, p.phone contact_phone
     FROM dispatch_assignments a
     JOIN orders o ON o.id = a.order_id AND o.legal_entity_id = a.legal_entity_id

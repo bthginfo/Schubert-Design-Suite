@@ -290,6 +290,13 @@
   );
   /** Positions are the core of a document: they follow the basic details, before anything optional. */
   const leadingSections = $derived(hasLines ? sections.findLastIndex((section) => !section.optional) + 1 : sections.length);
+  const buying = $derived(data.module?.slug === "purchase-orders");
+  /** A chosen product names an empty line; typed text always stays. */
+  function adoptProduct(line: Row, choice?: { name: string; unit?: string }) {
+    if (!choice || String(line.description ?? "").trim()) return;
+    line.description = choice.name;
+    if (choice.unit) line.unit = choice.unit;
+  }
   const selling = $derived(
     ["quotes", "invoices", "change-orders", "orders"].includes(
       data.module?.slug || "",
@@ -1298,26 +1305,25 @@
                         <output class="line-net" for={`line-quantity-${index} line-price-${index}`}><span>Netto</span><strong>{lineAmount(line)}</strong></output>
                         <details
                           class="field catalog-line"
-                          open={!!line.product_id}
+                          open={!!line.product_id || buying}
                         >
                           <summary
-                            >Aus Produkten & Leistungen übernehmen</summary
+                            >{buying ? 'Mit Lagerartikel verbinden' : 'Aus Produkten & Leistungen übernehmen'}</summary
                           >
                           <div class="field mt">
                             <label for={`line-product-${index}`}
-                              >Produkt / Leistung · optional</label
+                              >{buying ? 'Produkt' : 'Produkt / Leistung · optional'}</label
                             ><ReferencePicker
                               id={`line-product-${index}`}
                               bind:value={line.product_id}
                               reference="products"
                               initial={data.lookups.products || []}
-                              onchange={() => {
+                              onchange={(_, choice) => {
                                 line.price_version_id = undefined;
+                                adoptProduct(line, choice);
                               }}
                             /><span class="field-help"
-                              >Die Artikelzuordnung verbindet Bedarf, Bestellung
-                              und tatsächlichen Wareneingang. Eine manuelle
-                              Leistung bleibt möglich.</span
+                              >{buying ? 'Nur verbundene Positionen lassen sich als Wareneingang in den Bestand buchen.' : 'Übernimmt Bezeichnung und Einheit, solange die Position noch leer ist.'}</span
                             >
                           </div>
                           {#if selling && line.product_id}<SalesPricePicker
@@ -1418,7 +1424,7 @@
                           </div>
                         </details>{/if}
                     </div>
-                    {#if line.line_type === "item"}<div class="line-options">
+                    {#if line.line_type === "item" && (data.module?.slug === "quotes" || line.optional)}<div class="line-options">
                         <label class="check-field"
                           ><input
                             type="checkbox"

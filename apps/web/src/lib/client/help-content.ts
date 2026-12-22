@@ -113,10 +113,10 @@ export const guides:HelpGuide[]=[
  ]},
 
  {id:'purchasing',section:'stock',permission:'purchasing',title:'Material bestellen',intro:'Bestellung, Lieferzusage und Wareneingang.',href:'/purchase-orders',action:'Bestellungen öffnen',words:'lieferant einkauf wareneingang lieferung',steps:[
-  '„Bestellung anlegen“, Lieferant und Auftrag wählen, Artikel und Mengen eintragen.',
+  '„Bestellung anlegen“, Lieferant und Auftrag wählen, Artikel und Mengen eintragen. Lagerware unter „Mit Lagerartikel verbinden“ einem Produkt zuordnen.',
   'Preise und Termin prüfen, dann „Bestellstand freigeben“. Damit ist noch nichts an den Lieferanten gesendet.',
   'Sagt der Lieferant einen Termin zu, die Zusage mit ihrem Beleg bestätigen.',
-  'Bei Ankunft zählen und „Wareneingang buchen“. Fehlmengen bleiben offen.',
+  'Bei Ankunft zählen und „Wareneingang buchen“. Die Bestellung zeigt, wie viel noch fehlt. Bestellungen ohne Lagerartikel mit „Bestellung abschließen“ beenden.',
  ]},
  {id:'supplier-invoice',section:'stock',permission:'finance',title:'Eingangsrechnung prüfen',intro:'Rechnung mit Bestellung und Lieferung vergleichen.',href:'/supplier-invoices',action:'Rechnungseingang öffnen',words:'lieferantenrechnung bezahlen freigabe',steps:[
   'Original hochladen, Lieferant und Belegnummer eintragen und die Bestellung zuordnen.',
@@ -129,7 +129,7 @@ export const guides:HelpGuide[]=[
   'Beim Entnehmen „Bewegung buchen“, beim Sägen „Zuschnitt dokumentieren“. Ein brauchbares Reststück bekommt einen eigenen Eintrag.',
  ]},
  {id:'count',section:'stock',permission:'inventory',title:'Inventur zählen',intro:'Gezählte Mengen mit dem Bestand vergleichen.',href:'/inventory',action:'Inventur öffnen',words:'zählen differenz bestand',steps:[
-  'Inventur für einen Lagerort anlegen und „Sollbestand fixieren“ wählen.',
+  'Inventur für einen Lagerort anlegen und „Sollbestand festhalten“ wählen.',
   'Nur eintragen, was Sie wirklich gezählt haben. Nicht gezählt ist etwas anderes als null.',
   'Abweichungen nachzählen, begründen und erst dann „Differenzen buchen und abschließen“.',
  ]},

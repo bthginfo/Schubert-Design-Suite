@@ -11,11 +11,16 @@
   const locator = $derived([assignment?.cemetery_location, assignment?.grave_number && 'Grab ' + assignment.grave_number]
     .filter(Boolean).join(' · '));
   const address = $derived(assignment?.location || assignment?.site_address || locator);
+  // Without a recorded place of work the customer address is the best known one, named as such.
+  const fallback = $derived(address ? '' : assignment?.customer_address || '');
   const timeHref = $derived('/time?' + new URLSearchParams({ assignment: assignment?.id ?? '' }));
   const stamp = new Intl.DateTimeFormat('de-DE', {
     weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin',
   });
+  const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+  const dayOf = (value: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(value));
+  const sameDay = $derived(!!assignment && dayOf(assignment.starts_at) === dayOf(assignment.ends_at));
 </script>
 
 {#if assignment}
@@ -39,10 +44,11 @@
       <dl class="assignment-facts">
         <div><dt><Icon name="calendar" size={17}/>Termin</dt>
           <dd><time datetime={new Date(assignment.starts_at).toISOString()}>{stamp.format(new Date(assignment.starts_at))}</time>
-            <span class="muted">bis {stamp.format(new Date(assignment.ends_at))}</span></dd>
+            <span class="muted">bis {sameDay ? clock.format(new Date(assignment.ends_at)) + ' Uhr' : stamp.format(new Date(assignment.ends_at))}</span></dd>
         </div>
         <div><dt><Icon name="map" size={17}/>Einsatzort</dt>
-          <dd>{address || 'Einsatzort offen'}
+          <dd>{address || fallback || 'Einsatzort offen'}
+            {#if fallback}<span class="muted">Anschrift des Kunden, eigener Einsatzort nicht hinterlegt</span>{/if}
             {#if assignment.site_address && assignment.site_address !== address}<span class="muted">{assignment.site_address}</span>{/if}
             {#if locator && locator !== address}<span class="muted">{locator}</span>{/if}
           </dd>

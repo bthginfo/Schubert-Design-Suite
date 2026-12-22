@@ -125,13 +125,15 @@ export function fieldHelp(field:Field){return help[field.key]||(field.type==='mo
 const beside:Record<string,string>={
   name:'',street:'',postal_code:'',city:'',country:'',phone:'',email:'',assigned_to:'',customer_id:'',supplier_id:'',order_id:'',site_id:'',grave_plot_id:'',
   location_id:'',work_package_id:'',ends_at:'',starts_on:'',employment_start:'',employment_end:'',planned_quantity:'',unit:'',due_date:'',invoice_date:'',effective_on:'',
-  title:'Zum Beispiel „Aufmaß Küche“.',
+  title:'',
   party_type:'Organisation steht für Firmen, Vereine und Behörden.',
   vat_id:'Noch unbekannt? Dann bitte frei lassen.',
   payment_days:'In Kalendertagen.',
+  delivery_date:'Vom Lieferanten oder Kunden bestätigter Tag.',
+  currency:'Fremdwährungen werden getrennt ausgewiesen.',
   document_id:'Dateien in Quarantäne müssen zuerst geprüft werden.',
   manufacturer_id:'Legt weder Liefervertrag noch Preis fest.',
-  employee_id:'Für eigene Anträge gilt automatisch Ihr Profil.',
+  employee_id:'',
   equipment_id:'Überschneidungen werden beim Speichern geprüft.',
   starts_at:'Geplanter Beginn, noch keine erfasste Arbeitszeit.',
   ends_on:'Der letzte Tag zählt mit.',
@@ -147,7 +149,15 @@ const beside:Record<string,string>={
   active:'Bestehende Vorgänge bleiben beim Deaktivieren erhalten.',
   mon:'',tue:'',wed:'',thu:'',fri:'',sat:'',sun:''
 };
+/** The example matches the record being named, not every record is a measuring appointment. */
+const titleExamples:Record<string,string>={
+  Tätigkeit:'Zum Beispiel „Aufmaß Küche“.',Aufgabe:'Zum Beispiel „Muster beim Lieferanten anfragen“.',
+  Bestellung:'Zum Beispiel „Naturstein für Küche Erdgeschoss“.',Vorhaben:'Zum Beispiel „Bad im Obergeschoss“.',
+  Mangel:'Zum Beispiel „Fuge am Waschtisch offen“.',Lieferumfang:'Zum Beispiel „Arbeitsplatte und Rückwand“.',
+  Leistungsumfang:'Zum Beispiel „Montage Arbeitsplatte“.',
+};
 export function inlineHelp(field:Field){
+  if(field.key==='title')return titleExamples[field.label]??'';
   if(field.key in beside)return beside[field.key];
   if(help[field.key])return help[field.key];
   return field.type==='money'?'Zum Beispiel 125,50.':'';

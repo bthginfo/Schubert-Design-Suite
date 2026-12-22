@@ -123,7 +123,7 @@
 .quiet-note{padding:18px 20px;font-size:15px}
 @media(max-width:1000px){.dashboard-columns{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.figures{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}.figures a{padding:12px 14px}.figure-value{font-size:22px}.dashboard-columns,.stack{gap:16px}.work-list a{flex-wrap:wrap;gap:4px 12px;padding:12px 14px}.work-copy{flex:1 1 100%}.work-due{text-align:left}.quiet-note{padding:16px 14px}}
-.field-today{margin-bottom:24px;max-width:900px}.field-group-title{margin:0;padding:16px 22px 0;color:var(--muted);font-size:14px;font-weight:600;letter-spacing:0}.field-today .agenda{padding:14px 22px 20px}.field-today .task-row{min-height:44px}
+.field-today{margin-bottom:24px}.field-group-title{margin:0;padding:16px 22px 0;color:var(--muted);font-size:14px;font-weight:600;letter-spacing:0}.field-today .agenda{padding:14px 22px 20px}.field-today .task-row{min-height:44px}
 .field-note{margin:0;padding:10px 22px 16px;color:var(--muted);font-size:14px;line-height:1.6}.field-more{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 22px}
 .field-next{display:flex;align-items:flex-start;gap:8px;margin:0;padding:14px 22px 18px;border-top:1px solid var(--line-soft,var(--line));font-size:14px;line-height:1.6}.field-next :global(svg){flex:none;margin-top:3px;color:var(--muted)}.field-next .text-link{display:inline;font-weight:600}
 .field-empty .btn{min-height:44px}@media(max-width:760px){.field-today{margin-bottom:22px}.field-group-title,.field-note,.field-next{padding-inline:17px}.field-today .agenda{padding-inline:17px}.field-more{padding-inline:17px}}</style>

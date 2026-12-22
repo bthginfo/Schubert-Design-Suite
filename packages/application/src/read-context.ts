@@ -18,7 +18,9 @@ export async function visibleReferenceLabels(db:DbClient,ctx:ActorContext,data:a
  for(const [slug,ref] of Object.entries(references)){
   const ids=[...new Set(records.flatMap(record=>ref.keys.map(key=>record?.[key])).filter(uuid))].slice(0,1200);
   if(!ids.length)continue;
-  const choices=await rows<any>(db,`SELECT id,COALESCE(NULLIF(concat_ws(' · ',number,COALESCE(name,title)),''),'Bezeichnung fehlt') name FROM ${ident(ref.table)} WHERE id=ANY($1::uuid[]) AND(legal_entity_id=$2 OR legal_entity_id IS NULL)`,[ids,ctx.legalEntityId]);
+  // People and companies are known by their name; a number in front only helps for documents.
+  const label=['parties','employees'].includes(ref.table)?"COALESCE(NULLIF(name,''),NULLIF(title,''),number,'Bezeichnung fehlt')":"COALESCE(NULLIF(concat_ws(' · ',number,COALESCE(name,title)),''),'Bezeichnung fehlt')";
+  const choices=await rows<any>(db,`SELECT id,${label} name FROM ${ident(ref.table)} WHERE id=ANY($1::uuid[]) AND(legal_entity_id=$2 OR legal_entity_id IS NULL)`,[ids,ctx.legalEntityId]);
   data.lookups[slug]=[...new Map([...(data.lookups[slug]??[]),...choices].map((r:any)=>[r.id,r])).values()];
  }
 }

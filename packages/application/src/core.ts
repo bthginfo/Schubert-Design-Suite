@@ -78,4 +78,6 @@ if(suffix==='update'){requireRule(m.table!=='purchase_orders'||record.status==='
 if(m.table==='invoices'&&(record.status==='validated'||record.validation_report))Object.assign(data,{status:'draft',legal_status:'draft',validation_report:null});
 const result=await r.update(m.table,record.id,data,record.version);return lineIdentities?{...result,line_identities:lineIdentities,line_undo_revision_id:lineUndoRevisionId}:result;}
 const action=m.actions.find(a=>a.name===command.name&&a.targetStatus);requireRule(action,'UNKNOWN_COMMAND','Dieser Zustandswechsel ist nicht verfügbar.');requireRule(!action.statuses||action.statuses.includes(record.status),'INVALID_TRANSITION','Der aktuelle Zustand erlaubt diese Aktion nicht.',409);if(action.requiresReason)requireRule(typeof payload.reason==='string'&&payload.reason.trim().length>2,'REASON_REQUIRED','Bitte einen nachvollziehbaren Grund angeben.');if(action.permission)assertPermission(ctx.permissions,action.permission);return r.update(m.table,record.id,{status:action.targetStatus},record.version);}
+/** The right a command needs; the interface offers an action only with the same right. */
+export const commandPermission=(name:string)=>handlers.get(name)?.permission??modules.find(module=>name.startsWith(module.commandPrefix+'.'))?.permission;
 export const registeredCommands=()=>[...handlers.keys()];
