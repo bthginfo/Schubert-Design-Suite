@@ -59,7 +59,7 @@ Produkte sind nach veröffentlichten Außenmaßen neutral nachgebildet und trage
 | Fotoregie | Wunsch in eigenen Worten; Claude wählt nur Licht und Kamera. Namen und Inschriften werden nicht übertragen, das Foto nur nach Ankreuzen | `stonemason.spec.ts`, `ai-tools-integration.ts` |
 | Produktsuche | Alltagswörter, Maße, Artikelnummern und Tippfehler. Fehlendes wird im selben Fenster angelegt | `stonemason.spec.ts`, `ux-flow-integration.ts` |
 | Steinsuche | Name, Gesteinsart, Herkunft, Farbe und Tippfehler. Eigene Steine mit Name, Gesteinsart und Farbe | `stonemason.spec.ts`, `stone-search.test.ts` |
-| Hersteller | 181 Produkte, 23 Plattenformate und 7 Wandbeläge in Bahnen von 35 der 40 Marken, siehe [Übersicht](../research/manufacturer-coverage-2026-12-22.md) | `ux-workflows.test.ts` |
+| Hersteller | 2.096 Produkte, 98 Plattenformate und 7 Wandbeläge in Bahnen von 35 der 40 Marken, siehe [Übersicht](../research/manufacturer-coverage-2026-12-22.md) | `ux-workflows.test.ts` |
 
 Die Fotoregie wurde nur gegen einen lokalen Ersatz für Claude geprüft. Wie gut Claude Wünsche tatsächlich trifft, ist nicht belegt.
 
@@ -87,3 +87,7 @@ Die Fotoregie wurde nur gegen einen lokalen Ersatz für Claude geprüft. Wie gut
 ### Nach der Ergänzung weiterer Marken
 
 Fliesen und Wandbeläge in Bahnen lassen sich direkt an der Wand wählen, Türen, Fenster und Nischen bleiben ausgespart. Deckenleuchten sitzen unter der Raumdecke und ersetzen im Bild die neutralen Lampen. Danach liefen Typprüfung, 788 Unit-Tests, 187 PostgreSQL-Prüfungen, Build und alle Browsertests erneut: 114 bestanden, 3 übersprungen. Maße aus Händlerquellen sind nicht mit den Herstellern abgeglichen.
+
+### Nach der Erweiterung auf 2.096 Produkte
+
+Hinterlegt sind jetzt Serien von zwölf Marken nach den Außenmaßen ihrer Produktseiten. Dazu kamen sieben Grundformen (Wandleuchte, Doppelwaschtisch, Waschtisch mit Ablage, Urinal, bodenstehendes WC und Bidet, runder Spiegel) und passendere breite Armaturen. Die Suche zeigt das gefragte Maß zuerst, mischt Serien und lässt sich nach Marke, Art und Serie eingrenzen. Danach liefen Typprüfung, 797 Unit-Tests, 187 PostgreSQL-Prüfungen, Build, Sicherheitsprüfung und alle Browsertests: 116 bestanden, 3 übersprungen. Zwei PDF-Tests überschritten bei gleichzeitig laufenden Browsertests ihre Zeitgrenze und bestanden in der Wiederholung ohne Nebenlast. Die Maße wurden maschinell ausgelesen und auf Plausibilität geprüft, nicht einzeln von Hand verglichen.

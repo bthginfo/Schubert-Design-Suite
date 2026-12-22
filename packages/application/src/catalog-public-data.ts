@@ -1,4 +1,5 @@
 import {publicFixtures} from './catalog-public-fixtures.js';
+import {publicSeries} from './catalog-public-series.js';
 export type PublicProduct={key:string;manufacturer:string;name:string;article:string;width:string;depth:string;height:string|null;sourceUrl:string;sourceHash:string;locator:string;notes:string;installation:string|null;checkedOn?:string;/** Neutral 3D form; never the contour of the manufacturer. */shape?:string};
 const duravit={sourceUrl:'https://pro.duravit.de/pro/html/default/402880943a1b6e1b013a1bd09fd10029.de-de.html?series=2105',sourceHash:'ffb369336e60fc0fa9d0f448d1ee2adc1ae498c75a091718c1c78dcf0de73b50'};
 const kaldewei={sourceUrl:'https://files.cdn.kaldewei.com/data/katalog/Katalog_neu/KALDEWEI_MODELLUEBERSICHT_2025_EN_WEB.pdf',sourceHash:'2a2b26713a23222d767a7e7db97bacfdc25462ebf4ca15f15105d1b06020e940'};
@@ -18,9 +19,10 @@ export const publicProducts:PublicProduct[]=[
  ...([
   ['233560','Waschtisch','600','460'],['233565','Waschtisch','650','490'],['233610','Waschtisch','1030','490'],['233612','Waschtisch','1230','490'],['233613','Doppelwaschtisch','1300','490'],['234283','Waschtisch','830','400'],['234360','Waschtisch','600','400'],['234583','Waschtisch','830','490'],['236112','Waschtisch','1230','490'],
   ['251709','Wand-WC','370','540'],['251809','Wand-WC','370','540'],['252909','Wand-WC','370','570'],['253009','Wand-WC kompakt','370','480'],['228815','Wand-Bidet','370','570'],['229015','Wand-Bidet kompakt','370','480']
- ] as const).map(([article,label,width,depth])=>({key:'duravit-'+article,manufacturer:'Duravit',name:'ME by Starck · '+label,article,width,depth,height:null,...duravit,locator:'Serienübersicht ME by Starck, Artikel #'+article,notes:'Grundmodellnummer und veröffentlichte Breite × Ausladung. Farbe, Beschichtung, Ausstattung und vollständige Bestellnummer noch festlegen. Höhe und Anschlussmaße offen; keine Originalform.',installation:label.startsWith('Wand-')?'wandhängend':null,shape:label.startsWith('Wand-WC')?'wc':label.startsWith('Wand-Bidet')?'bidet':'washbasin'})),
+ ] as const).map(([article,label,width,depth])=>({key:'duravit-'+article,manufacturer:'Duravit',name:'ME by Starck · '+label,article,width,depth,height:null,...duravit,locator:'Serienübersicht ME by Starck, Artikel #'+article,notes:'Grundmodellnummer und veröffentlichte Breite × Ausladung. Farbe, Beschichtung, Ausstattung und vollständige Bestellnummer noch festlegen. Höhe und Anschlussmaße offen; keine Originalform.',installation:label.startsWith('Wand-')?'wandhängend':null,shape:label.startsWith('Wand-WC')?'wc':label.startsWith('Wand-Bidet')?'bidet':label.startsWith('Doppel')?'washbasin_double':'washbasin'})),
  ...([
   ['732','CONODUO','1700','750'],['733','CONODUO','1800','800'],['734','CONODUO','1900','900'],['735','CONODUO','2000','1000'],['132','CENTRO DUO','1700','750'],['133','CENTRO DUO','1800','800'],['127-1','CENTRO DUO OVAL','1700','750'],['128-1','CENTRO DUO OVAL','1800','800'],['230','ELLIPSO DUO','1900','1000'],['740','ASYMMETRIC DUO','1700','800'],['742','ASYMMETRIC DUO','1800','900'],['744','ASYMMETRIC DUO','1900','1000']
  ] as const).map(([article,label,width,depth])=>({key:'kaldewei-'+article,manufacturer:'Kaldewei',name:label+' · Badewanne',article,width,depth,height:null,...kaldewei,locator:'Modellübersicht, Seite 3, Modell '+article,notes:'Modellnummer und Außenmaß Länge × Breite. Die dritte Tabellenangabe ist die Wannentiefe, nicht die Montagehöhe. Farbe, Ausführung, Bestellnummer und Einbauhöhe separat prüfen.',installation:null,shape:/OVAL|ELLIPSO/.test(label)?'bathtub_oval':'bathtub_rect'})),
- ...publicFixtures
+ ...publicFixtures,
+ ...publicSeries
 ];

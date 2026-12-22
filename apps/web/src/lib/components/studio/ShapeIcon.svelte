@@ -3,6 +3,13 @@
   let {shape='envelope',size=34}:{shape?:string|null;size?:number}=$props();
   const paths:Record<string,string>={
     faucet_wall:'M6 10v10M6 15h16a4 4 0 0 1 4 4v3M11 15v-4M11 11h5',
+    wall_light:'M8 9v14M8 16h7M13 16V9h11v14H13zM17 4v2M24 5l-1 1.500',
+    washbasin_double:'M2 12h28v9H2zM5 12v3c0 2 1 3 3 3h3c2 0 3-1 3-3v-3M18 12v3c0 2 1 3 3 3h3c2 0 3-1 3-3v-3',
+    washbasin_slab:'M2 12h28v8H2zM11 12v3c0 2 1 3 3 3h4c2 0 3-1 3-3v-3',
+    wc_floor:'M6 5h4v11H6zM10 13h14c2 0 3 2 2 4-1 3-4 5-7 6v4H9v-9M10 10h13c2 0 3 1 3 3',
+    bidet_floor:'M7 13h19c0 5-3 8-6 9v5h-9v-5c-3-1-4-4-4-9zM13 13V9h4',
+    urinal:'M10 5h12v9l3 4c0 5-4 9-9 9s-9-4-9-9l3-4zM11 18h10',
+    mirror_round:'M16 5a11 11 0 1 0 .010 0M12 16l5-5M13 20l7-7',
     ceiling_light:'M4 6h24M8 6v5h16V6M10 15l-3 9M16 15v10M22 15l3 9',
     shower_head:'M16 5v6M6 11h20v3H6zM9 18v2M16 18v2M23 18v2M9 24v2M16 24v2M23 24v2',
     towel_rail:'M4 11h24M6 8v6M26 8v6M10 11v13h10V11',

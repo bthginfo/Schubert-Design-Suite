@@ -1,3 +1,4 @@
+import {furtherTileFormats} from './tile-formats-series.js';
 export type TileFormat={maker:string;name:string;kind:string;article:string;lengthMm:string;widthMm:string;thicknessMm:string;sourceUrl:string;sourceHash:string;locator:string;notes:string};
 export const TILE_FORMATS_CHECKED_ON='2026-12-22';
 /** Published formats of the tile makers. Only sizes: surface and colour come from the chosen material. */
@@ -24,7 +25,8 @@ export const tileFormats:readonly TileFormat[]=[
  {maker:"SICIS",name:"VETRITE Gem Glass Agata Blue",kind:"Glasplatte",article:"Agata Blue",lengthMm:"2800",widthMm:"1200",thicknessMm:"6",sourceUrl:"https://www.sicis.com/en/vetrite-products/gem-glass/agata-blue",sourceHash:"5e5ee88752ca89af2c63b6038f2e8cb34f021d46f9c55198568eb351bcf79862",locator:"Produktseite, Datenblock \"Slab size\" und \"Thickness\"",notes:"Standardplatte aus Verbundglas für Wand oder Boden. Beim Plattenmaß fehlt die Einheit; cm ergibt sich aus der Folgezeile \"up to 400cm\"."},
  {maker:"SICIS",name:"VETRITE TILE Cobalt",kind:"Boden-/Wandfliese (Glas)",article:"Cobalt",lengthMm:"593",widthMm:"593",thicknessMm:"6",sourceUrl:"https://www.sicis.com/en/vetrite-products/vetrite-tile/cobalt",sourceHash:"1d7e5578b638c8ccec55041f92b2701fae5e996c756d9d8423a16d762c619e62",locator:"Produktseite, Datenblock \"Available formats\" und \"Thickness\"",notes:"Verbundglasfliese; fünf weitere Formate stehen auf derselben Seite."},
  {maker:"SICIS",name:"WATERGLASS Caribbean 08",kind:"Mosaikmatte",article:"Caribbean 08",lengthMm:"295",widthMm:"295",thicknessMm:"4",sourceUrl:"https://www.sicis.com/en/mosaic-products/waterglass/caribbean-08",sourceHash:"9280e5de02c620aed51a438b6e0c596cfcaf00c990162159a0436ce012018c88",locator:"Produktseite, Datenblock \"Sheet size\", \"Chip size\" und \"Thickness\"",notes:"Maß der papierverklebten Matte mit Steinen 15 × 15 mm."},
- {maker:"SICIS",name:"NEOCOLIBRÌ 529 Barrels",kind:"Mosaikmatte",article:"529 Barrels",lengthMm:"294",widthMm:"276",thicknessMm:"6",sourceUrl:"https://www.sicis.com/en/mosaic-products/neocolibrì/529-barrels",sourceHash:"fe55b04f9471cc0df372e30e90603942650118e1a9240c51b801e9c4f1f55649",locator:"Produktseite, Datenblock \"Sheet size\", \"Chip size\" und \"Thickness\"",notes:"Maß der Matte auf Glasfasernetz mit runden Steinen, Durchmesser 20 mm."}
+ {maker:"SICIS",name:"NEOCOLIBRÌ 529 Barrels",kind:"Mosaikmatte",article:"529 Barrels",lengthMm:"294",widthMm:"276",thicknessMm:"6",sourceUrl:"https://www.sicis.com/en/mosaic-products/neocolibrì/529-barrels",sourceHash:"fe55b04f9471cc0df372e30e90603942650118e1a9240c51b801e9c4f1f55649",locator:"Produktseite, Datenblock \"Sheet size\", \"Chip size\" und \"Thickness\"",notes:"Maß der Matte auf Glasfasernetz mit runden Steinen, Durchmesser 20 mm."},
+ ...furtherTileFormats,
 ];
 
 /** Wall coverings come as strips cut to the height of the wall: published are roll width and, where stated, thickness. */
@@ -40,6 +42,6 @@ export const wallCoverings:readonly WallCovering[]=[
 ];
 
 /** Original documents and dimensions that a dealer or directory publishes, not the maker itself. */
-const otherHosts=['neuesbad.de','artykulygrzewcze.pl','heinze.de','cloudinary.com','lampify.de','cdn.shopify.com','wallitalia.com'];
+const otherHosts=['neuesbad.de','nevobad.de','artykulygrzewcze.pl','heinze.de','cloudinary.com','lampify.de','cdn.shopify.com','wallitalia.com'];
 export const isMakerSource=(url:string)=>{try{const host=new URL(url).hostname;return !otherHosts.some(other=>host===other||host.endsWith('.'+other));}catch{return false;}};
 export const sourceLinkLabel=(url:string)=>isMakerSource(url)?'Beim Hersteller ansehen':'Quelle ansehen (Händler)';

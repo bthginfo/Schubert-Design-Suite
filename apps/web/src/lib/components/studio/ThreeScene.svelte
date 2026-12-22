@@ -127,7 +127,7 @@
   function hangOnWalls(){
     const half=planBox.getSize(new THREE.Vector3()).multiplyScalar(.5);
     for(const element of snapshot.elements){
-      if(!(element.kind==='surface'&&element.surfaceType==='wall')&&(element.kind!=='catalog_object'||!['mirror','radiator','radiator_panel','towel_rail'].includes(element.displayShape??detectObjectShape(element.label).key)))continue;
+      if(!(element.kind==='surface'&&element.surfaceType==='wall')&&(element.kind!=='catalog_object'||!['mirror','mirror_round','wall_light','radiator','radiator_panel','towel_rail'].includes(element.displayShape??detectObjectShape(element.label).key)))continue;
       const parts=root.children.filter(child=>child.userData.elementId===element.id&&(child as THREE.Mesh).material&&!Array.isArray((child as THREE.Mesh).material));if(!parts.length)continue;
       const box=new THREE.Box3();for(const part of parts)box.expandByObject(part);const extent=box.getSize(new THREE.Vector3()),offset=box.getCenter(new THREE.Vector3()).sub(sceneCenter),axis=extent.x<extent.z?'x':'z',other=axis==='x'?'z':'x';
       if(half[axis]-Math.abs(offset[axis])>.45)continue;offset[other]=0;offset.y=0;for(const part of parts){part.userData.center=sceneCenter.clone().add(offset);part.userData.faded=false;}
@@ -140,7 +140,8 @@
     for(const child of[...mirrors.children] as Reflector[]){child.geometry.dispose();child.dispose();mirrors.remove(child);}
     for(const child of root.children){const mesh=child as THREE.Mesh;if(child.userData.part!=='mirror'||!mesh.geometry)continue;
       const normal=new THREE.Vector3(0,-1,0).transformDirection(PLAN_TO_SCENE.clone().multiply(planMatrix(snapshot,child.userData.elementId))),turn=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),normal),back=turn.clone().invert(),flat=mesh.geometry.clone().applyQuaternion(back);flat.computeBoundingBox();const box=flat.boundingBox!,extent=box.getSize(new THREE.Vector3());flat.dispose();
-      const mirror=new Reflector(new THREE.PlaneGeometry(extent.x,extent.y),{textureWidth:1024,textureHeight:Math.round(1024*Math.min(2,extent.y/Math.max(.01,extent.x))),clipBias:0,shader:mirrorSurface});
+      const owner=snapshot.elements.find(item=>item.id===child.userData.elementId),round=owner?.kind==='catalog_object'&&(owner.displayShape??detectObjectShape(owner.label).key)==='mirror_round';
+      const mirror=new Reflector(round?new THREE.CircleGeometry(.5,72).scale(extent.x,extent.y,1):new THREE.PlaneGeometry(extent.x,extent.y),{textureWidth:1024,textureHeight:Math.round(1024*Math.min(2,extent.y/Math.max(.01,extent.x))),clipBias:0,shader:mirrorSurface});
       mirror.quaternion.copy(turn);mirror.position.copy(box.getCenter(new THREE.Vector3()).setZ(box.max.z+.0012)).applyQuaternion(turn);
       // The frame itself must not block the reflected view.
       const reflect=mirror.onBeforeRender;mirror.onBeforeRender=(...parts)=>{const own=root.children.filter(item=>item.userData.elementId===child.userData.elementId&&item.visible);for(const item of own)item.visible=false;reflect.apply(mirror,parts);for(const item of own)item.visible=true;};

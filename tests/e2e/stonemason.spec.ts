@@ -89,6 +89,23 @@ test('Bathroom equipment lands on the countertop and inside the room',async({pag
  expect(bowl.transform.position.zMm).toBe(top.transform.position.zMm);expect(Math.abs(Number(bowl.transform.rotationDeg.z))).toBe(180);
  for(const axis of['xMm','yMm'])expect(Number(tub.transform.position[axis])).toBeGreaterThanOrEqual(0);expect(Number(tub.transform.position.xMm)).toBeLessThanOrEqual(3000);expect(Number(tub.transform.position.yMm)).toBeLessThanOrEqual(2400);
 });
+test('The large portfolio is browsed by brand, kind and series down to one product',async({page})=>{
+ test.setTimeout(150000);await login(page,'OFFICE');await page.goto('/studio');await page.getByRole('heading',{name:'Was möchten Sie planen?',exact:true}).waitFor();
+ await page.getByRole('button',{name:/Raum & Naturstein/}).first().click();await page.getByRole('textbox',{name:'Projektname',exact:true}).fill('TEST Portfolio '+randomUUID().slice(0,6));await page.getByRole('button',{name:'Planung beginnen',exact:true}).click();
+ const dialog=page.getByRole('dialog'),apply=dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true});await dialog.getByRole('button',{name:/^Bad 3,00/}).click();await apply.click();await expect(dialog).toBeHidden();
+ await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Ausstattung/}).click();
+ const status=dialog.locator('.finder-status').first(),results=dialog.getByRole('list',{name:'Gefundene Produkte'});await dialog.getByText('Nach Marke stöbern').click();await dialog.getByRole('group',{name:'Marken'}).getByRole('button',{name:/^Kaldewei/}).click();
+ await expect(status).toContainText(/30 von \d{3} Produkten/);await audit(page);await dialog.getByRole('button',{name:'Weitere Produkte anzeigen'}).click();await expect(status).toContainText(/90 von \d{3} Produkten/);
+ await dialog.getByRole('group',{name:'Art eingrenzen'}).getByRole('button',{name:/^Duschwanne/}).click();await expect(status).toContainText(/30 von \d{2,3} Produkten/);const series=dialog.getByRole('group',{name:'Serie eingrenzen'});await series.getByRole('button',{name:/weitere$/}).click();await series.getByRole('button',{name:/^SUPERPLAN ZERO/}).click();
+ const search=dialog.locator('#add-product-version');await expect(search).toHaveValue(/Kaldewei Duschwanne SUPERPLAN ZERO/i);await search.fill('superplan zero 90x120');await expect(results.getByRole('button').first()).toContainText('1200 × 900 mm');
+ await results.getByRole('button').first().click();await expect(dialog.getByText('1200 × 900 mm').first()).toBeVisible();await apply.click();await expect(dialog).toBeHidden();
+ // On a phone the filters stay in one line and leave the results in view.
+ await page.setViewportSize({width:390,height:844});await page.keyboard.press('Control+s');await expect(page.getByText(/^Gespeichert/).first()).toBeVisible();await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Ausstattung/}).click();await search.fill('kaldewei');await expect(results.getByRole('button').first()).toBeInViewport();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);await audit(page);
+});
+test('A brand is taken over into the own directory as a whole, and only once',async({page})=>{
+ await login(page,'OWNER');await page.goto('/products');await page.getByText('Herstellerkatalog durchsuchen',{exact:true}).click();const brand=page.getByLabel('Marke',{exact:true}),take=page.getByRole('button',{name:'Übernehmen',exact:true});await expect(take).toBeDisabled();await expect(brand.locator('option')).not.toHaveCount(1);
+ await brand.selectOption('Effe');await take.click();await expect(page.getByText(/Produkte in Ihr Verzeichnis übernommen|stehen bereits in Ihrem Verzeichnis/)).toBeVisible();await take.click();await expect(page.getByText('Diese Produkte stehen bereits in Ihrem Verzeichnis.')).toBeVisible();await audit(page);
+});
 test('A wall takes a covering in strips, and a ceiling light hangs below the ceiling',async({page})=>{
  test.setTimeout(150000);await login(page,'OFFICE');await page.goto('/studio');await page.getByRole('heading',{name:'Was möchten Sie planen?',exact:true}).waitFor();
  await page.getByRole('button',{name:/Raum & Naturstein/}).first().click();await page.getByRole('textbox',{name:'Projektname',exact:true}).fill('TEST Wandbelag '+randomUUID().slice(0,6));await page.getByRole('button',{name:'Planung beginnen',exact:true}).click();

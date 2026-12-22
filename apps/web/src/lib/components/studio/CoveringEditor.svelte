@@ -22,14 +22,14 @@
   }
   const finish=(value:string)=>store({layers:plain().map(layer=>layer.id===top!.id?{...layer,surfaceFinish:(value||null) as any}:layer)});
   const lay=(changes:Partial<TileLayout>)=>store({tileLayout:{pattern:'half_bond',lengthMm:'600',widthMm:'300',jointMm:'3',rotationDeg:'0',...($state.snapshot(layout)??{}),...changes} as TileLayout});
-  const makers=[...new Set(tileFormats.map(item=>item.maker))].sort((a,b)=>a.localeCompare(b,'de')).map(maker=>({maker,items:tileFormats.map((item,index)=>({item,index})).filter(entry=>entry.item.maker===maker)}));
+  const makers=[...new Set(tileFormats.map(item=>item.maker))].sort((a,b)=>a.localeCompare(b,'de')).map(maker=>({maker,items:tileFormats.map((item,index)=>({item,index})).filter(entry=>entry.item.maker===maker).sort((a,b)=>a.item.name.localeCompare(b.item.name,'de')||Number(b.item.lengthMm)*Number(b.item.widthMm)-Number(a.item.lengthMm)*Number(a.item.widthMm))}));
   const cm=(value:string)=>(Number(value)/10).toLocaleString('de-DE',{maximumFractionDigits:1});
   /** Which published format the current size comes from; several makers share common sizes, so the last choice wins. */
   let tileChoice=$state('');
   /** A covering placed from a wall carries maker and series in its name, so they are known again later. */
   const named=(entry:{maker:string;name:string})=>element.kind==='surface'&&element.label.includes(entry.maker+' '+entry.name);
   const renamed=(next:{maker:string;name:string}):DesignOperation[]=>{const old=[...tileFormats,...wallCoverings].find(entry=>named(entry));return old&&(old.maker!==next.maker||old.name!==next.name)?[{type:'rename_element',elementId:element.id,label:element.label.replace(old.maker+' '+old.name,next.maker+' '+next.name)}]:[];};
-  const tile=$derived.by(()=>{const item=tileChoice===''?tileFormats.find(entry=>named(entry)):tileFormats[Number(tileChoice)];return item&&layout?.lengthMm===item.lengthMm&&layout.widthMm===item.widthMm?item:null;});
+  const tile=$derived.by(()=>{const item=tileChoice===''?tileFormats.find(entry=>named(entry)&&entry.lengthMm===layout?.lengthMm&&entry.widthMm===layout.widthMm):tileFormats[Number(tileChoice)];return item&&layout?.lengthMm===item.lengthMm&&layout.widthMm===item.widthMm?item:null;});
   /** Takes the size, and the thickness only where none has been decided. */
   function chooseTile(value:string){tileChoice=value;const item=tileFormats[Number(value)];if(!value||!item)return;const layoutNext={pattern:'grid',jointMm:'3',rotationDeg:'0',...($state.snapshot(layout)??{}),lengthMm:item.lengthMm,widthMm:item.widthMm} as TileLayout;store({tileLayout:layoutNext},[...renamed(item),...(top&&thickness===null?[{type:'set_design_target',measureId:top.thicknessMeasureId,valueMm:item.thicknessMm,isEstimated:false}as DesignOperation]:[])]);}
   /** Wall coverings hang in strips from the left edge; each strip is cut to the height of the surface. */

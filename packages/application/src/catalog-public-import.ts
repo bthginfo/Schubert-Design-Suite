@@ -24,13 +24,15 @@ async function storeReferences(r:Runtime,pending:readonly PublicProduct[]){
  }
  await insertMany(r.db,'products',products);await insertMany(r.db,'product_variants',variants);await insertMany(r.db,'product_variant_versions',versions);return versions;
 }
+/** Everything at once, or only the brands the company works with. */
 register('catalog.reference.import','catalog',async r=>{
+ const {manufacturer}=z.strictObject({manufacturer:z.string().trim().min(1).max(120).optional()}).parse(r.payload??{}),chosen=manufacturer?publicProducts.filter(item=>item.manufacturer===manufacturer):publicProducts;requireRule(chosen.length,'NOT_FOUND','Diese Marke ist nicht mehr hinterlegt. Bitte neu auswählen.',404);
  await lockCatalog(r);
  const known=await rows<any>(r.db,"SELECT id,validation_report->>'publicSourceKey' key FROM product_variant_versions WHERE status='source_reference'"),present=new Set(known.map(row=>row.key));
- const pending=publicProducts.filter(p=>!present.has(PUBLIC_CATALOG_VERSION+':'+p.key));
- if(!pending.length)return{id:known[0]?.id,version:1,added:0,total:publicProducts.length,command_noop:true};
+ const pending=chosen.filter(p=>!present.has(PUBLIC_CATALOG_VERSION+':'+p.key));
+ if(!pending.length)return{id:known[0]?.id,version:1,added:0,total:chosen.length,command_noop:true};
  const versions=await storeReferences(r,pending);
- return{id:versions[0].id,version:1,added:versions.length,total:publicProducts.length,sourceVersion:PUBLIC_CATALOG_VERSION};
+ return{id:versions[0].id,version:1,added:versions.length,total:chosen.length,sourceVersion:PUBLIC_CATALOG_VERSION};
 });
 /** One tap in the studio: a found built-in reference becomes a stored, immutable product version. */
 register('catalog.reference.adopt','planning',async r=>{
