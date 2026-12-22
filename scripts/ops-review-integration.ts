@@ -177,6 +177,9 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   item=(await view()).records[0];assert.equal(item.state,'accepted');assert(item.allowed_actions.includes('withdrawal'));assert(!item.allowed_actions.includes('change_request'));
   await portalDeclaration(ctx,{kind:'withdrawal',publication_id:publication.id,statement:'Hiermit widerrufe ich den Vertrag.',person_name:'Synthetische Kundin',confirmed:true,idempotencyKey:randomUUID()});
   item=(await view()).records[0];assert.deepEqual(item.allowed_actions,[]);assert.equal(item.declared[0].kind,'withdrawal');
+  // The withdrawal leads to the order it is about, and the order shows what the customer wrote.
+  const withdrawn=(await query('SELECT id FROM orders WHERE customer_id=$1',[customer.id]))[0].id,duty=(await query("SELECT order_id,action_link FROM tasks WHERE title LIKE 'Widerruf eingegangen%' AND order_id=$1",[withdrawn]))[0];assert.equal(duty.action_link,'/orders/'+withdrawn+'?tab=communication');
+  const orderPage=await page(owner,'orders/'+withdrawn);assert(orderPage.related.portal_declarations.some((row:any)=>row.kind==='withdrawal'));assert(orderPage.related.messages.some((row:any)=>row.body==='Synthetische Frage'));assert(!orderPage.related.messages.some((row:any)=>row.body==='Nur intern'));
   await call(owner,'portal.publication.revoke',{},publication);assert.equal((await view()).records.length,0);await assert.rejects(()=>call(owner,'portal.publication.revoke',{},publication),code('PUBLICATION_SCOPE'));
  });
  await test('Leave and planned work are reconciled explicitly in both directions',async()=>{
@@ -357,6 +360,7 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   const bill=await withTenant(owner,async db=>insert(db,'invoices',{...baseData(owner),title:'Anzahlung',kind:'advance',customer_id:job.customer_id,order_id:job.id,gross_total:'119.00',status:'draft'}) as Promise<any>);
   await withTenant(owner,db=>insert(db,'receivables',{...baseData(owner),invoice_id:bill.id,party_id:job.customer_id,original_amount:'119.00',open_amount:'0.00',currency:'EUR',status:'paid'}));
   assert.equal((await state())[3],'billed_paid');
+  const scope=createSuiteReadScope(),told:any=await withTenant(owner,db=>scope.lookup(db,owner,{area:'orders',query:job.number,status:null,from:null,to:null,details:false} as any));assert.equal(told.items[0].payment_status,'billed_paid');assert.equal(told.items[0].procurement_status,'no_need');
   const list=await page(owner,'orders?q='+encodeURIComponent(job.title));assert.equal(list.records.length,1);
  });
 }

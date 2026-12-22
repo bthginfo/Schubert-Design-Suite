@@ -55,7 +55,7 @@ export async function recordRelations(db:DbClient,ctx:ActorContext,m:ModuleDefin
   // The tabs of the order file list their own records; field roles keep their separate, assigned view.
   if(slug==='orders'&&!['Employee','Workshop'].includes(ctx.role))specs.push(
    {slug:'studio',key:'planning_projects',where:'order_id',columns:'id,number,name,status,updated_at'},
-   {slug:'change-orders',key:'change_orders',where:'order_id',columns:'id,number,title,status,net_total,currency'},
+   {slug:'change-orders',key:'change_orders',where:'order_id',columns:'id,number,title,status,amount_net,currency'},
    {slug:'purchase-orders',key:'purchase_orders',where:'order_id',columns:'id,number,title,status,gross_total,delivery_date,currency'},
    {slug:'invoices',key:'invoices',where:'order_id',columns:'id,number,title,status,payment_status,gross_total,due_date,currency'},
   );

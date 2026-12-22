@@ -51,17 +51,19 @@
   const isLate=(row:Row)=>!!dueDay(row)&&dueDay(row)<todayKey;const isToday=(row:Row)=>dueDay(row)===todayKey;
   function dueText(value:any){if(!value)return '';const day=String(value).slice(0,10);return day<todayKey?'Überfällig seit '+display(day,'due_date'):day===todayKey?'Heute fällig':'Fällig am '+display(day,'due_date');}
   const fieldSummary=$derived([agenda.length?`${agendaCount} ${agendaCount===1?'Einsatz':'Einsätze'}`:'',workPackages.length?`${workPackages.length} ${workPackages.length===1?'Arbeitspaket':'Arbeitspakete'}`:'',tasks.length?`${taskCount} ${taskCount===1?'Aufgabe':'Aufgaben'}`:''].filter(Boolean).join(' · '));
+  /** A company without any business yet gets the first steps instead of a page of zeros. */
+  const fresh=$derived(data.connected&&!employee&&!orders.length&&!tasks.length&&!agenda.length&&!data.summary?.receivables?.length&&metricItems.every((item:{value:unknown})=>['0','—','0,00 €'].includes(String(item.value).replace(/\u00a0/g,' '))||String(item.value).startsWith('0 ')));
 </script>
 {#snippet agendaList()}<div class="agenda">{#each [...agenda].sort((a:Row,b:Row)=>String(a.start_at||a.starts_at).localeCompare(String(b.start_at||b.starts_at))) as appointment}<article class="agenda-row"><time class="agenda-time">{berlinDay.format(new Date(appointment.starts_at))<todayKey?'Seit Vortag':time(appointment.starts_at)}</time><div class="agenda-marker"></div><div><a class="agenda-title" href={`/assignments/${appointment.id}`}>{recordName(appointment)}</a><p class="agenda-sub">{appointment.order_name||[appointment.order_number,appointment.order_title].filter(Boolean).join(' · ')||display(appointment.order_id,'order_id',data)}{appointment.location?` · ${appointment.location}`:''}</p>{#if appointment.status}<Status value={appointment.status}/>{/if}</div></article>{/each}</div>{/snippet}
 {#snippet todayAgenda()}{#if agenda.length}<section class="panel" id="tagesplanung"><header class="panel-header"><div><h2>{employee?'Meine Einsätze heute':'Heute im Betrieb'}</h2><p>{agendaCount>agenda.length?`Die ersten ${agenda.length} von ${agendaCount} Einsätzen heute`:'Termine und Einsätze in zeitlicher Reihenfolge'}</p></div>{#if can('dispatch')}<a class="text-link" href="/dispatch">Einsatzplan<Icon name="arrow" size={14}/></a>{/if}</header>{@render agendaList()}</section>{:else}<section class="agenda-empty" id="tagesplanung" aria-label={employee?'Meine Einsätze heute':'Heute im Betrieb'}><Icon name="calendar" size={20}/><div><h3>Heute noch ohne feste Termine</h3><p>{employee?'Sobald Sie für heute eingeteilt sind, erscheint Ihr Einsatz hier.':'Neue Einsätze für Werkstatt, Aufmaß oder Montage können Sie im Einsatzplan anlegen.'}</p></div><a class="text-link" href={can('dispatch')?'/dispatch':'/orders'}>{can('dispatch')?'Zum Einsatzplan':'Meine Aufträge öffnen'}<Icon name="arrow" size={15}/></a></section>{/if}{/snippet}
 
 <div class="page-heading dashboard-heading" data-tour="today-heading">
   <div><h1>Guten Tag{firstName?`, ${firstName}`:''}.</h1><p>{today}</p></div>
-  <a class="btn primary" href={entry.href}>{entry.label}<Icon name="arrow" size={16}/></a>
+  <a class="btn primary" href={fresh&&can('crm')?'/customers?create=1':entry.href}>{fresh&&can('crm')?'Ersten Kunden anlegen':entry.label}<Icon name="arrow" size={16}/></a>
 </div>
 {#if !data.connected}<div class="notice warning"><Icon name="alert"/><div class="notice-content"><div class="notice-title">Der Betriebsbestand ist noch nicht verbunden</div><p>Verbinden Sie die Datenbank und schließen Sie die einmalige Einrichtung ab. Bis dahin werden keine Geschäftsdaten oder Zahlen vorgetäuscht.</p>{#if can('admin')}<a class="text-link mt" href="/settings">Einrichtung prüfen<Icon name="arrow" size={14}/></a>{/if}</div></div>{/if}
 
-{#if !employee&&!orders.length&&!tasks.length&&!agenda.length}<StartGuide {data}/>{/if}
+{#if fresh}<StartGuide {data}/>{/if}
 
 {#if employee}<section class="panel field-today" id="tagesplanung" aria-labelledby="field-today-title">
   <header class="panel-header"><div><h2 id="field-today-title">Heute für Sie</h2><p>{fieldSummary||'Einsätze, Arbeitspakete und Aufgaben für Ihren Tag'}</p></div></header>
@@ -76,11 +78,11 @@
 </section>{/if}
 
 
-{#if metricItems.length}<nav class="figures" aria-label="Überblick">{#each metricItems as metric}<a href={metric.href}><span class="figure-label">{metric.label}</span><span class="figure-value">{metric.value}</span></a>{/each}</nav>{/if}
+{#if metricItems.length&&!fresh}<nav class="figures" aria-label="Überblick">{#each metricItems as metric}<a href={metric.href}><span class="figure-label">{metric.label}</span><span class="figure-value">{metric.value}</span></a>{/each}</nav>{/if}
 
-<div class="dashboard-columns" class:single-column={!canAgenda&&!canOrders&&(employee||!can('tasks'))}>
+<div class="dashboard-columns" class:single-column={fresh&&!warnings.length||!canAgenda&&!canOrders&&(employee||!can('tasks'))}>
   <div class="stack">
-    {#if (can('tasks')&&!employee)||warnings.length}<section class="panel" aria-labelledby="tasks-title">
+    {#if (can('tasks')&&!employee&&!fresh)||warnings.length}<section class="panel" aria-labelledby="tasks-title">
       <header class="panel-header"><h2 id="tasks-title">Offene Aufgaben</h2>{#if can('tasks')&&!employee&&taskCount}<a class="text-link" href="/tasks?status=active" aria-label={'Alle '+taskCount+' offenen Aufgaben'}>Alle {taskCount} ansehen<Icon name="chevron" size={15}/></a>{/if}</header>
       <ul class="work-list">
         {#each warnings.slice(0,2) as warning}<li><a href={warning.href||(can('reports')?'/reports':entry.href)}><span class="work-copy"><strong>{typeof warning==='string'?warning:warning.title||warning.message||'Datenqualität prüfen'}</strong><span>{typeof warning==='object'&&warning.description?warning.description:'Grundlage vor Freigabe vervollständigen.'}</span></span><span class="work-due late">Prüfen</span></a></li>{/each}
@@ -88,19 +90,19 @@
       </ul>
       {#if !tasks.length&&!warnings.length}<p class="quiet-note">Keine offenen Aufgaben.</p>{/if}
     </section>{/if}
-    {#if canOrders}<section class="panel" aria-labelledby="orders-title">
+    {#if canOrders&&!fresh}<section class="panel" aria-labelledby="orders-title">
       <header class="panel-header"><h2 id="orders-title">{employee?'Meine Aufträge':'Zuletzt bearbeitete Aufträge'}</h2><a class="text-link" href="/orders">Alle Aufträge<Icon name="chevron" size={15}/></a></header>
       {#if orders.length}<ul class="work-list">{#each orders.slice(0,6) as order}<li><a href={`/orders/${order.id}`}><span class="work-copy"><strong>{recordName(order)}</strong><span>{[order.number,order.customer_name||(order.customer_id?display(order.customer_id,'customer_id',data):'')].filter(Boolean).join(', ')}</span></span>{#if order.due_date&&!['completed','cancelled'].includes(order.status)}<span class="work-due" class:late={isLate(order)}>{dueText(order.due_date)}</span>{/if}<Status value={order.status||order.planning_status}/></a></li>{/each}</ul>
       {:else}<p class="quiet-note">{employee?'Ihre zugewiesenen Aufträge erscheinen hier.':'Noch keine Aufträge. Aus einem angenommenen Angebot entsteht der Auftrag automatisch.'}</p>{/if}
     </section>{/if}
   </div>
   <div class="stack">
-    {#if canAgenda}{@render todayAgenda()}{/if}
+    {#if canAgenda&&!fresh}{@render todayAgenda()}{/if}
     <section class="panel" aria-labelledby="quick-title"><header class="panel-header"><h2 id="quick-title">Schnellzugriff</h2></header><div class="quick-links">{#each quickLinks as link}<a class="quick-link" href={link.href}><Icon name={link.icon} size={19}/>{link.name}</a>{/each}{#if !quickLinks.length}<a class="quick-link" href="/account"><Icon name="users" size={19}/>Meinen Zugang verwalten</a>{/if}</div></section>
   </div>
 </div>
 {#if can('admin.integrations')&&data.summary?.aiUsage}<div class="dashboard-usage"><AiUsageSummary usage={data.summary.aiUsage} compact/></div>{/if}
-<div class="data-stamp"><Icon name="refresh" size={11}/>Datenstand: {(data.summary?.dataAsOf||data.summary?.asOf)?display(data.summary.dataAsOf||data.summary.asOf,'updated_at'):data.connected?'aktueller berechtigter Datenbestand':'noch keine Verbindung'} · Zeitzone Europe/Berlin</div>
+<div class="data-stamp">Datenstand: {(data.summary?.dataAsOf||data.summary?.asOf)?display(data.summary.dataAsOf||data.summary.asOf,'updated_at'):data.connected?'aktueller berechtigter Datenbestand':'noch keine Verbindung'} · Zeitzone Europe/Berlin</div>
 
 <style>
 .figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:20px;border:1px solid var(--line);border-radius:var(--radius-panel);background:var(--paper);overflow:hidden}

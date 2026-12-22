@@ -38,9 +38,16 @@ export function parseBankStatement(bytes:Uint8Array,mime:string,mapping:Record<s
  }
  requireRule(result.length>0&&result.length<=5000,'BANK_SIZE','Der Auszug muss zwischen 1 und 5.000 Buchungen enthalten.');return result;
 }
-export function bankCandidates(tx:Pick<BankRow,'amount'|'currency'|'reference'>,items:any[]){
+/** „RE-2026-1“ must not match inside „RE-2026-12“. */
+function namesNumber(reference:string,number:unknown){
+ if(!number)return false;const escaped=String(number).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ return new RegExp('(^|[^\\p{L}\\p{N}])'+escaped+'(?![\\p{L}\\p{N}])','u').test(reference.toLowerCase());
+}
+const nameWords=(value:unknown)=>String(value??'').toLowerCase().replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue').replaceAll('ß','ss').split(/[^\p{L}\p{N}]+/u).filter(word=>word.length>2&&!['familie','herr','frau','gmbh','und','der','die','das','inh','mbh'].includes(word));
+export function bankCandidates(tx:Pick<BankRow,'amount'|'currency'|'reference'>&{counterparty?:string|null},items:any[]){
+ const payer=new Set(nameWords(tx.counterparty));
  return items.filter(item=>item.currency===tx.currency&&dec(item.outstanding).abs().gt(0)&&((item.target_kind==='receivable')===dec(item.outstanding).gt(0))===dec(tx.amount).gt(0)).map(item=>{
-  const amountMatch=dec(tx.amount).abs().eq(dec(item.outstanding).abs()),numberMatch=!!item.document_number&&tx.reference.toLocaleLowerCase().includes(item.document_number.toLocaleLowerCase());
-  return{...item,score:(amountMatch?50:0)+(numberMatch?50:0),reasons:[...(amountMatch?['Betrag stimmt überein']:[]),...(numberMatch?['Belegnummer im Verwendungszweck']:[])]};
- }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,10);
+  const amountMatch=dec(tx.amount).abs().eq(dec(item.outstanding).abs()),numberMatch=namesNumber(tx.reference,item.document_number),party=nameWords(item.party_name),partyMatch=party.some(word=>payer.has(word));
+  return{...item,score:(amountMatch?50:0)+(numberMatch?50:0),partyMatch,reasons:[...(amountMatch?['Betrag stimmt überein']:[]),...(numberMatch?['Belegnummer im Verwendungszweck']:[]),...(partyMatch?['Name passt']:payer.size&&party.length?['Anderer Name auf dem Auszug']:[])]};
+ }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||Number(b.partyMatch)-Number(a.partyMatch)).map(({partyMatch,...item})=>item).slice(0,10);
 }

@@ -11,4 +11,10 @@ describe('bank statement originals',()=>{
   expect(()=>parseBankStatement(Buffer.from('<!DOCTYPE bank [<!ENTITY bad SYSTEM "file:///etc/passwd">]><bank/>'),'application/xml')).toThrow();
   const candidates=bankCandidates({amount:'-50',currency:'EUR',reference:'Erstattung G-2'},[{target_kind:'receivable',target_id:'credit',outstanding:'-50',currency:'EUR',document_number:'G-2'},{target_kind:'receivable',target_id:'invoice',outstanding:'50',currency:'EUR',document_number:'RE-2'}]);expect(candidates.map(x=>x.target_id)).toEqual(['credit']);expect(candidates[0].score).toBe(100);
  });
+ it('reads whole document numbers and says whether the payer is the customer',()=>{
+  const item=(target_id:string,document_number:string,party_name:string)=>({target_kind:'receivable',target_id,outstanding:'50',currency:'EUR',document_number,party_name});
+  const found=bankCandidates({amount:'50',currency:'EUR',reference:'Rechnung RE-2026-12, danke',counterparty:'HARTMANN, JOERG'},[item('short','RE-2026-1','Bäckerei Lenz'),item('other','RE-2026-99','Jörg Hartmann'),item('right','RE-2026-12','Familie Hartmann')]);
+  expect(found.map(x=>[x.target_id,x.score])).toEqual([['right',100],['other',50],['short',50]]);
+  expect(found[0].reasons).toContain('Name passt');expect(found[2].reasons).toContain('Anderer Name auf dem Auszug');
+ });
 });

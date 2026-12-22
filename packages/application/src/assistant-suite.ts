@@ -8,6 +8,7 @@ import { compactContext } from "../../ai/src/model-routing.js";
 import { inspectPlanningSnapshot } from "../../ai/src/planning-facts.js";
 import { assistantDocumentPredicate } from "./document-access.js";
 import { assertOrderScope } from "./core.js";
+import { orderProgress } from "./order-progress.js";
 import { reportDetails } from "./report-data.js";
 
 const limit = 6;
@@ -39,7 +40,7 @@ const areas: Record<Exclude<AssistantSuiteArea, "studio" | "reports">, Area> = {
   graves: { party: "customer_id", fields: ["cemetery_id", "grave_number", "grave_type", "usage_until"], search: ["grave_number"] },
   inquiries: { party: "customer_id", fields: ["requested_date", "business_unit", "next_contact"], details: ["description"] },
   quotes: { party: "customer_id", order: true, fields: ["valid_until"], money: ["net_total", "gross_total", "currency"], lines: "quote_lines" },
-  orders: { party: "customer_id", fields: ["due_date", "business_unit", "planning_status", "execution_status", "billing_status"], money: ["currency", "budget_net"], lines: "order_lines" },
+  orders: { party: "customer_id", fields: ["due_date", "business_unit"], money: ["currency", "budget_net"], lines: "order_lines" },
   "work-packages": { order: true, fields: ["kind", "due_date"], details: ["planned_hours", "completion_criteria"] },
   "change-orders": { order: true, fields: ["days_effect"], money: ["amount_net", "currency"], lines: "change_order_lines" },
   deliveries: { order: true, fields: ["delivery_date"], date: "delivery_date" },
@@ -267,6 +268,11 @@ export function createSuiteReadScope(message = "") {
         ORDER BY (lower(r.number)=lower($2) OR r.id::text=$2) DESC NULLS LAST,
           (length(COALESCE(r.name,r.title,''))>=3 AND strpos(lower($8::text),lower(COALESCE(r.name,r.title,'')))>0) DESC,
           ${area === "dispatch" ? "r.starts_at" : "r.updated_at DESC"},r.id LIMIT ${limit + 1}`, [...params, message, ...(personalTasks ? [actor.actorId] : [])]);
+      // The same derived progress as on the order page, not the stored columns.
+      if (area === "orders" && !referenceOnly) {
+        const progress = await orderProgress(db, actor, found.map(row => row.id));
+        for (const row of found) Object.assign(row, progress.get(row.id));
+      }
       const exact = query && found.find(row => row.id === query || String(row.number ?? "").toLowerCase() === query.toLowerCase());
       const named = query ? found.filter(row => explicitlyNamed(row.name ?? row.title, message)) : [];
       const chosen = exact || (named.length === 1 ? named[0] : query && found.length === 1 ? found[0] : null);
