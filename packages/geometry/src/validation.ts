@@ -254,7 +254,7 @@ export function validateDesign(input: DesignSnapshot, options: { forRelease?: bo
       if (element.machiningType === 'borehole' && !element.confirmedFasteningAssetVersionId) issue(`„${element.label}“: keine bestätigten Befestigungsdaten; keine Bohrschablone freigeben.`);
     }
     if (element.kind === 'catalog_object') {
-      if(element.productVariantVersionId.startsWith('unassigned'))issue(`„${element.label}“: freies Hüllmodell ohne bestellbare Produktvariante.`);
+      if(element.productVariantVersionId.startsWith('unassigned'))issue(`„${element.label}“: neutrale Form, noch kein bestellbares Produkt zugeordnet.`);
       if(element.heightMeasureId)positive(element,element.heightMeasureId);
       if (element.accuracy === 'approximate'&&!(element.footprint.importProvenance?.review&&snapshot.assetManifest.some(a=>a.assetVersionId===element.assetVersionId&&a.geometryVerified&&a.rightsVerified))) issue(`„${element.label}“: Darstellung vereinfacht; Produktgeometrie nicht verifiziert.`);
       if (element.accuracy === 'verified_original') {

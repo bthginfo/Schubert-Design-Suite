@@ -45,3 +45,20 @@ test('Stairs can be set and read on a phone without sideways scrolling',async({p
  test.setTimeout(120000);await page.setViewportSize({width:390,height:844});await login(page,'OFFICE');await newMemorial(page,'TEST Steinmetz Handy '+randomUUID().slice(0,6));await addStairs(page);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);await page.locator('#studio-elements-toggle').click();await expect(page.locator('#studio-elements-panel').getByRole('button',{name:/^Treppe/}).first()).toBeVisible();await audit(page);
 });
+test('Bathroom equipment lands on the countertop and inside the room',async({page})=>{
+ test.setTimeout(150000);await login(page,'OFFICE');await page.goto('/studio');await page.getByRole('heading',{name:'Was möchten Sie planen?',exact:true}).waitFor();
+ await page.getByRole('button',{name:/Raum & Naturstein/}).first().click();await page.getByRole('textbox',{name:'Projektname',exact:true}).fill('TEST Ausstattung '+randomUUID().slice(0,6));await page.getByRole('button',{name:'Planung beginnen',exact:true}).click();
+ const dialog=page.getByRole('dialog'),apply=dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true});await dialog.getByRole('button',{name:/^Bad 3,00/}).click();await apply.click();await expect(dialog).toBeHidden();
+ await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Baugruppe/}).click();await page.locator('.assembly-choice').getByRole('button',{name:/^Arbeitsplatte/}).click();await page.getByRole('button',{name:'In den Plan setzen'}).click();await expect(dialog).toBeHidden();
+ for(const [index,name]of['Waschschale, rund','Badewanne, oval freistehend'].entries()){
+  await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Ausstattung/}).click();if(!index)await audit(page);
+  await dialog.getByRole('button',{name,exact:true}).click();await expect(dialog.getByRole('textbox',{name:'Breite (mm)',exact:true})).toHaveValue(index?'1700':'420');await apply.click();await expect(dialog).toBeHidden();
+ }
+ // The stored plan is what counts, not the picture of it.
+ const sent:any[]=[];page.on('request',request=>{if(request.method()!=='GET'&&request.postData()?.includes('Badewanne'))sent.push(request.postDataJSON());});
+ await page.keyboard.press('Control+s');await expect(page.getByText(/^Gespeichert/).first()).toBeVisible();expect(sent.length).toBeGreaterThan(0);
+ const found:any[]=[];const collect=(value:any)=>{if(value&&typeof value==='object'){if(value.kind&&value.label)found.push(value);Object.values(value).forEach(collect);}};sent.forEach(collect);const elements=found;
+ const bowl=elements.find(item=>item.label==='Waschschale'),tub=elements.find(item=>item.label==='Badewanne'),top=elements.find(item=>item.kind==='stone_piece'&&item.purpose==='countertop');
+ expect(bowl.transform.position.zMm).toBe(top.transform.position.zMm);expect(Math.abs(Number(bowl.transform.rotationDeg.z))).toBe(180);
+ for(const axis of['xMm','yMm'])expect(Number(tub.transform.position[axis])).toBeGreaterThanOrEqual(0);expect(Number(tub.transform.position.xMm)).toBeLessThanOrEqual(3000);expect(Number(tub.transform.position.yMm)).toBeLessThanOrEqual(2400);
+});

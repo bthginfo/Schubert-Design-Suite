@@ -22,7 +22,7 @@ const settings:Record<Surrounding,{environment:number;sun:number;color:number;sh
 };
 /** Polished dark stone mirrors whatever is behind the viewer. A strongly green garden would tint it, so reflections are calmed. */
 function neutralise(data:Float32Array){for(let i=0;i+3<data.length;i+=4){const grey=data[i]!*.2126+data[i+1]!*.7152+data[i+2]!*.0722;for(let c=0;c<3;c++)data[i+c]=data[i+c]!*.35+grey*.65+.14;}}
-const LAMP_LIGHT=13;
+const LAMP_LIGHT=10;
 const cache=new Map<Surrounding,Promise<THREE.DataTexture>>();
 /** Daylight pictures contain the bare sun. It is limited here because the sun is its own light in the scene. */
 export function loadLight(key:Surrounding):Promise<THREE.DataTexture>{
@@ -40,14 +40,14 @@ function gradient(stops:[number,string][],radial:boolean){
 }
 /** Light, backdrop and ground around the plan. The plan itself is never changed by it. */
 export class Stage{
- readonly group=new THREE.Group();readonly sun=new THREE.DirectionalLight();private readonly fill=new THREE.HemisphereLight(0xffffff,0xc9c6bd,1);private readonly sky=new THREE.DirectionalLight();private readonly sunHome=new THREE.Vector3();private skyPower=1;private readonly lamps=new THREE.Group();private readonly lamp=new THREE.SpotLight(0xffecd2,0,0,.72,.85,2);private lampPlaces:THREE.Vector3[]=[];private reach=1;
+ readonly group=new THREE.Group();readonly sun=new THREE.DirectionalLight();private readonly fill=new THREE.HemisphereLight(0xffffff,0xc9c6bd,1);private readonly sky=new THREE.DirectionalLight();private readonly sunHome=new THREE.Vector3();private skyPower=1;private readonly lamps=new THREE.Group();private readonly lamp=new THREE.SpotLight(0xffecd2,0,0,.98,1,2);private lampPlaces:THREE.Vector3[]=[];private reach=1;
  private readonly pmrem:THREE.PMREMGenerator;private readonly fallback:THREE.Texture;private readonly backdrop=gradient([[0,'#f3f5f4'],[.55,'#e9ebe9'],[1,'#d9dcd9']],false);private environment:THREE.Texture|null=null;private picture:THREE.Texture|null=null;private sequence=0;private box=new THREE.Box3();private facing=0;private memorial=false;
  private dressing:Dressing|null=null;private plan:{snapshot:DesignSnapshot;root:THREE.Group}|null=null;private groundLevel=0;private furnish=true;readonly small=matchMedia('(max-width: 760px)').matches;
  /** Planting and surroundings around the plan. They are never part of it. */
  dress(plan:{snapshot:DesignSnapshot;root:THREE.Group}|null,furnish:boolean){this.plan=plan;this.furnish=furnish;this.redress();}
  get dressed(){return this.dressing?.group??null;}
  get dressingReady(){return this.dressing?.ready??Promise.resolve();}
- private hang(places:THREE.Vector3[]){this.lampPlaces=places;for(const child of[...this.lamps.children])this.lamps.remove(child);const power=LAMP_LIGHT/Math.max(1,places.length)**.5;for(const place of places){const lamp=new THREE.SpotLight(0xffecd2,power,0,.72,.85,2);lamp.position.copy(place);lamp.target.position.copy(place).y-=1;this.lamps.add(lamp,lamp.target);}this.lamp.intensity=power*places.length;}
+ private hang(places:THREE.Vector3[]){this.lampPlaces=places;for(const child of[...this.lamps.children])this.lamps.remove(child);const power=LAMP_LIGHT/Math.max(1,places.length)**.5;for(const place of places){const lamp=new THREE.SpotLight(0xffecd2,power,0,.98,1,2);lamp.position.copy(place);lamp.target.position.copy(place).y-=1;this.lamps.add(lamp,lamp.target);}this.lamp.intensity=power*places.length;}
  private redress(){this.dressing?.dispose();if(this.dressing)this.scene.remove(this.dressing.group);this.dressing=null;this.hang([]);if(!this.furnish||!this.plan||this.box.isEmpty()||this.current==='studio')return;
   const context={...this.plan,library:this.stones(),box:this.box,facing:this.facing,ground:this.groundLevel,small:this.small};this.dressing=this.memorial&&this.current==='garden'?dressMemorial(context):this.current==='interior'&&!this.memorial?dressRoom(context):null;if(this.dressing){this.hang(this.dressing.lamps);this.scene.add(this.dressing.group);void this.dressing.ready.then(()=>this.onchange());}}
  current:Surrounding='studio';settled:Promise<void>=Promise.resolve();
