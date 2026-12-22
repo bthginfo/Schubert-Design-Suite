@@ -9,6 +9,7 @@
   import Icon from './Icon.svelte';
   import Status from './Status.svelte';
   import RecordEditor from './RecordEditor.svelte';
+  import PortalManagement from './PortalManagement.svelte';
   import RecordDetail from './RecordDetail.svelte';
 
   let {data}: {data: AppData} = $props();
@@ -17,10 +18,11 @@
   const sections: CustomerWorkspaceSection[] = $derived(data.summary.customerWorkspace?.sections ?? []);
   const nextActions=$derived(data.summary.customerWorkspace?.nextActions??[]);
   const selected = $derived(sections.find(section => section.key === page.url.searchParams.get('bereich')));
-  const detailed = $derived(page.url.searchParams.get('ansicht') === 'akte');
+  const detailed = $derived(page.url.searchParams.get('ansicht') === 'akte' || page.url.searchParams.has('tab'));
   const current = $derived(sections.filter(section => ['orders','inquiries','quotes'].includes(section.key))
     .flatMap(section => section.items.filter(item => !['completed','cancelled','closed','archived','won','lost','accepted','expired','superseded','rejected'].includes(item.status))
       .slice(0,3).map(item => ({...item, section}))).slice(0,6));
+  const incoming = $derived((data.related?.messages ?? []).filter((message: Row) => message.from_customer).length + (data.related?.portal_declarations ?? []).length);
   const descriptions: Record<string,string> = {
     orders:'laufend', inquiries:'offen', quotes:'in Bearbeitung', studio:'aktive Entwürfe', documents:'im Kundenordner', invoices:'in Vorbereitung',
   };
@@ -74,13 +76,16 @@
     </section>
 
     <aside class="customer-side">
-      <section class="panel"><header class="panel-header"><h2>Kontakt</h2></header><div class="panel-body contact-details"><a class="text-link" href={`/customers/${customer.id}?ansicht=akte`}>Daten, Kommunikation & Verlauf<Icon name="arrow" size={15}/></a>
+      <section class="panel"><header class="panel-header"><h2>Kontakt</h2></header><div class="panel-body contact-details">
         {#if customer.phone}<a href={'tel:'+customer.phone}><span>Telefon</span><strong>{customer.phone}</strong></a>{/if}
         {#if customer.email}<a href={'mailto:'+customer.email}><span>E-Mail</span><strong>{customer.email}</strong></a>{/if}
         {#if customer.street||customer.city}<p><span>Adresse</span><strong>{#if customer.street}{customer.street}<br/>{/if}{[customer.postal_code,customer.city].filter(Boolean).join(' ')}</strong></p>{/if}
         {#if !customer.phone&&!customer.email&&!customer.city}<p class="small muted">Kontaktdaten können Sie über „Kundendaten“ ergänzen.</p>{/if}
+        <a class="text-link" href={`/customers/${customer.id}?tab=communication`}>Notizen und Nachrichten{#if incoming}{' '}({incoming} vom Kunden){/if}<Icon name="arrow" size={15}/></a>
+        <a class="text-link" href={`/customers/${customer.id}?ansicht=akte`}>Vollständige Kundenakte<Icon name="arrow" size={15}/></a>
 
       </div></section>
+      {#if permitted(data,'portal.publish')}<PortalManagement {data}/>{/if}
       {#if customer.notes}<section class="panel"><header class="panel-header"><h2>Gut zu wissen</h2></header><div class="panel-body"><p class="customer-note">{customer.notes}</p></div></section>{/if}
     </aside></div>
   </div>

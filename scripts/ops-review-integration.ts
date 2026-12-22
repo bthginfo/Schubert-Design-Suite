@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {withTenant,insertMany,one,rows} from '@schubert/db';
+import {withTenant,insert,insertMany,one,rows} from '@schubert/db';
 import {baseData,executeCommand,exportTable,invalidateReads,loadPage,referenceSearch} from '@schubert/application';
 import {createSuiteReadScope} from '../packages/application/src/assistant-suite.js';
 import {rolePermissions} from '@schubert/domain';
+import {portalToken,portalLogin,portalContext,portalPage,portalMessage,portalDeclaration} from '../packages/application/src/portal.js';
 import {dispatchNotifications} from '../packages/application/src/notifications.js';
 import type {ActorContext} from '@schubert/contracts';
 
@@ -101,6 +102,29 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   await call(owner,'purchasing.goods.receive',{stock_item_id:item.id,quantity:'6',reason:'Restlieferung'},await record('purchase_orders',goods.id));assert.equal((await record('purchase_orders',goods.id)).status,'received');
   const service=await approved([freight]);await assert.rejects(()=>call(owner,'purchasing.order.close',{reason:'kurz'},service));assert.equal((await call(owner,'purchasing.order.close',{reason:'Leistung vollständig erbracht'},service)).status,'received');
   const open=await approved([line({product_id:product.id})]);assert.equal((await call(owner,'purchasing.order.close',{reason:'Lieferant liefert nicht mehr'},open)).status,'closed');
+ });
+ await test('The customer portal offers only what fits the shared item, and both sides read each other',async()=>{
+  const customer=await call(owner,'crm.customer.create',{name:'Synthetischer Portalkunde '+randomUUID()}),password='Synthetic!'+randomUUID();
+  let quote=await call(owner,'sales.quote.create',{title:'Synthetisches Portalangebot',customer_id:customer.id,currency:'EUR',valid_until:'2099-12-31',lines:[{description:'Synthetische Leistung',quantity:'2',unit:'piece',unit_price:'50',tax_rate:'19',discount_percent:'0',line_type:'item',optional:false,selected:true}]});
+  for(const step of ['review','approve','publish'])quote=await call(owner,'sales.quote.'+step,{confirmed:true},quote);
+  const access=await call(owner,'portal.access.create',{customer_id:customer.id,contact_name:'Synthetische Kundin',password,identity_assurance:'individual_session'}),other=await call(owner,'portal.access.create',{customer_id:customer.id,contact_name:'Zweiter Kontakt',password,identity_assurance:'shared_access'});
+  const publication=await withTenant(owner,db=>insert(db,'portal_publications',{...baseData(owner),portal_access_id:access.id,entity_type:'quote',entity_id:quote.id,revision_id:quote.published_version_id,content_hash:'0'.repeat(64),audience:'customer',status:'published'})) as any;
+  const session=async(id:string)=>(await portalLogin(portalToken(id,owner.tenantId),password)).sessionToken,token=await session(access.id),view=async(key=token):Promise<any>=>portalPage(new URL('https://test.invalid/portal/x'),randomUUID(),key),ctx=await portalContext(token,randomUUID());
+  // Without an accepted quote there is no contract that could be withdrawn from.
+  let item=(await view()).records[0];assert.equal(item.state,'open');assert(item.allowed_actions.includes('change_request'));assert(!item.allowed_actions.includes('withdrawal'));
+  await portalMessage(ctx,{body:'Synthetische Frage',idempotencyKey:randomUUID()});
+  await assert.rejects(()=>call(owner,'communication.message.create',{customer_id:customer.id,visibility:'customer',body:'Ohne Empfänger'}),code('MESSAGE_RECIPIENT'));
+  await call(owner,'communication.message.create',{customer_id:customer.id,visibility:'customer',portal_access_id:access.id,body:'Synthetische Antwort'});await call(owner,'communication.message.create',{customer_id:customer.id,body:'Nur intern'});
+  assert.deepEqual((await view()).related.messages.map((row:any)=>[row.body,row.from_company]),[['Synthetische Antwort',true],['Synthetische Frage',false]]);assert.equal((await view(await session(other.id))).related.messages.length,0);
+  await portalDeclaration(ctx,{kind:'change_request',publication_id:publication.id,statement:'Bitte die Kante polieren',person_name:'Synthetische Kundin',confirmed:true,idempotencyKey:randomUUID()});
+  for(let round=0;round<50&&await dispatchNotifications(owner,500);round++);
+  const tasks=await query("SELECT title,action_link FROM tasks WHERE action_link LIKE $1 ORDER BY title",['/customers/'+customer.id+'%']);assert.deepEqual(tasks.map(row=>row.title),['Nachricht aus dem Kundenportal','Änderungswunsch des Kunden prüfen']);
+  const file=await page(owner,'customers/'+customer.id);assert.equal(file.related.portal_declarations.length,1);assert.equal(file.related.portal_publications.length,1);assert(file.related.messages.some((row:any)=>row.from_customer&&row.portal_contact==='Synthetische Kundin'));
+  await call(owner,'sales.quote.accept',{person_name:'Synthetische Kundin',statement:'Ich nehme das Angebot an.',channel:'written',selected_options:[]},quote);
+  item=(await view()).records[0];assert.equal(item.state,'accepted');assert(item.allowed_actions.includes('withdrawal'));assert(!item.allowed_actions.includes('change_request'));
+  await portalDeclaration(ctx,{kind:'withdrawal',publication_id:publication.id,statement:'Hiermit widerrufe ich den Vertrag.',person_name:'Synthetische Kundin',confirmed:true,idempotencyKey:randomUUID()});
+  item=(await view()).records[0];assert.deepEqual(item.allowed_actions,[]);assert.equal(item.declared[0].kind,'withdrawal');
+  await call(owner,'portal.publication.revoke',{},publication);assert.equal((await view()).records.length,0);await assert.rejects(()=>call(owner,'portal.publication.revoke',{},publication),code('PUBLICATION_SCOPE'));
  });
  await test('Leave and planned work are reconciled explicitly in both directions',async()=>{
   const worker=await person(),job=await order(),plan=(title:string,day:string)=>call(owner,'workforce.dispatch.create',{title,employee_id:worker.employeeId,order_id:job.id,starts_at:day+'T07:00:00Z',ends_at:day+'T15:00:00Z'});

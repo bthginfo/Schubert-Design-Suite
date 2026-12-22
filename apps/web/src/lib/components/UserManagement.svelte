@@ -1,5 +1,6 @@
 <script lang="ts">
  import {focusTrap} from '#lib/client/focus-trap.ts';
+ import {passphrase} from '#lib/client/passphrase.ts';
  import {tick} from 'svelte';
   import { searchableSelect } from "#lib/client/searchable-select.ts";
   import { refreshAll } from "$app/navigation";
@@ -13,13 +14,8 @@
   let password = $state("");
   let showPassphrase = $state(false);
   let copied = $state(false);
-  // Five random words from a fixed list plus a four-digit number (~43 bits): long, typeable and easy to read aloud.
-  const passphraseWords = ["Granit","Marmor","Meissel","Sockel","Stele","Werkbank","Kiesel","Quader","Gneis","Basalt","Fliese","Kante","Schliff","Lasur","Ahorn","Linde","Birke","Wiese","Hafen","Bruecke","Garten","Sonne","Morgen","Brunnen","Turm","Feder","Laterne","Kompass","Anker","Pinsel","Hobel","Winkel","Felsen","Quelle","Wolke","Regen","Nebel","Sommer","Winter","Herbst","Fruehling","Flamme","Kerze","Spiegel","Fenster","Treppe","Balkon","Pfeiler","Bogen","Kuppel","Mosaik","Relief","Patina","Ocker","Silber","Bronze","Kupfer","Zinn","Lehm","Sand","Kreide","Schiefer"];
   function generatePassphrase() {
-    const random = new Uint32Array(6);
-    crypto.getRandomValues(random);
-    const words = Array.from(random.slice(0, 5), (value) => passphraseWords[value % passphraseWords.length]);
-    password = `${words.join("-")}-${1000 + (random[5] % 9000)}`;
+    password = passphrase();
     showPassphrase = true;
     copied = false;
   }
@@ -37,6 +33,21 @@
   let confirmed = $state(false);
   let memberActive = $state(true);
   let permissions: string[] = $state([]);
+  let creating = $state(false);
+  /** One sentence per role, so the choice does not need the permission table. */
+  const roleScope: Record<string, string> = {
+    SuperAdmin: "Wie die Geschäftsführung, dazu Personal, Integrationen, KI-Verbrauch und Rückmeldungen.",
+    Owner: "Alle Bereiche des Betriebs einschließlich Verwaltung. Technische Freigaben brauchen zusätzlich die Qualifikation.",
+    Office: "Kunden, Anfragen, Angebote, Aufträge, Planung, Einkauf und Rechnungsentwürfe.",
+    Finance: "Rechnungen, Zahlungen, offene Posten, Mahnungen und DATEV.",
+    Planner: "Planungsstudio, Bibliotheken und die zugehörigen Aufträge.",
+    Dispatcher: "Einsatzplanung, Zeiten des Teams und Urlaubsanträge.",
+    Workshop: "Eigene Aufträge, Lager, Zuschnitt und eigene Zeiten.",
+    Employee: "Eigene Einsätze und Aufträge, Arbeitszeit und Urlaub.",
+    HR: "Personalakten, Arbeitsmodelle, Urlaub und Zeitkonten.",
+    TaxAdvisor: "Nur lesend: Belege, Auswertungen und DATEV-Übergaben.",
+    TechAdmin: "Technischer Zustand und Verarbeitung, keine Geschäftsdaten.",
+  };
   let memberQuery=$state(''),createdUser:Row|null=$state(null);
   $effect(()=>{if(error)void tick().then(()=>{const alert=document.querySelector<HTMLElement>('[role="dialog"] .notice.error')??document.querySelector<HTMLElement>('.notice.error');alert?.setAttribute('tabindex','-1');alert?.focus();alert?.scrollIntoView({block:'nearest'});});});
   const members = $derived(
@@ -70,6 +81,7 @@
         password,
         role,
       });
+      creating = false;
       name = "";
       email = "";
       password = "";
@@ -117,21 +129,21 @@
   }
 </script>
 
-<div class="settings-grid">
+<div class="stack">
   <section class="panel">
     <header class="panel-header">
       <div>
         <h2>Persönliche Zugänge</h2>
-        <p>Rollen gewähren klar begrenzte Fähigkeiten.</p>
+        <p>Die Rolle bestimmt, welche Bereiche eine Person sieht und bearbeitet.</p>
       </div>
-      <Icon name="users" size={18} />
+      <button class="btn primary" onclick={()=>{error='';notice='';createdUser=null;creating=true;}}><Icon name="plus" size={16}/>Persönlichen Zugang anlegen</button>
     </header>
     <div class="panel-body">
-      {#if error}<div class="notice error" role="alert">
+      {#if error&&!creating&&!editing}<div class="notice error" role="alert">
           {error}
         </div>{/if}{#if notice}<div class="notice info" role="status">
           {notice}
-        </div>{/if}{#if createdUser&&permitted(data,'hr')}<a class="btn mb" href={`/team?create=1&user_id=${encodeURIComponent(createdUser.user_id)}`}>Beschäftigtenprofil für {createdUser.name} verknüpfen</a>{/if}
+        </div>{/if}{#if createdUser&&permitted(data,'hr')}<a class="btn mb" href={`/team?create=1&user_id=${encodeURIComponent(createdUser.user_id)}`}>Personalprofil für {createdUser.name} anlegen</a>{/if}
       <div class="field mb"><label for="member-search">Zugänge durchsuchen</label><input id="member-search" type="search" bind:value={memberQuery} placeholder="Name, E-Mail oder Rolle"/></div>
       {#each members.filter(member=>[member.name,member.email,member.role].join(' ').toLocaleLowerCase('de-DE').includes(memberQuery.trim().toLocaleLowerCase('de-DE'))) as member}<div class="integration-row">
           <div>
@@ -148,7 +160,7 @@
                 (r) => r.key === member.role,
               )?.name || member.role}
             </p>
-            <Status value={member.active === false ? "blocked" : "active"} />
+            {#if member.active === false}<Status value="blocked" />{/if}
           </div>
           <button
             class="btn small"
@@ -182,7 +194,7 @@
               bind:value={selectedRole}
               >{#each roles as item}<option value={item.key}>{item.name}</option
                 >{/each}</select
-            >
+            >{#if roleScope[selectedRole]}<span class="field-help">{roleScope[selectedRole]}</span>{/if}
           </div>
           <label class="check-field mb"
             ><input type="checkbox" bind:checked={memberActive} /><span
@@ -238,9 +250,9 @@
         </form></div></div>{/if}
     </div>
   </section>
-  <section class="panel">
-    <header class="panel-header"><h2>Zugang gezielt anlegen</h2></header>
-    <form class="panel-body" onsubmit={create}>
+</div>
+{#if creating}<div class="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="member-create-title" use:focusTrap tabindex="-1" onkeydown={e=>{if(e.key==='Escape'&&!busy)creating=false;}}><header class="modal-header"><h2 id="member-create-title">Persönlichen Zugang anlegen</h2><button class="icon-button" aria-label="Schließen" disabled={busy} onclick={()=>creating=false}><Icon name="close"/></button></header>
+    <form class="modal-body" onsubmit={create}>{#if error}<div class="notice error" role="alert">{error}</div>{/if}
       <div class="field mb">
         <label for="new-user-name">Vollständiger Name *</label><input
           id="new-user-name"
@@ -265,7 +277,7 @@
           bind:value={role}
           >{#each roles as item}<option value={item.key}>{item.name}</option
             >{/each}</select
-        >
+        >{#if roleScope[role]}<span class="field-help">{roleScope[role]}</span>{/if}
       </div>
       <div class="field mb">
         <label for="new-user-password">Initiales Passwort *</label><div class="passphrase-row"><input
@@ -278,8 +290,7 @@
           required
           aria-describedby="new-user-password-help"
         /><button type="button" class="btn small" onclick={generatePassphrase}>Vorschlag erzeugen</button>{#if password}<button type="button" class="btn small" onclick={copyPassphrase}>{copied ? "Kopiert" : "Kopieren"}</button>{/if}</div><span class="field-help" id="new-user-password-help"
-          >Mindestens 15 Zeichen. Übergeben Sie das Passwort persönlich oder telefonisch, nicht per E-Mail oder Chat. Die Person ändert sie nach der ersten Anmeldung unter „Meine Einstellungen“. Den persönlichen Zugang nicht mit einem
-          Portalzugang verwechseln.</span
+          >Mindestens 15 Zeichen. Übergeben Sie das Passwort persönlich oder telefonisch, nicht per E-Mail oder Chat. Die Person ändert es nach der ersten Anmeldung unter „Meine Einstellungen“. Kunden erhalten stattdessen einen Portalzugang in ihrer Kundenakte.</span
         >
       </div>
       <div class="field">
@@ -292,15 +303,7 @@
           required
         />
       </div>
-      <button class="btn primary full mt" disabled={busy}
-        >{busy ? "Wird angelegt …" : "Persönlichen Zugang anlegen"}</button
-      >
-      <p class="field-help mt">
-        Kostenraten, Personalakte und technische Freigaben benötigen gesonderte
-        Fähigkeiten. Eine Rolle ersetzt keine fachliche Qualifikation.
-      </p>
-    </form>
-  </section>
-</div>
+      <div class="inline-actions mt"><button type="button" class="btn" disabled={busy} onclick={()=>creating=false}>Abbrechen</button><button class="btn primary" disabled={busy}>{busy ? "Wird angelegt …" : "Zugang anlegen"}</button></div>
+    </form></div></div>{/if}
 
 <style>.passphrase-row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}.passphrase-row input{flex:1 1 220px;min-width:0}</style>

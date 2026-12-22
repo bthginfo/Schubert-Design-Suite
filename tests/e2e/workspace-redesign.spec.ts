@@ -34,7 +34,7 @@ test('Backoffice: customer tiles keep orders, inquiry, full lists and new record
   await page.keyboard.press('Escape');await page.goto('/customers/'+customer.id);
   for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){await page.setViewportSize(viewport);await noOverflow(page);await audit(page,'.customer-workspace');await page.screenshot({path:evidence+'/customer-'+viewport.width+'.png',animations:'disabled'});}
   await page.getByRole('button',{name:/^Aufträge 1/}).click();await expect(page.locator('#customer-records-title')).toBeFocused();await expect(page.locator('#customer-records-title')).toBeInViewport();
-  await page.getByRole('link',{name:'Daten, Kommunikation & Verlauf',exact:true}).click();await expect(page.getByRole('link',{name:'Zur Kundenübersicht',exact:true})).toBeVisible();
+  await page.getByRole('link',{name:'Vollständige Kundenakte',exact:true}).click();await expect(page.getByRole('link',{name:'Zur Kundenübersicht',exact:true})).toBeVisible();
 });
 
 for(const kind of ['memorial','room_plan'] as const)test('Studio '+kind+': large canvas, cm/m input, unchanged canonical dimensions when switching and reopening',async({page})=>{

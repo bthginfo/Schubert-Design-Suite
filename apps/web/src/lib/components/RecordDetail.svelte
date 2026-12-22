@@ -7,6 +7,7 @@
  import JobDiagnosis from './JobDiagnosis.svelte';
  import WorkReport from './WorkReport.svelte';
   import { refreshAll, goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { createHref, paymentHref } from "#lib/client/create-context.ts";
   import type { AppData, Action, Row, Field } from "#lib/client/types.ts";
   import { currencyAmount } from "#lib/client/finance.ts";
@@ -109,11 +110,13 @@
   });
   // Field roles get a worker view of the order (place, own assignments, open work, time) instead of the office file.
   const fieldOrder = $derived(isOrder && ["Employee", "Workshop"].includes(data.context?.role ?? ""));
+  /** Notifications can open the tab they are about, for example a customer message. */
+  const wantedTab = $derived(page.url.searchParams.get("tab") || "overview");
   let shownRecordId = $state("");
   $effect(() => {
-    if (record.id !== shownRecordId) {
-      shownRecordId = record.id;
-      tab = "overview";
+    if (record.id + wantedTab !== shownRecordId) {
+      shownRecordId = record.id + wantedTab;
+      tab = wantedTab;
       editor = false;
       activeAction = null;
       actionError = "";
@@ -483,6 +486,8 @@
       .slice(0, 6);
   }
   function relationVisible(key: string) {
+    // Portal panel and communication tab show these with their meaning; a second raw table would only repeat them.
+    if (/^(portal_|messages$|threads$)/.test(key)) return false;
     // On the quote overview the progress panel and the reference fields already lead to customer and order.
     if (isQuote && tab === "overview" && ["customers", "orders"].includes(key)) return false;
     // The order overview stays short: these records have their own tab with a count.

@@ -20,6 +20,7 @@ export function filteredWhere(m:ModuleDefinition,url:URL,params:any[]){
   else {requireRule(m.fields.some(field=>field.key===key),'FILTER_PARTY','Dieser Bereich kann nicht nach diesem Bezug gefiltert werden.');add(value,n=>`${m.table}.${key}=$${n}`);}
  }
  const employeeId=url.searchParams.get('employee_id');if(employeeId&&m.fields.some(field=>field.key==='employee_id')){requireRule(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(employeeId),'FILTER_EMPLOYEE','Eine gültige Person auswählen.');add(employeeId,n=>`${m.table}.employee_id=$${n}`);}
+ const assignedTo=m.slug==='tasks'?url.searchParams.get('assigned_to'):null;if(assignedTo){requireRule(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(assignedTo),'FILTER_EMPLOYEE','Eine gültige Person auswählen.');add(assignedTo,n=>`tasks.assigned_to=$${n}`);}
  const status=url.searchParams.get('status');if(status){if(open&&status==='open')sql+=' AND open_amount<>0';else if(open&&status==='settled')sql+=' AND open_amount=0';else if(status==='active'&&m.slug in activeStatusGroups)sql+=' AND '+activeStatusSql(m.slug as keyof typeof activeStatusGroups);else add(status,n=>`status=$${n}`);}
  // Archived documents leave the normal list; ?archived=true shows exactly them.
  if(m.slug==='documents')sql+=url.searchParams.get('archived')==='true'?' AND documents.archived IS TRUE':' AND documents.archived IS NOT TRUE';

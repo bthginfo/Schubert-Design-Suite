@@ -13,7 +13,14 @@ const rules:Rule[]=[
  {pattern:/^system\.payable\.overdue\./,title:'Eingangsbeleg ist zur Zahlung fällig',category:'finance',permission:'finance',route:'payables',task:true},
  {pattern:/^(crm\.inquiry\.create|public\.inquiry)\./,title:'Neue Anfrage bearbeiten',category:'sales',permission:'crm',route:'inquiries',task:true},
  {pattern:/^sales\.quote\.accept\./,title:'Angebot wurde angenommen',category:'sales',permission:'sales',route:'orders',task:true},
- {pattern:/^(portal\.(message|declaration)|public\.withdrawal|withdrawal)\./,title:'Neue Rückmeldung aus dem Kundenportal',category:'portal',permission:'portal.publish',route:'orders',task:true},
+ {pattern:/^portal\.message\.create\./,title:'Nachricht aus dem Kundenportal',category:'portal',permission:'portal.publish',route:'customers',task:true},
+ {pattern:/^portal\.document\.upload\./,title:'Kunde hat Unterlagen gesendet',category:'portal',permission:'portal.publish',route:'customers',task:true},
+ // Change requests and withdrawals create their own task with the customer's words in the same transaction.
+ {pattern:/^portal\.declaration\.change_request\./,title:'Änderungswunsch aus dem Kundenportal',category:'portal',permission:'portal.publish',route:'customers'},
+ {pattern:/^portal\.declaration\.withdrawal\./,title:'Widerruf aus dem Kundenportal',category:'portal',permission:'portal.publish',route:'customers'},
+ {pattern:/^portal\.declaration\.quote_acceptance\./,title:'Angebot im Kundenportal angenommen',category:'portal',permission:'portal.publish',route:'customers',task:true},
+ {pattern:/^portal\.declaration\./,title:'Freigabe aus dem Kundenportal',category:'portal',permission:'portal.publish',route:'customers',task:true},
+ {pattern:/^public\.withdrawal\./,title:'Widerruf eingegangen',category:'portal',permission:'portal.publish',route:'tasks'},
  {pattern:/^planning\.design\.change\./,title:'Ein Planstand wurde geändert',category:'planning',permission:'planning',route:'studio'},
  {pattern:/^planning\.(approval|release)/,title:'Freigabe zur Planung prüfen',category:'planning',permission:'planning',route:'studio'},
  {pattern:/^purchasing\.order\.confirm_delivery\./,title:'Lieferzusage wurde aktualisiert',category:'purchasing',permission:'purchasing',route:'purchase-orders',task:true},
@@ -63,6 +70,8 @@ export async function dispatchNotifications(ctx:ActorContext,limit=100){return w
      }
     }
    }
+   // A portal event names its access; the work belongs to that customer.
+   const portalCustomer=event.actor_id?.startsWith('portal:')?(await one<any>(db,'SELECT customer_id FROM portal_accesses WHERE id=$1',[event.actor_id.slice(7)]))?.customer_id:null;
    // Old events may outlive a removed or no-longer-visible aggregate. Do not
    // invent a recipient/link, or let it block unrelated file and print jobs.
    if(!record&&(table||event.aggregate_type==='job_runs'))rule=undefined;
@@ -75,7 +84,7 @@ export async function dispatchNotifications(ctx:ActorContext,limit=100){return w
      if(['Employee','Workshop'].includes(member.role)&&rule!.category==='planning')return assigned.some(a=>a.employee_id===member.employee_id);
      return true;
     }),recipients=responsible.filter(member=>informsActor(rule!,event,member));
-    const entityId=record?.payload?.invoiceId??record?.payload?.batchId??(rule.route==='orders'?orderId:null)??(table&&rule.route===modules.find(m=>m.table===table)?.slug?record?.id:null),link='/'+rule.route+(entityId?'/'+entityId:'');
+    const entityId=record?.payload?.invoiceId??record?.payload?.batchId??(rule.route==='orders'?orderId:rule.route==='customers'?portalCustomer:null)??(table&&rule.route===modules.find(m=>m.table===table)?.slug?record?.id:null),link='/'+rule.route+(entityId?'/'+entityId:'')+(portalCustomer&&entityId===portalCustomer?'?tab='+(event.event_type.startsWith('portal.document.')?'documents':'communication'):'');
     for(const recipient of recipients){
      const pref=prefs.find(p=>p.user_id===recipient.user_id&&p.category===rule!.category&&p.channel==='in_app'),emailPref=prefs.find(p=>p.user_id===recipient.user_id&&p.category===rule!.category&&p.channel==='email');
      // Own planned work opens the order; the planning calendar itself needs its own permission.
@@ -85,7 +94,7 @@ export async function dispatchNotifications(ctx:ActorContext,limit=100){return w
      if(emailPref?.enabled===true){const eligibleAt=quietUntil(emailPref,emailPref.digest?digestTime(new Date()):new Date());await db.query("INSERT INTO notification_deliveries(tenant_id,legal_entity_id,event_id,policy_version,user_id,channel,action,notification_id,payload,eligible_at,status)VALUES($1,$2,$3,$4,$5,'email','notify',$6,$7,$8,'pending')ON CONFLICT DO NOTHING",[ctx.tenantId,ctx.legalEntityId,event.id,POLICY,recipient.user_id,notification?.id??null,JSON.stringify({title:rule.title,category:rule.category,link:personalLink}),eligibleAt]);}
     }
     // The work itself remains, also when the only responsible person triggered it.
-    if(rule.task&&responsible.length)await insert(db,'tasks',{...baseData(ctx),title:rule.title,description:[record?.number,record?.title??record?.name,"Originalstand prüfen und nächsten Schritt festhalten."].filter(Boolean).join(' · '),action_link:link,source_event_id:event.id,order_id:orderId??null,assigned_to:responsible.find(m=>m.employee_id)?.employee_id??null,priority:'normal',status:'open'});
+    if(rule.task&&responsible.length)await insert(db,'tasks',{...baseData(ctx),title:rule.title,description:[record?.number,record?.title??record?.name,].filter(Boolean).join(' · '),action_link:link,source_event_id:event.id,order_id:orderId??null,assigned_to:responsible.find(m=>m.employee_id)?.employee_id??null,priority:'normal',status:'open'});
    }
    processed.push({...baseData(ctx),consumer_name:POLICY,event_id:event.id,status:'processed'});
   }

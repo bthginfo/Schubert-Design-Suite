@@ -47,6 +47,12 @@ export const guides:HelpGuide[]=[
   'Oben in der Akte steht immer der nächste Schritt: prüfen, freigeben, Version veröffentlichen. Beim Veröffentlichen entsteht das PDF für den Kunden.',
   'Sagt der Kunde zu, „Annahme dokumentieren“ wählen und eintragen, wer wann zugesagt hat. Der Auftrag wird dabei angelegt.',
  ],tip:'Möchte der Kunde etwas ändern, „Zur Überarbeitung / neue Version“ wählen. Die alte Fassung bleibt erhalten.'},
+ {id:'portal',section:'sales',permission:'portal.publish',title:'Dem Kunden etwas im Portal zeigen',intro:'Angebote, Rechnungen und Unterlagen teilen, Fragen beantworten.',href:'/customers',action:'Kunden öffnen',words:'kundenportal zugang teilen freigeben nachricht passwort link widerruf',steps:[
+  'In der Kundenakte unter „Kundenportal“ einen „Portalzugang anlegen“. Link und Passwort auf zwei verschiedenen Wegen weitergeben.',
+  'Das Angebot oder die Unterlage öffnen und „Für Kunden sichtbar machen“ wählen. Der Kunde sieht nur, was Sie so geteilt haben.',
+  'Schreibt der Kunde oder wünscht er eine Änderung, erscheint eine Aufgabe. Antworten Sie in der Kundenakte unter „Notizen und Nachrichten“ mit „Nachricht im Kundenportal“.',
+  'Mit „Zurückziehen“ nehmen Sie etwas wieder aus dem Portal, mit „Sperren“ beenden Sie den ganzen Zugang.',
+ ],tip:'Das Portal verschickt keine E-Mail. Sagen Sie dem Kunden Bescheid, wenn etwas Neues bereitliegt.'},
  {id:'change',section:'sales',permission:'sales',title:'Zusätzliche Leistungen als Nachtrag erfassen',intro:'Damit Mehrarbeit nachvollziehbar abgerechnet werden kann.',href:'/change-orders',action:'Nachträge öffnen',words:'mehrarbeit zusatz änderung',steps:[
   'Im Auftrag oder unter „Nachträge“ einen Nachtrag anlegen und den Auftrag zuordnen.',
   'Zusätzliche oder geänderte Leistungen als Positionen mit Preis erfassen.',

@@ -57,7 +57,7 @@ test('A customer signs into the separate project portal, posts a message and clo
     await client.getByRole('button',{name:'Projektbereich öffnen'}).click();
     const message='TEST · Bitte um Rückmeldung zum Aufmaß '+randomUUID().slice(0,8);
     await client.getByLabel('Ihr Name').fill('Testkontakt');
-    await client.getByLabel('Nachricht oder Änderungswunsch').fill(message);
+    await client.getByLabel('Ihre Nachricht').fill(message);
     await client.getByRole('button',{name:'Nachricht senden'}).click();
     await expect(client.locator('.portal-message').getByText(message,{exact:true})).toBeVisible();
     await client.reload();
@@ -70,12 +70,12 @@ test('A customer signs into the separate project portal, posts a message and clo
     await expect(second.locator('.portal-message')).toHaveCount(0);
     await second.getByLabel('Portalpasswort').fill(otherPassword);
     await second.getByRole('button',{name:'Projektbereich öffnen'}).click();
-    await expect(second.getByLabel('Nachricht oder Änderungswunsch')).toBeVisible();
+    await expect(second.getByLabel('Ihre Nachricht')).toBeVisible();
     await client.getByLabel('Ihr Name').fill('Testkontakt');
-    await client.getByLabel('Nachricht oder Änderungswunsch').fill('TEST · Falsche Zuordnung verhindern');
+    await client.getByLabel('Ihre Nachricht').fill('TEST · Falsche Zuordnung verhindern');
     await client.getByRole('button',{name:'Nachricht senden'}).click();
     await expect(client.getByRole('alert')).toContainText('anderer Portalzugang');
-    await second.getByRole('button',{name:'Zugang schließen'}).click();
+    await second.getByRole('button',{name:'Abmelden'}).click();
     await expect(second.getByLabel('Portalpasswort')).toBeVisible();
     await client.reload();
     await expect(client.getByLabel('Portalpasswort')).toBeVisible();
