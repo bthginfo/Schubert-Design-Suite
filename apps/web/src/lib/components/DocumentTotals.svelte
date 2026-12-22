@@ -1,35 +1,16 @@
 <script lang="ts">
   import {calculateLines} from '@schubert/domain';
-  import type {SalesLine} from '@schubert/contracts';
-  import {lineProblems,payloadNumber} from '#lib/client/number-input.ts';
+  import {lineProblems} from '#lib/client/number-input.ts';
+  import {salesLine} from '#lib/client/sales-line.ts';
   import type {Row} from '#lib/client/types.ts';
   let {lines,currency='EUR'}:{lines:Row[];currency?:string}=$props();
-  const units=new Set(['piece','mm','m','m2','m3','kg','h','day','package']);
-  const lineTypes=new Set(['item','heading','text','subtotal']);
   // Same parser and fallbacks as the saved payload; the text of a position does not change the sum.
   const summary=$derived.by(():{totals:ReturnType<typeof calculateLines>|null;problems:string[]}=>{
     if(!lines.some(line=>(line.line_type??'item')==='item'))return {totals:null,problems:[]};
     const problems=lineProblems(lines,['quantity','unit_price','tax_rate','discount_percent']).map(problem=>problem.summary);
     if(problems.length)return {totals:null,problems};
     try{
-      return {problems:[],totals:calculateLines(lines.map((line):SalesLine=>{
-        const item=(line.line_type??'item')==='item';
-        const number=(value:unknown,kind:'money'|'decimal'|'percent',fallback:string)=>item?payloadNumber(value,kind,fallback):'0';
-        return {
-          description:String(line.description??''),
-          quantity:number(line.quantity,'decimal','0'),
-          unit:units.has(line.unit)?line.unit:'piece',
-          unit_price:number(line.unit_price,'money','0'),
-          tax_rate:number(line.tax_rate,'percent','0'),
-          discount_percent:number(line.discount_percent,'percent','0'),
-          line_type:lineTypes.has(line.line_type)?line.line_type:'item',
-          optional:!!line.optional,
-          selected:!!line.selected,
-          // An empty select value means "no special tax case", exactly as the payload omits it.
-          tax_category:line.tax_category||null,
-          tax_exemption_reason:line.tax_exemption_reason||null,
-        };
-      }))};
+      return {problems:[],totals:calculateLines(lines.map(salesLine))};
     }catch(cause){return {totals:null,problems:[cause instanceof Error&&cause.message?cause.message.replace(/\.$/,''):'Positionswerte prüfen']};}
   });
   const selectedCount=$derived(lines.filter(line=>(line.line_type??'item')==='item'&&(!line.optional||line.selected)).length);
@@ -41,7 +22,7 @@
   {#if summary.totals}<dl><div><dt>Netto</dt><dd>{money(summary.totals.net_total)}</dd></div><div><dt>Umsatzsteuer</dt><dd>{money(summary.totals.tax_total)}</dd></div><div class="gross"><dt>Brutto</dt><dd>{money(summary.totals.gross_total)}</dd></div></dl>
   {:else if summary.problems.length}<p class="totals-problem">Summe noch nicht berechenbar: {summary.problems[0]}{summary.problems.length>1?` (und ${summary.problems.length-1} weitere Angabe${summary.problems.length===2?'':'n'})`:''}.</p>
   {:else}<p>Fügen Sie eine Leistung mit Menge, Preis und Steuersatz hinzu, um die Summe zu sehen.</p>{/if}
-  <p class="totals-note">Abgewählte Optionen zählen nicht mit. Die verbindlichen Beträge werden beim Speichern noch einmal geprüft.</p>
+  {#if lines.some(line=>line.optional&&!line.selected)}<p class="totals-note">Abgewählte Optionen zählen nicht mit.</p>{/if}
 </div>
 
 <style>

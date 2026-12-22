@@ -44,3 +44,17 @@ describe('check list groups',()=>{
     expect(groups).toEqual([expect.objectContaining({label:'Gesamter Plan',gate:'presentation'})]);
   });
 });
+
+describe('measures shared by several parts',()=>{
+  it('reports the common wall height once and says how many parts it covers',()=>{
+    let s=createDesign('room_plan');
+    const base={parentId:s.frames[0].id,phase:'planned' as const,locked:false,sourceEvidenceVersionIds:[]},corners=[['0','0'],['3000','0'],['3000','2400'],['0','2400']];
+    s=applyOperations(s,[
+      ...corners.map(([xMm,yMm],i):DesignOperation=>({type:'add_element',element:{...base,id:'n'+i,label:'Knoten '+i,kind:'node',point:{xMm,yMm,zMm:'0'}},measurements:{}})),
+      ...corners.map((_,i):DesignOperation=>({type:'add_element',element:{...base,id:'w'+i,label:'Wand '+(i+1),kind:'wall',startNodeId:'n'+i,endNodeId:'n'+(i+1)%4,heightMeasureId:'height',coreThicknessMeasureId:'core',layers:[],joinStyle:'miter'},measurements:i?{}:{height:targetMeasure('2500'),core:targetMeasure('115')}})),
+    ]);
+    const items=groupStudioIssues(s,validateDesign(s),validateDesign(s,{forRelease:true})).flatMap(g=>g.items).filter(i=>i.confirmable);
+    expect(items.map(i=>i.measureId).sort()).toEqual(['core','height']);
+    expect(items.every(i=>i.text.endsWith('(gilt für 4 Bauteile)'))).toBe(true);
+  });
+});

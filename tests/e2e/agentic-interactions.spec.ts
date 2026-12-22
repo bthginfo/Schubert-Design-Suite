@@ -837,7 +837,7 @@ test("Design consistency: real dark preference, compact help, reduced motion and
     await expect(panel).toBeHidden();
     await expect(
       page.getByRole("group", { name: "Aktionen für die aktuelle Auswahl" }).locator(".selection-label"),
-    ).toHaveText("Natursteinbauteil");
+    ).toHaveText("Grabstein");
   } finally {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/account");

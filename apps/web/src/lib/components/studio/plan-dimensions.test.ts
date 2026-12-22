@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {createDesign,layoutDimension,rectangularRoomAxisPoints,targetMeasure} from '@schubert/geometry';
 import type {DesignElement} from '@schubert/contracts';
-import {dimensionFits,planDimensions} from './plan-dimensions.ts';
+import {dimensionFits,planDimensions,stackDimensions,type PlanDimension} from './plan-dimensions.ts';
 
 /** Rectangular room, clear 3000 × 2400, walls 200 thick, like the dialog creates it. */
 function room(){
@@ -41,5 +41,18 @@ describe('plan measures on screen',()=>{
   it('draws short measures when their label still fits',()=>{
     expect(dimensionFits(45,false,'150')).toBe(true);expect(dimensionFits(18,false,'150')).toBe(false);
     expect(dimensionFits(60,true,'600')).toBe(true);expect(dimensionFits(40,true,'3.000 innen')).toBe(false);
+  });
+});
+
+describe('stacking measures on one side of the plan',()=>{
+  const d=(lo:number,hi:number,y:number,extra:Partial<PlanDimension>={}):PlanDimension=>({elementId:'e'+lo+hi,label:'',valueMm:String(hi-lo),basis:'target',a:{xMm:String(lo),yMm:String(y)},b:{xMm:String(hi),yMm:String(y)},outward:{x:0,y:-1},offsetMm:30,note:'',...extra});
+  const at=(m:PlanDimension)=>layoutDimension(m,10).a.y;
+  it('puts the long measure outside the short one and keeps the input order',()=>{
+    const [long,short]=stackDimensions([d(0,4000,0),d(0,2400,5)],10,()=>100);
+    expect(at(short)).toBe(-25);expect(at(long)).toBe(-125);
+  });
+  it('leaves separate or distant measures and other sides alone',()=>{
+    const input=[d(0,1000,0),d(1500,2500,0),d(0,3000,-600),d(0,3000,3000,{outward:{x:0,y:1}})];
+    expect(stackDimensions(input,10,()=>100)).toEqual(input);
   });
 });

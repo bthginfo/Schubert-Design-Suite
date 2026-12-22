@@ -1,5 +1,5 @@
 import type {DesignSnapshot} from '@schubert/contracts';
-import {measureValue,mm,projectDimensions,withoutRepeatedWallAxes,type DesignView,type ProjectedDimension} from '@schubert/geometry';
+import {layoutDimension,measureValue,mm,projectDimensions,withoutRepeatedWallAxes,type DesignView,type ProjectedDimension} from '@schubert/geometry';
 
 /** A measure as the plan shows it; `note` is the plain word printed after the value. */
 export type PlanDimension=ProjectedDimension&{note:''|'innen'|'Achse'};
@@ -58,6 +58,31 @@ export function planDimensions(snapshot:DesignSnapshot,view:DesignView,options:{
     // Optional axis measures use the sides the inner measures leave free.
     return options.axes&&!under.has(d)?[{...d,note:'Achse'}]:[];
   });
+}
+
+/**
+ * Parallel measures on the same side of the plan are stacked, short ones inside and
+ * long ones outside, so no label lies on its neighbour. `spacing` returns the free
+ * distance a measure needs beyond itself. Display only.
+ */
+export function stackDimensions(dimensions:PlanDimension[],minimumOffsetMm:number,spacing:(d:PlanDimension)=>number):PlanDimension[]{
+  type Placed={side:string;at:number;lo:number;hi:number;space:number};
+  const placed:Placed[]=[],result=new Map<PlanDimension,PlanDimension>();
+  const length=(d:PlanDimension)=>Math.hypot(Number(d.b.xMm)-Number(d.a.xMm),Number(d.b.yMm)-Number(d.a.yMm));
+  for(const d of [...dimensions].sort((a,b)=>length(a)-length(b))){
+    const sign=d.offsetMm<0?-1:1,x=d.outward.x*sign,y=d.outward.y*sign;
+    const vertical=Math.abs(y)<1e-6,horizontal=Math.abs(x)<1e-6;
+    if(vertical===horizontal){result.set(d,d);continue;}
+    const line=layoutDimension(d,minimumOffsetMm),direction=vertical?Math.sign(x):Math.sign(y),side=(vertical?'x':'y')+direction;
+    const lo=vertical?Math.min(line.a.y,line.b.y):Math.min(line.a.x,line.b.x),hi=vertical?Math.max(line.a.y,line.b.y):Math.max(line.a.x,line.b.x);
+    const start=(vertical?line.a.x:line.a.y)*direction;
+    let at=start;
+    for(const other of placed.filter(p=>p.side===side&&Math.min(p.hi,hi)-Math.max(p.lo,lo)>1).sort((a,b)=>a.at-b.at))
+      if(at<other.at+other.space&&at>other.at-spacing(d))at=other.at+other.space;
+    placed.push({side,at,lo,hi,space:spacing(d)});
+    result.set(d,at===start?d:{...d,clearMm:(d.clearMm??0)+at-start});
+  }
+  return dimensions.map(d=>result.get(d)!);
 }
 
 /** On-screen label width estimate in CSS pixels for a 12px medium label. */

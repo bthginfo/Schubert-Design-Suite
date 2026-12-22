@@ -26,6 +26,17 @@
     await refreshAll().catch(() => {});
     refreshing = false;
   }
+  // The finished PDF appears by itself; the button remains for longer waits.
+  let automaticChecks = $state(0);
+  const watching = $derived(working && automaticChecks < 10);
+  $effect(() => {
+    if (!watching) return;
+    const timer = setTimeout(() => {
+      automaticChecks++;
+      if (document.visibilityState === "visible" && !document.querySelector(".modal-backdrop")) void refresh();
+    }, 5000);
+    return () => clearTimeout(timer);
+  });
 </script>
 
 {#if output}
@@ -43,7 +54,7 @@
       {:else if !output.documentsReadable}
         <p class="field-help">Für das Ansehen des PDFs benötigen Sie Zugriff auf Dokumente.</p>
       {:else if working}
-        <div class="notice info" role="status"><Icon name="refresh" size={16} /><div>Das Angebots-PDF wird im Hintergrund erstellt. Aktualisieren Sie den Stand in einem Moment.</div></div>
+        <div class="notice info" role="status"><Icon name="refresh" size={16} /><div>{watching ? 'Das Angebots-PDF wird erstellt und erscheint hier automatisch.' : 'Das Angebots-PDF ist noch in Arbeit. Sie können den Stand später aktualisieren.'}</div></div>
       {:else if failed}
         <div class="notice warning" role="status">
           <Icon name="alert" size={16} />
@@ -59,7 +70,7 @@
         {#if pdfHref}<a class="btn primary" href={pdfHref} target="_blank" rel="noreferrer" data-sveltekit-reload><Icon name="file" size={16} />PDF ansehen</a>
         {:else}<button class="btn" type="button" disabled title="Das PDF ist noch nicht verfügbar."><Icon name="file" size={16} />PDF ansehen</button>{/if}
         {#if canMail}<button class="btn" type="button" aria-expanded={mailOpen} aria-controls="quote-mail" onclick={() => (mailOpen = !mailOpen)}><Icon name="mail" size={16} />Per E-Mail senden</button>{/if}
-        {#if working}<button class="btn small" type="button" disabled={refreshing} onclick={refresh}><Icon name="refresh" size={15} />Stand aktualisieren</button>{/if}
+        {#if working && !watching}<button class="btn small" type="button" disabled={refreshing} onclick={refresh}><Icon name="refresh" size={15} />Stand aktualisieren</button>{/if}
       </div>
       {#if canMail && mailOpen}
         <div class="quote-mail mt" id="quote-mail">

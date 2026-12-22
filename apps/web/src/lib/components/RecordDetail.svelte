@@ -18,6 +18,7 @@
   import CutoverPanel from "./CutoverPanel.svelte";
   import Icon from "./Icon.svelte";
   import Status from "./Status.svelte";
+  import { showSavedToast } from "#lib/client/saved-toast.ts";
   import RecordEditor from "./RecordEditor.svelte";
   import ActionDialog from "./ActionDialog.svelte";
   import DeliverySummary from "./DeliverySummary.svelte";
@@ -38,8 +39,6 @@
   let activeAction: Action | null = $state(null);
   let actionBusy = $state(false);
   let actionError = $state("");
-  let actionNotice = $state("");
-  let createdOrder: { id: string; number?: string } | null = $state(null);
   function actionBlocked(action: Action) {
     return (
       action.name === "inventory.count.close" &&
@@ -62,11 +61,9 @@
     if (actionBusy) return;
     actionBusy = true;
     actionError = "";
-    actionNotice = "";
-    createdOrder = null;
     try {
       await command(action.name, data.detail?.id, {}, data.detail?.version);
-      actionNotice = actionDoneText(action);
+      showSavedToast(actionDoneText(action));
       await refreshAll().catch(() => {});
     } catch (e) {
       actionError =
@@ -82,7 +79,7 @@
     const name = action.name;
     const created = result?.number && result.number !== record.number ? ` ${result.number} wurde angelegt.` : "";
     if (/\.reject$/.test(name)) return "Abgelehnt. Die Begründung ist gespeichert.";
-    if (/\.(approve|approved)$/.test(name)) return "Genehmigt." + created;
+    if (/\.(approve|approved)$/.test(name)) return (/freigeb/i.test(action.label) ? "Freigegeben." : "Genehmigt.") + created;
     if (/\.(cancel|cancelled|void)$/.test(name)) return "Storniert. Der Grund ist im Verlauf gespeichert.";
     if (name === "workforce.dispatch.draft") return "Der Einsatz ist wieder offen. Jetzt bearbeiten und erneut bestätigen.";
     if (/\.(confirm|confirmed)$/.test(name)) return "Bestätigt." + created;
@@ -94,10 +91,8 @@
     const name = activeAction?.name || "",
       result = results[0]?.record || results[0],
       id = result?.id;
-    actionNotice = activeAction ? actionDoneText(activeAction, result) : "Erledigt.";
-    // Acceptance creates the order in the same transaction: name it and offer the way there.
-    createdOrder = name === "sales.quote.accept" && id ? { id, number: result?.number } : null;
-    if (createdOrder) actionNotice = createdOrder.number ? `Annahme dokumentiert. Auftrag ${createdOrder.number} angelegt.` : "Annahme dokumentiert. Der Auftrag wurde angelegt.";
+    // Acceptance creates the order in the same transaction; the progress card above leads there.
+    showSavedToast(name === "sales.quote.accept" && result?.number ? `Annahme dokumentiert. Auftrag ${result.number} angelegt.` : activeAction ? actionDoneText(activeAction, result) : "Erledigt.");
     if (
       id &&
       id !== data.detail?.id &&
@@ -109,6 +104,12 @@
   const record = $derived(data.detail || {});
   const isOrder = $derived(module.slug === "orders");
   const isQuote = $derived(module.slug === "quotes");
+  /** The amount belongs to the name of a document, not to the end of the page. */
+  const documentTotal = $derived.by(() => {
+    if (!["quotes", "invoices", "supplier-invoices", "purchase-orders", "change-orders"].includes(module.slug)) return "";
+    const gross = record.gross_total || record.total_gross, net = record.net_total || record.total_net, currency = record.currency || data.settings?.currency || "EUR";
+    return Number(gross) ? `${currencyAmount(gross, currency)} brutto` : Number(net) ? `${currencyAmount(net, currency)} netto` : "";
+  });
   // Field roles get a worker view of the order (place, own assignments, open work, time) instead of the office file.
   const fieldOrder = $derived(isOrder && ["Employee", "Workshop"].includes(data.context?.role ?? ""));
   let shownRecordId = $state("");
@@ -119,9 +120,7 @@
       editor = false;
       activeAction = null;
       actionError = "";
-      actionNotice = "";
-      createdOrder = null;
-    }
+      }
   });
   function areaAllowed(slug: string) {
     return (data.navigation || []).some(
@@ -596,14 +595,14 @@
   <div>
     <div class="heading-line"><h1>{recordName(record,data)}</h1>{#if record.status}<Status value={record.status}/>{/if}</div>
     <p>
-      {module.singular}{record.number ? ` ${record.number}` : ""}{typeof record.description === "string" && record.description.trim() && record.description.length <= 160 ? ` · ${record.description}` : ""}
+      {module.singular}{record.number ? ` ${record.number}` : ""}{#if documentTotal}<span class="heading-total">{documentTotal}</span>{/if}{typeof record.description === "string" && record.description.trim() && record.description.length <= 160 ? ` · ${record.description}` : ""}
     </p>
   </div>
   <div class="page-heading-actions">
     {#if module.slug === "dispatch" && tab === "overview"}<a class="btn" href={"/assignments/" + record.id}><Icon name="eye" size={16}/>Einsatzansicht öffnen</a>{/if}
     {#if editable}<button class="btn" onclick={() => (editor = true)}
         ><Icon name="edit" size={15} />Bearbeiten</button
-      >{/if}{#if actionList.length && (!isOrder || tab !== "overview") && !quoteNextAction}<button
+      >{/if}{#if module.slug === "inquiries"}{#each contextActions as action}<a class="btn" href={createHref(action.slug, downstreamContext)}><Icon name="plus" size={15} />{action.label}</a>{/each}{/if}{#if actionList.length && (!isOrder || tab !== "overview") && !quoteNextAction}<button
         class="btn primary"
         disabled={actionBusy || actionBlocked(actionList[0])}
         title={actionBlocked(actionList[0])
@@ -622,7 +621,7 @@
     </div>{/each}{/if}
 {#if isQuote && tab === "overview"}<QuoteProgress {data} actions={actionList} busy={actionBusy} onaction={perform} />{/if}
 {#if module.slug === "team" && record.id && permitted(data, "hr")}<nav class="hr-links" aria-label="Personalangaben zu dieser Person"><a class="btn small" href={`/leave-entitlements?employee_id=${record.id}`}>Urlaubsansprüche</a><a class="btn small" href={`/work-schedules?employee_id=${record.id}`}>Arbeitsmodelle</a><a class="btn small" href={`/leave?employee_id=${record.id}`}>Abwesenheiten</a></nav>{/if}
-{#if protectedStand}<div class="notice info">
+{#if protectedStand && !isQuote}<div class="notice info">
     <Icon name="lock" />
     <div>
       {#if module.slug === "dispatch" && record.status === "confirmed"}Dieser Einsatz ist bestätigt. Zum Ändern „Zur Umplanung öffnen“ wählen, zum Absagen „Einsatz stornieren“.{:else if actionList.length}Dieser Stand ist geschützt. Änderungen erfolgen über die Aktionen oben, zum Beispiel „{actionList[0].label}“.{:else}Dieser Stand ist geschützt. Änderungen erfolgen über eine neue Version
@@ -631,8 +630,6 @@
   </div>{/if}
 {#if actionError}<div class="notice error" role="alert">
     {actionError}
-  </div>{/if}{#if actionNotice}<div class="notice info" role="status">
-    {#if createdOrder && areaAllowed("orders")}<div class="created-order"><span>{actionNotice}</span><a class="btn small primary" href={`/orders/${createdOrder.id}`}>Zum Auftrag<Icon name="arrow" size={15} /></a></div>{:else}{actionNotice}{/if}
   </div>{/if}
 {#if isOrder && tab === "overview" && orderStep}
   <section class="panel order-next" aria-labelledby="order-next-heading">
@@ -672,7 +669,7 @@
           size={13}
         /></a
       >{/each}
-  </nav></details>{:else if tab === "overview" && contextActions.length}<nav
+  </nav></details>{:else if tab === "overview" && contextActions.length && module.slug !== "inquiries"}<nav
     class="record-context-actions inline-actions mb"
     aria-label="Mit diesem Vorgang weiterarbeiten"
   >
@@ -740,7 +737,7 @@
             {#each filledFields as field}<div
                 class:full={field.type === "textarea"}
               >
-                <dt>{field.label}{field.internal ? " · intern" : ""}</dt>
+                <dt>{field.label.replace(/ \(z\. B\..*\)$/, "")}{field.internal ? " · intern" : ""}</dt>
                 <dd>
                   {#if fieldHref(field)}<a
                       class="text-link"
@@ -785,7 +782,7 @@
       >
         <header class="panel-header">
           <h2>Leistungsumfang</h2>
-          <span class="count">{lineRows.length} Positionen</span>
+          <span class="count">{lineRows.length} {lineRows.length === 1 ? "Position" : "Positionen"}</span>
         </header>
         <div class="table-scroll line-cards">
           <table class="data-table">
@@ -1092,7 +1089,6 @@
   />{/if}
 
 <style>
-  .created-order { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; width: 100%; }
   .order-next { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.15rem 1.3rem; margin-bottom: 1.1rem; }
   .order-next > div { min-width: 0; }
   .order-more { margin: 0 0 1rem; }
@@ -1101,6 +1097,7 @@
   .status-rows > div + div { border-top: 1px solid var(--line-soft); }
   .status-rows dt { color: var(--muted); font-size: 14px; }
   .status-rows dd { margin: 0; font-size: 15px; }
+  .heading-total { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--line); color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
   .heading-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
   .heading-line h1 { min-width: 0; }
   .empty-fields { margin-top: 20px; font-size: 14.5px; line-height: 1.6; }

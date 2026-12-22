@@ -13,6 +13,7 @@
   import { formSections } from "#lib/client/form-sections.ts";
   import { createContext } from "#lib/client/create-context.ts";
   import { focusTrap } from "#lib/client/focus-trap.ts";
+  import { lineNet } from "#lib/client/sales-line.ts";
   import { currencyAmount } from "#lib/client/finance.ts";
   import { onMount, onDestroy, tick, untrack } from "svelte";
   import { refreshAll, beforeNavigate, goto, preloadData } from "$app/navigation";
@@ -297,6 +298,8 @@
       "orders",
     ].includes(data.module?.slug || ""),
   );
+  /** Positions are the core of a document: they follow the basic details, before anything optional. */
+  const leadingSections = $derived(hasLines ? sections.findLastIndex((section) => !section.optional) + 1 : sections.length);
   const selling = $derived(
     ["quotes", "invoices", "change-orders", "orders"].includes(
       data.module?.slug || "",
@@ -680,6 +683,12 @@
       orderPrefillBusy = false;
     }
   }
+  function lineAmount(line: Row) {
+    const net = lineNet(line);
+    return net === null ? "–" : currencyAmount(net, values.currency || record?.currency || "EUR");
+  }
+  const quickCustomerModules = new Set(["inquiries", "quotes", "orders"]);
+  const continuedRecords = new Set(["customers", "suppliers", "inquiries", "quotes", "orders", "work-packages", "change-orders", "deliveries", "acceptances", "defects", "invoices", "supplier-invoices", "purchase-orders", "inventory"]);
   beforeNavigate((navigation) => {
     if (
       leaving ||
@@ -818,8 +827,13 @@
       if (close) {
         onclose();
         const number = result.number ?? result.record?.number;
-        showSavedToast(record ? "Gespeichert." : `Gespeichert. ${data.module.singular}${number ? " " + number : ""} angelegt.`);
-        await refreshAll().catch(() => {});
+        const id = result.record?.id ?? result.id;
+        const href = !record && id ? `/${data.module.slug}/${id}` : undefined;
+        const opens = Boolean(href && continuedRecords.has(data.module.slug));
+        showSavedToast(record ? "Gespeichert." : `Gespeichert. ${data.module.singular}${number ? " " + number : ""} angelegt.`, opens ? undefined : href);
+        // The work goes on in the new record; short entries stay in their list.
+        if (opens && href) { leaving = true; await goto(href); }
+        else await refreshAll().catch(() => {});
       }
     } catch (e) {
       error = e instanceof Error ? e.message : "Speichern fehlgeschlagen.";
@@ -997,15 +1011,16 @@
     </header>
     {#if sections.length > 1 || hasLines}<div class="editor-outline">
         <nav aria-label="Abschnitte im Formular">
-          {#each sections as section, index}{#if section.title}<button
+          {#snippet jump(section: EditorSection, index: number)}{#if section.title}<button
                 type="button"
                 aria-current={activeSection === String(index) ? 'location' : undefined}
                 onclick={() => jumpToSection(index)}>{section.title}</button
-              >{/if}{/each}{#if hasLines}<button
+              >{/if}{/snippet}
+          {#each sections.slice(0, leadingSections) as section, index}{@render jump(section, index)}{/each}{#if hasLines}<button
               type="button"
               aria-current={activeSection === 'lines' ? 'location' : undefined}
               onclick={jumpToLines}>Positionen</button
-            >{/if}
+            >{/if}{#each sections.slice(leadingSections) as section, index}{@render jump(section, leadingSections + index)}{/each}
         </nav>
         {#if missingRequired.length}<button
             type="button"
@@ -1072,7 +1087,7 @@
         {#snippet sectionFields(
           fields: import("#lib/client/types.ts").Field[],
         )}<div class="field-grid">
-            {#each fields as field (field.key)}<FieldInput
+            {#snippet control(field: import("#lib/client/types.ts").Field)}<FieldInput
                 field={field.key === "settlement_rule_version_id"
                   ? { ...field, required: values.kind === "final" }
                   : field}
@@ -1105,13 +1120,13 @@
                       : undefined) ||
                     values.invoice_date
                   : undefined}
-              />{#if field.key==='customer_id'&&data.module?.slug==='inquiries'&&permitted(data,'crm')}<QuickCustomer oncreated={customer=>{addedChoices={...addedChoices,customers:[...(addedChoices.customers??[]),{id:customer.id,name:customer.name}]};values.customer_id=customer.id;}}/>{/if}
+              />{/snippet}
+            {#each fields as field (field.key)}{#if field.key==='customer_id'&&!record&&quickCustomerModules.has(data.module?.slug??'')&&permitted(data,'crm')}<div class="field-with-action">{@render control(field)}{#if !values.customer_id}<QuickCustomer oncreated={customer=>{addedChoices={...addedChoices,customers:[...(addedChoices.customers??[]),{id:customer.id,name:customer.name}]};values.customer_id=customer.id;}}/>{/if}</div>{:else}{@render control(field)}{/if}
               {#if field.key==='document_id'&&data.module?.slug==='supplier-invoices'&&permitted(data,'documents.upload')}<InlineOriginal onready={doc=>{addedChoices={...addedChoices,documents:[...(addedChoices.documents??[]),{id:doc.id,name:doc.name}]};values.document_id=doc.id;}}/>{/if}{/each}
           </div>{/snippet}
         {#snippet lineError(index:number,key:string)}{#if lineFieldError(index,key)}<span class="field-error" role="alert" id={`line-error-${index}-${key}`}>{lineFieldError(index,key)}</span>{/if}{/snippet}
         {#if data.module?.slug==='team'}<div class="notice info"><div>Für ein vorläufiges Beschäftigtenprofil genügen Name und gegebenenfalls der persönliche Zugang. Ein bestätigtes Arbeitsmodell benötigt zusätzlich Beginn, Wochenstunden, sieben Tagesstunden und Feiertagsregion. Angaben nur aus den tatsächlichen Personalgrundlagen übernehmen.</div></div>{/if}
-        <div class="editor-sections">
-          {#each sections as section, index (section.title + "|" + (section.fields[0]?.key || ""))}
+        {#snippet sectionBlock(section: EditorSection, index: number)}
             {#if section.optional}<details
                 data-editor-section={index}
                 class="form-disclosure"
@@ -1138,7 +1153,9 @@
                   </div>{/if}
                 {@render sectionFields(section.fields)}
               </section>{/if}
-          {/each}
+        {/snippet}
+        <div class="editor-sections">
+          {#each sections.slice(0, leadingSections) as section, index (section.title + "|" + (section.fields[0]?.key || ""))}{@render sectionBlock(section, index)}{/each}
         </div>
         <div data-editor-lines>
           {#if isDelivery}<DeliveryLines
@@ -1206,7 +1223,7 @@
                           required
                           style="min-height:70px"></textarea>{@render lineError(index,'description')}
                       </div>
-                      <div class="field">
+                      <div class="field line-type">
                         <label for={`line-type-${index}`}>Positionsart</label
                         ><select
                           use:searchableSelect={line.line_type}
@@ -1230,12 +1247,67 @@
                           ></select
                         >{@render lineError(index,'line_type')}
                       </div>
-                      {#if !["heading", "text", "subtotal"].includes(line.line_type)}<details
-                          class="field description catalog-line"
+                      {#if !["heading", "text", "subtotal"].includes(line.line_type)}
+                        <div class="field line-quantity">
+                          <label for={`line-quantity-${index}`}>Menge *</label
+                          ><input
+                            id={`line-quantity-${index}`}
+                            aria-invalid={!!lineFieldError(index,'quantity')}
+                            aria-describedby={lineFieldError(index,'quantity')?`line-error-${index}-quantity`:undefined}
+                            inputmode="decimal"
+                            bind:value={line.quantity}
+                            required
+                          />{@render lineError(index,'quantity')}{#if !lineFieldError(index,'quantity')&&quantityHint(line.quantity)}<span class="field-help">{quantityHint(line.quantity)}</span>{/if}
+                        </div>
+                        <div class="field line-unit">
+                          <label for={`line-unit-${index}`}>Einheit *</label
+                          ><select
+                            use:searchableSelect={line.unit}
+                            id={`line-unit-${index}`}
+                            aria-invalid={!!lineFieldError(index,'unit')}
+                            aria-describedby={lineFieldError(index,'unit')?`line-error-${index}-unit`:undefined}
+                            bind:value={line.unit}
+                            onchange={() => (line.price_version_id = undefined)}
+                            >{#each [{ value: "piece", label: "Stück" }, { value: "mm", label: "mm" }, { value: "m", label: "m" }, { value: "m2", label: "m²" }, { value: "m3", label: "m³" }, { value: "kg", label: "kg" }, { value: "h", label: "Stunde" }, { value: "day", label: "Tag" }, { value: "package", label: "Pauschale" }] as unit}<option
+                                value={unit.value}>{unit.label}</option
+                              >{/each}</select
+                          >{@render lineError(index,'unit')}
+                        </div>
+                        <div class="field line-price">
+                          <label for={`line-price-${index}`}
+                            >Einzelpreis netto · {values.currency ||
+                              record?.currency ||
+                              "EUR"} *</label
+                          ><input
+                            id={`line-price-${index}`}
+                            aria-invalid={!!lineFieldError(index,'unit_price')}
+                            aria-describedby={lineFieldError(index,'unit_price')?`line-error-${index}-unit_price`:undefined}
+                            inputmode="decimal"
+                            bind:value={line.unit_price}
+                            oninput={() => (line.price_version_id = undefined)}
+                            required
+                          />{@render lineError(index,'unit_price')}
+                        </div>
+                        <div class="field line-tax">
+                          <label for={`line-tax-${index}`}
+                            >Steuersatz · % *</label
+                          ><input
+                            id={`line-tax-${index}`}
+                            aria-invalid={!!lineFieldError(index,'tax_rate')}
+                            aria-describedby={lineFieldError(index,'tax_rate')?`line-error-${index}-tax_rate`:undefined}
+                            inputmode="decimal"
+                            bind:value={line.tax_rate}
+                            oninput={() => (line.price_version_id = undefined)}
+                            required
+                          />{@render lineError(index,'tax_rate')}
+                        </div>
+                        <output class="line-net" for={`line-quantity-${index} line-price-${index}`}><span>Netto</span><strong>{lineAmount(line)}</strong></output>
+                        <details
+                          class="field catalog-line"
                           open={!!line.product_id}
                         >
-                          <summary class="text-link" style="cursor:pointer"
-                            >Produkt oder Leistung mit Preisgrundlage verknüpfen</summary
+                          <summary
+                            >Aus Produkten & Leistungen übernehmen</summary
                           >
                           <div class="field mt">
                             <label for={`line-product-${index}`}
@@ -1267,61 +1339,8 @@
                                 (line.price_version_id = undefined)}
                             />{/if}
                         </details>
-                        <div class="field">
-                          <label for={`line-quantity-${index}`}>Menge *</label
-                          ><input
-                            id={`line-quantity-${index}`}
-                            aria-invalid={!!lineFieldError(index,'quantity')}
-                            aria-describedby={lineFieldError(index,'quantity')?`line-error-${index}-quantity`:undefined}
-                            inputmode="decimal"
-                            bind:value={line.quantity}
-                            required
-                          />{@render lineError(index,'quantity')}{#if !lineFieldError(index,'quantity')&&quantityHint(line.quantity)}<span class="field-help">{quantityHint(line.quantity)}</span>{/if}
-                        </div>
-                        <div class="field">
-                          <label for={`line-unit-${index}`}>Einheit *</label
-                          ><select
-                            use:searchableSelect={line.unit}
-                            id={`line-unit-${index}`}
-                            aria-invalid={!!lineFieldError(index,'unit')}
-                            aria-describedby={lineFieldError(index,'unit')?`line-error-${index}-unit`:undefined}
-                            bind:value={line.unit}
-                            onchange={() => (line.price_version_id = undefined)}
-                            >{#each [{ value: "piece", label: "Stück" }, { value: "mm", label: "mm" }, { value: "m", label: "m" }, { value: "m2", label: "m²" }, { value: "m3", label: "m³" }, { value: "kg", label: "kg" }, { value: "h", label: "Stunde" }, { value: "day", label: "Tag" }, { value: "package", label: "Pauschale" }] as unit}<option
-                                value={unit.value}>{unit.label}</option
-                              >{/each}</select
-                          >{@render lineError(index,'unit')}
-                        </div>
-                        <div class="field">
-                          <label for={`line-price-${index}`}
-                            >Einzelpreis netto · {values.currency ||
-                              record?.currency ||
-                              "EUR"} *</label
-                          ><input
-                            id={`line-price-${index}`}
-                            aria-invalid={!!lineFieldError(index,'unit_price')}
-                            aria-describedby={lineFieldError(index,'unit_price')?`line-error-${index}-unit_price`:undefined}
-                            inputmode="decimal"
-                            bind:value={line.unit_price}
-                            oninput={() => (line.price_version_id = undefined)}
-                            required
-                          />{@render lineError(index,'unit_price')}
-                        </div>
-                        <div class="field">
-                          <label for={`line-tax-${index}`}
-                            >Steuersatz · % *</label
-                          ><input
-                            id={`line-tax-${index}`}
-                            aria-invalid={!!lineFieldError(index,'tax_rate')}
-                            aria-describedby={lineFieldError(index,'tax_rate')?`line-error-${index}-tax_rate`:undefined}
-                            inputmode="decimal"
-                            bind:value={line.tax_rate}
-                            oninput={() => (line.price_version_id = undefined)}
-                            required
-                          />{@render lineError(index,'tax_rate')}
-                        </div>
                         <details
-                          class="field description line-advanced"
+                          class="field line-advanced"
                           use:openWhen={!!line.tax_category ||
                             !!lineFieldError(index, "discount_percent") ||
                             !!lineFieldError(index, "cost_unit")}
@@ -1431,23 +1450,17 @@
                     ><Icon name="file" size={16} />Positionen aus Auftrag übernehmen</button
                   >{/if}
               </div>
-              <p class="line-note">
-                Preise und Steuersätze werden bewusst eingegeben oder
-                ausdrücklich aus einem passenden freigegebenen
-                Verkaufspreisstand übernommen. Beträge wie 2.400,00 oder
-                2400,50 sind möglich. Zwischensummen zeigen die
-                ausgewählten Nettopositionen seit der letzten Überschrift oder
-                Zwischensumme. Sie werden nicht erneut zur Gesamtsumme addiert.
-                Die verbindlichen Beträge werden beim Speichern berechnet und
-                geprüft.
-              </p>
+              {#if !lines.length}<p class="field-help mt">Beginnen Sie mit der ersten Leistung. Menge, Preis und Steuersatz ergeben die Summe.</p>{/if}
             </section>
           {/if}
         </div>
-        {#if hasLines && !isDelivery && !frozenOrder}<DocumentTotals
+        {#if hasLines && !isDelivery && !frozenOrder && lines.length}<DocumentTotals
             {lines}
             currency={values.currency || record?.currency || "EUR"}
           />{/if}
+        {#if leadingSections < sections.length}<div class="editor-sections trailing">
+            {#each sections.slice(leadingSections) as section, index (section.title + "|" + (section.fields[0]?.key || ""))}{@render sectionBlock(section, leadingSections + index)}{/each}
+          </div>{/if}
         {#if assistantDraftModules.includes(data.module?.slug || "")}<DraftReview
             {data}
             {record}
@@ -1543,20 +1556,25 @@
   .required-complete {
     color: var(--success);
   }
-  .line-advanced {
-    padding: 12px 14px;
-    border-radius:var(--radius-control);
-    background: var(--wash);
-    border: 1px solid var(--line-soft, var(--line));
-  }
-  .line-advanced > summary {
-    min-height: 28px;
-    font-size:14px;
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .line-advanced[open] > summary {
-    margin-bottom: 16px;
+  /* What is delivered, then the calculation in one row, then the rarely used details. */
+  .line-fields { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px 12px; }
+  .line-fields > .field { grid-column: 1 / -1; }
+  .line-fields > .description { grid-column: span 9; }
+  .line-fields > .line-type { grid-column: span 3; }
+  .line-fields > .line-quantity, .line-fields > .line-tax { grid-column: span 2; }
+  .line-fields > .line-unit, .line-fields > .line-price { grid-column: span 3; }
+  .line-net { display: flex; flex-direction: column; grid-column: span 2; align-items: flex-end; gap: 8px; min-width: 0; font-size: 14px; }
+  .line-net span { color: var(--muted); }
+  .line-net strong { padding-top: 11px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .line-fields > details.field { grid-column: span 6; padding: 0; border: 0; background: none; }
+  .line-fields > details.field[open] { grid-column: 1 / -1; }
+  .line-fields > details > summary { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 0; border: 0; background: none; color: var(--forest); font-size: 14px; font-weight: 550; cursor: pointer; }
+  .line-fields > details[open] > :global(:not(summary)) { margin-top: 8px; }
+  @media (max-width: 700px) {
+    .line-fields > .description, .line-fields > .line-type, .line-fields > details.field { grid-column: 1 / -1; }
+    .line-fields > .line-quantity, .line-fields > .line-unit, .line-fields > .line-price, .line-fields > .line-tax { grid-column: span 6; align-self: end; }
+    .line-net { flex-direction: row; grid-column: 1 / -1; align-items: baseline; justify-content: space-between; }
+    .line-net strong { padding-top: 0; }
   }
   [data-editor-section],
   [data-editor-lines],
@@ -1602,6 +1620,9 @@
     outline-offset: 3px;
   }
 
+  .editor-sections.trailing { margin-top: 28px; }
+  .field-with-action { display: grid; align-content: start; gap: 6px; min-width: 0; }
+  .field-with-action:has(:global(fieldset)) { grid-column: 1 / -1; }
   .record-editor-footer > .btn {
     flex-shrink: 0;
     overflow-wrap: normal;

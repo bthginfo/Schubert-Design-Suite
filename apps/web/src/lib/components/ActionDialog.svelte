@@ -497,10 +497,7 @@
         </div>
         {#if action.confirmation}<label class="check-field mt"
             ><input type="checkbox" bind:checked={confirmed} required /><span
-              >Ich habe Objekt, Version und Inhalt geprüft und möchte „{action.label}“
-              für {records.length === 1
-                ? "diesen Eintrag"
-                : `diese ${records.length} Einträge`} ausführen.</span
+              >{records.length === 1 ? "Ich habe den angezeigten Stand geprüft." : `Ich habe alle ${records.length} Einträge geprüft.`}</span
             ></label
           >{/if}
       </div>

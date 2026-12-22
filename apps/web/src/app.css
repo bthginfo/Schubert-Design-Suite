@@ -110,7 +110,7 @@ strong{font-weight:600}
 .portal-login .btn{margin-top:20px}
 .loading-bar{position:fixed;top:0;left:0;height:2px;background:var(--forest);width:45%;animation:loading 1.1s infinite;z-index:1000}
 .spin{animation:spin 1.5s linear infinite}
-.toast{position:fixed;right:27px;top:94px;max-width:440px;border:1px solid var(--line);background:var(--wash);box-shadow:var(--shadow);padding:15px 18px;z-index:110;border-radius:var(--radius-control);display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.toast{position:fixed;left:50%;bottom:26px;translate:-50% 0;width:max-content;max-width:440px;border:1px solid var(--line);background:var(--wash);box-shadow:var(--shadow);padding:15px 18px;z-index:110;border-radius:var(--radius-control);display:flex;gap:10px;align-items:flex-start;font-size:14px}
 .toast.error{border-color:var(--line);background:var(--danger-wash);color:var(--danger)}
 .json-preview{background:var(--wash);padding:15px;font-size:14px;max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:var(--radius-control)}
 .mt{margin-top:22px}
@@ -171,7 +171,7 @@ strong{font-weight:600}
 .publication-body{font-size:15px}
 .portal-login{margin:35px 20px;padding:26px}
 .portal-message{font-size:15px}
-.toast{top:78px;left:20px;right:20px;font-size:14px}
+.toast{bottom:calc(84px + env(safe-area-inset-bottom));max-width:calc(100vw - 40px);font-size:14px}
 .json-preview{font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
@@ -448,7 +448,6 @@ a { text-underline-offset: 4px; }
 .action-preview dd { margin: 0; }
 .line-item { padding: 20px; border: 1px solid var(--line); border-radius:var(--radius-panel); background: var(--paper); }
 .line-item-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; color: var(--muted); font-size: 14px; }
-.line-note { margin-top: 14px; padding: 12px; border-radius: 7px; color: var(--muted); background: var(--wash); font-size:14px; line-height: 1.7; }
 
 .metric-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 20px; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--paper); overflow: hidden; }
 .metric { min-width: 0; padding: 14px 20px 13px; box-shadow: -1px 0 0 var(--line-soft), 0 -1px 0 var(--line-soft); }

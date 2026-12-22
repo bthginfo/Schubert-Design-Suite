@@ -39,7 +39,8 @@ export function rectangularRoomClearPoints(snapshot:DesignSnapshot,roomId:string
  for(let i=0;i<4;i++){
   const edge=edges[i],next=edges[(i+1)%4];
   if(Math.hypot(Number(edge.b.xMm)-Number(next.a.xMm),Number(edge.b.yMm)-Number(next.a.yMm))>.01||Math.abs(Number(edge.a.zMm)-Number(next.a.zMm))>.01)return null;
-  if(Math.abs(edge.u.x*next.u.x+edge.u.y*next.u.y)>1e-6||edge.u.x*next.u.y-edge.u.y*next.u.x<.999999)return null;
+  // Points are stored to 0.01 mm, so a turned rectangle deviates by a few millionths.
+  if(Math.abs(edge.u.x*next.u.x+edge.u.y*next.u.y)>1e-5||edge.u.x*next.u.y-edge.u.y*next.u.x<.999999)return null;
  }
  const points=edges.map((edge,i)=>{
   const prev=edges[(i+3)%4],cross=prev.u.x*edge.u.y-prev.u.y*edge.u.x;

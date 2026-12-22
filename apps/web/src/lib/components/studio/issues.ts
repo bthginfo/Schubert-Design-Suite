@@ -39,7 +39,7 @@ function measureFields(element:DesignElement):Array<{key:string;id:string}>{
  * validation strings the domain produces.
  */
 export function groupStudioIssues(snapshot:DesignSnapshot|null,draft:Validation,release:Validation):StudioIssueGroup[]{
-  const groups=new Map<string,StudioIssueGroup>(),used=new Set<string>();
+  const groups=new Map<string,StudioIssueGroup>(),used=new Set<string>(),reported=new Map<string,StudioIssueItem>(),sharedBy=new Map<string,Set<string>>();
   const draftBlocking=new Set(draft.blocking),releaseBlocking=new Set(release.blocking);
   const all=[...new Set([...draft.blocking,...release.blocking,...release.warnings])];
   for(const raw of all){
@@ -55,6 +55,9 @@ export function groupStudioIssues(snapshot:DesignSnapshot|null,draft:Validation,
       const fit=candidates.find(({id})=>{const m=snapshot.measurements[id];if(!m||used.has(id))return false;
         if(kind==='unknown')return m.valueMm===null;if(kind==='estimated')return m.isEstimated;
         return m.valueMm!==null&&m.reviewStatus!=='confirmed'&&Number(m.valueMm)===Number(match[3].replace(',','.'));});
+      // Walls of one room share their height and core measure: one open point, not one per wall.
+      const shared=fit?null:candidates.find(({id})=>{const m=snapshot.measurements[id],first=reported.get(id+kind);return !!first&&first.elementId!==host.id&&(kind==='unknown'?m.valueMm===null:kind==='estimated'?m.isEstimated:Number(m.valueMm)===Number(match[3].replace(',','.')));});
+      if(shared){sharedBy.get(shared.id+kind)!.add(host.id);continue;}
       if(fit)used.add(fit.id);
       const measure=fit?snapshot.measurements[fit.id]:null;
       const baseDepth=fit?.key==='thicknessMeasureId'&&host.kind==='stone_piece'&&(host.purpose==='base'||sockel.test(host.label));
@@ -64,6 +67,7 @@ export function groupStudioIssues(snapshot:DesignSnapshot|null,draft:Validation,
       owner=host;
       item={raw,text:`${name} ${host.label}${value} – ${state}`,gate,elementId:host.id,measureId:fit?.id??null,fieldLabel:name,
         confirmable:kind==='unconfirmed'&&!!measure&&measure.semantic==='design_target'&&measure.valueMm!==null&&!measure.isEstimated};
+      if(fit){reported.set(fit.id+kind,item);sharedBy.set(fit.id+kind,new Set([host.id]));}
     }
     if(!item){
       const issue=describeStudioIssue(snapshot,raw);
@@ -77,6 +81,7 @@ export function groupStudioIssues(snapshot:DesignSnapshot|null,draft:Validation,
     const group=groups.get(key)??{key,label:owner?.label??'Gesamter Plan',elementId:owner?.id??null,gate,items:[]};
     group.items.push(item);if(gateRank[gate]<gateRank[group.gate])group.gate=gate;groups.set(key,group);
   }
+  for(const [key,item] of reported){const count=sharedBy.get(key)?.size??1;if(count>1)item.text+=` (gilt für ${count} Bauteile)`;}
   return [...groups.values()].map((group,index)=>({group,index})).sort((a,b)=>gateRank[a.group.gate]-gateRank[b.group.gate]||a.index-b.index).map(entry=>entry.group);
 }
 

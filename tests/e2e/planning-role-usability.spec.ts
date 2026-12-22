@@ -25,8 +25,8 @@ for (const role of ['OFFICE','EMPLOYEE']) for (const kind of ['memorial','room_p
     await page.getByRole('combobox',{name:'Maßeinheit',exact:true}).selectOption('m');
     if(kind==='room_plan'){
       await page.locator('#studio-properties-toggle').click();
-      await expect(page.locator('.selection-move')).not.toContainText('isabled}');
-      await expect(page.getByRole('textbox',{name:'Auswahlversatz X (m)',exact:true})).toBeVisible();
+      await expect(page.locator('.inspector-body')).not.toContainText('isabled}');
+      await page.getByText('Raum versetzen',{exact:true}).click();await expect(page.getByRole('textbox',{name:'Auswahlversatz X (m)',exact:true})).toBeVisible();
       await page.getByRole('textbox',{name:'Auswahlversatz X (m)',exact:true}).fill('0,1');
       await page.getByRole('button',{name:'Gesamte Auswahl versetzen',exact:true}).click();
       await closeProperties.click();

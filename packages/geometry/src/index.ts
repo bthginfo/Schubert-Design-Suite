@@ -23,3 +23,4 @@ export * from './presets.js';
 export * from './room-dimensions.js';
 export * from './length-units.js';
 export {assistantGuardrailIssues} from './assistant-guardrails.js';
+export * from './room-resize.js';

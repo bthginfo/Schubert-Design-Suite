@@ -183,7 +183,7 @@
     for(const child of root.children){const object=child as THREE.Mesh;if(!child.userData.wall||!object.geometry)continue;object.geometry.computeBoundingBox();child.userData.center=object.geometry.boundingBox!.getCenter(new THREE.Vector3());child.userData.faded=false;const material=object.material as THREE.Material;child.userData.baseOpacity=material.opacity;}
     untrack(applyWallVisibility);untrack(applySelection);
     updateStage();
-    if(!fitted){fitCamera(true);fitted=true;}
+    if(!fitted){fitCamera(true);fitted=true;}else untrack(applyCutaway);
     context.invalidate();
   }
   function applyWallVisibility(){for(const child of root.children)child.visible=!child.userData.wall||showWalls;context.invalidate();}
@@ -214,7 +214,7 @@
   function pickDown(event:PointerEvent){pickStart=event.isPrimary&&event.button===0?{x:event.clientX,y:event.clientY,id:event.pointerId}:null;}
   function pickMove(event:PointerEvent){if(pickStart&&Math.hypot(event.clientX-pickStart.x,event.clientY-pickStart.y)>5)pickStart=null;}
   function pickCancel(){pickStart=null;}
-  function pickUp(event:PointerEvent){const start=pickStart;pickStart=null;if(!start||start.id!==event.pointerId||!controls)return;const rect=context.renderer.domElement.getBoundingClientRect();raycaster.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),camera);for(const hit of raycaster.intersectObjects(root.children.filter(child=>child.visible),true)){if(!(hit.object instanceof THREE.Mesh))continue;let object:THREE.Object3D|null=hit.object;while(object&&object!==root){if(typeof object.userData.elementId==='string'){onselect(object.userData.elementId);return;}object=object.parent;}}}
+  function pickUp(event:PointerEvent){const start=pickStart;pickStart=null;if(!start||start.id!==event.pointerId||!controls)return;const rect=context.renderer.domElement.getBoundingClientRect();raycaster.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),camera);/* A translucent wall in front must not swallow the part behind it. */const hits=raycaster.intersectObjects(root.children.filter(child=>child.visible),true),isFaded=(object:THREE.Object3D|null):boolean=>!!object&&object!==root&&(!!object.userData.faded||isFaded(object.parent)),solid=hits.filter(hit=>!isFaded(hit.object));for(const hit of solid.some(item=>item.object instanceof THREE.Mesh)?solid:hits){if(!(hit.object instanceof THREE.Mesh))continue;let object:THREE.Object3D|null=hit.object;while(object&&object!==root){if(typeof object.userData.elementId==='string'){onselect(object.userData.elementId);return;}object=object.parent;}}}
   // Presentation stage: soft studio light with shadows, a quiet backdrop and a floor under memorials.
   const stage=new THREE.Group();let sun:THREE.DirectionalLight|undefined;
   function gradientTexture(stops:[number,string][],radial:boolean){

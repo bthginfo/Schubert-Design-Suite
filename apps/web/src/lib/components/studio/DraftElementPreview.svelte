@@ -42,7 +42,7 @@
       const minY = Math.min(...points.map(point => Number(point.yMm)));
       const path = points.map((point, index) =>
         (index ? 'L' : 'M') + (Number(point.xMm) - minX) + ' ' + (h - Number(point.yMm) + minY)).join(' ') + ' Z';
-      const margin = Math.max(w, h) * .2;
+      const margin = Math.max(w, h) * .03;
       return { w, h, minX, minY, path, margin, box: [-margin, -margin, w + margin * 2, h + margin * 2].join(' ') };
     } catch { return null; }
   });
@@ -102,7 +102,7 @@
     {#if kind==='inscription'&&fontFailed}<p role="status">Die Entwurfsschrift konnte nicht geladen werden. Die Ersatzschrift ist keine verbindliche Schriftvorschau.</p>{/if}
     <p>{kind === 'inscription' ? 'Typografische Vorschau. Nach dem Einfügen verschieben und gestalten Sie den Text direkt auf dem Stein.' : kind === 'room' ? 'Die Vorschau zeigt das Seitenverhältnis. Innen- und Wandachsmaße werden gemäß Ihrer Auswahl in den Plan übernommen.' : 'Die Form passt sich Ihren Eingaben an. Maße, Material und Kanten bleiben anschließend bearbeitbar.'}</p>
   {:else}
-    <div class="preview-empty"><Icon name="pen" size={30}/><p>{kind === 'inscription' ? 'Wählen Sie die Beschriftungsfläche.' : kind === 'room' ? 'Mit Länge und Tiefe erscheint hier Ihre Raumform.' : 'Mit Breite und Höhe erscheint hier Ihre Bauteilform.'}</p></div>
+    <div class="preview-empty"><Icon name="pen" size={30}/><p>{kind === 'inscription' ? 'Wählen Sie die Beschriftungsfläche.' : kind === 'room' ? 'Sobald Breite und Tiefe eingetragen sind, erscheint hier der Raum.' : 'Sobald die Maße eingetragen sind, erscheint hier die Form.'}</p></div>
   {/if}
 </div>
 
