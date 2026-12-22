@@ -2,7 +2,7 @@
   import PlanningPdfReview from "./studio/PlanningPdfReview.svelte";
   import {planningPresets,planningPreset,type PlanningPreset} from '@schubert/contracts';
   import LengthInput from './studio/LengthInput.svelte';
-  import {planDimensions,stackDimensions,dimensionLabelWidth,dimensionFits} from './studio/plan-dimensions.ts';
+  import {planDimensions,stackDimensions,dimensionLabelWidth,dimensionFits,type PlanDimension} from './studio/plan-dimensions.ts';
   import {providePlanningUnits} from '#lib/client/planning-units.svelte.ts';
   import {lengthLabel,type LengthUnit} from '@schubert/geometry';
   const units=providePlanningUnits();
@@ -244,6 +244,8 @@
   const drawnShapes=$derived.by(()=>{const shapes=projection?.shapes??[],below=(shape:ViewShape)=>shape.kind==='room'&&!selectedIds.includes(shape.elementId);return [...shapes.filter(below),...shapes.filter(shape=>!below(shape))];});
   // A rectangular room shows its clear inner measures; wall-axis measures are an optional display setting.
   const dimensionName=(d:{valueMm:string;note:string})=>lengthLabel(d.valueMm,units.unit)+(d.note?' '+d.note:'');
+  /** Vertical measures read along their line, as on a drawing; only short ones keep a level label beside it. */
+  const labelAlongLine=(d:PlanDimension)=>compactDimensions||Math.hypot(Number(d.b.xMm)-Number(d.a.xMm),Number(d.b.yMm)-Number(d.a.yMm))/pixelScale>=dimensionLabelWidth(dimensionName(d));
   const dimensions=$derived.by(()=>{if(!activeSnapshot||view==='3d')return[];return planDimensions(activeSnapshot,view,{axes:axisDimensions,hidden:hiddenWalls});});
   const snapTargets=$derived.by(()=>activeSnapshot&&view!=='3d'?buildDesignSnapTargets(activeSnapshot,view,projection??undefined):[]);
   // Where the selection sits inside the drawing area, so its action bar can appear next to it.
@@ -486,7 +488,7 @@
   <header class="studio-heading">
     <div class="studio-title-row">
       <a class="studio-back" href={projectListHref} aria-label="Alle Planungen" title="Alle Planungen"><Icon name="back" size={18}/></a>
-      <div class="studio-project-title"><h1 title={data.detail.name??data.detail.title??'Planung'}>{data.detail.name??data.detail.title??'Planung'}</h1><p aria-live="polite"><span class="save-chip" data-state={saveState}>{#if saveState==='failed'}<button type="button" onclick={()=>{saveFailed=false;error='';void save();}}><Icon name="refresh" size={13}/><span class="chip-full">Speichern fehlgeschlagen – erneut versuchen</span><span class="chip-short" aria-hidden="true">Erneut speichern</span></button>{:else}<span class="sync-dot" class:unsaved={saveState==='pending'||saveState==='saving'} class:has-conflict={saveState==='conflict'}></span><span class="sync-label"><span class="chip-full">{saveState==='conflict'?'Konflikt prüfen':saveState==='saving'?'Wird gespeichert …':saveState==='pending'?'Änderungen ausstehend …':'Gespeichert'}{saveState==='saved'&&lastSaved?' · '+lastSaved:''}</span><span class="chip-short" aria-hidden="true">{saveState==='conflict'?'Konflikt':saveState==='saving'?'Speichert …':saveState==='pending'?'Ausstehend …':'Gespeichert'}</span></span>{/if}</span><span class="compact-variant-name">{variant?.name??'Variante'}</span><span class="revision-chip" title="Gespeicherter Stand (Revision)">Stand {sourceRevision?.revision_number??sourceRevision?.version??baseVersion}</span></p></div>
+      <div class="studio-project-title"><h1 title={data.detail.name??data.detail.title??'Planung'}>{data.detail.name??data.detail.title??'Planung'}</h1><p aria-live="polite"><span class="save-chip" data-state={saveState}>{#if saveState==='failed'}<button type="button" onclick={()=>{saveFailed=false;error='';void save();}}><Icon name="refresh" size={13}/><span class="chip-full">Speichern fehlgeschlagen – erneut versuchen</span><span class="chip-short" aria-hidden="true">Erneut speichern</span></button>{:else}<span class="sync-dot" class:unsaved={saveState==='pending'||saveState==='saving'} class:has-conflict={saveState==='conflict'}></span><span class="sync-label"><span class="chip-full">{saveState==='conflict'?'Konflikt prüfen':saveState==='saving'?'Wird gespeichert …':saveState==='pending'?'Ungespeichert':'Gespeichert'}{saveState==='saved'&&lastSaved?' · '+lastSaved:''}</span><span class="chip-short" aria-hidden="true">{saveState==='conflict'?'Konflikt':saveState==='saving'?'Speichert …':saveState==='pending'?'Ungespeichert':'Gespeichert'}</span></span>{/if}</span><span class="compact-variant-name">{variant?.name??'Variante'}</span><span class="revision-chip" title="Gespeicherter Stand (Revision)">Stand {sourceRevision?.revision_number??sourceRevision?.version??baseVersion}</span></p></div>
       <StudioWorkflow {snapshot} presetId={data.detail?.workflow_preset} step={planningStep} onstep={choosePlanningStep} onadd={chooseAdd} oninspect={openInspector} onai={askForStep} readonly={!canEdit||isHistoric}/>
       <div class="heading-actions"><div class="header-history"><button aria-label="Rückgängig" title="Rückgängig · Strg/⌘ Z" onclick={undo} disabled={!history.length||saving||!!outgoing||isHistoric}><Icon name="rotate-ccw" size={17}/></button><button aria-label="Wiederholen" title="Wiederholen · Strg/⌘ Umschalt Z" onclick={redoAction} disabled={!redo.length||saving||!!outgoing||isHistoric}><Icon name="refresh" size={17}/></button></div>
         <button id="studio-project-actions" class="btn" popovertarget="studio-project-menu" aria-label="Projekt: Aktionen öffnen"><Icon name="file" size={15}/><span>Projekt</span><Icon name="down" size={12}/></button>
@@ -560,13 +562,13 @@
             {#if isSelected&&!shape.secondary&&shape.points.length>2}{#each cornerPoints(shape.points) as point}<rect x={Number(point.xMm)-vb.width/350} y={-Number(point.yMm)-vb.width/350} width={vb.width/175} height={vb.width/175} fill="#fff" stroke="#315c4c" stroke-width={vb.width/1000}/>{/each}{/if}
           </g>
         {/each}
-        {#if showDimensions}{#each stackDimensions(dimensions.filter(item=>dimensionFits(Math.hypot(Number(item.b.xMm)-Number(item.a.xMm),Number(item.b.yMm)-Number(item.a.yMm))/pixelScale,dimensionTextAnchor(item)==='middle',dimensionName(item))),32*pixelScale,item=>(dimensionTextAnchor(item)==='middle'||compactDimensions?22:dimensionLabelWidth(dimensionName(item))+14)*pixelScale) as dimension}
+        {#if showDimensions}{#each stackDimensions(dimensions.filter(item=>dimensionFits(Math.hypot(Number(item.b.xMm)-Number(item.a.xMm),Number(item.b.yMm)-Number(item.a.yMm))/pixelScale,dimensionTextAnchor(item)==='middle',dimensionName(item))),32*pixelScale,item=>(dimensionTextAnchor(item)==='middle'||labelAlongLine(item)?22:dimensionLabelWidth(dimensionName(item))+14)*pixelScale) as dimension}
           {@const d=layoutDimension(dimension,32*pixelScale)}
           {@const length=Math.hypot(d.b.x-d.a.x,d.b.y-d.a.y)/pixelScale}
           {@const anchor=dimensionTextAnchor(dimension)}
           {@const dimensionText=dimensionName(dimension)}
           {#if dimensionFits(length,anchor==='middle',dimensionText)}
-            {@const rotateLabel=compactDimensions&&anchor!=='middle'}
+            {@const rotateLabel=anchor!=='middle'&&labelAlongLine(dimension)}
             {@const labelX=d.label.x+(anchor==='start'?7:anchor==='end'?-7:0)*pixelScale}
             {@const labelY=-d.label.y-(rotateLabel?0:anchor==='middle'?5:-4)*pixelScale}
             <g class="dimension-annotation" pointer-events="none" aria-label={dimension.label+': '+lengthLabel(dimension.valueMm,units.unit)+' '+units.unit}>
