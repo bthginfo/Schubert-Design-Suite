@@ -224,7 +224,7 @@ export async function financeReviewIntegration(test:(label:string,run:()=>Promis
     // The audit names what happened, to which record and by whom; the export keeps the recorded identifiers.
     const entry=(await page('audit')).records.find((row:any)=>row.aggregate_id===payment.id&&row.action==='billing.payment.allocate');
     assert.equal(entry.action_name,'Zahlung zuordnen');assert.match(entry.record_name,/^Zahlung · /);assert.equal(entry.actor_name,'Synthetische Finanzprüfung');assert.equal(entry.record_href,'/payments/'+payment.id);
-    assert((await page('audit','q=zahlung zuordnen')).records.every((row:any)=>row.action==='billing.payment.allocate'));
+    const searched=(await page('audit','q=zahlung zuordnen')).records;assert(searched.length&&searched.every((row:any)=>row.action==='billing.payment.allocate'));
     const exported=(await exportTable(ctx,'audit',new URL('https://test.invalid/?q=billing.payment.allocate'))).records.find((row:any)=>row.aggregate_id===payment.id)!;
     assert.equal(exported.action_name,'Zahlung zuordnen');assert.equal(exported.actor_name,'Synthetische Finanzprüfung');
   });

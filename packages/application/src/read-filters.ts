@@ -6,13 +6,13 @@ export function filteredWhere(m:ModuleDefinition,url:URL,params:any[]){
  const open=['receivables','payables'].includes(m.slug),q=url.searchParams.get('q')?.trim().slice(0,200);
  // Phone numbers stay as typed; digits in the search ("0841 123", "0841123") also match the stored number without separators.
  const digits=q?.replace(/[^0-9]/g,'')??'',phoneDigits=m.table==='parties'&&digits.length>=4?digits:'';
+ // Routine deliveries would push every job a person cares about off the first page.
+ if(!q&&m.slug==='jobs'&&!url.searchParams.get('status'))sql+=" AND NOT(job_type='outbox.dispatch' AND status='completed')";
  // Recorded work carries technical names; the search understands the names shown on screen.
  const matching=(names:[string,string][])=>names.filter(([,name])=>name.toLocaleLowerCase('de').includes(q!.toLocaleLowerCase('de'))).map(([key])=>key);
  if(q&&m.slug==='audit'){params.push('%'+q+'%',matching(commandNames()));const text='$'+(params.length-1),known='$'+params.length;sql+=` AND (action ILIKE ${text} OR action=ANY(${known}::text[]) OR EXISTS(SELECT 1 FROM "user" u WHERE u.id=audit_events.actor_id AND u.name ILIKE ${text}))`;}
  else if(q&&m.slug==='jobs'){params.push('%'+q+'%',matching(Object.entries(jobNames)));const text='$'+(params.length-1),known='$'+params.length;sql+=` AND (name ILIKE ${text} OR job_type ILIKE ${text} OR last_error ILIKE ${text} OR job_type=ANY(${known}::text[]))`;}
- // Routine deliveries would push every job a person cares about off the first page.
- if(!q&&m.slug==='jobs'&&!url.searchParams.get('status'))sql+=" AND NOT(job_type='outbox.dispatch' AND status='completed')";
- if(q&&m.slug==='document-versions')add('%'+q+'%',n=>`EXISTS(SELECT 1 FROM documents d WHERE d.id=document_versions.document_id AND(d.name ILIKE $${n} OR d.original_name ILIKE $${n}))`);
+ else if(q&&m.slug==='document-versions')add('%'+q+'%',n=>`EXISTS(SELECT 1 FROM documents d WHERE d.id=document_versions.document_id AND(d.name ILIKE $${n} OR d.original_name ILIKE $${n}))`);
  else if(q)add('%'+q+'%',n=>open?`(COALESCE(name,'') ILIKE $${n} OR COALESCE(title,'') ILIKE $${n} OR COALESCE(number,'') ILIKE $${n} OR EXISTS(SELECT 1 FROM ${m.slug==='receivables'?'invoices':'supplier_invoices'} i JOIN parties p ON p.id=${m.table}.party_id WHERE i.id=${m.table}.invoice_id AND(i.number ILIKE $${n} OR i.title ILIKE $${n} OR p.name ILIKE $${n})))`:`(COALESCE(${m.table}.name,'') ILIKE $${n} OR COALESCE(${m.table}.title,'') ILIKE $${n} OR COALESCE(${m.table}.number,'') ILIKE $${n}${m.table==='parties'?` OR COALESCE(parties.city,'') ILIKE $${n} OR COALESCE(parties.email,'') ILIKE $${n} OR COALESCE(parties.phone,'') ILIKE $${n}${phoneDigits?` OR regexp_replace(COALESCE(parties.phone,''),'[^0-9]','','g') LIKE $${n+1}`:''}`:''}${m.fields.filter(f=>['customer_id','supplier_id','order_id','employee_id','assigned_to'].includes(f.key)).map(f=>` OR EXISTS(SELECT 1 FROM ${['customer_id','supplier_id'].includes(f.key)?'parties':['employee_id','assigned_to'].includes(f.key)?'employees':'orders'} ref WHERE ref.id=${m.table}.${f.key} AND(ref.name ILIKE $${n} OR ref.title ILIKE $${n} OR ref.number ILIKE $${n}))`).join('')})`);
  if(q&&phoneDigits)params.push('%'+phoneDigits+'%');
  for(const key of ['customer_id','supplier_id']){
