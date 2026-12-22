@@ -27,7 +27,16 @@ import {openItemLabel} from './reference-search.js';
 import {openItemPaymentContext,reminderContext,reminderState} from './payment-context.js';
 import {documentReadPredicate,assertDocumentAccess} from './document-access.js';
 import {getRecord,needsAssignedOrder,assertOrderScope,hash} from './core.js';
-export const integrations=()=>Object.fromEntries(Object.entries({database:[!!process.env.DATABASE_URL,'PostgreSQL-Verbindung'],storage:[!!process.env.BLOB_READ_WRITE_TOKEN,'Privater Dateispeicher'],archive:[!!process.env.BLOB_READ_WRITE_TOKEN,'Privates Vercel-Archiv mit Anwendungssperre und SHA-256'],mail:[!!process.env.SMTP_HOST&&!!process.env.SMTP_FROM,'SMTP und bestätigter Absender'],ai:[!!process.env.ANTHROPIC_API_KEY,'Claude-Verbindung, Modell und Kostenbudget'],media:[!!process.env.OPENAI_API_KEY,'Optionaler Bild- und Sprachdienst'],scanner:[!!process.env.CLAMAV_HOST||!!process.env.DOCUMENT_WORKER_URL,'Privater Virenprüfer'],renderer:[!!process.env.RENDER_WORKER_URL,'Isolierter Dokument-/Blender-Worker']}).map(([key,[available,label]])=>[key,{available:!!available,message:available?`${label} konfiguriert; Fachfreigaben separat prüfen.`:`${label} noch einzurichten.`}]));
+export const integrations=()=>Object.fromEntries(Object.entries({
+ database:[!!process.env.DATABASE_URL,'Speichert alle Vorgänge.','Ohne Datenbank arbeitet die Suite nicht.'],
+ storage:[!!process.env.BLOB_READ_WRITE_TOKEN,'Uploads und erzeugte PDFs werden privat abgelegt.','Uploads und PDFs sind erst danach möglich.'],
+ archive:[!!process.env.BLOB_READ_WRITE_TOKEN,'Originale sind bis zum Ende ihrer Frist geschützt.','Rechnungsoriginale lassen sich erst danach archivieren.'],
+ mail:[!!process.env.SMTP_HOST&&!!process.env.SMTP_FROM,'E-Mails gehen über Ihren Absender hinaus.','E-Mails lassen sich erst danach versenden.'],
+ ai:[!!process.env.ANTHROPIC_API_KEY,'Assistent und Planungshilfen sind bereit.','Der Assistent antwortet erst mit einem API-Schlüssel.'],
+ media:[!!process.env.OPENAI_API_KEY,'Bilder und Sprachnachrichten sind möglich.','Nur für erzeugte Bilder und Sprachnachrichten nötig.'],
+ scanner:[!!process.env.CLAMAV_HOST||!!process.env.DOCUMENT_WORKER_URL,'Jede Datei wird vor der Nutzung auf Schadsoftware geprüft.','Hochgeladene Dateien bleiben bis dahin gesperrt.'],
+ renderer:[!!process.env.RENDER_WORKER_URL,'Maßgenaue 3D-Bilder sind möglich.','Nur für maßgenaue 3D-Bilder nötig. Das Studio arbeitet auch ohne.'],
+} as Record<string,[boolean,string,string]>).map(([key,[available,ready,missing]])=>[key,{available,message:available?ready:missing}]));
 const has=(ctx:ActorContext,permission:string)=>ctx.permissions.includes(permission)||ctx.permissions.includes(permission+'.read');
 /** These roles never see prices, totals or bank details in any read or export. */
 export const amountsHidden=(ctx:ActorContext)=>['Employee','Workshop','Dispatcher','HR','TechAdmin'].includes(ctx.role);

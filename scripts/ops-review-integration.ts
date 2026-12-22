@@ -89,6 +89,13 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   const [part,rest]=(await call(owner,'inventory.cutting.complete',{outputs:[{name:'Teil',kind:'finished',quantity:'1',unit:'piece',area_mm2:'4000000'},{name:'Rest',kind:'remnant',quantity:'1',unit:'piece',area_mm2:'2000000'}]},slab)).outputs;
   assert.equal(part.status,'reserved');assert.equal(Number(part.reserved_quantity),1);assert.equal(rest.status,'available');assert.equal(Number(rest.reserved_quantity),0);
  });
+ await test('A task for a new inquiry closes itself once somebody took the inquiry on',async()=>{
+  const taken=await call(owner,'crm.inquiry.create',{title:'Synthetische Anfrage '+randomUUID()}),waiting=await call(owner,'crm.inquiry.create',{title:'Synthetische Anfrage '+randomUUID()});
+  for(let i=0;i<40&&await dispatchNotifications(owner,500)>0;i++);
+  const state=async(id:string)=>(await query("SELECT t.status FROM tasks t JOIN outbox_events e ON e.id=t.source_event_id WHERE e.aggregate_type='inquiries' AND e.aggregate_id=$1",[id])).map(t=>t.status);
+  assert.deepEqual(await state(taken.id),['open']);await call(owner,'crm.inquiry.qualifying',{},taken);for(let i=0;i<40&&await dispatchNotifications(owner,500)>0;i++);
+  assert.deepEqual(await state(taken.id),['done']);assert.deepEqual(await state(waiting.id),['open']);
+ });
  await test('Internal order notes never reach the confirmation a customer receives',async()=>{
   const secret='Intern '+randomUUID(),job=await order();await withTenant(owner,db=>insertMany(db,'order_lines',[{...baseData(owner),id:randomUUID(),parent_id:job.id,position:1,description:'Synthetische Leistung',quantity:'1',unit:'piece',unit_price:'100',tax_rate:'19',net_amount:'100',line_type:'item',selected:true,status:'draft'}]));
   const noted=await call(owner,'sales.order.update',{notes:secret},job);await call(owner,'sales.order.confirm',{},noted);

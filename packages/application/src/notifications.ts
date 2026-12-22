@@ -1,5 +1,5 @@
 import type {ActorContext} from '@schubert/contracts';
-import {modules} from '@schubert/contracts';
+import {jobNames,modules} from '@schubert/contracts';
 import {rolePermissions,requireRule} from '@schubert/domain';
 import {withTenant,rows,one,insert,insertMany,type DbClient} from '@schubert/db';
 import {baseData,register,hash,getRecord} from './core.js';
@@ -8,6 +8,17 @@ import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 const POLICY='notifications/2';
 type Rule={pattern:RegExp;title:string;category:string;permission?:string;roles?:string[];route:string;own?:boolean;task?:boolean;/** Record behind events that are not filed under a module table. */source?:string;/** Nobody decides about their own request. */others?:boolean;/** The person who triggered the event is told as well, see informsActor. */self?:boolean};
+/** While one of these holds, the work behind an automatically created task is still waiting for somebody. */
+const waiting:Record<string,string>={
+ inquiries:"status='new'",receivables:'open_amount>0',payables:'open_amount>0',supplier_invoices:"status IN('draft','received','needs_review')",
+ time_submissions:"status='submitted'",time_corrections:"status='requested'",leave_requests:"status='requested'",
+};
+/** Closes tasks this module created once their record moved on, so nobody has to tick off work that is already done. */
+async function settleTasks(db:DbClient){
+ const untouched="t.status='open' AND e.id=t.source_event_id",done="UPDATE tasks t SET status='done',updated_at=now(),version=t.version+1 FROM outbox_events e";
+ for(const [table,condition] of Object.entries(waiting))await db.query(`${done} JOIN "${table}" r ON r.id=e.aggregate_id WHERE ${untouched} AND e.aggregate_type=$1 AND NOT(r.${condition})`,[table]);
+ await db.query(`${done} JOIN job_runs r ON r.id=e.aggregate_id LEFT JOIN price_import_batches b ON r.job_type='catalog.price.stage' AND b.id::text=r.payload->>'batchId' WHERE ${untouched} AND e.aggregate_type='job_runs' AND CASE WHEN r.job_type='catalog.price.stage' AND r.status='completed' THEN COALESCE(b.status<>'needs_review',false) ELSE r.status NOT IN('failed','unavailable','outcome_unknown') END`);
+}
 const rules:Rule[]=[
  {pattern:/^system\.receivable\.overdue\./,title:'Offene Forderung ist überfällig',category:'finance',permission:'finance',route:'receivables',task:true},
  {pattern:/^system\.payable\.overdue\./,title:'Eingangsbeleg ist zur Zahlung fällig',category:'finance',permission:'finance',route:'payables',task:true},
@@ -84,7 +95,8 @@ export async function dispatchNotifications(ctx:ActorContext,limit=100){return w
      if(['Employee','Workshop'].includes(member.role)&&rule!.category==='planning')return assigned.some(a=>a.employee_id===member.employee_id);
      return true;
     }),recipients=responsible.filter(member=>informsActor(rule!,event,member));
-    const entityId=record?.payload?.invoiceId??record?.payload?.batchId??(rule.route==='orders'?orderId:rule.route==='customers'?portalCustomer:null)??(table&&rule.route===modules.find(m=>m.table===table)?.slug?record?.id:null),link='/'+rule.route+(entityId?'/'+entityId:'')+(portalCustomer&&entityId===portalCustomer?'?tab='+(event.event_type.startsWith('portal.document.')?'documents':'communication'):'');
+    // A failed step is repeated in the processing list; only finished work leads on to its invoice or import.
+    const entityId=rule.route==='jobs'?record?.id:record?.payload?.invoiceId??record?.payload?.batchId??(rule.route==='orders'?orderId:rule.route==='customers'?portalCustomer:null)??(table&&rule.route===modules.find(m=>m.table===table)?.slug?record?.id:null),link='/'+rule.route+(entityId?'/'+entityId:'')+(portalCustomer&&entityId===portalCustomer?'?tab='+(event.event_type.startsWith('portal.document.')?'documents':'communication'):'');
     for(const recipient of recipients){
      const pref=prefs.find(p=>p.user_id===recipient.user_id&&p.category===rule!.category&&p.channel==='in_app'),emailPref=prefs.find(p=>p.user_id===recipient.user_id&&p.category===rule!.category&&p.channel==='email');
      // Own planned work opens the order; the planning calendar itself needs its own permission.
@@ -94,13 +106,13 @@ export async function dispatchNotifications(ctx:ActorContext,limit=100){return w
      if(emailPref?.enabled===true){const eligibleAt=quietUntil(emailPref,emailPref.digest?digestTime(new Date()):new Date());await db.query("INSERT INTO notification_deliveries(tenant_id,legal_entity_id,event_id,policy_version,user_id,channel,action,notification_id,payload,eligible_at,status)VALUES($1,$2,$3,$4,$5,'email','notify',$6,$7,$8,'pending')ON CONFLICT DO NOTHING",[ctx.tenantId,ctx.legalEntityId,event.id,POLICY,recipient.user_id,notification?.id??null,JSON.stringify({title:rule.title,category:rule.category,link:personalLink}),eligibleAt]);}
     }
     // The work itself remains, also when the only responsible person triggered it.
-    if(rule.task&&responsible.length)await insert(db,'tasks',{...baseData(ctx),title:rule.title,description:[record?.number,record?.title??record?.name,].filter(Boolean).join(' · '),action_link:link,source_event_id:event.id,order_id:orderId??null,assigned_to:responsible.find(m=>m.employee_id)?.employee_id??null,priority:'normal',status:'open'});
+    if(rule.task&&responsible.length)await insert(db,'tasks',{...baseData(ctx),title:rule.title,description:[record?.number,(event.aggregate_type==='job_runs'?jobNames[record?.job_type]:null)??record?.title??record?.name].filter(Boolean).join(' · '),action_link:link,source_event_id:event.id,order_id:orderId??null,assigned_to:responsible.find(m=>m.employee_id)?.employee_id??null,priority:'normal',status:'open'});
    }
    processed.push({...baseData(ctx),consumer_name:POLICY,event_id:event.id,status:'processed'});
   }
 
  }
- await insertMany(db,'consumer_inbox',processed);await db.query("UPDATE outbox_events SET published_at=now(),status='published' WHERE id=ANY($1::uuid[])",[events.map(e=>e.id)]);
+ await insertMany(db,'consumer_inbox',processed);await settleTasks(db);await db.query("UPDATE outbox_events SET published_at=now(),status='published' WHERE id=ANY($1::uuid[])",[events.map(e=>e.id)]);
  await queueNotificationEmails(db,ctx);return events.length;
 });}
 register('communication.notification.preferences.update','tasks',async r=>{
