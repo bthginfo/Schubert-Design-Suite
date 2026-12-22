@@ -4,10 +4,12 @@ import {planningFontBase64}from'./planning-fonts.js';
 import { inscriptionPreviewDefaults, type DesignSnapshot, type InscriptionElement } from '@schubert/contracts';
 import { placeSheetLabels, type PlacedSheetLabel, type SheetBox, type SheetLabel, type SheetLine } from './planning-dimensions.js';
 import { glyphOutline, loadPreviewFont, previewFontLabel, type PreviewFont } from './planning-lettering.js';
-import { applyMatrix, calculateBOM, mm, projectDesign, projectTileJoints, projectedBodyBounds, projectDimensions, withoutRepeatedWallAxes, projectPoint, dimensionTextAnchor, layoutDimension, measureValue, workshopList, surfaceMatrix, validateDesign,contourParts, type DesignView, type ViewShape } from '@schubert/geometry';
+import { applyMatrix, calculateBOM, mm, projectDesign, projectTileJoints, projectedBodyBounds, planDimensions, projectPoint, dimensionTextAnchor, layoutDimension, measureValue, workshopList, surfaceMatrix, validateDesign,contourParts, type DesignView, type ViewShape } from '@schubert/geometry';
 
 export type PlanningPdfMeta = {
   title: string; revision: string; status: string; audience?: 'internal' | 'customer' | 'supplier';
+  /** Also prints the measures between wall centres. */
+  axes?: boolean;
   contentHash?: string; projectReference?: string; orderReference?: string; createdBy?: string; checkedBy?: string;
   materials?: Record<string,{name:string;revision?:number;sourceUrl?:string;checkedOn?:string;sourceCatalog?:string;density_kg_m3?:unknown;properties?:any}>;
   products?: Record<string,{name:string;sourceUrl?:string}>;
@@ -27,6 +29,12 @@ export type PlanningPdfReview = {
   }>;
 };
 
+/** Rounded for reading only; a small amount keeps two meaningful digits instead of becoming zero. */
+function readableAmount(value:string,digits?:number){
+  const number=Number(value);if(digits===undefined||!Number.isFinite(number))return value.replace('.',',');
+  const places=number!==0&&Math.abs(number)<10**-(digits-1)?Math.min(8,digits+Math.ceil(-Math.log10(Math.abs(number)))-1):digits;
+  return number.toLocaleString('de-DE',{maximumFractionDigits:places,minimumFractionDigits:Math.min(2,digits),useGrouping:false});
+}
 /** Vector output; raster references never become manufacturing contours. */
 export function createPlanningPdf(snapshot: DesignSnapshot, meta: PlanningPdfMeta) {
   return buildPlanningOutput(snapshot, meta, false);
@@ -185,7 +193,7 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
     // Parallel dimension lines get their own lane, so neighbouring measures (e.g. a
     // 600 stele on a 700 Sockel) never print their texts on top of one another.
     const laneGap = 16;
-    const laid = withoutRepeatedWallAxes(projectDimensions(snapshot, view)).map((dimension, index) => {
+    const laid = planDimensions(snapshot, view, { axes: !!meta.axes && !customer }).map((dimension, index) => {
       const d = layoutDimension(dimension, 14/factor), a = p(d.a.x,d.a.y), end = p(d.b.x,d.b.y), at = p(d.label.x,d.label.y);
       return {dimension, index, a, end, at, n: dimension.outward, s: a.x*dimension.outward.x + a.y*dimension.outward.y};
     }).filter(item => Math.hypot(item.end.x-item.a.x, item.end.y-item.a.y) >= 45).sort((x, y) => x.s - y.s);
@@ -193,9 +201,11 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
     const sameNormal = (a: {x:number;y:number}, b: {x:number;y:number}) => Math.abs(a.x-b.x) < 1e-6 && Math.abs(a.y-b.y) < 1e-6;
     for (const item of laid) {
       const t = {x: -item.n.y, y: item.n.x}, span = [item.a.x*t.x + item.a.y*t.y, item.end.x*t.x + item.end.y*t.y].sort((x, y) => x - y);
+      // Links of a chain share one line as soon as each is long enough for its own text.
+      const near = (l: {lo: number; hi: number}) => Math.min(l.hi - l.lo, span[1]! - span[0]!) >= 60 ? -1 : 24;
       let lane = item.s;
       for (let guard = 0; guard < 50; guard++) {
-        const blocking = lanes.find(l => sameNormal(l.n, item.n) && l.lo < span[1] + 24 && l.hi > span[0] - 24 && Math.abs(l.s - lane) < laneGap);
+        const blocking = lanes.find(l => sameNormal(l.n, item.n) && l.lo < span[1] + near(l) && l.hi > span[0] - near(l) && Math.abs(l.s - lane) < laneGap);
         if (!blocking) break;
         lane = blocking.s + laneGap;
       }
@@ -207,7 +217,7 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
         {start:a,end}, {start:end,end:p(Number(dimension.b.xMm),Number(dimension.b.yMm))});
       for (const q of [a,end]) ticks.push({start:{x:q.x-2,y:q.y-2},end:{x:q.x+2,y:q.y+2}});
       const text = Number(dimension.valueMm).toLocaleString('de-DE',{maximumFractionDigits:2}) +
-        (dimension.label.endsWith('Wandachse') ? ' · Achse' : dimension.label.endsWith('Lichtes Innenmaß') ? ' · innen' : '');
+        (dimension.note ? ' · ' + dimension.note : '');
       const w = width(text,8), anchor = dimensionTextAnchor(dimension);
       const x = anchor === 'start' ? at.x+4 : anchor === 'end' ? at.x-w-4 : at.x-w/2;
       dimensionLabels.push({id:view+'-'+index,description:dimension.label,text,x,y:at.y+4,width:w,size:8,anchor:at});
@@ -264,10 +274,12 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
       draw(page,annotation.text,annotation.x,annotation.y,annotation.size,annotation.id.startsWith(view+'-demolition-')?removed:annotation.size===9?ink:green);
     }
     if (inspect) review.views.push({id:view,title:names[view],width:A3[0],height:A3[1],scale,outlines,lines:guides,ticks,markers,labels});
-    const barMm=scale*40/PT_PER_MM,barX=45,barY=105;
-    page.drawLine({start:{x:barX,y:barY},end:{x:barX+40,y:barY},thickness:2,color:ink});
-    for(const x of [barX,barX+40])page.drawLine({start:{x,y:barY-4},end:{x,y:barY+4},thickness:1,color:ink});
-    draw(page,`${barMm.toLocaleString('de-DE',{maximumFractionDigits:2})} mm · Maßstab 1:${scale}`,barX,barY-18,9);
+    // A round length that comes closest to a handy bar on paper.
+    const bars=[1,2,5].flatMap(step=>[1,10,100,1000,10000].map(power=>step*power)),bar=(mm:number)=>mm*PT_PER_MM/scale;
+    const barMm=bars.reduce((best,mm)=>Math.abs(bar(mm)-50)<Math.abs(bar(best)-50)?mm:best),barWidth=bar(barMm),barX=45,barY=105;
+    page.drawLine({start:{x:barX,y:barY},end:{x:barX+barWidth,y:barY},thickness:2,color:ink});
+    for(const x of [barX,barX+barWidth])page.drawLine({start:{x,y:barY-4},end:{x,y:barY+4},thickness:1,color:ink});
+    draw(page,`${barMm.toLocaleString('de-DE')} mm · Maßstab 1:${scale}`,barX,barY-18,9);
     if (demolished.length) {
       page.drawLine({start:{x:180,y:barY},end:{x:208,y:barY},thickness:.9,color:removed,dashArray:[7,4]});
       draw(page,'Rückbau (entfällt)',214,barY-3,9,removed);
@@ -275,7 +287,7 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
     const brands = snapshot.elements.some(element=>element.kind==='catalog_object') ? ' Produkte vereinfacht dargestellt. Marken und Designs gehören den jeweiligen Herstellern, Darstellung unverbindlich.' : '';
     const note = brands ? (customer ? 'Maße in mm. Entwurf zur Abstimmung, keine Fertigungsfreigabe. Maße, Material und Schrift werden vor der Fertigung vor Ort und fachlich geprüft.' : 'Maße in mm. Planmaße sind kein bestätigtes Aufmaß.' + (snapshot.kind==='memorial' ? ' Schrift wird nicht durch ähnliche Zeichensätze ersetzt; Wortlaut und Herstellerreferenz stehen im Inschriftenplan.' : '')) + brands : customer
       ? 'Maße in mm. Entwurf zur Abstimmung von Form, Maßen, Material und Inschrift. Maße, Material und Schrift werden vor der Fertigung vor Ort und fachlich geprüft; dieser Entwurf ist keine Fertigungsfreigabe.'
-      : snapshot.kind==='memorial'?'Maße in mm. Planmaße sind kein bestätigtes Aufmaß. Schrift wird nicht durch ähnliche Zeichensätze ersetzt. Wortlaut und Herstellerreferenz stehen im Inschriftenplan. Speicherpräzision 0,01 mm ist keine Fertigungstoleranz.':'Maße in mm. „Achse“ bezeichnet die Wandachse; „innen“ das modellierte lichte Innenmaß. Planmaße sind kein bestätigtes Aufmaß. Wandaufbau und Einbaumaße vor Ort prüfen. Speicherpräzision 0,01 mm ist keine Fertigungstoleranz.';
+      : snapshot.kind==='memorial'?'Maße in mm. Planmaße sind kein bestätigtes Aufmaß. Schrift wird nicht durch ähnliche Zeichensätze ersetzt. Wortlaut und Herstellerreferenz stehen im Inschriftenplan. Speicherpräzision 0,01 mm ist keine Fertigungstoleranz.':'Maße in mm. „innen“ bezeichnet das modellierte lichte Innenmaß, „Achse“ das Maß zwischen den Wandmitten. Planmaße sind kein bestätigtes Aufmaß. Wandaufbau und Einbaumaße vor Ort prüfen. Speicherpräzision 0,01 mm ist keine Fertigungstoleranz.';
     label(page,note,310,116,9,A3[0]-310-356);
     titleBlock(page,`1:${scale}`);
     label(page,`Höhenbezug: ${snapshot.frames.map(f=>f.datumLabel).join(' · ')}`,45,70,9,A3[0]-90-336,muted);
@@ -287,16 +299,17 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
   if(!customer){
   page=newPage('Stück- und Bearbeitungsliste');
   const decimalLabel=(value:string)=>value.replace('.',',');
+  const digits:Record<string,number>={'m²':2,m:2,'m³':3},readable=(value:string,unit:string)=>readableAmount(value,digits[unit]);
   const tableHead=()=>{page.drawRectangle({x:36,y:y-24,width:A4[0]-72,height:24,color:warm});draw(page,'BAUTEIL / AUSFÜHRUNG',44,y-16,9,green);draw(page,'MENGE',389,y-16,9,green);draw(page,'EINHEIT',460,y-16,9,green);y-=42;};
   tableHead();
   for(const item of bom.lines){
     // Floor build-ups carry their own note; only the room line itself runs from wall centre to wall centre.
     const axisArea=item.category==='Raumfläche';
     const material=item.materialSpecVersionId?meta.materials?.[item.materialSpecVersionId]:undefined;
-    const detail=[item.category,...(axisArea?['Flächenbezug: Wandachsen, kein lichtes Innenmaß']:[]),...(item.materialSpecVersionId?[`Materialstand: ${material?`${material.name}${material.revision?' · Version '+material.revision:''}`:'noch nicht zugeordnet / Bezeichnung nicht verfügbar'}`]:[]),...(material?.sourceCatalog?[`Katalog: ${material.sourceCatalog}`]:[]),...(material?.sourceUrl?[`Herstellerquelle: ${material.sourceUrl}`]:[]),...(material?.checkedOn?[`Quellenprüfung: ${material.checkedOn}`]:[]),...(item.productVariantVersionId&&meta.products?.[item.productVariantVersionId]?[meta.products[item.productVariantVersionId].name,...(meta.products[item.productVariantVersionId].sourceUrl?[`Herstellerangabe: ${meta.products[item.productVariantVersionId].sourceUrl}`]:[])]:[]),...(item.thicknessMm!==null?[`Stärke ${decimalLabel(item.thicknessMm)} mm`]:[]),...(item.netAreaM2!==null?[`${axisArea?'Achsfläche':'Netto'} ${decimalLabel(item.netAreaM2)} m²`]:[]),...(item.volumeM3!==null?[`Volumen ${decimalLabel(item.volumeM3)} m³`]:[]),...(item.edgeLengthM!==null?[`${axisArea?'Umfang zwischen Wandachsen':'Bearbeitete Kante'} ${decimalLabel(item.edgeLengthM)} m`]:[]),...(['Bearbeitung','Anschlusspunkt','Freiraumkontrolle','Gef\u00e4llevorgabe'].includes(item.category)?item.notes:item.notes.filter(note=>/^(Rohma\u00df:|Oberfl\u00e4chenstand:|Untergrund:|Ausf\u00fchrungsregel:|Bewegungsfugen:|Technische Quellen:)/.test(note)))].join(' · ');
+    const detail=[item.category,...(axisArea?['Flächenbezug: Wandachsen, kein lichtes Innenmaß']:[]),...(item.materialSpecVersionId?[`Materialstand: ${material?`${material.name}${material.revision?' · Version '+material.revision:''}`:'noch nicht zugeordnet / Bezeichnung nicht verfügbar'}`]:[]),...(material?.sourceCatalog?[`Katalog: ${material.sourceCatalog}`]:[]),...(material?.sourceUrl?[`Herstellerquelle: ${material.sourceUrl}`]:[]),...(material?.checkedOn?[`Quellenprüfung: ${material.checkedOn}`]:[]),...(item.productVariantVersionId&&meta.products?.[item.productVariantVersionId]?[meta.products[item.productVariantVersionId].name,...(meta.products[item.productVariantVersionId].sourceUrl?[`Herstellerangabe: ${meta.products[item.productVariantVersionId].sourceUrl}`]:[])]:[]),...(item.thicknessMm!==null?[`Stärke ${decimalLabel(item.thicknessMm)} mm`]:[]),...(item.netAreaM2!==null?[`${axisArea?'Achsfläche':'Netto'} ${readable(item.netAreaM2,'m²')} m²`]:[]),...(item.volumeM3!==null?[`Volumen ${readable(item.volumeM3,'m³')} m³`]:[]),...(item.edgeLengthM!==null?[`${axisArea?'Umfang zwischen Wandachsen':'Bearbeitete Kante'} ${readable(item.edgeLengthM,'m')} m`]:[]),...(['Bearbeitung','Anschlusspunkt','Freiraumkontrolle','Gef\u00e4llevorgabe'].includes(item.category)?item.notes:item.notes.filter(note=>/^(Rohma\u00df:|Oberfl\u00e4chenstand:|Untergrund:|Ausf\u00fchrungsregel:|Bewegungsfugen:|Technische Quellen:)/.test(note)))].join(' · ');
     const rows=wrap(detail,9,325),labels=wrap(item.label,11,325),height=16+labels.length*15+rows.length*13;
     if(y-height<75){page=newPage('Stück- und Bearbeitungsliste · Fortsetzung');y=A4[1]-125;tableHead();}
-    labels.forEach((row,i)=>draw(page,row,44,y-i*15,11));draw(page,decimalLabel(item.quantity),389,y,10);draw(page,item.unit,460,y,10);
+    labels.forEach((row,i)=>draw(page,row,44,y-i*15,11));draw(page,readable(item.quantity,item.unit),389,y,10);draw(page,item.unit,460,y,10);
     rows.forEach((row,i)=>draw(page,row,44,y-labels.length*15-3-i*13,9,muted));
     y-=height;page.drawLine({start:{x:36,y:y+16},end:{x:A4[0]-36,y:y+16},thickness:.4,color:line});
   }

@@ -43,10 +43,12 @@
   import FinancialDetails from "./FinancialDetails.svelte";
   import FieldOrderView from "./FieldOrderView.svelte";
   import QuoteProgress from "./QuoteProgress.svelte";
+  import QuotePlanChanges from "./QuotePlanChanges.svelte";
   import QuoteOutput from "./QuoteOutput.svelte";
   let { data }: { data: AppData } = $props();
   let tab = $state("overview");
   let editor = $state(false);
+  let takePlan = $state(false);
   let activeAction: Action | null = $state(null);
   let actionBusy = $state(false);
   let actionError = $state("");
@@ -717,7 +719,7 @@
       <Icon name="alert" />
       <div>{typeof warning === "string" ? warning : warning.message}</div>
     </div>{/each}{/if}
-{#if isQuote && tab === "overview"}<QuoteProgress {data} actions={actionList} busy={actionBusy} onaction={perform} />{/if}
+{#if isQuote && tab === "overview"}{#if data.summary?.planChanges}<QuotePlanChanges plan={data.summary.planChanges} status={record.status} revise={actionList.find(action => action.name === "sales.quote.revise")} {editable} busy={actionBusy} ontake={() => { takePlan = true; editor = true; }} onaction={perform} />{/if}<QuoteProgress {data} actions={actionList} busy={actionBusy} onaction={perform} />{/if}
 {#if module.slug === "team" && record.id && permitted(data, "hr")}<nav class="hr-links" aria-label="Personalangaben zu dieser Person"><a class="btn small" href={`/leave-entitlements?employee_id=${record.id}`}>Urlaubsansprüche</a><a class="btn small" href={`/work-schedules?employee_id=${record.id}`}>Arbeitsmodelle</a><a class="btn small" href={`/leave?employee_id=${record.id}`}>Abwesenheiten</a></nav>{/if}
 {#if protectedStand && !isQuote && !isOrder}<div class="notice info">
     <Icon name="lock" />
@@ -1143,7 +1145,8 @@
 {#if editor}<RecordEditor
     {data}
     {record}
-    onclose={() => (editor = false)}
+    planChanges={takePlan ? data.summary?.planChanges : null}
+    onclose={() => { editor = false; takePlan = false; }}
   />{/if}{#if activeAction}<ActionDialog
     {data}
     action={activeAction}

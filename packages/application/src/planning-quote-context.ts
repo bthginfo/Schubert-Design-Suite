@@ -7,6 +7,23 @@ import {planningQuoteDefaults} from './planning-quote-defaults.js';
 import {quoteLinesFromPlan,quoteServiceLines,type QuotePrice,type QuoteProduct} from './planning-quote-lines.js';
 
 const uuids=(values:(string|null|undefined)[])=>[...new Set(values)].filter((value):value is string=>z.uuid().safeParse(value).success);
+/** Positions of one saved plan state with today's names, prices and company rules. */
+export async function planQuoteLines(db:DbClient,ctx:ActorContext,raw:unknown){
+ const snapshot=designSnapshotSchema.parse(raw),layers=(element:any)=>[...(element.layers??[]),...(element.floorLayers??[])];
+ const stoneIds=uuids(snapshot.elements.flatMap((element:any)=>[element.materialSpecVersionId,...layers(element).map(layer=>layer.materialSpecVersionId)])),productIds=uuids(snapshot.elements.map((element:any)=>element.kind==='catalog_object'?element.productVariantVersionId:null));
+ const stones=stoneIds.length?await rows<any>(db,'SELECT v.id,COALESCE(v.name,m.name) name,v.density_kg_m3,v.properties FROM material_spec_versions v JOIN material_specs m ON m.id=v.material_spec_id WHERE v.id=ANY($1::uuid[])',[stoneIds]):[];
+ const found=productIds.length?await rows<QuoteProduct&{id:string}>(db,`SELECT v.id,p.id product_id,COALESCE(p.name,v.name) name,m.name manufacturer,v.manufacturer_sku article,v.width_mm::text width,v.depth_mm::text depth,v.height_mm::text height
+  FROM product_variant_versions v JOIN product_variants pv ON pv.id=v.product_variant_id JOIN products p ON p.id=pv.product_id LEFT JOIN manufacturers m ON m.id=p.manufacturer_id WHERE v.id=ANY($1::uuid[]) AND p.active IS DISTINCT FROM false`,[productIds]):[];
+ const defaults=await planningQuoteDefaults(db,ctx.legalEntityId),serviceIds=uuids([defaults.delivery,defaults.assembly].map(rule=>rule.enabled?rule.product_id:null));
+ const services=serviceIds.length?await rows<{id:string;name:string;description:string|null;unit:string|null}>(db,"SELECT id,name,description,unit FROM products WHERE id=ANY($1::uuid[]) AND active IS DISTINCT FROM false AND status NOT IN('deleted','archived','inactive')",[serviceIds]):[];
+ const pricedIds=[...new Set([...found.map(item=>item.product_id),...services.map(item=>item.id)])];
+ // The same conditions as the price selection inside a position: confirmed, valid today and not replaced.
+ const prices=pricedIds.length?await rows<QuotePrice>(db,`SELECT p.id,p.product_id,p.amount::text,p.currency,p.basis_quantity::text,p.unit,p.tax_rate::text,p.min_quantity::text FROM sales_price_versions p JOIN products product ON product.id=p.product_id,(SELECT(now() AT TIME ZONE 'Europe/Berlin')::date AS day) AS today
+  WHERE p.product_id=ANY($1::uuid[]) AND p.status='approved' AND p.approved_at IS NOT NULL AND product.active AND product.status NOT IN('deleted','archived','inactive') AND p.valid_from<=today.day AND(p.valid_until IS NULL OR p.valid_until>=today.day)
+   AND NOT EXISTS(SELECT 1 FROM sales_price_versions successor WHERE successor.previous_version_id=p.id AND successor.status='approved' AND successor.approved_at IS NOT NULL AND successor.valid_from<=today.day)`,[pricedIds]):[];
+ const planned=quoteLinesFromPlan(snapshot,Object.fromEntries(stones.map(stone=>[stone.id,stone])),Object.fromEntries(found.map(item=>[item.id,item])),prices,'EUR',defaults.waste_percent).slice(0,490),extra=quoteServiceLines(planned,defaults,Object.fromEntries(services.map(item=>[item.id,item])),prices,'EUR'),lines=[...planned,...extra.lines];
+ return{planned,extra,lines,defaults};
+}
 /** Editable start values for a quote from one saved plan state. Nothing is written here; saving uses the normal authorized quote command. */
 export async function planningQuoteContext(db:DbClient,ctx:ActorContext,url:URL){
  const id=url.searchParams.get('planning_revision_id');if(!id)return null;
@@ -23,19 +40,7 @@ export async function planningQuoteContext(db:DbClient,ctx:ActorContext,url:URL)
  requireRule(plan,'NOT_FOUND','Dieser Planstand ist nicht verfügbar. Öffnen Sie die Planung und erstellen Sie das Angebot dort erneut.',404);
  if(plan.order_id)await assertOrderScope(db,ctx,plan.order_id);
  const proposed=url.searchParams.get('customer_id');requireRule(!proposed||!plan.customer_id||proposed.toLowerCase()===plan.customer_id,'SOURCE_CUSTOMER_SCOPE','Die Planung gehört zu einem anderen Kunden. Erstellen Sie das Angebot direkt aus der richtigen Planung.',422);
- const snapshot=designSnapshotSchema.parse(plan.snapshot),layers=(element:any)=>[...(element.layers??[]),...(element.floorLayers??[])];
- const stoneIds=uuids(snapshot.elements.flatMap((element:any)=>[element.materialSpecVersionId,...layers(element).map(layer=>layer.materialSpecVersionId)])),productIds=uuids(snapshot.elements.map((element:any)=>element.kind==='catalog_object'?element.productVariantVersionId:null));
- const stones=stoneIds.length?await rows<any>(db,'SELECT v.id,COALESCE(v.name,m.name) name,v.density_kg_m3,v.properties FROM material_spec_versions v JOIN material_specs m ON m.id=v.material_spec_id WHERE v.id=ANY($1::uuid[])',[stoneIds]):[];
- const found=productIds.length?await rows<QuoteProduct&{id:string}>(db,`SELECT v.id,p.id product_id,COALESCE(p.name,v.name) name,m.name manufacturer,v.manufacturer_sku article,v.width_mm::text width,v.depth_mm::text depth,v.height_mm::text height
-  FROM product_variant_versions v JOIN product_variants pv ON pv.id=v.product_variant_id JOIN products p ON p.id=pv.product_id LEFT JOIN manufacturers m ON m.id=p.manufacturer_id WHERE v.id=ANY($1::uuid[]) AND p.active IS DISTINCT FROM false`,[productIds]):[];
- const defaults=await planningQuoteDefaults(db,ctx.legalEntityId),serviceIds=uuids([defaults.delivery,defaults.assembly].map(rule=>rule.enabled?rule.product_id:null));
- const services=serviceIds.length?await rows<{id:string;name:string;description:string|null;unit:string|null}>(db,"SELECT id,name,description,unit FROM products WHERE id=ANY($1::uuid[]) AND active IS DISTINCT FROM false AND status NOT IN('deleted','archived','inactive')",[serviceIds]):[];
- const pricedIds=[...new Set([...found.map(item=>item.product_id),...services.map(item=>item.id)])];
- // The same conditions as the price selection inside a position: confirmed, valid today and not replaced.
- const prices=pricedIds.length?await rows<QuotePrice>(db,`SELECT p.id,p.product_id,p.amount::text,p.currency,p.basis_quantity::text,p.unit,p.tax_rate::text,p.min_quantity::text FROM sales_price_versions p JOIN products product ON product.id=p.product_id,(SELECT(now() AT TIME ZONE 'Europe/Berlin')::date AS day) AS today
-  WHERE p.product_id=ANY($1::uuid[]) AND p.status='approved' AND p.approved_at IS NOT NULL AND product.active AND product.status NOT IN('deleted','archived','inactive') AND p.valid_from<=today.day AND(p.valid_until IS NULL OR p.valid_until>=today.day)
-   AND NOT EXISTS(SELECT 1 FROM sales_price_versions successor WHERE successor.previous_version_id=p.id AND successor.status='approved' AND successor.approved_at IS NOT NULL AND successor.valid_from<=today.day)`,[pricedIds]):[];
- const planned=quoteLinesFromPlan(snapshot,Object.fromEntries(stones.map(stone=>[stone.id,stone])),Object.fromEntries(found.map(item=>[item.id,item])),prices,'EUR',defaults.waste_percent).slice(0,490),extra=quoteServiceLines(planned,defaults,Object.fromEntries(services.map(item=>[item.id,item])),prices,'EUR'),lines=[...planned,...extra.lines];
+ const {planned,extra,lines,defaults}=await planQuoteLines(db,ctx,plan.snapshot);
  const title=plan.project_name||'Planung',href=`/studio/${plan.project_id}?variant=${plan.variant_id}`,state=`Revision ${plan.revision_number}${plan.variants>1&&plan.variant_name?', '+plan.variant_name:''}`;
  return{values:{...(plan.customer_id?{customer_id:plan.customer_id}:{}),title,notes:`Quelle: Planung ${title}, ${state}\n${href}`},customer:plan.customer_id?{id:plan.customer_id,name:plan.customer_name}:null,
   source:{kind:'planning' as const,id,title,number:null,state,href,truncated:false,lines,services:extra.lines.map(line=>line.service!),skipped:extra.skipped,waste:planned.some(line=>line.plannedM2)?{percent:defaults.waste_percent}:null,priced:lines.filter(line=>line.price_version_id).length}};

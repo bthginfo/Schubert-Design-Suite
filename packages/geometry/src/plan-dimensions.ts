@@ -1,14 +1,17 @@
 import type {DesignSnapshot} from '@schubert/contracts';
-import {layoutDimension,measureValue,mm,projectDimensions,withoutRepeatedWallAxes,type DesignView,type ProjectedDimension} from '@schubert/geometry';
+import {dimensionTextAnchor,layoutDimension,projectDimensions,withoutRepeatedWallAxes,type ProjectedDimension} from './dimensions.js';
+import {measureValue} from './model.js';
+import {mm} from './precision.js';
+import type {DesignView} from './views.js';
 
 /** A measure as the plan shows it; `note` is the plain word printed after the value. */
-export type PlanDimension=ProjectedDimension&{note:''|'innen'|'Achse'};
+export type PlanDimension=ProjectedDimension&{note:''|'innen'|'Achse';/** The walls an inner measure describes; both sides of a rectangle. */wallIds?:string[]};
 
 const isClear=(d:ProjectedDimension)=>d.label.endsWith(' · Lichtes Innenmaß');
 const isAxis=(d:ProjectedDimension)=>d.label.endsWith(' · Wandachse');
 
 /**
- * Screen layout of the plan measures. Display only, the model is never changed.
+ * Layout of the plan measures on screen and in the PDF. Display only, the model is never changed.
  *
  * A rectangular room shows its clear inner width and depth as the primary
  * measures, drawn outside the walls (below and left) so they never cross a door
@@ -21,7 +24,7 @@ const isAxis=(d:ProjectedDimension)=>d.label.endsWith(' · Wandachse');
 export function planDimensions(snapshot:DesignSnapshot,view:DesignView,options:{axes?:boolean;hidden?:ReadonlySet<string>}={}):PlanDimension[]{
   const all=projectDimensions(snapshot,view);
   const clear=all.filter(isClear),axis=all.filter(isAxis);
-  const covered=new Set<string>(),under=new Set<ProjectedDimension>(),moved=new Map<ProjectedDimension,ProjectedDimension>();
+  const covered=new Set<string>(),under=new Set<ProjectedDimension>(),chained=new Map<ProjectedDimension,number>(),moved=new Map<ProjectedDimension,ProjectedDimension&{wallIds:string[]}>();
   for(const original of clear){
     const room=snapshot.elements.find(e=>e.id===original.elementId);
     if(room?.kind==='room')for(const boundary of room.boundary)covered.add(boundary.wallId);
@@ -55,9 +58,12 @@ export function planDimensions(snapshot:DesignSnapshot,view:DesignView,options:{
       if(reach>1&&Math.max(...points.map(p=>p.along))>1&&Math.min(...points.map(p=>p.along))<length-1)blocked=true;
     }
     const element=snapshot.elements.find(e=>e.id===wall!.elementId),core=element?.kind==='wall'?Number(measureValue(snapshot,element.coreThicknessMeasureId)??0):0;
-    under.add(wall);
+    // The opposite wall of a rectangle carries the axis measure; elsewhere it joins the chain outside the inner one.
+    if(across)under.add(wall);else chained.set(wall,core/2+(blocked?0:beyond));
+    const boundary=new Set(room?.kind==='room'?room.boundary.map(b=>b.wallId):[]);
+    const wallIds=across?axis.filter(c=>boundary.has(c.elementId)&&Math.abs(c.outward.x*ux+c.outward.y*uy)<length*1e-6).map(c=>c.elementId):[wall.elementId];
     // From the inner corners past the wall body; the usual label gap follows outside the wall.
-    moved.set(original,{...d,outward:out,offsetMm:40,clearMm:distance+core/2+(blocked?0:beyond)});
+    moved.set(original,{...d,wallIds,outward:out,offsetMm:40,clearMm:distance+core/2+(blocked?0:beyond)});
   }
   const kept=new Set(withoutRepeatedWallAxes(all.filter(d=>!isAxis(d)||!covered.has(d.elementId))));
   return all.filter(d=>!options.hidden?.has(d.elementId)).flatMap((d):PlanDimension[]=>{
@@ -65,7 +71,7 @@ export function planDimensions(snapshot:DesignSnapshot,view:DesignView,options:{
     if(!isAxis(d))return [{...d,note:''}];
     if(!covered.has(d.elementId))return kept.has(d)?[{...d,note:'Achse'}]:[];
     // Optional axis measures use the sides the inner measures leave free.
-    return options.axes&&!under.has(d)?[{...d,note:'Achse'}]:[];
+    return options.axes&&!under.has(d)?[{...d,...(chained.has(d)?{offsetMm:Math.abs(d.offsetMm),clearMm:(d.clearMm??0)+chained.get(d)!}:{}),note:'Achse'}]:[];
   });
 }
 
@@ -99,4 +105,16 @@ export function dimensionLabelWidth(text:string):number{return text.length*6.9+6
 /** A measure is drawn when its line is long enough to be read without covering its neighbours. */
 export function dimensionFits(lengthPx:number,horizontal:boolean,text:string):boolean{
   return horizontal?lengthPx>=Math.max(30,dimensionLabelWidth(text)+6):lengthPx>=24;
+}
+
+/**
+ * The measures a plan has room for. A measure that is too short for its text stays hidden until its
+ * wall or part is selected; it then gets its own line `liftMm` further out, clear of its neighbours.
+ */
+export function readableDimensions(dimensions:PlanDimension[],mmPerPixel:number,text:(d:PlanDimension)=>string,selected:ReadonlySet<string>,liftMm:number):Array<PlanDimension&{revealed?:true}>{
+  return dimensions.flatMap(d=>{
+    const length=Math.hypot(Number(d.b.xMm)-Number(d.a.xMm),Number(d.b.yMm)-Number(d.a.yMm))/mmPerPixel;
+    if(dimensionFits(length,dimensionTextAnchor(d)==='middle',text(d)))return [d];
+    return (selected.has(d.elementId)||d.wallIds?.some(id=>selected.has(id)))&&length>=4?[{...d,clearMm:(d.clearMm??0)+liftMm,revealed:true as const}]:[];
+  });
 }

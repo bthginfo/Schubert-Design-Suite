@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
-import {createDesign,layoutDimension,lShapedRoomAxisPoints,rectangularRoomAxisPoints,targetMeasure} from '@schubert/geometry';
+import {createDesign,layoutDimension,lShapedRoomAxisPoints,rectangularRoomAxisPoints,targetMeasure} from './index.js';
 import type {DesignElement} from '@schubert/contracts';
-import {dimensionFits,planDimensions,stackDimensions,type PlanDimension} from './plan-dimensions.ts';
+import {dimensionFits,planDimensions,readableDimensions,stackDimensions,type PlanDimension} from './plan-dimensions.js';
 
 /** Rectangular room, clear 3000 × 2400, walls 200 thick, like the dialog creates it. */
 function room(points=rectangularRoomAxisPoints('3000','2400','200',{xMm:'0',yMm:'0',zMm:'0'},'clear')){
@@ -28,6 +28,7 @@ describe('plan measures on screen',()=>{
     const line=(value:string)=>layoutDimension(shown.find(d=>d.valueMm===value)!,10);
     expect(shown.map(d=>Number(d.valueMm)).sort((a,b)=>a-b)).toEqual([1200,1500,1800,2500,3000,4000]);
     expect(line('1500').a.y).toBeCloseTo(line('2500').a.y,6);expect(line('1500').a.y).toBeGreaterThan(3200);
+    const axes=planDimensions(room(lShapedRoomAxisPoints('4000','3000',{widthMm:'1500',depthMm:'1200',corner:'top_right'},'200',{xMm:'0',yMm:'0',zMm:'0'},'clear')),'top',{axes:true}).filter(d=>d.note==='Achse');expect(axes.map(d=>Number(d.valueMm)).sort((x,y)=>x-y)).toEqual([1200,1500,2000,2700,3200,4200]);
     expect(line('1200').a.x).toBeCloseTo(line('1800').a.x,6);expect(line('1200').a.x).toBeGreaterThan(4200);
   });
   it('adds wall-axis measures on the free sides on request, once per direction',()=>{
@@ -60,5 +61,16 @@ describe('stacking measures on one side of the plan',()=>{
   it('leaves separate or distant measures and other sides alone',()=>{
     const input=[d(0,1000,0),d(1500,2500,0),d(0,3000,-600),d(0,3000,3000,{outward:{x:0,y:1}})];
     expect(stackDimensions(input,10,()=>100)).toEqual(input);
+  });
+  it('shows a measure without room for its text as soon as its wall is selected',()=>{
+    const shown=planDimensions(room(lShapedRoomAxisPoints('4000','3000',{widthMm:'1500',depthMm:'1200',corner:'top_right'},'200',{xMm:'0',yMm:'0',zMm:'0'},'clear')),'top'),text=(d:PlanDimension)=>d.valueMm+' innen';
+    const read=(...ids:string[])=>readableDimensions(shown,30,text,new Set(ids),660),short=shown.find(d=>d.valueMm==='1500')!;
+    expect(read().some(d=>d.valueMm==='1500')).toBe(false);
+    const revealed=read(short.wallIds![0]!).find(d=>d.valueMm==='1500')!;
+    expect(short.wallIds).toHaveLength(1);expect(revealed.revealed).toBe(true);
+    expect(layoutDimension(revealed,10).a.y-layoutDimension(short,10).a.y).toBeCloseTo(660,6);
+    // Both long walls of a rectangle stand for its width.
+    const rectangle=planDimensions(room(),'top');expect(rectangle[0]!.wallIds).toEqual(['w0','w2']);
+    for(const id of ['w0','w2'])expect(readableDimensions(rectangle,100,text,new Set([id]),2200).map(d=>d.valueMm)).toContain('3000');
   });
 });
