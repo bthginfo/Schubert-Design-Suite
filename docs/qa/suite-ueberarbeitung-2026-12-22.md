@@ -60,7 +60,7 @@ Stand `15e02b3`:
 | Browsertests (Playwright, Chromium) | 99 bestanden, 0 fehlgeschlagen, 7 übersprungen |
 | Übersprungene Assistententests, einzeln mit lokalem Ersatzdienst | 4 von 4 bestanden |
 | `pnpm build`, `pnpm security:check` | erfolgreich |
-| axe (WCAG A/AA) für 7 Rollen, 46 Seitenaufrufe auf Desktop, Tablet und Handy, teils dunkel | keine Verstöße; ein Überlauf (R07) behoben |
+| axe (WCAG A/AA) für 7 Rollen, 51 Seitenaufrufe auf Desktop, Tablet und Handy, teils dunkel | keine Verstöße; ein Überlauf (R07) behoben |
 
 Nicht ausgeführt: zwei Tests mit dem echten Dokumentdienst und ein Test mit Live-Abruf der Herstellerkataloge.
 
