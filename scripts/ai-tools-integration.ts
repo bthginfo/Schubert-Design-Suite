@@ -5,7 +5,8 @@ import type {ActorContext} from '@schubert/contracts';
 import {ASSISTANT_READ_RESULT_BYTES} from '@schubert/contracts';
 import {withTenant,one,insert,update} from '@schubert/db';
 import {executeCommand,baseData,createAssistantReadTools,assistantInputSchema,prepareAssistantContext} from '@schubert/application';
-import {assistant} from '@schubert/ai';
+import {assistant,directPhoto} from '@schubert/ai';
+import {photoRequestSchema,plainPhoto} from '@schubert/contracts';
 import {compactToolEvidence} from '../packages/application/src/assistant-tools.js';
 import {planningDraftOperations} from '../packages/ai/src/planning-draft.js';
 
@@ -95,6 +96,18 @@ export async function aiToolsIntegration(actor:(role:string)=>ActorContext,test:
       assert.equal(requests.length,2);
       const run=await withTenant(owner,db=>one<any>(db,"SELECT * FROM ai_runs WHERE actor_id=$1 AND provider_id LIKE $2 ORDER BY created_at DESC LIMIT 1",[owner.actorId,prefix+'%']));
       assert.equal(run.usage_details.attempted_calls,2);assert.equal(run.usage_details.read_tool_attempts,1);assert.equal(run.input_tokens,1000);assert(Number(run.cost_actual)>0);
+    });
+    await test('Photo direction sends no names, settles its real cost and rejects unreadable or refused answers',async()=>{
+      const send=(content:any,extra:object={})=>{requests=[];globalThis.fetch=claudeFetch(body=>{requests.push(body);return jsonResponse({...claudeMessage({id:prefix+'_'+(++attempts),model:body.model,content:[{type:'text',text:typeof content==='string'?content:JSON.stringify(content)}]}),...extra});},counted);};
+      const ask=(changes:object={})=>photoRequestSchema.parse({wish:'Warmes Abendlicht',scene:{kind:'memorial',widthCm:80,depthCm:180,heightCm:110,parts:[{what:'Grabstein',count:1}],stones:['Impala']},current:plainPhoto(),image:null,requestId:randomUUID(),...changes});
+      const good={direction:{...plainPhoto(),light:'golden',view:'three_quarter',turnDeg:200},explanation:'Tiefe Sonne von links.',cannot:null},budget=()=>withTenant(owner,db=>one<any>(db,"SELECT spent,reserved FROM ai_budgets WHERE period=$1 AND legal_entity_id=$2",[new Date().toISOString().slice(0,7),owner.legalEntityId])),before=await budget();
+      send(good);const result=await directPhoto(owner,ask());assert.equal(result.direction.light,'golden');assert.equal(result.direction.turnDeg,75);assert.equal(requests.length,1);assert.equal(requests[0].messages[0].content.length,1);assert.equal(requests[0].output_config.format.type,'json_schema');assert(Number(result.actualCost)>0);
+      const after=await budget();assert.equal(after.reserved,before.reserved);assert(Number(after.spent)>Number(before.spent));
+      // The picture leaves the house only when it was ticked; a view that this plan does not have falls back.
+      send({...good,direction:{...good.direction,view:'inside'}});const withImage=await directPhoto(owner,ask({image:'data:image/jpeg;base64,/9j/AA=='}));assert.equal(withImage.direction.view,'as_set');assert.equal(requests[0].messages[0].content[0].source.media_type,'image/jpeg');
+      send('kein JSON');await assert.rejects(()=>directPhoto(owner,ask()),(e:any)=>e.code==='AI_RESPONSE_INVALID');send(good,{stop_reason:'refusal'});await assert.rejects(()=>directPhoto(owner,ask()),(e:any)=>e.code==='AI_REFUSAL');
+      requests=[];globalThis.fetch=claudeFetch(body=>{requests.push(body);return claudeError(429,'rate_limit_error');},counted);await assert.rejects(()=>directPhoto(owner,ask()),(e:any)=>e.code==='AI_PROVIDER_LIMIT');assert.equal(requests.length,1);assert.equal((await budget()).reserved,before.reserved);
+      const key=process.env.ANTHROPIC_API_KEY;delete process.env.ANTHROPIC_API_KEY;try{await assert.rejects(()=>directPhoto(owner,ask()),(e:any)=>e.status===503||e.code==='INTEGRATION_UNAVAILABLE');}finally{process.env.ANTHROPIC_API_KEY=key;}
     });
     await test('An actual new saved revision invalidates an earlier specialist tool scope',async()=>{
       await call('planning.design.change',{base_revision_id:ready.revision.id,operations:[{type:'rename_element',elementId:ready.revision.snapshot.elements.find((e:any)=>e.kind==='stone_piece').id,label:'TEST Neuer Planstand'}]},ready.variant);

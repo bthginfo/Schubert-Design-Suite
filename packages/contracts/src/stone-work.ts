@@ -72,6 +72,11 @@ export type ObjectShape={key:string;label:string;group:'bath'|'kitchen'|'grave'|
 /** Neutral shapes drawn exactly inside the stated outer dimensions. Not manufacturer models. */
 export const objectShapes:readonly ObjectShape[]=[
  {key:'faucet_wall',label:'Armatur, Wandmodell',group:'bath',sizeMm:[200,190,80],color:'#c9cccd',words:/wandarmatur|wandauslauf|unterputz.?armatur/i},
+ {key:'shower_head',label:'Kopfbrause',group:'bath',sizeMm:[400,400,60],color:'#c9cccd',words:/deckenbrause|regenpaneel|wandkopfbrause/i},
+ {key:'towel_rail',label:'Handtuchstange',group:'bath',sizeMm:[600,75,50],color:'#c9cccd',words:/handtuch(stange|halter)|badetuch(stange|halter)/i},
+ {key:'washbasin_column',label:'Standwaschtisch',group:'bath',sizeMm:[480,480,850],color:'#f4f4f1',words:/standwasch|waschsäule|säulenwaschtisch/i},
+ {key:'radiator_panel',label:'Flächenheizkörper',group:'bath',sizeMm:[500,75,1600],color:'#e9e9e6',words:/flächenheiz|plattenheiz/i},
+ {key:'sauna',label:'Sauna',group:'bath',sizeMm:[2000,1500,2100],color:'#b98f62',words:/sauna|infrarotkabine|hamam/i},
  {key:'rain_shower',label:'Regendusche mit Handbrause',group:'bath',sizeMm:[300,460,1100],color:'#c9cccd',words:/regendusche|kopfbrause|duschsystem|duschsäule|brausegarnitur/i},
  {key:'faucet',label:'Armatur, Standmodell',group:'bath',sizeMm:[50,170,210],color:'#c9cccd',words:/armatur|mischer|faucet|wasserhahn|mixer/i},
  {key:'cabinet',label:'Unterschrank',group:'kitchen',sizeMm:[600,560,760],color:'#8b7a66',words:/schrank|cabinet|kommode|möbel|unterbau/i},

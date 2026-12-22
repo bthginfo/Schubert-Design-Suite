@@ -14,6 +14,7 @@
   import {Stage,defaultSurrounding,type Surrounding} from '#lib/studio3d/stage.ts';
   import{inscriptionViewDirection}from'./lettering-3d.ts';
   import'./planning-fonts.css';
+  import type {Subject} from '#lib/studio3d/shot.ts';
   import {balancePerspective,fitPerspectiveBounds} from './camera-fit.ts';
   import type{CameraCommand}from'./camera-navigation.ts';
   let {snapshot,showWalls=true,resetKey=0,materials=[],assets=[],glyphs=[],cameraCommand=null,onzoomchange=()=>{},onselect=()=>{},onletteringstate=()=>{},letteringRetryKey=0,selectedIds=[],surrounding=undefined,furnish=true,slabPhoto=undefined,onscene=()=>{}}:{surrounding?:Surrounding;furnish?:boolean;slabPhoto?:(material:any)=>SlabPhoto|null;onscene?:(handle:SceneHandle|null)=>void;selectedIds?:string[];snapshot:DesignSnapshot;showWalls?:boolean;resetKey?:number;materials?:any[];assets?:any[];glyphs?:any[];cameraCommand?:CameraCommand|null;onzoomchange?:(zoom:number)=>void;onselect?:(id:string)=>void;onletteringstate?:(states:Record<string,'loading'|'ready'|'unavailable'>)=>void;letteringRetryKey?:number;}=$props();
@@ -40,9 +41,9 @@
    * the far walls stay visible from every side without switching walls off.
    */
   const sceneCenter=new THREE.Vector3(),planBox=new THREE.Box3();
-  function applyCutaway(){
-    if(!controls||snapshot.kind==='memorial')return;
-    const indoors=planBox.containsPoint(camera.position);const view=camera.position.clone().sub(controls.target),steep=Math.abs(view.y)/Math.max(.00001,view.length())>.94;view.y=0;
+  function applyCutaway(eye=camera.position,target=controls?.target){
+    if(!target||snapshot.kind==='memorial')return;
+    const indoors=planBox.containsPoint(eye);const view=eye.clone().sub(target),steep=Math.abs(view.y)/Math.max(.00001,view.length())>.94;view.y=0;
     const flat=view.lengthSq()<1e-8||steep||indoors;if(!flat)view.normalize();
     for(const child of root.children){
       const center=child.userData.center as THREE.Vector3|undefined;if(!center)continue;
@@ -55,13 +56,27 @@
     }
   }
   /** Standing in the room at eye height, looking across its longest free line. */
-  function standInside(){
-    if(!controls||planBox.isEmpty())return;const size=planBox.getSize(new THREE.Vector3()),center=planBox.getCenter(new THREE.Vector3()),eye=planBox.min.y+Math.min(1.55,size.y*.72);
+  function standingPlace(){
+    if(planBox.isEmpty())return null;const size=planBox.getSize(new THREE.Vector3()),center=planBox.getCenter(new THREE.Vector3()),eye=planBox.min.y+Math.min(1.55,size.y*.72);
     const solids=root.children.filter(child=>child.visible&&!child.userData.ghost),ray=new THREE.Raycaster();let best:{position:THREE.Vector3;score:number}|null=null;
     for(const sx of[-1,1])for(const sz of[-1,1]){const position=new THREE.Vector3(center.x+sx*(size.x/2-.42),eye,center.z+sz*(size.z/2-.42)),toward=new THREE.Vector3(center.x,eye-.35,center.z).sub(position),distance=toward.length();ray.set(position,toward.normalize());ray.far=distance*2;
       const blocked=ray.intersectObjects(solids,true)[0]?.distance??distance*2;let seen=0;for(const child of solids){if(child.userData.wall||!child.userData.elementId)continue;const middle=new THREE.Box3().setFromObject(child).getCenter(new THREE.Vector3()).sub(position).normalize();if(middle.dot(toward)>.62)seen++;}
       const score=Math.min(blocked,distance*1.4)*3+seen;if(!best||score>best.score)best={position,score};}
-    camera.position.copy(best!.position);controls.minDistance=.05;controls.target.set(center.x,eye-.32,center.z);camera.fov=66;camera.near=.02;camera.updateProjectionMatrix();controls.update();cameraChanged();
+    return{position:best!.position,target:new THREE.Vector3(center.x,eye-.32,center.z),fov:66};
+  }
+  function standInside(){
+    const place=standingPlace();if(!controls||!place)return;camera.position.copy(place.position);controls.minDistance=.05;controls.target.copy(place.target);camera.fov=place.fov;camera.near=.02;camera.updateProjectionMatrix();controls.update();cameraChanged();
+  }
+  /** What the photo settings refer to: the whole plan, and the part worth a close look. */
+  function photoSubject():Subject{
+    const boxOf=(ids:Set<string>)=>{const box=new THREE.Box3();for(const child of root.children)if(ids.has(child.userData.elementId))box.expandByObject(child);return box.isEmpty()?null:box;},live=snapshot.elements.filter(e=>e.phase!=='demolition');let detail:THREE.Box3|null;
+    if(snapshot.kind==='memorial'){const letters=live.filter(e=>e.kind==='inscription');detail=boxOf(new Set(letters.map(e=>e.id)));const stone=boxOf(new Set(letters.map(e=>e.kind==='inscription'?e.surfaceElementId:'')));
+      // From just below the lettering to the top of the stone, in its full width.
+      if(detail&&stone){const low=Math.max(stone.min.y,detail.min.y-(stone.max.y-stone.min.y)*.08);detail.union(stone).min.y=low;}}
+    else{const tops=live.filter(e=>e.kind==='stone_piece'&&e.purpose==='countertop').map(e=>e.id),fallback=live.filter(e=>e.kind==='catalog_object').map(e=>e.id).slice(0,1);detail=boxOf(new Set(tops.length?tops:fallback));
+      // The mirror and tap above and the cabinet below belong to the washplace.
+      if(detail){const near=detail.clone().expandByVector(new THREE.Vector3(.15,1.3,.15));for(const element of live){if(element.kind!=='catalog_object')continue;const box=boxOf(new Set([element.id]));if(box&&near.containsPoint(box.getCenter(new THREE.Vector3())))detail.union(box);}}}
+    const front=snapshot.kind==='memorial'?inscriptionViewDirection(snapshot):null,box=new THREE.Box3().setFromObject(root);return{kind:snapshot.kind==='memorial'?'memorial':'room_plan',box:snapshot.kind==='memorial'?box:planBox.clone(),detail,front,target:controls?.target.clone()??box.getCenter(new THREE.Vector3()),ground:Math.max(box.min.y,snapshot.kind==='memorial'?0:-Infinity),standing:standingPlace};
   }
   function navigate(command:CameraCommand){
     if(!controls)return;if(command.action==='inside'){standInside();return;}if(command.action==='overview'){fitCamera(true);return;}
@@ -104,7 +119,7 @@
   function hangOnWalls(){
     const half=planBox.getSize(new THREE.Vector3()).multiplyScalar(.5);
     for(const element of snapshot.elements){
-      if(element.kind!=='catalog_object'||!['mirror','radiator'].includes(element.displayShape??detectObjectShape(element.label).key))continue;
+      if(element.kind!=='catalog_object'||!['mirror','radiator','radiator_panel','towel_rail'].includes(element.displayShape??detectObjectShape(element.label).key))continue;
       const parts=root.children.filter(child=>child.userData.elementId===element.id&&(child as THREE.Mesh).material&&!Array.isArray((child as THREE.Mesh).material));if(!parts.length)continue;
       const box=new THREE.Box3();for(const part of parts)box.expandByObject(part);const extent=box.getSize(new THREE.Vector3()),offset=box.getCenter(new THREE.Vector3()).sub(sceneCenter),axis=extent.x<extent.z?'x':'z',other=axis==='x'?'z':'x';
       if(half[axis]-Math.abs(offset[axis])>.45)continue;offset[other]=0;offset.y=0;for(const part of parts){part.userData.center=sceneCenter.clone().add(offset);part.userData.faded=false;}
@@ -153,12 +168,14 @@
   function pickMove(event:PointerEvent){if(pickStart&&Math.hypot(event.clientX-pickStart.x,event.clientY-pickStart.y)>5)pickStart=null;}
   function pickCancel(){pickStart=null;}
   function pickUp(event:PointerEvent){const start=pickStart;pickStart=null;if(!start||start.id!==event.pointerId||!controls)return;const rect=context.renderer.domElement.getBoundingClientRect();raycaster.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),camera);/* A translucent wall in front must not swallow the part behind it. */const hits=raycaster.intersectObjects(root.children.filter(child=>child.visible),true),isFaded=(object:THREE.Object3D|null):boolean=>!!object&&object!==root&&(!!object.userData.faded||isFaded(object.parent)),solid=hits.filter(hit=>!isFaded(hit.object));for(const hit of solid.some(item=>item.object instanceof THREE.Mesh)?solid:hits){if(!(hit.object instanceof THREE.Mesh))continue;let object:THREE.Object3D|null=hit.object;while(object&&object!==root){if(typeof object.userData.elementId==='string'){onselect(object.userData.elementId);return;}object=object.parent;}}}
+  let decorated:boolean|null=null;
+  function dress(shown:boolean){decorated=shown;stage?.dress({snapshot,root},shown);}
   function updateStage(){
     if(!stage)return;const box=new THREE.Box3().setFromObject(root);
     const front=snapshot.kind==='memorial'?inscriptionViewDirection(snapshot):null;if(front)front.y=0;
-    stage.place(box,front&&front.lengthSq()>.01?front.normalize():null,snapshot.kind!=='memorial'&&snapshot.elements.some(e=>e.kind==='room'&&e.phase!=='demolition'));stage.dress({snapshot,root},untrack(()=>furnish));
+    stage.place(box,front&&front.lengthSq()>.01?front.normalize():null,snapshot.kind!=='memorial'&&snapshot.elements.some(e=>e.kind==='room'&&e.phase!=='demolition'));dress(untrack(()=>furnish));
   }
-  $effect(()=>{const wanted=furnish;if(mounted&&stage)untrack(()=>{stage!.dress({snapshot,root},wanted);touch();});});
+  $effect(()=>{const wanted=furnish;if(mounted&&stage)untrack(()=>{dress(wanted);touch();});});
   const chosenSurrounding=$derived(surrounding??defaultSurrounding(snapshot.kind));
   $effect(()=>{const key=chosenSurrounding;if(mounted&&stage&&stage.current!==key){stage.set(key);touch();}});
   onMount(()=>{
@@ -172,7 +189,7 @@
     still=new StillRenderer(renderer,scene,()=>stage);
     scene.add(highlight,mirrors);
     controls=new OrbitControls(camera,canvas);controls.enableDamping=false;controls.maxPolarAngle=Math.PI*.497;controls.addEventListener('change',cameraChanged);mounted=true;
-    onscene({renderer,scene,camera,get lens(){return lens();},pause(value){paused=value;if(!value)touch();},get root(){return root;},stage,ready:async()=>{await stage!.settled;await stage!.dressingReady;await planReady;await library!.settled();}});
+    onscene({renderer,scene,camera,get lens(){return lens();},get subject(){return photoSubject();},openTo(shot){if(shot)applyCutaway(shot.camera.position,shot.target);else applyCutaway();},decorate(shown){const wanted=shown??furnish;if(wanted!==decorated)dress(wanted);},pause(value){paused=value;if(!value)touch();},get root(){return root;},stage,ready:async()=>{await stage!.settled;await stage!.dressingReady;await planReady;await library!.settled();}});
     return()=>{canvas.removeEventListener('pointerdown',pickDown);canvas.removeEventListener('pointermove',pickMove);canvas.removeEventListener('pointerup',pickUp);canvas.removeEventListener('pointercancel',pickCancel);mounted=false;onscene(null);dispose();controls?.dispose();for(const child of [...highlight.children])disposeObject(child);scene.remove(highlight,mirrors);for(const child of mirrors.children as Reflector[]){child.geometry.dispose();child.dispose();}stage?.dispose();stage=undefined;still?.dispose();still=undefined;library?.dispose();library=undefined;};
   });
   $effect(()=>{snapshot;assets;glyphs;materials;letteringRetryKey;if(mounted)rebuild();});

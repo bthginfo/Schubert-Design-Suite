@@ -1,37 +1,62 @@
 <script lang="ts">
-  import {searchableSelect} from '#lib/client/searchable-select.ts';
-  import {onDestroy} from 'svelte';
+  import {onDestroy,tick} from 'svelte';
+  import {stoneSearch,stoneTone,stoneTones} from '@schubert/contracts';
   import {request} from '#lib/client/api.ts';
- import ReferencePicker from'../ReferencePicker.svelte';import{stoneAppearance}from'./stone-appearance.ts';
- let{id,materials=[],value='',onchange}:{id:string;materials?:any[];value?:string;onchange:(value:string)=>void}=$props();
- let expanded=$state(false),search=$state(''),family=$state(''),limit=$state(12),found:any[]|null=$state(null),known:any[]=$state([]),busy=$state(false),error=$state('');
- let timer:ReturnType<typeof setTimeout>|undefined,generation=0;
- const cache=new Map<string,any[]>();
- const catalog=$derived((found??materials).filter(m=>m.properties?.sourceCatalog)),families=$derived([...new Set([...materials,...known].filter(m=>m.properties?.sourceCatalog).map(m=>String(m.properties.stoneType)))].sort());
- const matches=$derived(catalog.filter(m=>(!family||m.properties.stoneType===family)&&(!search||(m.name+' '+(m.properties.origin??'')).toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de')))));
- const selected=$derived([...known,...materials].find(m=>m.id===value)),selectedAppearance=$derived(stoneAppearance(selected));
- function searchLibrary(){
-  clearTimeout(timer);const current=++generation,q=search.trim();limit=12;error='';found=null;
-  if(q.length<2){busy=false;return;}
-  const cached=cache.get(q.toLocaleLowerCase('de'));if(cached){found=cached;busy=false;return;}
-  busy=true;timer=setTimeout(async()=>{
-   try{const result=await request('/api/v1/lookups/material-versions?'+new URLSearchParams({q}),undefined,'GET');if(current!==generation)return;const rows=Array.isArray(result)?result:result?.items??[];cache.set(q.toLocaleLowerCase('de'),rows);if(cache.size>20)cache.delete(cache.keys().next().value!);known=[...new Map([...known,...rows].map(row=>[row.id,row])).values()].slice(-300);found=rows;}
-   catch(cause){if(current===generation)error=cause instanceof Error?cause.message:'Die Suche ist fehlgeschlagen. Bitte erneut versuchen.';}
-   finally{if(current===generation)busy=false;}
-  },300);
- }
- onDestroy(()=>{clearTimeout(timer);generation++;});
+  import {useStoneLibrary} from '#lib/client/stone-library.svelte.ts';
+  import Icon from '../Icon.svelte';
+  import OwnStoneForm from './OwnStoneForm.svelte';
+  import {stoneAppearance} from './stone-appearance.ts';
+  let{id,materials=[],value='',onchange}:{id:string;materials?:any[];value?:string;onchange:(value:string)=>void}=$props();
+  const library=useStoneLibrary(),first=6;
+  let query=$state(''),tone=$state(''),limit=$state(first),changing=$state(false),own=$state(false),busy=$state(false),error=$state(''),asked=$state('');
+  let timer:ReturnType<typeof setTimeout>|undefined,generation=0,root:HTMLDivElement;
+  const stoneName=(material:any)=>String(material.name??'Ohne Bezeichnung').replace(/\s*·\s*Katalogreferenz$/,'');
+  const facts=(material:any)=>[material.properties?.kind==='own_stone_entry'?'Eigener Stein':'',material.properties?.stoneType,material.properties?.origin].filter(Boolean).join(', ');
+  const stones=$derived(library.merged(materials).map(material=>{const look=stoneAppearance(material);return{material,look,tone:stoneTone(look.color),text:[stoneName(material),material.properties?.stoneType,material.properties?.origin,material.properties?.supplier,...(Array.isArray(material.properties?.aliases)?material.properties.aliases:[])].filter(Boolean).join(' ')};}));
+  const searched=$derived(stoneSearch(query,stones)),hits=$derived(searched.hits.map(index=>stones[index]!).filter(stone=>!tone||stone.look.known&&stone.tone===tone));
+  const chosen=$derived(value?stones.find(stone=>stone.material.id===value)??null:null);
+  /** The loaded library is searched while typing; only an unknown name asks the server for older or further stones. */
+  function later(){
+    clearTimeout(timer);limit=first;error='';const current=++generation,q=query.trim();busy=false;if(q.length<2||hits.length)return;
+    busy=true;timer=setTimeout(async()=>{try{const result=await request('/api/v1/lookups/material-versions?'+new URLSearchParams({q}),undefined,'GET');if(current!==generation)return;library.add(Array.isArray(result)?result:result?.items??[]);asked=q;}
+      catch(cause){if(current===generation)error=cause instanceof Error?cause.message:'Die Suche ist fehlgeschlagen. Bitte erneut versuchen.';}finally{if(current===generation)busy=false;}},300);
+  }
+  async function change(){changing=true;await tick();document.getElementById(id)?.focus();}
+  async function choose(versionId:string){changing=own=false;query=tone='';limit=first;onchange(versionId);await tick();root?.querySelector<HTMLButtonElement>('.chosen-stone button')?.focus();}
+  function keys(event:KeyboardEvent){if(event.key==='Enter')event.preventDefault();else if(event.key==='ArrowDown'){const next=root.querySelector<HTMLButtonElement>('.stones button');if(next){event.preventDefault();next.focus();}}}
+  onDestroy(()=>{clearTimeout(timer);generation++;});
 </script>
-<ReferencePicker {id} reference="material-versions" initial={materials.map(m=>({id:m.id,name:m.name}))} {value} {onchange}/>
-<details class="material-library" bind:open={expanded}><summary>Steinbibliothek durchsuchen{#if catalog.length}<span>{catalog.length}</span>{/if}</summary>{#if expanded}
- {#if materials.some(material=>material.properties?.sourceCatalog)||found}<div class="library-filters"><label>Stein suchen<input type="search" bind:value={search} oninput={searchLibrary} placeholder="Name, ab 2 Zeichen"/></label><label>Gesteinsart<select use:searchableSelect={family} bind:value={family} onchange={()=>limit=12}><option value="">Alle Gesteinsarten</option>{#each families as item}<option value={item}>{item}</option>{/each}</select></label></div>
- {#if busy}<p role="status">Gesamte Steinbibliothek wird durchsucht …</p>{/if}
- {#if error}<p role="alert">{error} <button type="button" class="btn small" onclick={searchLibrary}>Erneut suchen</button></p>{/if}
- <div class="material-options" role="group" aria-label="Material auswählen">{#each matches.slice(0,limit) as material}{@const appearance=stoneAppearance(material)}<button type="button" aria-pressed={value===material.id} class:chosen={value===material.id} onclick={()=>onchange(material.id)}><span class="swatch" class:unknown={!appearance.known} style={`background-color:${appearance.color};${appearance.path?`background-image:url('${appearance.path}')`:''}`} aria-hidden="true">{#if appearance.hint}<em>{appearance.hint}</em>{/if}</span><strong>{material.name.replace(' · Katalogreferenz','')}</strong><small>{material.properties.stoneType} · {material.properties.origin??'Herkunft offen'}</small></button>{/each}</div>
- {#if !matches.length&&!busy&&!error}<p>Keine passenden Steine. Ändern Sie den Namen oder die Gesteinsart.</p>{/if}{#if matches.length>limit}<button type="button" class="btn small" onclick={()=>limit+=12}>Weitere {Math.min(12,matches.length-limit)} Materialien</button>{/if}
- {#if found?.length===30}<p>Die ersten 30 Treffer. Mit einem genaueren Namen grenzen Sie die Suche ein.</p>{/if}
- <p class="material-note">Reale Handelsnamen mit Quellenbezug. Die Muster zeigen eine repräsentative Gesteinsstruktur. Das genaue Plattenbild, Liefermaß und die Eignung prüfen Sie anhand des Lieferantenmusters.</p>
- {:else}<p>Die Bibliothek kann auf der Studioübersicht unter „Steinbibliothek ergänzen“ geladen werden. Eigene Materialstände lassen sich bereits oben auswählen.</p>{/if}{/if}</details>
-{#if selected&&!selectedAppearance.known}<p class="material-source">{selectedAppearance.hint}: Plan und 3D zeigen den Stein neutral grau, bis eine Farbe hinterlegt ist.</p>{/if}
-{#if selected?.properties?.sourceUrl}<p class="material-source"><a href={selected.properties.sourceUrl} target="_blank" rel="noreferrer">Lieferantenreferenz öffnen</a> · Stand {selected.properties.checkedOn}</p>{/if}
-<style>.material-library{margin:8px 0 18px}.material-library summary{display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;font-size: 14px;font-weight:600;min-height:28px}.material-library summary span{flex:none;white-space:nowrap;color:var(--muted);font-size: 14px;font-weight:400;font-variant-numeric:tabular-nums}.library-filters{display:grid;gap:12px;margin:16px 0}.library-filters label{display:block;font-size: 14px;font-weight:500}.library-filters input,.library-filters select{width:100%;box-sizing:border-box;min-height:44px;padding:10px;margin-top:6px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--paper);color:var(--ink);font:inherit}.material-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}.material-options button{padding:0 0 12px;overflow:hidden;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-control);text-align:left;cursor:pointer;font:inherit;min-width:0}.material-options button.chosen{border-color:var(--forest);outline:1px solid var(--forest)}.material-options button:focus-visible{outline:2px solid var(--forest);outline-offset:2px}.swatch{display:grid;place-items:end start;height:66px;background-size:150px}.swatch em{margin:6px 8px;padding:2px 6px;border-radius:var(--radius-control);background:var(--paper);color:var(--muted);font-size: 14px;font-style:normal;line-height:1.4}.material-options strong,.material-options small{display:block;margin:8px 10px 0;overflow-wrap:anywhere}.material-options strong{font-size: 14px;font-weight:600;line-height:1.4}.material-options small{font-size: 14px;color:var(--muted);line-height:1.5;margin-top:4px}.material-note,.material-library p,.material-source{font-size: 14px;line-height:1.65;color:var(--muted)}.material-source a{color:var(--forest)}.material-library>.btn{margin-top:12px}@media(max-width:720px){.library-filters input,.library-filters select{font-size:16px;min-height:48px}}</style>
+<div class="stone-finder" bind:this={root!}>
+{#if value&&!changing}
+  <div class="chosen-stone">
+    <span class="swatch" style={chosen?`background-color:${chosen.look.color};${chosen.look.path?`background-image:url('${chosen.look.path}')`:''}`:''} aria-hidden="true"></span>
+    <div class="copy"><strong>{chosen?stoneName(chosen.material):'Gespeicherter Stein'}</strong>{#if chosen}<p>{facts(chosen.material)||'Gesteinsart offen'}</p>{#if chosen.look.hint}<p>{chosen.look.hint}, deshalb neutral grau</p>{/if}{#if chosen.material.properties?.sourceUrl}<p><a href={chosen.material.properties.sourceUrl} target="_blank" rel="noreferrer">Beim Lieferanten ansehen</a></p>{/if}{/if}</div>
+    <div class="chosen-actions"><button {id} type="button" class="btn small" onclick={change}>Ändern</button><button type="button" class="btn small" aria-label="Stein entfernen" onclick={()=>onchange('')}>Entfernen</button></div>
+  </div>
+{:else if own}
+  <OwnStoneForm {id} startName={hits.length?'':query.trim()} oncancel={()=>own=false} onsaved={material=>{library.add([material]);void choose(material.id);}}/>
+{:else}
+  <div class="search-box"><Icon name="search" size={18}/><input {id} type="search" maxlength="120" autocomplete="off" placeholder="Name, Farbe oder Herkunft" bind:value={query} oninput={later} onkeydown={keys} aria-describedby={id+'-status'}/></div>
+  <div class="tones" role="group" aria-label="Nach Farbe eingrenzen">{#each stoneTones as item}<button type="button" aria-pressed={tone===item.key} aria-label={item.label} title={item.label} onclick={()=>{tone=tone===item.key?'':item.key;limit=first;}}><span style={`background:${item.color}`}></span></button>{/each}</div>
+  <p class="finder-status" id={id+'-status'} role="status">{#if busy}Wird gesucht …{:else if hits.length}{hits.length} {hits.length===1?'Stein':'Steine'}{tone?` in ${stoneTones.find(item=>item.key===tone)!.label}`:''}{searched.corrected?', ähnlich geschrieben':''}{:else if query||tone}Kein passender Stein{asked===query.trim()&&query?` zu „${asked}“`:''}.{:else}Noch keine Steine hinterlegt.{/if}</p>
+  {#if error}<p class="problem" role="alert">{error} <button type="button" class="btn small" onclick={later}>Erneut suchen</button></p>{/if}
+  <div class="stones" role="group" aria-label="Stein auswählen">{#each hits.slice(0,limit) as stone (stone.material.id)}<button type="button" aria-pressed={value===stone.material.id} title={facts(stone.material)} onclick={()=>choose(stone.material.id)}><span class="swatch" style={`background-color:${stone.look.color};${stone.look.path?`background-image:url('${stone.look.path}')`:''}`} aria-hidden="true"></span><strong>{stoneName(stone.material)}</strong><small>{stone.look.hint??facts(stone.material)}</small></button>{/each}</div>
+  <div class="finder-actions">{#if hits.length>limit}<button type="button" class="btn small" onclick={()=>limit+=12}>Weitere Steine zeigen</button>{/if}<button type="button" class="btn small" onclick={()=>own=true}><Icon name="plus" size={15}/>{query.trim()&&!busy&&!hits.length?`„${query.trim().slice(0,30)}“ selbst anlegen`:'Eigenen Stein anlegen'}</button>{#if changing}<button type="button" class="btn small" onclick={()=>{changing=false;query=tone='';}}>Auswahl behalten</button>{/if}</div>
+  <p class="note">Muster zeigen die typische Struktur. Plattenbild und Eignung prüfen Sie am Lieferantenmuster.</p>
+{/if}
+</div>
+<style>
+  .stone-finder{margin:6px 0 16px;font-weight:400}
+  .search-box{display:flex;align-items:center;gap:10px;padding:0 13px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--input-surface,var(--paper));color:var(--muted)}.search-box:focus-within{border-color:var(--forest);outline:2px solid var(--forest);outline-offset:1px}
+  .search-box input{flex:1;box-sizing:border-box;width:100%;min-width:0;min-height:46px;margin:0;padding:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:15px}
+  .tones{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 0 -4px}.tones button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}.tones span{width:24px;height:24px;border:1px solid var(--muted);border-radius:50%}.tones button[aria-pressed=true] span{outline:3px solid var(--forest);outline-offset:2px}.tones button:focus-visible{outline:2px solid var(--ink)}
+  .finder-status{margin:6px 0 8px;color:var(--muted);font-size:14px;line-height:1.5}
+  .stones{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}.stones:empty{display:none}
+  .stones button{display:flex;flex-direction:column;min-width:0;padding:0 0 9px;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--paper);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.stones button:hover{border-color:var(--forest)}.stones button[aria-pressed=true]{border-color:var(--forest);outline:1px solid var(--forest)}.stones button:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
+  .stones .swatch{height:66px;margin-bottom:8px;background-size:cover}.stones strong{padding:0 9px;font-size:14px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}.stones small{padding:2px 9px 0;color:var(--muted);font-size:14px;line-height:1.35}
+  .chosen-stone{display:flex;flex-wrap:wrap;align-items:center;gap:10px 13px;padding:10px;border:1px solid var(--forest);border-radius:var(--radius-control);background:var(--accent-wash)}.chosen-stone .swatch{flex:none;width:58px;height:58px;border-radius:4px;background-color:var(--line);background-size:cover}
+  .copy{flex:1;min-width:110px}.copy strong{display:block;font-size:14.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}.copy p{margin:2px 0 0;color:var(--muted);font-size:14px;line-height:1.4}.copy a{color:var(--forest)}
+  .chosen-actions,.finder-actions{display:flex;flex-wrap:wrap;gap:8px}.finder-actions{margin-top:10px}.finder-actions .btn{display:inline-flex;align-items:center;gap:7px;min-height:40px}.chosen-actions .btn{min-height:38px}
+  .note{margin:10px 0 0;color:var(--muted);font-size:14px;line-height:1.5}.problem{margin:0 0 8px;padding:10px 12px;border-radius:var(--radius-control);background:var(--danger-wash);color:var(--danger);font-size:14px}
+  @media(max-width:760px){.search-box input{min-height:48px;font-size:16px}.tones{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin-inline:-6px}.tones button{width:100%;height:46px}.tones span{width:28px;height:28px}.finder-actions .btn,.chosen-actions .btn{min-height:46px}}
+</style>

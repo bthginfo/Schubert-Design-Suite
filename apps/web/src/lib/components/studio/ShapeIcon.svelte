@@ -3,6 +3,11 @@
   let {shape='envelope',size=34}:{shape?:string|null;size?:number}=$props();
   const paths:Record<string,string>={
     faucet_wall:'M6 10v10M6 15h16a4 4 0 0 1 4 4v3M11 15v-4M11 11h5',
+    shower_head:'M16 5v6M6 11h20v3H6zM9 18v2M16 18v2M23 18v2M9 24v2M16 24v2M23 24v2',
+    towel_rail:'M4 11h24M6 8v6M26 8v6M10 11v13h10V11',
+    washbasin_column:'M7 7h18v5c0 2-2 3-4 3H11c-2 0-4-1-4-3zM12 15v12h8V15',
+    radiator_panel:'M8 4h16v24H8zM12 8v16M16 8v16M20 8v16',
+    sauna:'M4 6h24v20H4zM13 6v20M4 19h9M4 14h9M23 16v3',
     rain_shower:'M9 28V6h12M15 9h12M21 6v3M17 13v2M21 13v3M25 13v2M9 18h4v6',
     faucet:'M12 28V12a5 5 0 0 1 10 0v3M8 28h8M12 18H8M8 18v-3',
     cabinet:'M4 9h24v16H4zM16 9v16M13 15v4M19 15v4',

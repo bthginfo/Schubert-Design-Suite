@@ -11,7 +11,7 @@ import type {ActorContext} from '@schubert/contracts';
 import {planningDraftOperations} from '../packages/ai/src/planning-draft.js';
 
 export async function uxFlowIntegration(actor:(role:string)=>ActorContext,test:(label:string,run:()=>Promise<void>)=>Promise<void>){
- const owner=actor('Owner'),employee=actor('Employee');
+ const owner=actor('Owner'),employee=actor('Employee'),workshop=actor('Workshop');
  const call=(ctx:ActorContext,name:string,payload:object={},record?:any,key=randomUUID())=>executeCommand(ctx,{name,payload,id:record?.id,expectedVersion:record?.version,idempotencyKey:key});
  await test('An explicitly aborted PostgreSQL command retries atomically without duplicate business, audit or outbox rows',async()=>{
   let attempts=0;const name='test.deadlock.retry.'+randomUUID().replaceAll('-',''),marker=randomUUID(),key=randomUUID();
@@ -80,6 +80,34 @@ export async function uxFlowIntegration(actor:(role:string)=>ActorContext,test:(
    const input=assistantInputSchema.parse({message:'Ausgewählte Komponente bearbeiten.',context:{path:'studio/'+created.project.id,variantId:created.variant.id,selected_element_ids:[result.revision.snapshot.elements[0].id]}}),prepared=await prepareAssistantContext(owner,input,'https://test.invalid');assert.deepEqual(prepared.context.selectedElementIds,input.context!.selected_element_ids);
    await assert.rejects(()=>prepareAssistantContext(owner,{...input,context:{...input.context!,selected_element_ids:['foreign:component']}},'https://test.invalid'),(error:any)=>error.code==='AI_ELEMENT_SCOPE');
   }
+ });
+ await test('A planner finds products by everyday words, adopts one and adds an own one; others stay out',async()=>{
+  const found=await searchPlanningProducts(owner,{q:'strassaker laterne'});assert.equal(found.corrected?.toLowerCase(),'strassacker laterne');const lantern=[...found.items,...found.builtIn].find((item:any)=>item.manufacturer_sku==='40418 019 00 0 00') as any;assert(lantern);assert.equal(Number(lantern.height_mm),185);
+  const key='strassacker-40418-019-00-0-00',first=await call(owner,'catalog.reference.adopt',{key}),again=await call(owner,'catalog.reference.adopt',{key});assert.equal(again.versionId,first.versionId);
+  const stored=await withTenant(owner,db=>one<any>(db,'SELECT status,approved_at,validation_report FROM product_variant_versions WHERE id=$1',[first.versionId]));assert.equal(stored.status,'source_reference');assert.equal(stored.approved_at,null);assert.equal(stored.validation_report.kind,'manufacturer_public_reference');
+  await assert.rejects(()=>call(owner,'catalog.reference.adopt',{key:'does-not-exist'}),(error:any)=>error.code==='NOT_FOUND');await assert.rejects(()=>call(workshop,'catalog.reference.adopt',{key}),(error:any)=>error.code==='FORBIDDEN');
+  const name='Synthetikwanne '+randomUUID().slice(0,8),payload={name,width_mm:'1812',depth_mm:'807',height_mm:'',shape:'bathtub_oval',basis:'measured'};
+  const own=await call(owner,'catalog.own_product.create',payload),same=await call(owner,'catalog.own_product.create',payload);assert.equal(same.versionId,own.versionId);
+  const hit=await searchPlanningProducts(owner,{q:name.split(' ')[1]});assert.deepEqual(hit.items.map((item:any)=>item.id),[own.versionId]);assert.equal((hit.items[0] as any).height_mm,null);assert.equal((hit.items[0] as any).validation_report.kind,'own_product_entry');
+  // A size alone finds it as well, within the tolerance of a tape measure.
+  assert((await searchPlanningProducts(owner,{q:'wanne 181x81 cm'})).items.some((item:any)=>item.id===own.versionId));
+  await assert.rejects(()=>withTenant(owner,db=>db.query('UPDATE product_variant_versions SET width_mm=999 WHERE id=$1',[own.versionId])),/public_product_reference_immutable/);
+  assert.equal(await withTenant({...owner,legalEntityId:randomUUID()},db=>one(db,'SELECT id FROM product_variant_versions WHERE id=$1',[own.versionId])),null);
+  await assert.rejects(()=>call(workshop,'catalog.own_product.create',payload),(error:any)=>error.code==='FORBIDDEN');await assert.rejects(()=>call(owner,'catalog.own_product.create',{...payload,width_mm:'0'}));await assert.rejects(()=>call(owner,'catalog.own_product.create',{...payload,source_url:'http://unsafe.invalid'}));
+ });
+ await test('An own stone can be planned with at once, stays a design reference and is stored only once',async()=>{
+  const name='Synthetikstein '+randomUUID().slice(0,8),payload={name,family:'granit',color:'#5f7461',origin:'Testland'};
+  const own=await call(owner,'catalog.own_stone.create',payload),same=await call(owner,'catalog.own_stone.create',payload);assert.equal(same.versionId,own.versionId);assert.equal(own.material.properties.color,'#5f7461');
+  const stored=await withTenant(owner,db=>one<any>(db,'SELECT v.status,v.approved_at,m.active_version_id FROM material_spec_versions v JOIN material_specs m ON m.id=v.material_spec_id WHERE v.id=$1',[own.versionId]));assert.deepEqual({...stored},{status:'source_reference',approved_at:null,active_version_id:own.versionId});
+  // Without a colour only names with a known appearance are accepted; nothing is guessed silently.
+  await assert.rejects(()=>call(owner,'catalog.own_stone.create',{name:'Qwertzstein',family:'granit'}));assert((await call(owner,'catalog.own_stone.create',{name:'Impala Musterplatte '+randomUUID().slice(0,4),family:'granit'})).versionId);
+  await assert.rejects(()=>call(workshop,'catalog.own_stone.create',payload),(error:any)=>error.code==='FORBIDDEN');
+  assert.equal(await withTenant({...owner,legalEntityId:randomUUID()},db=>one(db,'SELECT id FROM material_spec_versions WHERE id=$1',[own.versionId])),null);
+  const project=await call(owner,'planning.project.create',{name:'Synthetic own stone '+randomUUID().slice(0,8),kind:'memorial'}),slab=planningDraftOperations({snapshot:project.revision.snapshot},{kind:'memorial_slab',label:'TEST Stein',widthMm:'800',heightMm:'1200',thicknessMm:'160'}) as any[];
+  const drafted=await call(owner,'planning.design.change',{base_revision_id:project.revision.id,operations:slab},project.variant),stone=drafted.revision.snapshot.elements.find((e:any)=>e.kind==='stone_piece');
+  const changed=await call(owner,'planning.design.change',{base_revision_id:drafted.revision.id,operations:[{type:'set_stone_spec',elementId:stone.id,materialSpecVersionId:own.versionId}]},drafted.variant);
+  assert.equal(changed.revision.snapshot.elements.find((e:any)=>e.id===stone.id).materialSpecVersionId,own.versionId);await assert.rejects(()=>withTenant(owner,db=>validatePlanningReferences(db,owner,changed.revision.snapshot,true)));
+  const page=await loadPage(owner,'studio/'+project.project.id,new URL('https://test.invalid/studio/'+project.project.id));assert(page.related.materials.some((m:any)=>m.id===own.versionId&&m.properties.color==='#5f7461'&&!('tenant_id' in m)));
  });
  await test('Public manufacturer catalog imports once, retains provenance, plans a real size and blocks technical release',async()=>{
   const imported=await call(owner,'catalog.reference.import');assert(imported.added>=0&&imported.added<=publicProducts.length);

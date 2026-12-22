@@ -31,6 +31,12 @@ function suiteOutput(body){
   return [answer({text:record?(intent==='Kunde'?'Gefunden: '+record.name+' · '+record.email:'Der Entwurf ist zur Prüfung vorbereitet.'):'Kein Treffer.',commands})];
 }
 
+function photoOutput(body){
+  const user=userPayload(body);if(!('wish' in user)||!('scene' in user))return null;
+  const direction={...user.current,view:user.scene.kind==='memorial'?'three_quarter':'inside',light:/abend/i.test(user.wish)?'golden':'morning',focus:'soft',turnDeg:0,raiseDeg:5,closeness:1.1};
+  return [{type:'text',text:JSON.stringify({direction,explanation:'Transportprüfung: Warmes Licht von der Seite und ein ruhiger Blickwinkel sind eingestellt.'+(user.imageAttached?' Das Foto wurde mitgesendet.':''),cannot:/schnee/i.test(user.wish)?'Schnee zeigt dieses Foto nicht.':null})}];
+}
+
 // Local Claude Messages API transport fixture. No provider requests, real keys or model quality claim.
 if(process.env.APP_ENV==='production'||process.env.VERCEL_ENV||process.env.VERCEL)throw Error('Synthetic provider is local-only.');
 const port=Number(process.env.TEST_AI_PROVIDER_PORT??8854);
@@ -42,12 +48,12 @@ createServer(async(req,res)=>{
   const modelProbe=/^\/v1\/models\/([a-z0-9.-]+)$/.exec(req.url??'');
   if(req.method==='GET'&&modelProbe){json(res,200,{type:'model',id:modelProbe[1],display_name:'Synthetic '+modelProbe[1],created_at:new Date().toISOString()});return;}
   if(req.method!=='POST'||!['/v1/messages','/v1/messages/count_tokens'].includes(req.url??'')){res.writeHead(404).end();return;}
-  let raw='';for await(const part of req){raw+=part;if(raw.length>400000){res.writeHead(413).end();return;}}
+  let raw='';for await(const part of req){raw+=part;if(raw.length>1200000){res.writeHead(413).end();return;}}
   if(req.url==='/v1/messages/count_tokens'){json(res,200,{input_tokens:Math.ceil(raw.length/3)});return;}
   if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
   try{
     const body=JSON.parse(raw);
-    const content=suiteOutput(body)??(offered(body,'inspect_current_plan')?[toolUse('inspect_current_plan',{},'toolu_synthetic_current_plan')]:
+    const content=photoOutput(body)??suiteOutput(body)??(offered(body,'inspect_current_plan')?[toolUse('inspect_current_plan',{},'toolu_synthetic_current_plan')]:
       [answer({text:'Transportprüfung: Der gespeicherte Plan wurde berechnet. Dies ist keine technische Freigabe.'})]);
     json(res,200,{id:'msg_local_transport_'+randomUUID(),type:'message',role:'assistant',model:body.model,content,
       stop_reason:content.some(block=>block.type==='tool_use')?'tool_use':'end_turn',stop_sequence:null,stop_details:null,

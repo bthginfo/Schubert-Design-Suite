@@ -40,6 +40,32 @@ test('A photo is taken from the 3D view and the picture request offers no empty 
  test.setTimeout(180000);await login(page,'OFFICE');await newMemorial(page,'TEST Steinmetz Foto '+randomUUID().slice(0,6));await page.getByRole('button',{name:'3D',exact:true}).first().click();await expect(page.locator('.three-canvas canvas')).toBeVisible();
  await page.getByRole('button',{name:'Foto erstellen'}).click();const dialog=page.getByRole('dialog',{name:'Foto der Planung'});await expect(dialog.getByRole('button',{name:'Als JPG speichern'})).toBeEnabled({timeout:90000});await audit(page);
  const photo=await saved(page,dialog.getByRole('button',{name:'Als JPG speichern'}));expect(photo.bytes.subarray(0,2).toString('hex')).toBe('ffd8');expect(photo.bytes.length).toBeGreaterThan(60000);
+ // Light and viewpoint work without any assistant.
+ await dialog.getByRole('radio',{name:'Abendsonne',exact:true}).check({force:true});await dialog.getByRole('radio',{name:'Schräg',exact:true}).check({force:true});await expect(dialog.getByRole('button',{name:'Als JPG speichern'})).toBeEnabled({timeout:90000});
+ await expect(dialog.getByRole('button',{name:'Alles zurücksetzen'})).toBeVisible();await expect(dialog.getByRole('radio',{name:'Im Raum',exact:true})).toHaveCount(0);
+});
+test('A description sets light and viewpoint and can be taken back',async({page})=>{
+ test.skip(process.env.UAT_AI_TOOL_PROVIDER!=='synthetic-local','Requires the local synthetic SDK transport.');
+ test.setTimeout(180000);await login(page,'OFFICE');await newMemorial(page,'TEST Steinmetz Regie '+randomUUID().slice(0,6));await page.getByRole('button',{name:'3D',exact:true}).first().click();await expect(page.locator('.three-canvas canvas')).toBeVisible();
+ await page.getByRole('button',{name:'Foto erstellen'}).click();const dialog=page.getByRole('dialog',{name:'Foto der Planung'});await expect(dialog.getByRole('radio',{name:'Tageslicht',exact:true})).toBeChecked();
+ const [request]=await Promise.all([page.waitForRequest(item=>item.url().endsWith('/ai/photo-direction')),dialog.getByRole('button',{name:'Warmes Abendlicht, ruhig und würdevoll'}).click()]);const sent=request.postDataJSON();expect(sent.image).toBeNull();expect(sent.scene.parts).toContainEqual({what:'Grabstein',count:1});expect(JSON.stringify(sent)).not.toContain('Regie');
+ await expect(dialog.locator('.photo-answer')).toContainText('Transportprüfung');await expect(dialog.getByRole('radio',{name:'Abendsonne',exact:true})).toBeChecked();await expect(dialog.getByRole('radio',{name:'Schräg',exact:true})).toBeChecked();
+ await dialog.getByRole('button',{name:'Vorherige Einstellung'}).click();await expect(dialog.getByRole('radio',{name:'Tageslicht',exact:true})).toBeChecked();
+});
+test('A product is found by plain words, and a missing one is added in the same dialog',async({page})=>{
+ test.setTimeout(150000);await login(page,'OFFICE');await newMemorial(page,'TEST Steinmetz Suche '+randomUUID().slice(0,6));const dialog=page.getByRole('dialog'),open=async()=>{await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Zubehör/}).click();};
+ await open();const search=dialog.locator('#add-product-version'),results=dialog.getByRole('list',{name:'Gefundene Produkte'});await search.fill('strassaker laterne');await expect(results.getByRole('button',{name:/LAT74/})).toBeVisible();await expect(dialog.getByRole('status').first()).toContainText('Strassacker');await audit(page);
+ await search.press('ArrowDown');await expect(results.getByRole('button').first()).toBeFocused();await results.getByRole('button',{name:/LAT74/}).click();await expect(dialog.getByText('100 × 110 × 185 mm')).toBeVisible();await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();await expect(dialog).toBeHidden();
+ const name='Bronzeschale '+randomUUID().slice(0,6);await open();await search.fill(name);await dialog.getByRole('button',{name:/selbst anlegen/}).click();await expect(dialog.getByRole('textbox',{name:'Name'})).toHaveValue(name);await audit(page);
+ for(const [field,value]of[['Breite (mm)','320'],['Tiefe (mm)','320'],['Höhe (mm)','140']] as const)await dialog.getByRole('textbox',{name:field,exact:true}).fill(value);await dialog.getByRole('button',{name:'Speichern und auswählen'}).click();
+ await expect(dialog.getByText('320 × 320 × 140 mm')).toBeVisible();await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();await expect(dialog).toBeHidden();await page.keyboard.press('Control+s');await expect(page.getByText(/^Gespeichert/).first()).toBeVisible();
+});
+test('A stone is found by colour or a mistyped name, and an own one is ready at once',async({page})=>{
+ test.setTimeout(120000);await login(page,'OFFICE');await newMemorial(page,'TEST Steinmetz Stein '+randomUUID().slice(0,6));await page.locator('#studio-elements-toggle').click();await page.locator('#studio-elements-panel').getByRole('button',{name:/Grabstein/}).first().click();
+ const finder=page.locator('#studio-inspector .stone-finder, .inspector .stone-finder').first(),search=finder.getByRole('searchbox'),stones=finder.getByRole('group',{name:'Stein auswählen'});await search.fill('impla');await expect(stones.getByRole('button',{name:/^Impala/}).first()).toBeVisible();await expect(finder.getByRole('status')).toContainText('ähnlich geschrieben');
+ await search.fill('');await finder.getByRole('button',{name:'Grün',exact:true}).click();await expect(finder.getByRole('status')).toContainText('in Grün');await audit(page);await finder.getByRole('button',{name:'Grün',exact:true}).click();
+ const name='Hausstein '+randomUUID().slice(0,6);await search.fill(name);await finder.getByRole('button',{name:/selbst anlegen/}).click();await expect(finder.getByRole('textbox',{name:'Name des Steins'})).toHaveValue(name);await finder.getByRole('button',{name:'Speichern und verwenden'}).click();await expect(finder.getByRole('alert')).toContainText('Farbe');
+ await finder.getByRole('button',{name:'Blau',exact:true}).click();await audit(page);await finder.getByRole('button',{name:'Speichern und verwenden'}).click();await expect(finder.locator('.chosen-stone')).toContainText(name);await page.keyboard.press('Control+s');await expect(page.getByText(/^Gespeichert/).first()).toBeVisible();
 });
 test('Stairs can be set and read on a phone without sideways scrolling',async({page})=>{
  test.setTimeout(120000);await page.setViewportSize({width:390,height:844});await login(page,'OFFICE');await newMemorial(page,'TEST Steinmetz Handy '+randomUUID().slice(0,6));await addStairs(page);
@@ -50,13 +76,14 @@ test('Bathroom equipment lands on the countertop and inside the room',async({pag
  await page.getByRole('button',{name:/Raum & Naturstein/}).first().click();await page.getByRole('textbox',{name:'Projektname',exact:true}).fill('TEST Ausstattung '+randomUUID().slice(0,6));await page.getByRole('button',{name:'Planung beginnen',exact:true}).click();
  const dialog=page.getByRole('dialog'),apply=dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true});await dialog.getByRole('button',{name:/^Bad 3,00/}).click();await apply.click();await expect(dialog).toBeHidden();
  await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Baugruppe/}).click();await page.locator('.assembly-choice').getByRole('button',{name:/^Arbeitsplatte/}).click();await page.getByRole('button',{name:'In den Plan setzen'}).click();await expect(dialog).toBeHidden();
+ // Autosave may store the first object before the second is chosen.
+ const sent:any[]=[];page.on('request',request=>{if(request.method()!=='GET'&&request.postData()?.includes('"elementId"')||request.postData()?.includes('add_element'))sent.push(request.postDataJSON());});
  for(const [index,name]of['Waschschale, rund','Badewanne, oval freistehend'].entries()){
   await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Ausstattung/}).click();if(!index)await audit(page);
   await dialog.getByRole('button',{name,exact:true}).click();await expect(dialog.getByRole('textbox',{name:'Breite (mm)',exact:true})).toHaveValue(index?'1700':'420');await apply.click();await expect(dialog).toBeHidden();
  }
  // The stored plan is what counts, not the picture of it.
- const sent:any[]=[];page.on('request',request=>{if(request.method()!=='GET'&&request.postData()?.includes('Badewanne'))sent.push(request.postDataJSON());});
- await page.keyboard.press('Control+s');await expect(page.getByText(/^Gespeichert/).first()).toBeVisible();expect(sent.length).toBeGreaterThan(0);
+ await page.keyboard.press('Control+s');await expect(page.getByText(/^Gespeichert/).first()).toBeVisible();await expect.poll(()=>JSON.stringify(sent)).toContain('Badewanne');
  const found:any[]=[];const collect=(value:any)=>{if(value&&typeof value==='object'){if(value.kind&&value.label)found.push(value);Object.values(value).forEach(collect);}};sent.forEach(collect);const elements=found;
  const bowl=elements.find(item=>item.label==='Waschschale'),tub=elements.find(item=>item.label==='Badewanne'),top=elements.find(item=>item.kind==='stone_piece'&&item.purpose==='countertop');
  expect(bowl.transform.position.zMm).toBe(top.transform.position.zMm);expect(Math.abs(Number(bowl.transform.rotationDeg.z))).toBe(180);

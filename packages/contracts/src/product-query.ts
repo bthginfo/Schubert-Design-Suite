@@ -15,17 +15,21 @@ export const normalizedSql=(expression:string)=>`regexp_replace(replace(translat
 
 /** Words people use for a thing, and the neutral shapes that belong to it. */
 const groups:{words:string[];shapes:string[]}[]=[
- {words:['waschtisch','waschbecken','handwaschbecken','becken','lavabo','washbasin'],shapes:['washbasin','washbasin_round','washbasin_box']},
+ {words:['waschtisch','waschbecken','handwaschbecken','becken','lavabo','washbasin'],shapes:['washbasin','washbasin_round','washbasin_box','washbasin_column']},
  {words:['waschschale','aufsatzbecken','aufsatzwaschtisch','schale rund'],shapes:['washbasin_round','washbasin_box']},
  {words:['badewanne','wanne','bathtub'],shapes:['bathtub','bathtub_rect','bathtub_oval','bathtub_classic']},
  {words:['duschwanne','duschtasse','duschflache','brausewanne'],shapes:['shower_tray']},
  {words:['duschwand','glaswand','duschabtrennung','duschkabine'],shapes:['shower_screen']},
- {words:['dusche','brause','kopfbrause','regendusche','duschsystem'],shapes:['rain_shower','shower_tray','shower_screen']},
+ {words:['dusche','brause'],shapes:['shower_head','rain_shower','shower_tray','shower_screen']},
+ {words:['kopfbrause','regendusche','regenbrause','duschsystem','duschkopf','deckenbrause'],shapes:['shower_head','rain_shower']},
+ {words:['standwaschtisch','waschsaule'],shapes:['washbasin_column']},
+ {words:['handtuchstange','handtuchhalter','badetuchhalter'],shapes:['towel_rail']},
+ {words:['sauna','infrarotkabine','hamam','dampfbad'],shapes:['sauna']},
  {words:['armatur','wasserhahn','hahn','mischer','einhebelmischer'],shapes:['faucet','faucet_wall']},
  {words:['wc','toilette','klo','tiefspuler'],shapes:['wc']},
  {words:['bidet'],shapes:['bidet']},
  {words:['spiegel','spiegelschrank'],shapes:['mirror']},
- {words:['heizkorper','heizung','handtuchtrockner','badheizkorper'],shapes:['radiator']},
+ {words:['heizkorper','heizung','handtuchtrockner','handtuchwarmer','badheizkorper'],shapes:['radiator','radiator_panel','towel_rail']},
  {words:['mobel','schrank','unterschrank','waschtischunterschrank'],shapes:['cabinet']},
  {words:['spule','spulbecken','kuchenspule'],shapes:['sink']},
  {words:['laterne','grablaterne','grablampe','grablicht','leuchte','ewiglicht'],shapes:['lantern']},
@@ -64,7 +68,7 @@ export function parseProductQuery(raw:string,names:readonly string[]=[]):Product
   const synonyms=use.length<2?[]:groups.filter(group=>group.words.some(item=>item===use||use.length>3&&item.startsWith(use)||use.length>5&&use.startsWith(item)));
   // Plural endings are dropped for the text comparison only.
   const stem=use.length>5?use.replace(/(en|er|n|e|s)$/,''):use;
-  terms.push({text:[...new Set([stem,...synonyms.filter(group=>group.words.includes(use)).flatMap(group=>group.words.filter(item=>item.length>3))])],shapes:[...new Set(synonyms.flatMap(group=>group.shapes))],sizesMm:[]});
+  terms.push({text:[...new Set([stem,...synonyms.filter(group=>group.words.includes(use)).flatMap(group=>group.words.filter(item=>item.length>3&&item!=='leuchte'))])],shapes:[...new Set(synonyms.flatMap(group=>group.shapes))],sizesMm:[]});
  }
  return{terms,corrected:changed?corrected:null};
 }

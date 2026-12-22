@@ -1,6 +1,6 @@
 <script lang="ts">
   import {onDestroy,onMount} from 'svelte';
-  import {objectShape} from '@schubert/contracts';
+  import {objectShape,tileFormats} from '@schubert/contracts';
   import {lengthInput} from '@schubert/geometry';
   import {command,request} from '#lib/client/api.ts';
   import {usePlanningUnits} from '#lib/client/planning-units.svelte.ts';
@@ -12,7 +12,7 @@
   import ShapeIcon from './ShapeIcon.svelte';
   import {productShape} from './catalog-reference.ts';
   type Choice={id:string|null;builtInKey?:string;name:string;[key:string]:any};
-  let{id,value='',initial=[],allowEmpty=true,shape=null,shapeKeys=[],onshape=null,engaged=$bindable(false),onchange}:{/** The dialog steps back while somebody searches or enters an own product. */engaged?:boolean;id:string;value?:string;initial?:any[];allowEmpty?:boolean;/** Limits the products to one neutral form. */shape?:string|null;/** Neutral forms that may be offered beside products. */shapeKeys?:string[];onshape?:((key:string)=>void)|null;onchange:(value:string)=>void}=$props();
+  let{id,value='',initial=[],allowEmpty=true,shape=null,shapeKeys=[],onshape=null,canAdd=true,engaged=$bindable(false),onchange}:{/** Without the right to plan, only stored products can be looked up. */canAdd?:boolean;/** The dialog steps back while somebody searches or enters an own product. */engaged?:boolean;id:string;value?:string;initial?:any[];allowEmpty?:boolean;/** Limits the products to one neutral form. */shape?:string|null;/** Neutral forms that may be offered beside products. */shapeKeys?:string[];onshape?:((key:string)=>void)|null;onchange:(value:string)=>void}=$props();
   const units=usePlanningUnits();
   let query=$state(''),searched=$state(''),manufacturer=$state(''),maxWidth=$state(''),maxDepth=$state(''),availability=$state('all'),found:Choice[]=$state([]),known:Choice[]=$state([]),formKeys:string[]=$state([]),corrected=$state<string|null>(null),busy=$state(false),error=$state(''),more=$state(false),own=$state(false),changing=$state(false),adopting=$state(''),resetCount=$state(0),makersOpen=$state(false),limited=$state(true);
   let timer:ReturnType<typeof setTimeout>|undefined,controller:AbortController|undefined;
@@ -32,10 +32,12 @@
     try{
       const filters:Record<string,string>={q:query.trim(),availability,...(onlyShape?{shape:onlyShape}:{}),...(value&&!selected?{include_id:value}:{})};for(const[key,item]of Object.entries({manufacturer_id:manufacturer,max_width_mm:maxWidth,max_depth_mm:maxDepth}))if(item)filters[key]=item;
       const result=await request('/api/v1/planning/products/search',filters,'POST',run.signal);if(controller!==run)return;
-      found=[...result.items.filter((item:Choice)=>item.width_mm&&item.depth_mm),...result.builtIn];known=[...new Map([...known,...result.items].map((item:Choice)=>[item.id,item])).values()].slice(-300);corrected=result.corrected;searched=query.trim();more=result.possiblyMore;formKeys=result.shapes.map((item:{key:string})=>item.key).filter((key:string)=>shapeKeys.includes(key));
+      found=[...result.items.filter((item:Choice)=>item.width_mm&&item.depth_mm),...(canAdd?result.builtIn:[])];known=[...new Map([...known,...result.items].map((item:Choice)=>[item.id,item])).values()].slice(-300);corrected=result.corrected;searched=query.trim();more=result.possiblyMore;formKeys=result.shapes.map((item:{key:string})=>item.key).filter((key:string)=>shapeKeys.includes(key));
     }catch(problem){if(controller===run&&!run.signal.aborted)error=(problem as Error).message;}finally{if(controller===run)busy=false;}
   }
   $effect(()=>{engaged=own||!!query.trim()||!!manufacturer;});
+  /** Tiles are a covering, not an object: say where they are chosen instead of finding nothing. */
+  const tileSearch=$derived(shapeKeys.length>0&&(/flies|kachel|mosaik|plattenformat/i.test(query)||tileFormats.some(item=>query.trim().length>2&&item.maker.toLowerCase().startsWith(query.trim().toLowerCase()))));
   function later(){clearTimeout(timer);timer=setTimeout(search,220);}
   function done(versionId:string){changing=own=false;onchange(versionId);}
   async function choose(product:Choice){
@@ -67,6 +69,7 @@
   <div class="search-box"><Icon name="search" size={18}/><input {id} type="search" maxlength="150" autocomplete="off" placeholder={shapeKeys.includes('vase')?'z. B. Laterne, Vase 20 cm, Strassacker':'z. B. Waschtisch 60 cm, Kaldewei, Artikelnummer'} bind:value={query} oninput={later} onkeydown={keys} aria-describedby={id+'-status'}/></div>
   {#if onlyShape&&objectShape(onlyShape)}<p class="limit">Nur {objectShape(onlyShape)!.label}<button type="button" onclick={()=>{limited=false;void search();}}>Alle Formen</button></p>{/if}
   <p class="finder-status" id={id+'-status'} role="status" hidden={!active}>{#if busy}Wird gesucht …{:else if active&&!error}{#if corrected}Gezeigt wird „{corrected}“. {/if}{found.length?`${found.length}${more?' oder mehr':''} ${found.length===1?'Produkt':'Produkte'}`:searched?`Kein gespeichertes Produkt zu „${searched}“.`:'Kein gespeichertes Produkt.'}{/if}</p>
+  {#if tileSearch}<p class="limit">Fliesen und Platten wählen Sie am Boden oder an einer Fläche: Bauteil antippen, dann „Belag“.</p>{/if}
   {#if error}<p class="problem" role="alert">{error}</p>{/if}
   {#if active}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -75,7 +78,7 @@
       {#if onshape&&query.trim()}{#each formKeys as key}<li><button type="button" onclick={()=>onshape(key)}><ShapeIcon shape={key}/><span class="copy"><strong>{objectShape(key)!.label}</strong><small>Neutrale Form, Maße frei wählbar</small></span></button></li>{/each}{/if}
     </ul>
   {/if}
-  <div class="finder-actions"><button type="button" class="btn small" onclick={()=>own=true}><Icon name="plus" size={15}/>{query.trim()&&!busy&&!found.length?`„${query.trim().slice(0,40)}“ selbst anlegen`:'Eigenes Produkt anlegen'}</button>{#if changing}<button type="button" class="btn small" onclick={()=>changing=false}>Auswahl behalten</button>{/if}</div>
+  <div class="finder-actions">{#if canAdd}<button type="button" class="btn small" onclick={()=>own=true}><Icon name="plus" size={15}/>{query.trim()&&!busy&&!found.length?`„${query.trim().slice(0,40)}“ selbst anlegen`:'Eigenes Produkt anlegen'}</button>{/if}{#if changing}<button type="button" class="btn small" onclick={()=>changing=false}>Auswahl behalten</button>{/if}</div>
   {#if active||makersOpen}<details class="product-search"><summary>Nach Hersteller, Größe oder Verfügbarkeit eingrenzen</summary><div class="filter-content">
     <label for={id+'-manufacturer'}>Hersteller</label>{#key resetCount}<ReferencePicker id={id+'-manufacturer'} reference="planning-manufacturers" value={manufacturer} onchange={next=>{manufacturer=next;void search();}}/>{/key}
     <div class="ranges"><label>Höchstens breit ({units.unit})<LengthInput value={maxWidth} oninput={event=>{maxWidth=event.currentTarget.value;later();}}/></label><label>Höchstens tief ({units.unit})<LengthInput value={maxDepth} oninput={event=>{maxDepth=event.currentTarget.value;later();}}/></label></div>

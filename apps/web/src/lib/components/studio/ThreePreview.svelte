@@ -10,8 +10,12 @@
   import {exportModel,modelFormats,saveFile,type ModelFormat} from '#lib/studio3d/exporters.ts';
   import type {SceneHandle} from '#lib/studio3d/photo.ts';
   import type {SlabPhoto} from '#lib/studio3d/stone-library.ts';
-  import PhotoDialog from './PhotoDialog.svelte';
-  let { snapshot, children, showWalls=true, resetKey = 0,materials=[],assets=[],glyphs=[],navigationCommand=null,selectedIds=[],onzoomchange=()=>{},onselect=()=>{},name='Planung',slabPhoto=undefined,onkeepphoto=null,viewer=false,onhandle=()=>{} }:{ /** Read-only presentation: no files, no internal notes. */viewer?:boolean;onhandle?:(handle:SceneHandle|null)=>void;name?:string;slabPhoto?:(material:any)=>SlabPhoto|null;onkeepphoto?:((image:Blob)=>Promise<void>)|null;selectedIds?:string[];snapshot:DesignSnapshot;children?:Snippet;showWalls?:boolean;resetKey?:number;materials?:any[];assets?:any[];glyphs?:any[];navigationCommand?:CameraCommand|null;onzoomchange?:(zoom:number)=>void;onselect?:(id:string)=>void }=$props();
+  import PhotoDialog,{type PhotoDirector} from './PhotoDialog.svelte';
+  import {photoScene} from '#lib/client/photo-scene.ts';
+  import {request} from '#lib/client/api.ts';
+  import * as THREE from 'three';
+  let { snapshot, children, showWalls=true, resetKey = 0,materials=[],assets=[],glyphs=[],navigationCommand=null,selectedIds=[],onzoomchange=()=>{},onselect=()=>{},name='Planung',slabPhoto=undefined,onkeepphoto=null,assistant=null,viewer=false,onhandle=()=>{} }:{ /** Whether the assistant may set up photos; null hides the offer. */assistant?:{available:boolean}|null;/** Read-only presentation: no files, no internal notes. */viewer?:boolean;onhandle?:(handle:SceneHandle|null)=>void;name?:string;slabPhoto?:(material:any)=>SlabPhoto|null;onkeepphoto?:((image:Blob)=>Promise<void>)|null;selectedIds?:string[];snapshot:DesignSnapshot;children?:Snippet;showWalls?:boolean;resetKey?:number;materials?:any[];assets?:any[];glyphs?:any[];navigationCommand?:CameraCommand|null;onzoomchange?:(zoom:number)=>void;onselect?:(id:string)=>void }=$props();
+  const director=$derived<PhotoDirector|null>(assistant?{available:assistant.available,ask:(wish,current,image,signal)=>request('/api/v1/ai/photo-direction',{wish,current,image,requestId:crypto.randomUUID(),scene:photoScene(snapshot,handle!.subject.box.getSize(new THREE.Vector3()),materials)},'POST',signal)}:null);
   let letteringRetryKey=$state(0),letteringStates:Record<string,'loading'|'ready'|'unavailable'>=$state({});
   function reportLettering(states:typeof letteringStates){letteringStates=states;}
   const inscriptions=$derived(snapshot.elements.filter(e=>e.kind==='inscription'&&e.phase!=='demolition'));
@@ -62,7 +66,7 @@
   {#if unresolved.length&&!viewer}<p class="three-unresolved" role="status">Geometrieangaben offen: {unresolved.join(', ')}. Unbekannte Tiefen, Öffnungen und nachfolgende Schichtlagen werden nicht ergänzt.</p>{/if}
   </div>
 </div>
-{#if photoOpen&&handle}<PhotoDialog scene={handle} {name} onkeep={onkeepphoto} onclose={()=>photoOpen=false}/>{/if}
+{#if photoOpen&&handle}<PhotoDialog scene={handle} {name} onkeep={onkeepphoto} director={viewer?null:director} onclose={()=>photoOpen=false}/>{/if}
 <style>
   /* The physical scene stays neutral; the row of tools follows the personal theme. */
   .three-stage { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; height: 100%; background: #eceeec; }

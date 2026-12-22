@@ -11,11 +11,11 @@ import {randomUUID,timingSafeEqual} from 'node:crypto';
 import {waitUntil} from '@vercel/functions';
 import {verifyPassword} from 'better-auth/crypto';
 import {getPool,withTenant,one,rows,insert,update,type DbClient} from '@schubert/db';
-import {modules,timeBatchSchema,type ActorContext,type DesignSnapshot} from '@schubert/contracts';
+import {modules,photoRequestSchema,timeBatchSchema,type ActorContext,type DesignSnapshot} from '@schubert/contracts';
 import {DomainError,requireRule,assertPermission,assertFreshAuth,rolePermissions} from '@schubert/domain';
 import {executeCommand,auditEvent,hash,getRecord,baseData,assertOrderScope,loadPage,invalidateReads,processPending,portalLogin,portalContext,portalPage,shareToken,sharedImage,sharedPlan,sharedSlab,unlockShare,portalMessage,portalDeclaration,portalToken,portalLogout,ingestUpload,readRenderAssetChunk,assertDocumentAccess,documentReadPredicate,portalUpload,publicIntakeContext,receiveWithdrawal,verifyWithdrawalReceipt,sourcePreviewStatus,enqueuePending,uploadIntentTicket,completeUpload} from '@schubert/application';
 import {readPrivate} from '@schubert/adapters';
-import {assistant,transcribe,type AssistantProgress} from '@schubert/ai';
+import {assistant,directPhoto,transcribe,type AssistantProgress} from '@schubert/ai';
 import {createPlanningPdf,reviewPlanningPdf,csvExport,type PlanningPdfMeta} from '@schubert/documents';
 import {validateDesign,renderTechnicalSvg,projectTileJoints,calculateBOM,workshopList,workshopCsv,partsDxf} from '@schubert/geometry';
 import QRCode from 'qrcode';
@@ -102,6 +102,7 @@ if(path==='uploads/complete'){const p=z.object({intent_id:z.uuid()}).parse(await
 if(path==='uploads'){requireRule(Number(e.request.headers.get('content-length')??0)<=4_400_000,'UPLOAD_LIMIT','Datei ist für den direkten Upload zu groß. Maximal 4 MB verwenden.',413);const form=await e.request.formData(),file=form.get('file');requireRule(file instanceof File&&file.size<=4_000_000,'UPLOAD_FILE','Eine Datei bis 4 MB auswählen.',422);const entityId=form.get('entity_id')?.toString(),entityType=form.get('entity_type')?.toString();const result=await ingestUpload(ctx,new Uint8Array(await file.arrayBuffer()),file.name,file.type,entityType,entityId);invalidateReads(ctx);kickoff(ctx,result.job_id);return success(result,201);}
 const design=path.match(/^designs\/([\w-]+)\/commands$/);if(design){const p=z.object({base_revision_id:z.uuid(),expected_version:z.number().int(),operations:z.array(z.unknown()).min(1).max(200),idempotency_key:z.string().min(8)}).parse(await body(e));const result=await executeCommand(ctx,{name:'planning.design.change',id:design[1],expectedVersion:p.expected_version,idempotencyKey:p.idempotency_key,payload:{base_revision_id:p.base_revision_id,operations:p.operations}});invalidateReads(ctx);kickoff(ctx);return success(result);}
 if(path==='ai/chat'){await limit(e,'ai-chat:'+ctx.actorId,12);const p=assistantInputSchema.parse(await body(e)),prepared=await prepareAssistantContext(ctx,p,e.url.origin);const message=redactAssistantText(p.message);const run=(onProgress?:(event:AssistantProgress)=>void)=>assistant(ctx,message,prepared.context,p.mode,prepared.images,e.request.signal,createAssistantReadTools(ctx,prepared.context,message),onProgress);if(e.request.headers.get('accept')?.includes('application/x-ndjson'))return progressStream(e,run);return success(await run());}
+if(path==='ai/photo-direction'){assertPermission(ctx.permissions,'planning');await limit(e,'ai-photo:'+ctx.actorId,8);return success(await directPhoto(ctx,photoRequestSchema.parse(await body(e))));}
 if(path==='ai/transcribe'){await limit(e,'ai-transcribe:'+ctx.actorId,8);requireRule(Number(e.request.headers.get('content-length')??0)<=3900000,'AUDIO_LIMIT','Aufnahme bis 2,8 MB verwenden.',413);const form=await e.request.formData(),file=form.get('audio');requireRule(file instanceof File&&file.size<=2800000,'AUDIO_REQUIRED','Aufnahme fehlt.');return success(await transcribe(ctx,new Uint8Array(await file.arrayBuffer()),file.type));}
 const proposal=path.match(/^ai\/proposals\/([\w-]+)\/apply$/);if(proposal){const result=await applyAIProposal(ctx,proposal[1]);invalidateReads(ctx);kickoff(ctx);return success(result);}
 if(path==='jobs/run'){assertPermission(ctx.permissions,'system');return success(await processPending(ctx,5));}

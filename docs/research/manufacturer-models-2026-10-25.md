@@ -1,5 +1,7 @@
 # Herstellerdaten für beide Planungsstudios
 
+Aktueller Stand der hinterlegten Produkte: [Übersicht vom 22.12.2026](manufacturer-coverage-2026-12-22.md).
+
 Stand: 25. Oktober 2026. Recherche und Integrationsvorschlag für den deutschen Betrieb. Öffentliche Herstellerinformationen belegen verfügbare Datenarten, keine Schubert-Lieferverträge, vollständige Modellabdeckung oder erteilten KI-Nutzungsrechte.
 
 ## Ergebnis

@@ -26,7 +26,7 @@ export type Lens={radius:number;focus:number};
 export class StillRenderer{
  private readonly screen=new Screen();private frame:THREE.WebGLRenderTarget;private quick:THREE.WebGLRenderTarget;private sums:[THREE.WebGLRenderTarget,THREE.WebGLRenderTarget];private count=0;private began=0;
  private readonly blend=new THREE.ShaderMaterial({uniforms:{a:{value:null},b:{value:null},w:{value:1}},vertexShader:fullScreen,fragmentShader:'varying vec2 v;uniform sampler2D a;uniform sampler2D b;uniform float w;void main(){vec4 n=min(texture2D(b,v),vec4(5.));gl_FragColor=w>=1.?n:mix(texture2D(a,v),n,w);}',depthTest:false,depthWrite:false,toneMapped:false});
- private readonly show=new THREE.ShaderMaterial({uniforms:{a:{value:null},exposure:{value:1}},vertexShader:fullScreen,fragmentShader:`varying vec2 v;uniform sampler2D a;uniform float exposure;${DEVELOP}void main(){gl_FragColor=vec4(develop(texture2D(a,v).rgb,exposure),1.);}`,depthTest:false,depthWrite:false,toneMapped:false});
+ private readonly show=new THREE.ShaderMaterial({uniforms:{a:{value:null},exposure:{value:1},grade:{value:new THREE.Vector3(1,1,1)}},vertexShader:fullScreen,fragmentShader:`varying vec2 v;uniform sampler2D a;uniform float exposure;uniform vec3 grade;${DEVELOP}void main(){gl_FragColor=vec4(develop(texture2D(a,v).rgb*grade,exposure),1.);}`,depthTest:false,depthWrite:false,toneMapped:false});
  constructor(private readonly renderer:THREE.WebGLRenderer,private readonly scene:THREE.Scene,private readonly stage:()=>Stage|undefined){
   const type=renderer.extensions.has('EXT_color_buffer_float')?THREE.FloatType:THREE.HalfFloatType,plain={depthBuffer:false,type,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter} as const;
   this.quick=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4});this.frame=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});this.sums=[new THREE.WebGLRenderTarget(1,1,plain),new THREE.WebGLRenderTarget(1,1,plain)];
@@ -38,7 +38,7 @@ export class StillRenderer{
  get samples(){return this.count;}
  reset(){this.count=0;}
  private resize(width:number,height:number){for(const target of[this.quick,this.frame,...this.sums])if(target.width!==width||target.height!==height){target.setSize(width,height);this.reset();}}
- private present(texture:THREE.Texture,target:THREE.WebGLRenderTarget|null){this.show.uniforms.a!.value=texture;this.show.uniforms.exposure!.value=this.renderer.toneMappingExposure;this.screen.draw(this.renderer,this.show,target);}
+ private present(texture:THREE.Texture,target:THREE.WebGLRenderTarget|null){this.show.uniforms.a!.value=texture;this.show.uniforms.exposure!.value=this.renderer.toneMappingExposure;(this.show.uniforms.grade!.value as THREE.Vector3).fromArray(this.stage()?.grade??[1,1,1]);this.screen.draw(this.renderer,this.show,target);}
  private expose(camera:THREE.PerspectiveCamera,index:number,total:number,lens:Lens|null){
   const{width,height}=this.frame,home=camera.position.clone(),rotation=camera.quaternion.clone();camera.setViewOffset(width,height,halton(index+1,2)-.5,halton(index+1,3)-.5,width,height);
   if(lens&&lens.radius>0){const r=lens.radius*Math.sqrt(halton(index+1,5)),a=halton(index+1,7)*Math.PI*2,right=new THREE.Vector3(1,0,0).applyQuaternion(rotation),up=new THREE.Vector3(0,1,0).applyQuaternion(rotation),target=home.clone().addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(rotation),lens.focus);camera.position.addScaledVector(right,Math.cos(a)*r).addScaledVector(up,Math.sin(a)*r);camera.up.copy(up);camera.lookAt(target);camera.up.set(0,1,0);}
