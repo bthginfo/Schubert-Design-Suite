@@ -29,17 +29,20 @@ strong{font-weight:600}
 .line-fields{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px}
 .line-options{display:flex;gap:20px;flex-wrap:wrap;margin-top:12px}
 .auth-page{min-height:100dvh;display:grid;grid-template-columns:1.05fr 1fr;background:var(--wash)}
-.auth-art{background:#2d483b;padding:55px 60px;color:#fff;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.auth-art{position:sticky;top:0;max-height:100dvh;background:#2d483b;padding:55px 60px;color:#fff;display:flex;flex-direction:column;overflow:hidden}
 .auth-art .brand-sub{color:#d1d5c6}
 .auth-art-copy{margin-top:auto;margin-bottom:65px;position:relative;max-width:510px}
 .auth-art-copy p{color:#c5d0c2;font-size:14px;line-height:1.8;max-width:350px;margin-top:25px}
-.auth-art-footer{font-size:14px;color:var(--rail-muted);display:flex;justify-content:space-between;letter-spacing:.05em}
+.auth-art-footer{font-size:14px;color:var(--rail-muted);display:flex;justify-content:space-between;}
 .auth-form-wrap{padding:65px;display:flex;align-items:center;justify-content:center}
 .auth-form{max-width:390px;width:100%}
 .auth-form h1{font-size:32px}
 .auth-form>p{font-size:14px;margin-top:12px;margin-bottom:31px}
 .auth-form .field{margin-bottom:18px}
+.password-visibility{display:flex;align-items:center;gap:9px;width:fit-content;min-height:32px;margin:-6px 0 14px;font-size:14px;cursor:pointer}
+.password-visibility input{width:18px;height:18px;margin:0;accent-color:var(--forest)}
 .auth-form .btn{margin-top:7px;min-height:45px}
+.auth-form .text-link{margin-left:-6px}
 .auth-legal{font-size:14px;margin-top:25px;color:var(--muted);line-height:1.7}
 .assistant-drawer{position:fixed;inset:0 0 0 auto;width:430px;max-width:100%;background:var(--canvas);box-shadow:-15px 0 60px #1e302019;border-left:1px solid var(--line);z-index:90;display:flex;flex-direction:column}
 .assistant-header{padding:23px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;background:var(--paper)}
@@ -136,7 +139,7 @@ strong{font-weight:600}
 .line-fields{grid-template-columns:1fr 1fr;gap:13px}
 .line-options{gap:14px}
 .auth-page{display:flex;flex-direction:column}
-.auth-art{min-height:0;padding:20px 25px}
+.auth-art{position:static;min-height:0;padding:20px 25px}
 .auth-art .brand{padding:0}
 .public-theme .auth-art-copy{display:none}
 .auth-art .auth-art-footer{display:none}

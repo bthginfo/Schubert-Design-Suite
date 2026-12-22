@@ -18,6 +18,16 @@ export function calculateLines(lines:SalesLine[]){
  const tax=tax_summaries.reduce((sum,g)=>sum.add(g.tax_amount),new Decimal(0));return {lines:calculated,net_total:money(net),tax_total:money(tax),gross_total:money(net.add(tax)),tax_summaries};
 }
 export function finalReceivable(total:string,receivedAdvances:string[]){return money(dec(total).minus(receivedAdvances.reduce((a,v)=>a.add(v),new Decimal(0))));}
+/**
+ * Cuttable area in mm²: the stock in m², or width and length of a slab counted by the piece. A stock entered with two
+ * decimals of its own full size (5,14 m² for 3205 × 1605 mm) counts with that size, otherwise its parts never add up.
+ */
+export function slabAreaMm2(item:{unit?:unknown;quantity?:unknown;width_mm?:unknown;height_mm?:unknown}):Decimal|null{
+ const value=(raw:unknown)=>{if(raw===null||raw===undefined||raw==='')return null;try{const n=new Decimal(String(raw));return n.isFinite()&&n.gt(0)?n:null;}catch{return null;}};
+ const width=value(item.width_mm),height=value(item.height_mm),full=width&&height?width.mul(height):null;
+ if(item.unit!=='m2')return full;
+ const stock=value(item.quantity)?.mul(1_000_000)??null;return stock&&full&&stock.minus(full).abs().lte(10_000)?full:stock;
+}
 export function proportionalCut(totalArea:string,totalCost:string,outputs:{area:string}[]){const area=outputs.reduce((s,o)=>s.add(o.area),new Decimal(0));requireRule(area.eq(totalArea),'CUT_BALANCE','Flächen von Fertigteilen, Resten und Verschnitt müssen die Eingangsfläche ergeben.');let assigned=new Decimal(0);return outputs.map((o,i)=>{const cost=i===outputs.length-1?dec(totalCost).minus(assigned):dec(totalCost).mul(o.area).div(totalArea).toDecimalPlaces(2);assigned=assigned.add(cost);return {...o,cost:money(cost)};});}
 export function durationSeconds(start:string|Date,end:string|Date){const duration=(new Date(end).getTime()-new Date(start).getTime())/1000;requireRule(Number.isFinite(duration)&&duration>=0,'TIME_INTERVAL','Ende muss nach Beginn liegen.');return Math.round(duration);}
 export function laborCost(seconds:number,rate:string){return money(dec(seconds).div(3600).mul(rate));}

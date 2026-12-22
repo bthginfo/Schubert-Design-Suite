@@ -423,10 +423,10 @@
           >
           <p>
             {item.key === "quote_win_rate"
-              ? "Gewonnene und verlorene Anfragen der im Zeitraum angelegten Kohorte."
+              ? "Gewonnen im Verhältnis zu allen entschiedenen Anfragen aus diesem Zeitraum."
               : item.key === "planned_utilization"
-                ? "Geplante Einsatzstunden im ausgewiesenen Kapazitätsfenster."
-                : "Gemeldete oder vollständig begründete Arbeitstage bis heute im Kapazitätsfenster."}
+                ? "Geplante Einsätze im Verhältnis zur verfügbaren Arbeitszeit."
+                : "Arbeitstage bis heute, die erfasst oder begründet sind."}
           </p></a
         >{/each}
     </div>

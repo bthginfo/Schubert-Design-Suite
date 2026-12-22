@@ -48,7 +48,8 @@ export function resizeRoomOperations(snapshot:DesignSnapshot,roomId:string,side:
       const offset=snapshot.measurements[opening.offsetAlongWallMeasureId];
       if(offset?.semantic!=='design_target'||offset.valueMm===null||opening.locked)continue;
       if(new D(offset.valueMm).plus(delta).lt(0))throw new Error(`„${opening.label}“ passt nicht mehr in die verkürzte Wand. Versetzen Sie die Öffnung zuerst.`);
-      operations.push({type:'move_element',elementId:opening.id,delta:{xMm:mm(delta),yMm:'0',zMm:'0'}});
+      // Only the distance changes: what belongs to the opening (clearance, connections) stands still with it.
+      operations.push({type:'set_design_target',measureId:opening.offsetAlongWallMeasureId,valueMm:mm(new D(offset.valueMm).plus(delta)),isEstimated:offset.isEstimated,...(offset.origin&&offset.origin!=='manual'?{origin:offset.origin}:{})});
     }
   }
   const known=new Set(validateDesign(snapshot).blocking),after=applyOperations(snapshot,operations),added=validateDesign(after).blocking.find(message=>!known.has(message));

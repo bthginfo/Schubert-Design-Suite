@@ -349,6 +349,8 @@
         !(deadlineRunning && a.name === "finance.dunning.case.advance") &&
         // Only a single slab can be cut.
         !(a.name === "inventory.cutting.complete" && !["slab", "remnant"].includes(record.kind)) &&
+        // The cost is entered once, while it is still unknown.
+        !(a.name === "inventory.stock.value" && (record.cost_known !== false || !(Number(record.quantity) > 0))) &&
         // Nobody approves their own absence.
         !(module.slug === "leave" && data.summary?.leaveDecision?.own && a.name.endsWith(".approve")) &&
         (!(isOrder && ["Employee", "Workshop", "Dispatcher"].includes(data.context?.role ?? ""))) && (a.permission

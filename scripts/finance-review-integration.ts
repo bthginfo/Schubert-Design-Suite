@@ -91,8 +91,12 @@ export async function financeReviewIntegration(test:(label:string,run:()=>Promis
     const final=await issue(await draft('final',customer,'1000',{order_id:order.id}));assert.equal(final.payable_total,'952.00');
     assert.equal((await record('invoices',paid.id)).payment_status,'paid');assert.equal((await record('invoices',open.id)).payment_status,'transferred');
     await assert.rejects(async()=>call('billing.invoice.validate',{},await draft('final',customer,'1000',{order_id:order.id})),refused('FINAL_ALREADY_ISSUED'));
-    await cancelInvoice(final);
-    assert.equal((await call('billing.invoice.validate',{},await draft('final',customer,'1000',{order_id:order.id}))).status,'validated');
+    // The cancellation credits what was charged, and both advances are back where they were before the final invoice.
+    const cancelled=await cancelInvoice(final);assert.equal(cancelled.gross_total,'-1190.00');assert.equal(cancelled.payable_total,'-952.00');
+    assert.equal((await record('invoices',paid.id)).payment_status,'paid');assert.equal((await receivable(open)).open_amount,'119.00');assert.equal((await receivable(open)).transferred_to_id,null);
+    const again=await issue(await draft('final',customer,'1000',{order_id:order.id}));
+    assert.equal(again.prepaid_total,'238.00');assert.equal(again.payable_total,'952.00');assert.equal((await receivable(open)).transferred_to_id,(await receivable(again)).id);
+    const balance=(await query('SELECT sum(r.open_amount)::text amount FROM receivables r JOIN invoices i ON i.id=r.invoice_id WHERE i.order_id=$1 AND r.transferred_to_id IS NULL',[order.id]))[0].amount;assert.equal(balance,'952.00');
   });
 
   await test('Finance: an edited checked invoice returns to draft, can be checked again and names a missing service date',async()=>{

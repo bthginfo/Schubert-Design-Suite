@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {tick} from 'svelte';
   import LengthInput from './LengthInput.svelte';
   import MeasurementField from './MeasurementField.svelte';
   import {usePlanningUnits} from '#lib/client/planning-units.svelte.ts';
@@ -13,25 +14,25 @@
   const heightId=$derived(sharedRoomHeightMeasureId(snapshot,room.id));
   const area=$derived(size?(Number(size.widthMm)*Number(size.depthMm)/1e6).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}):'');
   const covering=$derived(snapshot.elements.some(e=>e.kind==='surface'&&e.surfaceType==='floor'&&e.phase!=='demolition'));
-  let error=$state(''),attempt=$state(0);
+  let error=$state(''),attempts=$state<Record<RoomSide,number>>({width:0,depth:0});
+  /** A refused size shows the real one again. Only its own field is rebuilt, so the keyboard stays where it is. */
+  async function restore(side:RoomSide,input:HTMLInputElement){const focused=document.activeElement===input;attempts[side]++;await tick();if(focused)document.getElementById(`${uid}-${side}`)?.focus();}
   function resize(side:RoomSide,event:Event&{currentTarget:HTMLInputElement}){
     error='';
-    const value=parseMillimetres(event.currentTarget.value);
+    const value=parseMillimetres(event.currentTarget.value),input=event.currentTarget;
     try{
       if(value===null)throw new Error('Bitte ein Maß als Zahl eingeben.');
       const operations=resizeRoomOperations(snapshot,room.id,side,value);
       if(operations.length)onchange(operations);
-    }catch(problem){error=describeStudioIssue(snapshot,(problem as Error).message).message;attempt++;}
+    }catch(problem){error=describeStudioIssue(snapshot,(problem as Error).message).message;void restore(side,input);}
   }
 </script>
 
 <div class="inspector-section room-size">
   <h3>Raummaße innen</h3>
   {#if size}
-    {#key attempt}
-      <div class="line"><label for={uid+'-width'}>Breite</label><LengthInput id={uid+'-width'} aria-label={`Raumbreite innen (${units.unit})`} inputmode="decimal" value={size.widthMm} {disabled} aria-describedby={error?uid+'-error':undefined} onchange={event=>resize('width',event)}/><span aria-hidden="true">{units.unit}</span></div>
-      <div class="line"><label for={uid+'-depth'}>Tiefe</label><LengthInput id={uid+'-depth'} aria-label={`Raumtiefe innen (${units.unit})`} inputmode="decimal" value={size.depthMm} {disabled} aria-describedby={error?uid+'-error':undefined} onchange={event=>resize('depth',event)}/><span aria-hidden="true">{units.unit}</span></div>
-    {/key}
+    {#key attempts.width}<div class="line"><label for={uid+'-width'}>Breite</label><LengthInput id={uid+'-width'} aria-label={`Raumbreite innen (${units.unit})`} inputmode="decimal" value={size.widthMm} {disabled} aria-describedby={error?uid+'-error':undefined} onchange={event=>resize('width',event)}/><span aria-hidden="true">{units.unit}</span></div>{/key}
+    {#key attempts.depth}<div class="line"><label for={uid+'-depth'}>Tiefe</label><LengthInput id={uid+'-depth'} aria-label={`Raumtiefe innen (${units.unit})`} inputmode="decimal" value={size.depthMm} {disabled} aria-describedby={error?uid+'-error':undefined} onchange={event=>resize('depth',event)}/><span aria-hidden="true">{units.unit}</span></div>{/key}
     {#if error}<p class="error" id={uid+'-error'} role="alert">{error}</p>{/if}
     <p class="area"><span>Bodenfläche</span><strong>{area} m²</strong></p>
   {:else}

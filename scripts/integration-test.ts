@@ -30,6 +30,7 @@ import {getPool,withTenant,one,rows,closePools} from '@schubert/db';
 import {rolePermissions,DomainError} from '@schubert/domain';
 import type {ActorContext} from '@schubert/contracts';
 import {aiUsage} from '../packages/application/src/ai-usage.js';
+import {completeFirstSetup} from '../packages/application/src/first-setup.js';
 import {allocateNumber} from '../packages/application/src/numbering-engine.js';
 const tenantId=process.env.TEST_TENANT_ID,legalId=process.env.TEST_LEGAL_ENTITY_ID;
 assert(tenantId&&legalId,'Run scripts/testing-fixture.ts first.');
@@ -44,6 +45,16 @@ await test('A post-migration application role can use only the explicitly grante
  assert.equal((await getPool().query('SELECT lookup_request_context($1,NULL) context',[randomUUID()])).rows[0].context,null);
 });
 await test('Application database role cannot bypass RLS or own schema',async()=>{const row=(await getPool().query('SELECT rolname,rolbypassrls,rolsuper FROM pg_roles WHERE rolname=current_user')).rows[0];assert.equal(row.rolname,'schubert_app');assert.equal(row.rolbypassrls,false);assert.equal(row.rolsuper,false);const outside=await getPool().query('SELECT id FROM parties LIMIT 1');assert.equal(outside.rowCount,0);});
+await test('The first management account can be set up once, and only on a prepared server',async()=>{
+ const db=await getPool().connect(),input={name:'Synthetische Leitung',email:'Setup.'+randomUUID()+'@schubert.test',password:randomUUID(),companyName:'Synthetischer Betrieb'};
+ try{await db.query('BEGIN');await db.query('INSERT INTO bootstrap_state(id,tenant_id,legal_entity_id,completed)VALUES(1,$1,$2,false) ON CONFLICT(id) DO UPDATE SET completed=false',[tenantId,legalId]);
+  const {userId}=await completeFirstSetup(db,input),context=(await db.query('SELECT lookup_request_context($1,NULL) context',[userId])).rows[0].context;
+  assert.equal(context.role,'Owner');assert(context.employee_id);
+  assert.equal((await db.query('SELECT t.name FROM tenants t JOIN bootstrap_state b ON b.tenant_id=t.id WHERE b.completed')).rows[0].name,'Synthetischer Betrieb');
+  await assert.rejects(()=>completeFirstSetup(db,input),(e:any)=>e.code==='SETUP_COMPLETED');
+  await db.query('DELETE FROM bootstrap_state');await assert.rejects(()=>completeFirstSetup(db,input),(e:any)=>e.code==='SETUP_UNPREPARED');
+ }finally{await db.query('ROLLBACK');db.release();}
+});
 await test('Catalog with only document references loads through real PostgreSQL',async()=>{const page=await loadPage(owner,'edge-treatments',new URL('http://localhost/edge-treatments'));assert.equal(page.module.slug,'edge-treatments');assert.equal(page.view,'list');assert.ok(Array.isArray(page.lookups['document-versions']));});
 const customer=await command(owner,'crm.customer.create',{name:'Synthetischer Integrationstest '+randomUUID().slice(0,6),party_type:'person',street:'Teststraße 1',postal_code:'85051',city:'Ingolstadt',country:'DE'});
 await test('Cross-tenant and cross-entity records remain inaccessible',async()=>{const foreign={...owner,tenantId:randomUUID()};assert.equal((await withTenant(foreign,db=>rows(db,'SELECT id FROM parties WHERE id=$1',[customer.id]))).length,0);const entity={...owner,legalEntityId:randomUUID()};assert.equal((await withTenant(entity,db=>rows(db,'SELECT id FROM parties WHERE id=$1',[customer.id]))).length,0);});

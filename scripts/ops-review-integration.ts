@@ -118,6 +118,14 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   await call(owner,'inventory.cutting.complete',{outputs},slab);await assert.rejects(async()=>call(owner,'inventory.cutting.complete',{outputs},await record('stock_items',slab.id)),code('CUTTING_STOCK'));
   assert.equal((await query('SELECT count(*)::int n FROM cutting_jobs WHERE stock_item_id=$1',[slab.id]))[0].n,1);
   const valued=await stock({quantity:'10',cost_total:'100'});
+  // A slab can arrive before its price is known; the cost is entered once and never replaced.
+  let unpriced=await stock({name:'Unbewertete Platte',kind:'slab',quantity:'5.14',unit:'m2',width_mm:'3205',height_mm:'1605',thickness_mm:'20',cost_total:null});
+  const halves=[{name:'Teil A',kind:'finished',quantity:'1',width_mm:'3205',height_mm:'800'},{name:'Teil B',kind:'finished',quantity:'1',width_mm:'3205',height_mm:'805'}];
+  await assert.rejects(()=>call(owner,'inventory.cutting.complete',{outputs:halves,confirmed:true},unpriced),code('COST_REQUIRED'));
+  await assert.rejects(()=>call(actor('Workshop'),'inventory.stock.value',{cost_total:'500',reason:'Rechnung'},unpriced),(e:any)=>e.status===403);
+  unpriced=await call(owner,'inventory.stock.value',{cost_total:'500,50',reason:'Lieferantenrechnung',confirmed:true},unpriced);assert.equal(unpriced.cost_total,'500.50');
+  await assert.rejects(()=>call(owner,'inventory.stock.value',{cost_total:'1',reason:'Nochmals'},unpriced),code('COST_KNOWN'));
+  await call(owner,'inventory.cutting.complete',{outputs:halves,confirmed:true},unpriced);
   await assert.rejects(()=>call(owner,'inventory.stock.move',{kind:'receipt',quantity:'1',reason:'Ohne Kosten'},valued),code('RECEIPT_COST_REQUIRED'));
   assert.equal(Number((await call(owner,'inventory.stock.move',{kind:'receipt',quantity:'1',receipt_cost:'12,50',reason:'Mit Kosten'},valued)).cost_total),112.5);
  });
@@ -344,6 +352,11 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   const finish=async(id:string)=>withTenant(owner,db=>db.query("UPDATE work_packages SET status='done' WHERE id=$1",[id]));
   await finish(survey.id);assert.equal((await state())[2],'in_progress');await finish(mount.id);assert.equal((await state())[2],'work_done');
   assert.equal((await state(actor('Planner')))[3],rolePermissions.Planner.some(p=>/^(finance|sales)/.test(p))?'not_invoiced':null);
+  // Goods that never came are not reported as received, and a paid advance does not settle the order.
+  await withTenant(owner,db=>db.query("UPDATE purchase_orders SET status='closed' WHERE id=$1",[po.id]));assert.equal((await state())[1],'no_need');
+  const bill=await withTenant(owner,async db=>insert(db,'invoices',{...baseData(owner),title:'Anzahlung',kind:'advance',customer_id:job.customer_id,order_id:job.id,gross_total:'119.00',status:'draft'}) as Promise<any>);
+  await withTenant(owner,db=>insert(db,'receivables',{...baseData(owner),invoice_id:bill.id,party_id:job.customer_id,original_amount:'119.00',open_amount:'0.00',currency:'EUR',status:'paid'}));
+  assert.equal((await state())[3],'billed_paid');
   const list=await page(owner,'orders?q='+encodeURIComponent(job.title));assert.equal(list.records.length,1);
  });
 }

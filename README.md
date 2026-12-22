@@ -18,6 +18,8 @@ pnpm db:seed
 pnpm dev
 ```
 
+Das erste Verwaltungskonto legen Sie unter `/setup` an. Dafür müssen die Grunddaten (`pnpm db:seed`) und ein `SETUP_TOKEN` vorhanden sein; die Seite sagt, was noch fehlt.
+
 Migrationen benötigen einen eigenen Datenbankeigentümer über `DATABASE_MIGRATION_URL`; der normale Server verwendet ausschließlich den eingeschränkten `schubert_app`-Zugang. Testkonten erzeugt `scripts/testing-fixture.ts` in einer gesonderten Testgesellschaft.
 
 ```sh

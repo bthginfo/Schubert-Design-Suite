@@ -1,4 +1,4 @@
-import { dec } from "@schubert/domain";
+import { dec, slabAreaMm2 } from "@schubert/domain";
 import type { Row } from "./types.ts";
 import { canonicalNumber } from "./number-input.ts";
 
@@ -12,12 +12,8 @@ const positive = (value: unknown) => {
 
 export const emptyPart = (kind = ""): CutPart => ({ key: crypto.randomUUID(), name: "", kind, quantity: "1", unit: "piece", area: "", width_mm: "", height_mm: "", thickness_mm: "", order_id: "" });
 
-/** Area that can be cut in mm²: the stock in m², or width and length of a slab counted by the piece. The command uses the same order. */
-export function slabArea(record?: Row): string | null {
-  if (record?.unit === "m2") return positive(record.quantity)?.mul(squareMetre).toString() ?? null;
-  const width = positive(record?.width_mm), height = positive(record?.height_mm);
-  return width && height ? width.mul(height).toString() : null;
-}
+/** Area that can be cut in mm²; the command uses the same rule. */
+export const slabArea = (record?: Row): string | null => (record ? slabAreaMm2(record)?.toString() ?? null : null);
 
 /** Area of one part in mm², null while it is unknown. An explicit area wins over width and length. */
 export function partArea(part: CutPart): string | null {
@@ -34,8 +30,8 @@ export function cutRemainder(slab: string, parts: CutPart[]): string {
   return parts.reduce((left, part) => left.minus(partArea(part) ?? 0), dec(slab)).toString();
 }
 
-/** mm² as m² with up to six decimals, the exact value the area field takes. */
-export const squareMetres = (area: string) => dec(area).div(squareMetre).toDecimalPlaces(6).toString();
+/** mm² as m² without rounding, so a remainder with half millimetres still balances. */
+export const squareMetres = (area: string) => dec(area).div(squareMetre).toFixed();
 export const formatArea = (area: string) => `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 4 }).format(Number(area) / squareMetre)} m²`;
 
 /** Command payload. Every known area is sent explicitly, so several equal pieces count with their total area. */

@@ -53,8 +53,8 @@ import CatalogReferenceBanner from './CatalogReferenceBanner.svelte';
   const appliedQuery=$derived(page.url.searchParams.get('q')||page.url.searchParams.get('status'));
 
   function contextLabel(key:string,value:string){if(['customer_id','supplier_id'].includes(key))return data.lookups?.[key==='customer_id'?'customers':'suppliers']?.find(item=>item.id===value.toLowerCase())?.name||'Ausgewählt';if(key==='metric')return ({ordered_net:'Beauftragter Nettowert',invoiced_net:'Fakturierter Nettowert',performance_value:'Bewertete Leistung',received_payments:'Zahlungseingänge'} as Record<string,string>)[value]||value;if(['product_id','order_id'].includes(key)){const ref=key==='product_id'?'products':'orders';return data.lookups?.[ref]?.find(item=>item.id===value)?.name||'Gezielt ausgewählt';}if(['from','to','as_of','required_on'].includes(key))return display(value,'date');if(value==='true')return 'Ja';if(value==='false')return 'Nein';return display(value,key);}
-  let searchTimer:ReturnType<typeof setTimeout>|undefined,liveHref='';
-  $effect(()=>{const applied=page.url.searchParams.get('q')||'';const here=page.url.pathname+page.url.search;untrack(()=>{if(here!==liveHref){clearTimeout(searchTimer);query=applied;}});status=page.url.searchParams.get('status')||'';selected=[];});
+  let searchTimer:ReturnType<typeof setTimeout>|undefined,liveHref='',shownHref='',requestedHref='';
+  $effect(()=>{const applied=page.url.searchParams.get('q')||'';const here=page.url.pathname+page.url.search;untrack(()=>{if(here!==liveHref){clearTimeout(searchTimer);query=applied;}});status=page.url.searchParams.get('status')||'';if(here!==shownHref){shownHref=here;selected=[];}});
   /** Results follow the typing; Enter searches at once. The address keeps the search so it can be shared and restored. */
   function typed(){clearTimeout(searchTimer);searchTimer=setTimeout(()=>void apply(true),350);}
   $effect(()=>()=>clearTimeout(searchTimer));
@@ -77,8 +77,8 @@ import CatalogReferenceBanner from './CatalogReferenceBanner.svelte';
   function search(event?:SubmitEvent){event?.preventDefault();clearTimeout(searchTimer);void apply(false);}
   async function apply(live:boolean){
     const params=listParams(),text=query.trim();if(text)params.set('q',text);else params.delete('q');if(status)params.set('status',status);else params.delete('status');
-    const href=`/${module.slug}${params.size?'?'+params:''}`;if(live&&href===`/${module.slug}${listParams().size?'?'+listParams():''}`)return;
-    liveHref=live?href:'';await goto(href,{reset:false,replace:live});
+    const href=`/${module.slug}${params.size?'?'+params:''}`;if(live&&href===(requestedHref||`/${module.slug}${listParams().size?'?'+listParams():''}`))return;
+    liveHref=live?href:'';requestedHref=href;try{await goto(href,{reset:false,replace:live});}finally{if(requestedHref===href)requestedHref='';}
   }
   function saveView(){
     viewError='';viewMessage='';const name=viewName.trim();

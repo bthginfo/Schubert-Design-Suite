@@ -1,6 +1,6 @@
 import {rows,one,type DbClient} from '@schubert/db';
 import type {ActorContext} from '@schubert/contracts';
-import {calculateLines,requireRule,invoicePolicyDecision} from '@schubert/domain';
+import {calculateLines,dec,money,requireRule,invoicePolicyDecision} from '@schubert/domain';
 import {getRecord,hash} from './core.js';
 import {finalSettlement} from './invoice-settlement.js';
 import {berlinDay} from './business-day.js';
@@ -26,7 +26,22 @@ export async function invoiceValidationModel(db:DbClient,ctx:ActorContext,invoic
   const offset=await one<any>(db,`SELECT adv.number FROM open_item_offsets o JOIN receivables rp ON rp.id=o.positive_id JOIN invoices p ON p.id=rp.invoice_id JOIN receivables rn ON rn.id=o.negative_id JOIN invoices n ON n.id=rn.invoice_id JOIN invoices adv ON adv.id IN(COALESCE(p.corrects_invoice_id,p.id),COALESCE(n.corrects_invoice_id,n.id)) AND adv.kind IN('advance','progress')
    WHERE o.target_kind='receivable' AND(rp.id=ANY($1::uuid[]) OR rn.id=ANY($1::uuid[])) AND COALESCE(p.corrects_invoice_id,p.id)<>COALESCE(n.corrects_invoice_id,n.id) AND adv.order_id=$2 LIMIT 1`,[prior.map(ref=>ref.receivable_id),invoice.order_id]);
   requireRule(!offset,'FINAL_ADVANCE_OFFSET',`Die Anzahlungs- oder Abschlagsrechnung ${offset?.number??''} wurde mit einem anderen Beleg verrechnet. Dieser Betrag gilt nicht als vereinnahmte Anzahlung und würde dem Kunden erneut berechnet. Die Schlussabrechnung zuerst mit der Kanzlei klären.`);
+  const unreleased=await one<any>(db,"SELECT f.number FROM receivables r JOIN invoices i ON i.id=r.invoice_id JOIN receivables t ON t.id=r.transferred_to_id JOIN invoices f ON f.id=t.invoice_id WHERE i.order_id=$1 AND f.id<>$2 LIMIT 1",[invoice.order_id,invoice.id]);
+  requireRule(!unreleased,'FINAL_ADVANCE_BOUND',`Die Anzahlungen dieses Auftrags sind noch in der Schlussrechnung ${unreleased?.number??''} angerechnet. Ohne sie würde der volle Betrag erneut verlangt. Die Abrechnung zuerst mit der Kanzlei klären.`);
   totals=finalSettlement(lines,prior);
+ }
+ // Cancelling a final invoice completely also takes back its deduction of advances: the customer is credited what was
+ // actually charged, and the advances are open for the replacement again.
+ const corrected=invoice.corrects_invoice_id&&['correction','credit'].includes(invoice.kind)?await getRecord(db,'invoices',invoice.corrects_invoice_id,lockAdvances):null;
+ if(corrected?.kind==='final'&&corrected.issued_at){
+  const credited=await one<any>(db,'SELECT COALESCE(sum(gross_total),0)::text amount FROM invoices WHERE corrects_invoice_id=$1 AND issued_at IS NOT NULL AND id<>$2',[corrected.id,invoice.id]);
+  if(dec(credited.amount).add(totals.gross_total).add(corrected.gross_total).eq(0)){
+   const released=await rows<any>(db,`SELECT a.id FROM receivables a JOIN receivables t ON t.id=a.transferred_to_id WHERE t.invoice_id=$1 ORDER BY a.id${lockAdvances?' FOR UPDATE OF a':''}`,[corrected.id]);
+   const negative=(value:unknown)=>money(dec(value as string).neg());
+   totals.prepaid_total=negative(corrected.snapshot?.prepaid_total??'0');totals.payable_total=money(dec(totals.gross_total).minus(totals.prepaid_total));
+   totals.prepaid_tax_summaries=(corrected.snapshot?.prepaid_tax_summaries??[]).map((group:any)=>({...group,net_amount:negative(group.net_amount),tax_amount:negative(group.tax_amount),gross_amount:negative(group.gross_amount)}));
+   totals.released_receivable_ids=released.map(item=>item.id);
+  }
  }
  const issuedOn=berlinDay(),policy=invoice.rule_version_id?await getRecord(db,'rule_versions',invoice.rule_version_id):await one<any>(db,"SELECT * FROM rule_versions WHERE domain='invoice_format' AND status='approved' AND approved_by IS NOT NULL AND valid_from<=$1::date AND(valid_until IS NULL OR valid_until>=$1::date) ORDER BY valid_from DESC,created_at DESC LIMIT 1",[issuedOn]);
  requireRule(policy&&policy.domain==='invoice_format'&&policy.status==='approved'&&policy.approved_by&&policy.valid_from<=issuedOn&&(!policy.valid_until||policy.valid_until>=issuedOn)&&(!policy.review_due||policy.review_due>=issuedOn),'INVOICE_POLICY','Es fehlt eine freigegebene Regel für Rechnungsangaben und Rechnungsformat. Leitung oder Buchhaltung legen sie mit der Steuerberatung unter „Regeln & Freigaben“ an. Der Entwurf bleibt gespeichert.');

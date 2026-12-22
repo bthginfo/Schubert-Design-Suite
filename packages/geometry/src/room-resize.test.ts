@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {applyOperations,createDesign} from './model.js';
+import {rectangleContour} from './contours.js';
 import {mm,targetMeasure} from './precision.js';
 import {rectangularRoomAxisPoints} from './room-dimensions.js';
 import {rectangularRoomSize,resizeRoomOperations,sharedRoomHeightMeasureId} from './room-resize.js';
@@ -32,6 +33,12 @@ describe('resizing a rectangular room by its clear inner dimensions',()=>{
   it('keeps a door at its place in the room although its wall starts at the moving corner',()=>{
     const s=withDoor('w2'),after=applyOperations(s,resizeRoomOperations(s,'room','width','5000'));
     expect(after.measurements.offset.valueMm).toBe('1300');expect(worldPoint(after,'n2').xMm).toBe('5100');
+  });
+  it('leaves the free zone of a door where the door stays',()=>{
+    const s=withDoor('w2');s.measurements['zone-height']=targetMeasure('2000');
+    s.elements.push({...base,id:'zone',label:'Freiraum',kind:'clearance',transform:{position:{xMm:'2800',yMm:'2000',zMm:'0'},rotationDeg:{x:'0',y:'0',z:'0'}},contour:rectangleContour('900','900'),heightMeasureId:'zone-height',hostElementId:'door',ruleVersionId:null});
+    const after=applyOperations(s,resizeRoomOperations(s,'room','width','5000')),zone=after.elements.find(e=>e.id==='zone');
+    expect(zone?.kind==='clearance'&&zone.transform.position.xMm).toBe('2800');expect(after.measurements.offset.valueMm).toBe('1300');
   });
   it('refuses a size that pushes a door over the end of its wall and leaves the plan alone',()=>{
     const s=withDoor('w0'),copy=structuredClone(s);

@@ -31,3 +31,10 @@ describe('cutting a slab',()=>{
   expect(formatArea('2919675')).toBe('2,9197 m²');
  });
 });
+
+it('counts a slab entered with two decimals with its own size and balances half millimetres',()=>{
+ expect(slabArea({id:'s',unit:'m2',quantity:'5.14',width_mm:'3205',height_mm:'1605'})).toBe('5144025');
+ expect(slabArea({id:'s',unit:'m2',quantity:'2',width_mm:'3205',height_mm:'1605'})).toBe('2000000');
+ const slab=slabArea({id:'s',unit:'piece',width_mm:'1000',height_mm:'1000'})!,part={...emptyPart('finished'),width_mm:'100,5',height_mm:'100,5'},rest=cutRemainder(slab,[part]);
+ expect(cutRemainder(slab,[part,{...emptyPart('scrap'),area:squareMetres(rest).replace('.',',')}])).toBe('0');
+});

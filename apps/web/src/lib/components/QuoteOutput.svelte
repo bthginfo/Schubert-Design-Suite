@@ -30,6 +30,8 @@
   let automaticChecks = $state(0);
   const watching = $derived(working && automaticChecks < 10);
   $effect(() => {
+    // Every finished check starts the next one.
+    void automaticChecks;
     if (!watching) return;
     const timer = setTimeout(() => {
       automaticChecks++;
@@ -70,7 +72,7 @@
         {#if pdfHref}<a class="btn primary" href={pdfHref} target="_blank" rel="noreferrer" data-sveltekit-reload><Icon name="file" size={16} />PDF ansehen</a>
         {:else}<button class="btn" type="button" disabled title="Das PDF ist noch nicht verfügbar."><Icon name="file" size={16} />PDF ansehen</button>{/if}
         {#if canMail}<button class="btn" type="button" aria-expanded={mailOpen} aria-controls="quote-mail" onclick={() => (mailOpen = !mailOpen)}><Icon name="mail" size={16} />Per E-Mail senden</button>{/if}
-        {#if working && !watching}<button class="btn small" type="button" disabled={refreshing} onclick={refresh}><Icon name="refresh" size={15} />Stand aktualisieren</button>{/if}
+        {#if working}<button class="btn small" type="button" disabled={refreshing} onclick={refresh}><Icon name="refresh" size={15} />Stand aktualisieren</button>{/if}
       </div>
       {#if canMail && mailOpen}
         <div class="quote-mail mt" id="quote-mail">

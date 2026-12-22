@@ -86,7 +86,10 @@
     }
     return [[500,800,140],[600,900,160],[700,1000,160],[1000,1100,180]].map(([w,h,t])=>({name:`${cm(w)} × ${cm(h)} × ${cm(t)} cm`,width:String(w),height:String(h),thickness:String(t)}));
   });
-  function applyPreset(preset:SizePreset){width=preset.width;height=preset.height;if(preset.depth!==undefined)depth=preset.depth;if(preset.thickness!==undefined)thickness=preset.thickness;if(preset.sill!==undefined)z=preset.sill;error='';}
+  function applyPreset(preset:SizePreset){width=preset.width;height=preset.height;if(preset.depth!==undefined)depth=preset.depth;if(preset.thickness!==undefined)thickness=preset.thickness;if(preset.sill!==undefined){z=preset.sill;presetHeight=preset.sill;}error='';}
+  /** The height of a preset belongs to its type: a door does not keep the sill of the window chosen before. */
+  let presetHeight='';
+  function dropPresetHeight(){if(presetHeight&&z===presetHeight)z='0';presetHeight='';}
   function presetActive(preset:SizePreset){return width===preset.width&&height===preset.height&&(preset.depth===undefined||depth===preset.depth)&&(preset.thickness===undefined||thickness===preset.thickness)&&(preset.sill===undefined||z===preset.sill);}
   /** A new opening starts centred in its wall until someone types a distance; its name follows the chosen type. */
   const openingNames:Record<string,string>={door:'Tür',window:'Fenster',recess:'Nische',passage:'Durchgang'};
@@ -97,7 +100,7 @@
     const w=parseMillimetres(width);if(w===null||Number(w)<=0||Number(w)>=wallAxisLength)return;
     x=mm(Math.round((wallAxisLength-Number(w))/2)-(openingOffsetFrom==='corner'?cornerAllowance??0:0));
   });
-  function openingTypeChanged(){if(!label.trim()||label==='Tür oder Fenster'||Object.values(openingNames).includes(label.trim()))label=openingNames[openingType]??'Öffnung';}
+  function openingTypeChanged(){dropPresetHeight();if(!label.trim()||label==='Tür oder Fenster'||Object.values(openingNames).includes(label.trim()))label=openingNames[openingType]??'Öffnung';}
   const axisOffset=$derived.by(()=>{const v=parseMillimetres(x);return openingOffsetFrom==='corner'&&cornerAllowance!==null&&v!==null?mm(Number(v)+cornerAllowance):x;});
   const dialogTitle=$derived(kind==='stone_piece'&&snapshot.kind==='memorial'&&purpose==='base'?'Sockel ergänzen':kind==='stone_piece'&&snapshot.kind==='memorial'&&purpose==='memorial'?'Grabstein anlegen':titles[kind]??'Element ergänzen');
   /** A part is named after what it is; that name also appears on the customer PDF. */
@@ -107,6 +110,7 @@
   // A new Sockel may carry any free stone; a new stone is only offered Sockel-like bases.
   const stackOptions=$derived(memorialPiece?stackCandidates(snapshot,purpose==='base'?'stone':'base').filter(e=>purpose==='base'||isBaseStone(snapshot,e)):[]);
   function purposeChanged(){
+    dropPresetHeight();
     if(defaultLabels.includes(label.trim())||!label.trim())label=pieceNames[purpose]??'Natursteinbauteil';
     const options=snapshot.kind==='memorial'&&(purpose==='memorial'||purpose==='base')?stackCandidates(snapshot,purpose==='base'?'stone':'base').filter(e=>purpose==='base'||isBaseStone(snapshot,e)):[];
     // A new Sockel goes under the chosen stone; a new stone stands on an existing Sockel.

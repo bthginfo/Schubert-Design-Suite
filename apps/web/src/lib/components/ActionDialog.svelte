@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick, untrack } from "svelte";
   import { currencyAmount } from "#lib/client/finance.ts";
   import { countBasis } from "#lib/client/inventory-count.ts";
   import { focusTrap } from "#lib/client/focus-trap.ts";
@@ -56,9 +57,19 @@
     const named = reference ? (data.lookups?.[payload.target_kind === "payable" ? "payables" : "receivables"] || []).filter((item) => item.name.startsWith(reference + " · ")) : [];
     if (!payload.target_id && named.length === 1) payload.target_id = named[0].id;
   });
+  let shownTarget: unknown;
+  $effect(() => {
+    const kind = payload.target_kind;
+    // A receivable cannot stay selected once the payment settles a liability.
+    if (shownTarget !== undefined && shownTarget !== kind && action.name !== "finance.bank.transaction.confirm") payload.target_id = "";
+    shownTarget = kind;
+  });
   // Corrections start from the stored values of one record; several records only take what is typed.
   const prefilled = $derived(!!action.prefill && records.length === 1);
   let prefillDone = false;
+  const prefilledFrom: Row = {};
+  /** The records chosen when the dialog opened: a refresh of the list must not shorten a running batch. */
+  const batch = untrack(() => [...records]);
   let presetDone = false;
   $effect.pre(() => {
     if (presetDone) return;
@@ -68,8 +79,17 @@
   $effect.pre(() => {
     if (!prefilled || prefillDone) return;
     prefillDone = true;
-    for (const field of action.fields || []) if (field.key in records[0]) payload[field.key] = records[0][field.key] ?? "";
+    for (const field of action.fields || []) if (field.key in records[0]) payload[field.key] = prefilledFrom[field.key] = records[0][field.key] ?? "";
   });
+  /** After a colleague's change only what was typed here stays; everything else shows the current values. */
+  function followCurrentValues() {
+    if (!prefilled || !records[0]) return;
+    for (const key of Object.keys(prefilledFrom)) {
+      const current = records[0][key] ?? "";
+      if (payload[key] === prefilledFrom[key]) payload[key] = current;
+      prefilledFrom[key] = current;
+    }
+  }
   // The customer's choice of optional positions is part of the acceptance and must be visible here.
   const quoteOptions = $derived(
     action.name === "sales.quote.accept" && records.length === 1
@@ -263,6 +283,8 @@
       // A value typed before its field was hidden (other movement kind) is no longer part of the input.
       for (const field of actionFields)
         if (!fields.some((shown) => shown.key === field.key)) delete input[field.key];
+      // The chosen action decides these values; they are not shown but always sent.
+      Object.assign(input, action.preset);
       for (const field of fields)
         if (["money", "number"].includes(field.type) && input[field.key] !== undefined)
           input[field.key] = payloadNumber(input[field.key], field.type === "money" ? "money" : "decimal", "");
@@ -281,7 +303,7 @@
             );
           }
         }
-      for (const record of records.slice(completed)) {
+      for (const record of batch.slice(completed).map((item) => records.find((current) => current.id === item.id) ?? item)) {
         const result = await command(
           action.name,
           record.id,
@@ -302,14 +324,18 @@
     } catch (e) {
       error =
         (completed
-          ? `${completed} von ${records.length} Datensätzen erfolgreich verarbeitet. `
+          ? `${completed} von ${batch.length} Datensätzen erfolgreich verarbeitet. `
           : "") + (e instanceof Error ? e.message : "Aktion fehlgeschlagen.");
       if (e instanceof RequestError) fieldErrors = e.fields;
       if (
         completed ||
         (e instanceof RequestError && e.code === "VERSION_CONFLICT")
       )
+      {
         await refreshAll().catch(() => {});
+        await tick();
+        followCurrentValues();
+      }
     } finally {
       busy = false;
     }
