@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import type {ActorContext} from '@schubert/contracts';
-import {executeCommand,loadPage,sharedPlan,shareToken,unlockShare} from '@schubert/application';
-import {getPool,withTenant} from '@schubert/db';
+import {executeCommand,loadPage,sharedPlan,sharedSlab,shareToken,unlockShare} from '@schubert/application';
+import {getPool,insert,withTenant} from '@schubert/db';
 import {planningDraftOperations} from '../packages/ai/src/planning-draft.js';
 
 /** Read-only links: who may create them, what they show and when they stop working. */
@@ -31,5 +31,13 @@ export async function planningShareIntegration(actor:(role:string)=>ActorContext
   const key=randomUUID(),first=await run(office,'planning.share.create',input,undefined,key),again=await run(office,'planning.share.create',input,undefined,key);assert.equal(first.id,again.id);
   await assert.rejects(()=>withTenant(office,db=>db.query('UPDATE design_shares SET revision_id=$2 WHERE id=$1',[first.id,plan.revision.id])));
   const stranger={...office,tenantId:randomUUID()};assert.equal(await withTenant(stranger,async db=>(await db.query('SELECT 1 FROM design_shares WHERE id=$1',[first.id])).rowCount),0);
+ });
+ await test('A photographed slab is only accepted after its file check and reaches visitors through the link alone',async()=>{
+  const state=await withTenant(office,async db=>{const base={tenant_id:office.tenantId,legal_entity_id:office.legalEntityId,created_by:office.actorId,updated_by:office.actorId,version:1},blob=await insert(db,'blob_objects',{...base,storage_key:office.tenantId+'/test-slab-'+randomUUID(),provider:'vercel_blob',content_hash:'a'.repeat(64),mime_type:'image/jpeg',size_bytes:10,scan_status:'quarantine',status:'quarantine'}),doc=await insert(db,'documents',{...base,name:'Platte Test 2800 x 1600 mm.jpg',original_name:'platte.jpg',size_bytes:10,mime_type:'image/jpeg',content_hash:'a'.repeat(64),entity_type:'studio',entity_id:plan.project.id,status:'quarantine',visibility:'internal'}),version=await insert(db,'document_versions',{...base,document_id:doc.id,blob_object_id:blob.id,content_hash:'a'.repeat(64),revision:1,status:'quarantine'});await db.query('UPDATE documents SET current_version_id=$1 WHERE id=$2',[version.id,doc.id]);return{blob,doc,version};});
+  const fresh=await run(office,'planning.project.create',{name:'TEST Plattenfoto',kind:'memorial'}),drawn=planningDraftOperations({snapshot:fresh.revision.snapshot},{kind:'memorial_assembly',label:'TEST Stein',shape:'round_arch',widthMm:'600',heightMm:'900',thicknessMm:'120',base:{widthMm:'700',heightMm:'140',depthMm:'180'},inscription:'M',materialWish:'grauer Granit'}),first=await run(office,'planning.design.change',{base_revision_id:fresh.revision.id,operations:drawn},fresh.variant),material=first.revision.snapshot.elements.find((element:any)=>element.kind==='stone_piece').materialSpecVersionId;
+  const change=()=>run(office,'planning.design.change',{base_revision_id:first.revision.id,operations:[{type:'set_slab_photo',materialSpecVersionId:material,photo:{sourceDocumentVersionId:state.version.id,widthMm:'2800',heightMm:'1600'}}]},first.variant);await assert.rejects(change,(error:any)=>error.code==='PLANNING_SOURCE_UNAVAILABLE');
+  await withTenant(office,async db=>{await db.query("UPDATE blob_objects SET status='available',scan_status='clean' WHERE id=$1",[state.blob.id]);await db.query("UPDATE document_versions SET status='available' WHERE id=$1",[state.version.id]);await db.query("UPDATE documents SET status='available' WHERE id=$1",[state.doc.id]);});
+  const next=await change(),share=await run(office,'planning.share.create',{...input,variant_id:fresh.variant.id,revision_id:next.revision.id}),token=shareToken(share.id,office.tenantId),shown=await view(token);assert.equal(shown.snapshot.slabPhotos[0].sourceDocumentVersionId,'slab-0');assert(!JSON.stringify(shown).includes(state.version.id));
+  assert.equal((await sharedSlab(token,undefined,0,randomUUID())).storage_key,state.blob.storage_key);await assert.rejects(()=>sharedSlab(token,undefined,1,randomUUID()),(error:any)=>error.code==='NOT_FOUND');await run(office,'planning.share.revoke',{},(await loadPage(office,'studio/'+fresh.project.id,new URL('https://test.invalid/studio/'+fresh.project.id)) as any).related.shares[0]);await assert.rejects(()=>sharedSlab(token,undefined,0,randomUUID()),(error:any)=>error.code==='NOT_FOUND');
  });
 }

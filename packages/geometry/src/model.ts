@@ -320,6 +320,10 @@ export function applyOperations(input: DesignSnapshot, operations: DesignOperati
         if (element!.kind !== expected) throw new Error('Operation passt nicht zum Elementtyp.');
         const { type: _type, elementId: _id, ...changes } = operation; Object.assign(element!, changes); break;
       }
+      case 'set_slab_photo': {
+        const others=(snapshot.slabPhotos??[]).filter(photo=>photo.materialSpecVersionId!==operation.materialSpecVersionId);
+        if(operation.photo)snapshot.slabPhotos=[...others,{materialSpecVersionId:operation.materialSpecVersionId,...operation.photo}];else if(others.length)snapshot.slabPhotos=others;else delete snapshot.slabPhotos;break;
+      }
       case 'confirm_contour_import': {
         const c=element!.kind==='stone_piece'?element!.finishedContour:element!.kind==='catalog_object'?element!.footprint:'contour'in element!?element!.contour:null;if(!c?.importProvenance)throw new Error('Keine quellengebundene Importkontur.');if(!operation.confirmedBy||!operation.confirmedAt||new D(operation.acceptedErrorMm).lt(c.importProvenance.curveErrorBoundMm))throw new Error('Fachliche Konturprüfung und ausdrückliche Fehlerakzeptanz fehlen.');c.importProvenance.review={evidenceVersionId:operation.evidenceVersionId,confirmedBy:operation.confirmedBy,confirmedAt:operation.confirmedAt,acceptedErrorMm:operation.acceptedErrorMm,statement:operation.statement};break;
       }

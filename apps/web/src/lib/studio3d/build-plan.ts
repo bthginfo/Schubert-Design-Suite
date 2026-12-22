@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {assumedFinish,detectObjectShape,resolveStoneLook,surfaceFinishSchema,type Contour,type DesignSnapshot,type SurfaceFinishKey,type TileLayout} from '@schubert/contracts';
-import {buildStoneSolid,contourBounds,contourPolygon,insetRing,clipConvex,hasAssetUsage,hostMachining,layTiles,layerSlices,measureValue,miterCut,roomContour,roomFloorContour,stoneDepthSlices,surfaceMatrix,wallCoreMesh,wallLayerMeshes,worldPoint,type SolidMesh,type StoneSolid} from '@schubert/geometry';
+import {buildStoneSolid,contourBounds,contourPolygon,insetRing,clipConvex,hasAssetUsage,hostMachining,layTiles,layerSlices,measureValue,miterCut,roomContour,roomFloorContour,slabLayout,stoneDepthSlices,surfaceMatrix,wallCoreMesh,wallLayerMeshes,worldPoint,type SolidMesh,type StoneSolid} from '@schubert/geometry';
 import {clipSolid} from '../components/studio/clip-solid.ts';
 import {inscriptionPlane} from '../components/studio/lettering-3d.ts';
 import {isWallSurface} from '../components/studio/wall-visibility.ts';
@@ -51,6 +51,8 @@ function tileGeometry(contour:Contour,layout:TileLayout,topMm:number,seed:string
 
 export function buildPlan(snapshot:DesignSnapshot,context:PlanContext):PlanBuild{
  const root=new THREE.Group(),{library}=context,waiting:Promise<unknown>[]=[];let current:PlanElement|null=null;
+ /** Stones with a photographed slab show exactly the part they are cut from. */
+ const cutPlans=new Map<string,ReturnType<typeof slabLayout>>(),cuts=(id:string)=>{if(!cutPlans.has(id))cutPlans.set(id,context.slabPhoto?slabLayout(snapshot,id):null);return cutPlans.get(id)!;};
  const materialOf=(id?:string|null)=>context.materials.find(m=>m.id===id);
  const storedFinish=(material:any):SurfaceFinishKey|null=>{const key=surfaceFinishSchema.safeParse(material?.properties?.surfaceFinish);return key.success?key.data:null;};
  const stone=(id:string|null|undefined,finish:SurfaceFinishKey|null|undefined,purpose?:string|null)=>{
@@ -80,11 +82,11 @@ export function buildPlan(snapshot:DesignSnapshot,context:PlanContext):PlanBuild
  for(const e of snapshot.elements){
   if(e.phase==='demolition')continue;current=e;
   if(e.kind==='stone_piece'){
-   const {slices}=stoneDepthSlices(snapshot,e),miters=hostMachining(snapshot,e.id).filter(f=>f.machiningType==='miter'&&f.miter),matrix=planMatrix(snapshot,e.id),seed=offsetFor(e.id),thickness=Number(measureValue(snapshot,e.thicknessMeasureId)??0);
+   const {slices}=stoneDepthSlices(snapshot,e),miters=hostMachining(snapshot,e.id).filter(f=>f.machiningType==='miter'&&f.miter),matrix=planMatrix(snapshot,e.id),cut=cuts(e.materialSpecVersionId)?.pieces.find(piece=>piece.elementId===e.id)?.placement,seed:[number,number]=cut?[Number(cut.xMm)/1000,Number(cut.yMm)/1000]:offsetFor(e.id),grain=cut?-Number(cut.rotationDeg):Number(e.grainDirectionDeg??0),thickness=Number(measureValue(snapshot,e.thicknessMeasureId)??0);
    const face=stone(e.materialSpecVersionId,e.surfaceFinish,e.purpose),side=e.sideFinish?stone(e.materialSpecVersionId,e.sideFinish,e.purpose):face,back=stone(e.materialSpecVersionId,e.backFinish??(['memorial','base'].includes(e.purpose)?e.surfaceFinish??undefined:'sawn'),e.purpose),rough=stone(e.materialSpecVersionId,'rock_face',e.purpose);
    if(!slices.length||!(thickness>0)){flat(e.finishedContour,matrix,0,face,e.id);continue;}
    for(const slice of slices){
-    const solid=buildStoneSolid({contour:slice.contour,host:e.finishedContour,bottomMm:thickness+Number(slice.bottomMm),topMm:thickness+Number(slice.topMm),heightMm:thickness,profiles:e.edgeProfiles??[],triangulate,grainDeg:Number(e.grainDirectionDeg??0),uvOffset:seed});
+    const solid=buildStoneSolid({contour:slice.contour,host:e.finishedContour,bottomMm:thickness+Number(slice.bottomMm),topMm:thickness+Number(slice.topMm),heightMm:thickness,profiles:e.edgeProfiles??[],triangulate,grainDeg:grain,uvOffset:seed});
     if(!miters.length){addSolid(solid,matrix,-thickness,face,side,back,rough);continue;}
     let geometry=new THREE.BufferGeometry();const parts=[solid.face,solid.side,solid.rough,solid.back].map(part=>toGeometry(part,-thickness)).filter(g=>g.getAttribute('position').count),positions=parts.flatMap(g=>{const plain=g.toNonIndexed();return Array.from(plain.getAttribute('position').array);});geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));parts.forEach(g=>g.dispose());
     for(const feature of miters){const next=clipSolid(geometry,miterCut(snapshot,e,feature.miter!.edgeIndex,feature.miter!.angleDeg,feature.face).keepPlane);geometry.dispose();geometry=next;}

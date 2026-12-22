@@ -26,6 +26,7 @@
     }
     return list.filter((part,index)=>list.findIndex(other=>other.label===part.label&&other.detail===part.detail&&other.size===part.size)===index);
   });
+  const slabPhoto=(material:any)=>{const photo=share.snapshot?.slabPhotos?.find(item=>item.materialSpecVersionId===material?.id);return photo?{url:base+'/slabs/'+photo.sourceDocumentVersionId.slice(5),widthMm:Number(photo.widthMm),heightMm:Number(photo.heightMm)}:null;};
   const objects=$derived([...new Set((share.snapshot?.elements??[]).filter(element=>element.kind==='catalog_object').map(element=>element.label))]);
   const inscriptions=$derived((share.snapshot?.elements??[]).filter(element=>element.kind==='inscription'));
   async function load(){failed=false;try{Preview=(await import('./studio/ThreePreview.svelte')).default;}catch{failed=true;}}
@@ -40,7 +41,7 @@
 <main class="shared-plan">
   <header><div><h1>{share.name}</h1><p>{share.company??'Schubert'} zeigt Ihnen den Entwurf vom {day(share.plannedAt)}</p></div><span class="read-only"><Icon name="lock" size={15}/>Nur ansehen</span></header>
   <section class="shared-scene" aria-label="Planung in 3D">
-    {#if Preview}<Preview viewer snapshot={share.snapshot} materials={share.materials??[]} {showWalls} name={share.name} onhandle={(value:SceneHandle|null)=>handle=value}>{#snippet children()}{#if share.snapshot?.kind==='room_plan'}<button type="button" class="shared-walls" aria-pressed={showWalls} onclick={()=>showWalls=!showWalls}>{showWalls?'Wände ausblenden':'Wände einblenden'}</button>{/if}{/snippet}</Preview>
+    {#if Preview}<Preview viewer slabPhoto={slabPhoto} snapshot={share.snapshot} materials={share.materials??[]} {showWalls} name={share.name} onhandle={(value:SceneHandle|null)=>handle=value}>{#snippet children()}{#if share.snapshot?.kind==='room_plan'}<button type="button" class="shared-walls" aria-pressed={showWalls} onclick={()=>showWalls=!showWalls}>{showWalls?'Wände ausblenden':'Wände einblenden'}</button>{/if}{/snippet}</Preview>
     {:else}<div class="shared-wait" role="status">{#if failed}<p>Die 3D-Ansicht konnte nicht geladen werden.</p><button type="button" class="btn" onclick={load}>Erneut laden</button>{:else}<p>3D-Ansicht wird geladen …</p>{/if}</div>{/if}
   </section>
   <aside aria-label="Angaben zum Entwurf">

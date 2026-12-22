@@ -40,7 +40,7 @@ export * from './export-table.js';
 export { approvedAssignmentPlan } from './assignment-workspace.js';
 export * from './jobs.js';
 export * from './portal.js';
-export {shareToken,sharedImage,sharedPlan,unlockShare} from './planning-share.js';
+export {shareToken,sharedImage,sharedSlab,sharedPlan,unlockShare} from './planning-share.js';
 export {materialIds,publicMaterials,publicSnapshot} from './planning-share-view.js';
 export * from './render-request.js';
 export * from './render-output.js';

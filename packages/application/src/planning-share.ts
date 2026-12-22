@@ -65,6 +65,15 @@ export async function sharedPlan(token:string,cookie:string|undefined,correlatio
   return{state:'open' as const,company:sender,name:share.name,message:share.message,expiresAt:share.expires_at,revisionNumber:revision.revision_number,plannedAt:revision.created_at,showDimensions:share.show_dimensions,imageCount:share.image_version_ids.length,snapshot,materials};
  });
 }
+/** Photo of the real slab that the shared plan shows on its stones. */
+export async function sharedSlab(token:string,cookie:string|undefined,position:number,correlationId:string){
+ const missing=()=>new DomainError('NOT_FOUND','Dieses Bild ist nicht verfügbar.',404),found=await findShare(token,correlationId);if(!found||!unlocked(found.share,cookie))throw missing();
+ return withTenant(found.ctx,async db=>{
+  const revision=await one<any>(db,'SELECT snapshot,content_hash FROM design_revisions WHERE id=$1',[found.share.revision_id]);if(!revision||revision.content_hash!==found.share.content_hash)throw missing();
+  if(!publicSnapshot(revision.snapshot).slabPhotos?.some(photo=>photo.sourceDocumentVersionId==='slab-'+position))throw missing();
+  const file=await one<any>(db,"SELECT d.mime_type,b.* FROM document_versions v JOIN documents d ON d.id=v.document_id JOIN blob_objects b ON b.id=v.blob_object_id WHERE v.id=$1 AND d.status='available' AND d.mime_type IN('image/jpeg','image/png','image/webp')",[revision.snapshot.slabPhotos[position].sourceDocumentVersionId]);if(!file)throw missing();return{...file,context:found.ctx};
+ });
+}
 /** Storage location of one shared picture, or a refusal. */
 export async function sharedImage(token:string,cookie:string|undefined,position:number,correlationId:string){
  const found=await findShare(token,correlationId);requireRule(found&&unlocked(found.share,cookie),'NOT_FOUND','Dieses Bild ist nicht verfügbar.',404);const id=found.share.image_version_ids[position];requireRule(id,'NOT_FOUND','Dieses Bild ist nicht verfügbar.',404);

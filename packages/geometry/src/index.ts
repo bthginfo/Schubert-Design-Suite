@@ -30,3 +30,4 @@ export * from './tiles.js';
 export * from './workshop.js';
 export * from './dxf.js';
 export * from './assemblies.js';
+export * from './slab.js';
