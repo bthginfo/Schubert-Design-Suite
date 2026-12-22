@@ -1,0 +1,25 @@
+<script lang="ts">
+  import {surfaceFinishes,type DesignElement,type DesignOperation,type DesignSnapshot} from '@schubert/contracts';
+  import {workshopList} from '@schubert/geometry';
+  import MaterialPicker from './MaterialPicker.svelte';
+  import MeasurementField from './MeasurementField.svelte';
+  /** One place for everything the stones of a group have in common. */
+  let {snapshot,group,materials=[],evidence=[],actorId='',canConfirm=false,disabled=false,onchange,onselect}:{snapshot:DesignSnapshot;group:Extract<DesignElement,{kind:'group'}>;materials?:any[];evidence?:any[];actorId?:string;canConfirm?:boolean;disabled?:boolean;onchange:(operations:DesignOperation[])=>void;onselect:(id:string)=>void}=$props();
+  const inside=$derived.by(()=>{const ids=new Set([group.id]);for(let grown=true;grown;){grown=false;for(const item of snapshot.elements)if(item.parentId&&ids.has(item.parentId)&&!ids.has(item.id)){ids.add(item.id);grown=true;}}return ids;});
+  const stones=$derived(snapshot.elements.filter(item=>item.kind==='stone_piece'&&inside.has(item.id)&&item.phase==='planned')),list=$derived(workshopList({...snapshot,elements:snapshot.elements.filter(item=>inside.has(item.id)||item.kind==='machining')},Object.fromEntries(materials.map(item=>[item.id,item]))));
+  const common=(read:(stone:any)=>string)=>{const values=new Set(stones.map(read));return values.size===1?[...values][0]!:null;},material=$derived(common(stone=>stone.materialSpecVersionId)),finish=$derived(common(stone=>stone.surfaceFinish??''));
+  const dimensions=$derived([...new Map(snapshot.elements.flatMap(item=>item.kind==='dimension'&&inside.has(item.id)&&item.mode==='driving'&&stones.length>1&&item.refs.length>1?[[item.measureId,item] as const]:[])).values()]),thickness=$derived([...new Set(stones.map(stone=>stone.kind==='stone_piece'?stone.thicknessMeasureId:''))]);
+  const every=(fields:Record<string,unknown>)=>onchange(stones.filter(stone=>!stone.locked).map(stone=>({type:'set_stone_spec',elementId:stone.id,...fields} as DesignOperation)));
+</script>
+{#if stones.length}<div class="group-work"><h3>Alle Teile</h3><p>{stones.length} {stones.length===1?'Stein':'Steine'}{#if list.rows.length&&!list.withoutWeight}, zusammen rund {Number(list.weightKg).toLocaleString('de-DE',{maximumFractionDigits:0})} kg{/if}</p>
+  <label for="group-stone">Stein</label><MaterialPicker id="group-stone" {materials} value={material&&!material.startsWith('unassigned')?material:''} onchange={value=>onchange(stones.filter(stone=>!stone.locked).map(stone=>({type:'set_stone_spec',elementId:stone.id,materialSpecVersionId:value||'unassigned:material'} as DesignOperation)))}/>
+  <label class="group-field"><span>Sichtfläche</span><select value={finish??'mixed'} {disabled} onchange={event=>every({surfaceFinish:event.currentTarget.value||null})}>{#if finish===null}<option value="mixed" disabled>Verschieden</option>{/if}<option value="">Noch offen</option>{#each surfaceFinishes as item}<option value={item.key}>{item.label}</option>{/each}</select></label>
+  {#if dimensions.length}<h3>Gemeinsame Maße</h3>{#each dimensions as item (item.measureId)}<MeasurementField {snapshot} measureId={item.measureId} label={item.label.replace(group.label+', ','')} elementId={item.id} field="measureId" {evidence} {onchange} {actorId} {canConfirm} {disabled}/>{/each}{/if}
+  {#if thickness.length===1&&stones[0]?.kind==='stone_piece'}<MeasurementField {snapshot} measureId={stones[0].thicknessMeasureId} label="Stärke" elementId={stones[0].id} field="thicknessMeasureId" {evidence} {onchange} {actorId} {canConfirm} {disabled}/>{/if}
+  <details><summary>Einzelne Teile</summary><ul>{#each stones as stone (stone.id)}<li><button type="button" onclick={()=>onselect(stone.id)}>{stone.label}</button></li>{/each}</ul></details></div>{/if}
+<style>
+  .group-work { font-size: 14px; line-height: 1.55; } h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; } h3:not(:first-child) { margin-top: 20px; } p { margin: 0 0 14px; color: var(--muted); } label[for] { display: block; margin-bottom: 6px; font-weight: 500; }
+  .group-field { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 10px; margin: 12px 0; font-weight: 500; } select { min-width: 0; min-height: 44px; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); font: inherit; font-weight: 400; }
+  details { margin-top: 14px; } summary { min-height: 34px; color: var(--forest); font-weight: 500; cursor: pointer; } ul { margin: 0; padding: 0; list-style: none; } li button { width: 100%; min-height: 40px; padding: 8px 6px; border: 0; border-bottom: 1px solid var(--line-soft, var(--line)); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; } li button:hover { background: var(--wash); } li button:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; }
+  @media (max-width: 760px) { select { min-height: 48px; font-size: 16px; } }
+</style>

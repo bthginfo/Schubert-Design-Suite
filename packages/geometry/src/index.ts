@@ -29,3 +29,4 @@ export * from './polygon-view.js';
 export * from './tiles.js';
 export * from './workshop.js';
 export * from './dxf.js';
+export * from './assemblies.js';

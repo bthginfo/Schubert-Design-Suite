@@ -47,7 +47,7 @@ function keepOffNeighbours(d:ProjectedDimension,stoneId:string,boxes:Map<string,
 }
 /** Only show true-length projections; a foreshortened segment must not imply a false scale. */
 export function projectDimensions(snapshot:DesignSnapshot,view:DesignView):ProjectedDimension[]{
-  const result:ProjectedDimension[]=[];
+  const result:ProjectedDimension[]=[],drawn=new Set<string>();
   let boxes:Map<string,Box>|null=null;
   function add(elementId:string,label:string,valueMm:string,basis:ProjectedDimension['basis'],a:Point3,b:Point3,outward:Point3|null,offsetMm=30,stoneId?:string){
     const p=projectPoint(a,view),q=projectPoint(b,view),dx=Number(q.xMm)-Number(p.xMm),dy=Number(q.yMm)-Number(p.yMm),length=Math.hypot(dx,dy);
@@ -72,7 +72,9 @@ export function projectDimensions(snapshot:DesignSnapshot,view:DesignView):Proje
       const value=mm(Math.hypot(Number(b.xMm)-Number(a.xMm),Number(b.yMm)-Number(a.yMm),Number(b.zMm)-Number(a.zMm)));
       add(e.id,e.label+' · Wandachse',value,'reference',a,b,null,Number(measureValue(snapshot,e.coreThicknessMeasureId)??0)/2+40);
     }
-    if(e.kind!=='dimension'||e.refs.length!==1)continue;
+    // One measure may drive several equal parts; it is drawn once, at the first of them.
+    if(e.kind!=='dimension'||e.refs.length!==1&&(e.refs.some(ref=>ref.feature!==e.refs[0].feature)||drawn.has(e.measureId)))continue;
+    if(e.refs.length>1)drawn.add(e.measureId);
     const ref=e.refs[0],stone=snapshot.elements.find(v=>v.id===ref.elementId),value=measureValue(snapshot,e.measureId);
     if(stone?.kind!=='stone_piece'||stone.phase==='demolition'||value===null||!['width','height'].includes(ref.feature))continue;
     const raw=contourBounds(stone.finishedContour),b={minX:Number(raw.minX),minY:Number(raw.minY),maxX:Number(raw.maxX),maxY:Number(raw.maxY)},m=surfaceMatrix(snapshot,stone.id);
