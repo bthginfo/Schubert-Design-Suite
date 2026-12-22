@@ -94,10 +94,33 @@ export const guides:HelpGuide[]=[
   'Arbeitsplatten, Fensterbänke oder Beläge hinzufügen. Zum Ändern das Bauteil anklicken; seine Angaben stehen unter „Eigenschaften“, am Handy unter „Details“.',
   'In 3D prüfen, ob alles passt. Verdeckte Bauteile sehen Sie, wenn Sie dort die Wände ausschalten.',
  ]},
+ {id:'stonework',section:'planning',permission:'planning',title:'Treppe, Arbeitsplatte oder Abdeckung in einem Schritt',intro:'Eine Baugruppe setzt alle Steine aus wenigen Maßen zusammen.',href:'/studio',action:'Planungsstudio öffnen',words:'baugruppe stufen fensterbank sockelleisten mauerabdeckung grababdeckung kante gehrung fase wassernase fugen gewicht',steps:[
+  'Im Studio „Hinzufügen“ und dann „Baugruppe“ wählen. Treppe, Fensterbank, Arbeitsplatte oder Abdeckung auswählen und die Maße eintragen.',
+  '„In den Plan setzen“. Alle Steine liegen in einer Gruppe; ändern Sie dort ein gemeinsames Maß, passen sich alle Teile an.',
+  'Für eine andere Kante den Stein anklicken, im Umriss die „Kanten“ antippen und das „Kantenprofil“ wählen. Oberflächen stellen Sie darunter getrennt für die Seiten ein.',
+  'In der „Werkliste“ Zuschnitt, Kanten und Gewichte prüfen.',
+ ]},
+ {id:'slab',section:'planning',permission:'planning',title:'Die echte Platte zeigen',intro:'Mit einem Foto sieht der Kunde die Aderung seiner Platte.',href:'/studio',action:'Planungsstudio öffnen',words:'plattenfoto rohplatte maserung aderung zuschnitt muster',steps:[
+  'Die ganze Platte möglichst gerade von vorn fotografieren, ohne Blitz und Spiegelung.',
+  'Im Studio einen Stein anklicken und unter „Echte Platte“ das „Plattenfoto hinzufügen“. Die vier Ecken der Platte antippen und Breite und Höhe eintragen.',
+  'Die Steine auf der Platte verschieben, bis der Verlauf passt. Rot bedeutet, dass sich zwei Steine überschneiden.',
+  '3D-Ansicht, Fotos und Kundenlink zeigen danach diese Platte.',
+ ],tip:'Verwenden Sie eigene Fotos oder solche, deren Nutzung der Lieferant erlaubt hat. Fehlstellen und Sägeschnitt prüft die Werkstatt an der Platte.'},
+ {id:'show-plan',section:'planning',permission:'planning',title:'Dem Kunden die Planung in 3D zeigen',intro:'Ein Link zum Ansehen, ohne Anmeldung und ohne Änderungsrecht.',href:'/studio',action:'Planungsstudio öffnen',words:'teilen link read only freigeben schicken whatsapp passwort 3d raum foto',steps:[
+  'In der 3D-Ansicht den Blick einstellen und bei Bedarf „Foto erstellen“. Das Foto können Sie speichern oder bei der Planung ablegen.',
+  '„Präsentieren“ öffnen und bei „Kunden zeigen“ den „Link erstellen“. Legen Sie fest, wie lange er gilt, ob Maße sichtbar sind und ob ein Passwort nötig ist.',
+  'Den Link „Weitergeben …“ oder kopieren. Ein Passwort immer getrennt mitteilen, zum Beispiel am Telefon.',
+  'Unter „Aktive Links“ können Sie jeden Link jederzeit „Sperren“.',
+ ],tip:'Der Link zeigt genau den Stand, den Sie freigegeben haben. Spätere Änderungen sieht der Kunde erst mit einem neuen Link.'},
+ {id:'plan-files',section:'planning',permission:'planning',title:'Zeichnung, Werkliste und 3D-Datei ausgeben',intro:'Für Kunde, Werkstatt, Säge und andere Programme.',href:'/studio',action:'Planungsstudio öffnen',words:'export pdf dxf csv svg step cnc säge cad excel glb usdz iphone obj stl stückliste drucken',steps:[
+  '„Präsentieren“ öffnen. Unter „Planungsunterlagen“ die „Kundenansicht“ oder die Fassung „Intern“ mit Werkliste als PDF herunterladen.',
+  'Unter „Dateien für Werkstatt und CAD“ gibt es die „Werkliste“ für Excel, „Bauteile 1:1“ als DXF für Säge und CAD und die „Ansicht als Vektor“.',
+  'Für andere 3D-Programme unter der 3D-Ansicht „3D-Datei“ wählen. Die Datei für iPhone und iPad zeigt den Entwurf dort direkt im Raum.',
+ ],tip:'Vor dem Sägen zählt nur ein bestätigtes Aufmaß und die Fertigungsfreigabe. Offene Maße sind in PDF und Werkliste gekennzeichnet.'},
  {id:'versions',section:'planning',permission:'planning',title:'Varianten, Stände und Kundenbilder',intro:'Entwürfe vergleichen und dem Kunden zeigen.',href:'/studio',action:'Planungsstudio öffnen',words:'rendering foto bild revision version vergleichen',steps:[
   'Für einen zweiten Vorschlag eine neue Variante anlegen. Der erste Entwurf bleibt unverändert.',
   'Einen wichtigen Stand über „Projekt“ benennen, damit Sie ihn später wiederfinden.',
-  'Unter „Präsentieren“ ein fotorealistisches Bild erstellen. Vor dem Start sehen Sie die voraussichtlichen Kosten.',
+  'Unter „Präsentieren“ ein fotorealistisches Bild erstellen. Ein „3D-Foto als Grundlage“ überträgt Blickwinkel und Stein am genauesten. Vor dem Start sehen Sie die voraussichtlichen Kosten.',
   'Wortlaut und Bauteile im Bild mit dem Plan vergleichen, bevor der Kunde es bekommt. Verbindlich ist die Zeichnung.',
  ]},
 
@@ -185,7 +208,7 @@ export const guides:HelpGuide[]=[
  ]},
  {id:'assistant-plan',section:'assistant',permission:'planning',title:'Im Studio mit dem Assistenten arbeiten',intro:'Entwürfe ändern, ohne Maße oder Wortlaut zu verlieren.',href:'/studio',action:'Planungsstudio öffnen',words:'ki entwurf ändern vorschlag studio',steps:[
   'Im geöffneten Plan „KI für diesen Schritt“ wählen. Die Frage passt zum Arbeitsschritt und lässt sich vor dem Senden ändern.',
-  'Mit „Nur Auswahl bearbeiten“, „Maßwerte beibehalten“ und „Wortlaut beibehalten“ legen Sie fest, was unverändert bleiben muss.',
+  'Ein ganzer Satz genügt, zum Beispiel: Setze eine Treppe mit vier Stufen und gestockten Trittflächen vor die Tür. Mit „Nur Auswahl bearbeiten“, „Maßwerte beibehalten“ und „Wortlaut beibehalten“ legen Sie fest, was unverändert bleiben muss.',
   'Vorher und Vorschlag vergleichen und übernehmen. Mit „KI-Änderung rückgängig“ stellen Sie den alten Stand wieder her.',
  ]},
 
@@ -231,8 +254,9 @@ export const faqs:HelpFaq[]=[
  {section:'planning',permission:'planning',q:'Wie bewege ich eine Inschrift auf dem Stein?',a:'Den Text anklicken und ziehen. Pfeiltasten bewegen um 1 mm, mit Umschalt um 10 mm. Zentrieren, Drehen und genaue Lage finden Sie unter „Eigenschaften“. Halten Sie Alt gedrückt, wenn der Text beim Ziehen nicht einrasten soll.'},
  {section:'planning',permission:'planning',q:'Wie ändere ich Steinform, Ecken oder Rundungen?',a:'Das Bauteil anklicken und „Form & Ausschnitte bearbeiten“ wählen. Dort stehen fertige Grundformen, einzelne Ecken und Radien. Mit „Rückgängig“ nehmen Sie einen Schritt zurück.'},
  {section:'planning',permission:'planning',q:'Ich habe zu wenig Platz auf dem Bildschirm.',a:'Oben im Plan „Vollbild“ wählen. Die Bereiche „Bauteile“ und „Eigenschaften“ lassen sich einzeln ausblenden.'},
- {section:'planning',permission:'planning',q:'Sieht der Stein genau so aus wie in der Bibliothek?',a:'Die Muster zeigen Farbe und Struktur ungefähr. Naturstein fällt immer anders aus. Für die Zusage an den Kunden zählt das Muster oder Foto der konkreten Platte.'},
- {section:'planning',permission:'planning',q:'Was ist der Unterschied zwischen 3D-Ansicht und Kundenbild?',a:'Die 3D-Ansicht zeigt genau Ihren Plan. Das Kundenbild erzeugt eine KI; es wirkt echter, kann aber in Einzelheiten abweichen und kostet je Bild einen kleinen Betrag.'},
+ {section:'planning',permission:'planning',q:'Sieht der Stein genau so aus wie in der Bibliothek?',a:'Die Muster zeigen Farbe und Struktur ungefähr. Naturstein fällt immer anders aus. Mit „Plattenfoto hinzufügen“ zeigt die Planung die Platte, die Sie wirklich verarbeiten.'},
+ {section:'planning',permission:'planning',q:'Warum steht bei Wannen und Armaturen „Darstellung vereinfacht“?',a:'Die Maße stammen aus den Angaben des Herstellers, die Form ist neutral nachgebaut. Marken und Designs gehören den jeweiligen Herstellern. „Beim Hersteller ansehen“ öffnet dort das Original.'},
+ {section:'planning',permission:'planning',q:'Was ist der Unterschied zwischen 3D-Ansicht und Kundenbild?',a:'3D-Ansicht und Fotos daraus zeigen genau Ihren Plan und kosten nichts. Das Kundenbild erzeugt eine KI; es wirkt echter, kann aber in Einzelheiten abweichen und kostet je Bild einen kleinen Betrag.'},
  {section:'office',permission:'billing',q:'Warum kann ich eine Rechnung nicht ausstellen?',a:'In der Rechnung steht, was fehlt. Häufig sind Leistungsdatum oder Steuerfall offen, oder Betriebsdaten und Steuerprofil wurden noch nicht fachlich freigegeben. Die Freigaben erledigt die Verwaltung.'},
  {section:'office',permission:'billing',q:'Die Schlussrechnung war falsch. Was passiert mit den Anzahlungen?',a:'Nehmen Sie die Schlussrechnung mit „Korrektur erstellen“ vollständig zurück, werden die angerechneten Anzahlungen wieder frei. Die neue Schlussrechnung rechnet sie erneut an.'},
  {section:'office',permission:'finance',q:'Der Kunde bezahlt nicht, weil er etwas beanstandet.',a:'In der offenen Forderung „Als strittig vermerken“ wählen und den Grund notieren. Solange sie strittig ist, wird keine Zahlungserinnerung dafür vorbereitet.'},

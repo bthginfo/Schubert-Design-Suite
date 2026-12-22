@@ -60,6 +60,20 @@ Ein Änderungsvorschlag zeigt **Vorher** und **Vorschlag** im gleichen Ausschnit
 
 Die Elementliste zeigt zuerst die fachlichen Bauteile. **Technische Hilfselemente** blendet Bezugsknoten und Bemaßungsobjekte ein; die Suche findet sie ebenfalls. Im Begleiter wechseln Sie mit **Kurzhilfe verwenden** zu weniger Erklärung. Diese persönliche Wahl bleibt auf dem Gerät erhalten.
 
+### Naturstein bearbeiten, zeigen und ausgeben
+
+**Baugruppen.** Über **Hinzufügen → Baugruppe** entstehen Treppe, Fensterbank, Arbeitsplatte, Sockelleisten, Mauerabdeckung oder Grababdeckung aus wenigen Maßen. Die Steine liegen in einer Gruppe; gemeinsame Maße lassen sich dort nachträglich ändern. Kantenprofil, Oberfläche der Sicht-, Seiten- und Rückflächen, Wassernase, Ausschnitte und Verlegemuster stellen Sie am einzelnen Stein oder Belag ein.
+
+**Echte Platte.** Unter **Echte Platte → Plattenfoto hinzufügen** wird ein eigenes Foto entzerrt und mit Breite und Höhe versehen. Danach legen Sie die Steine auf die Platte. 3D-Ansicht, Fotos und Kundenlink zeigen diese Aderung. Das Foto bleibt privat und wird erst nach der Dateiprüfung verwendet. Die Darstellung ersetzt nicht die Kontrolle der Platte in der Werkstatt.
+
+**3D-Ansicht und Fotos.** Licht und Umgebung sind wählbar. **Foto erstellen** rechnet ein Bild aus dem aktuellen Blickwinkel; es zeigt genau den Plan und verursacht keine Kosten. Bepflanzung, Hecke und Zimmerpflanze gehören nicht zum Plan und erscheinen weder in Listen noch in Dateien. Die KI-Ausarbeitung ist ein getrennter, kostenpflichtiger Schritt und wird als Konzept gekennzeichnet; ein 3D-Foto kann ihre Grundlage sein.
+
+**Link für Kunden.** Büro und Geschäftsführung erstellen unter **Präsentieren → Kunden zeigen** einen Link nur zum Ansehen: mit Ablaufdatum, wahlweise mit Maßen, Bildern und Passwort. Er zeigt den freigegebenen Stand und lässt sich jederzeit sperren. Interne Angaben, Preise und Herstellerlinks sind nicht enthalten.
+
+**Ausgaben.** PDF als Kundenansicht oder intern mit Werkliste, Werkliste als CSV, Bauteile 1:1 als DXF, Ansicht als SVG, Stückliste als JSON und das Modell als GLB, USDZ, OBJ oder STL. Das Freigabepaket enthält zusätzlich Werkliste, DXF und die Ansichten des freigegebenen Stands.
+
+**Herstellerprodukte.** Die mitgelieferten Produkte haben belegte Maße mit Quelle und Prüfdatum. Ihre Form ist neutral nachgebaut und trägt den Hinweis „Darstellung vereinfacht“. Marken und Designs gehören den jeweiligen Herstellern; über **Beim Hersteller ansehen** öffnen Sie die Originalseite. Original-CAD-Daten und Fotos werden nur über die Herstellerbibliothek mit Nutzungsnachweis verwendet.
+
 ## Herstellerunterlagen für beide Studios
 
 Öffnen Sie **Herstellerdaten → Produktkatalog** im Studio, **Assistent → Produkte** oder den **Herstellerkatalog** in der Produktübersicht. Suchen Sie über alle Marken nach Name, Artikelnummer oder GTIN oder wählen Sie eine Marke aus. Die Treffer zeigen, ob ein Eintrag einen Artikel, eine Produktseite oder eine Serie bezeichnet. Unter **Quellen und Abgleich** finden Sie die verfügbaren Herstellerstände.
