@@ -4,7 +4,7 @@ import { contourAreaMm2, contourGrossAreaMm2, contourPerimeterMm,contourParts,co
 import { measureValue } from './model.js';
 import { worldPoint } from './transforms.js';
 import { roomContour, validateDesign } from './validation.js';
-import{rectangularRoomClearPoints}from'./room-dimensions.js';
+import{roomClearPoints}from'./room-dimensions.js';
 import{surfaceAreaMm2,surfaceEdgeLengthMm,surfaceSlope}from'./slope.js';
 import{hostMachining,machiningDepth,machiningVolumeMm3,machiningNames,miterCut}from'./machining.js';
 import{wallCoreMesh,wallLayerMeshes,wallMeshVolumeMm3}from'./walls.js';
@@ -73,8 +73,8 @@ export function calculateBOM(snapshot: DesignSnapshot): BomSnapshot {
       const area = decimalString(new D(contourAreaMm2(contour)).div(1000000));
       lines.push({ ...base(element.id, element.label, 'Raumfläche'), quantity: area, unit: 'm²', grossAreaM2: area, netAreaM2: area, edgeLengthM: decimalString(new D(contourPerimeterMm(contour)).div(1000)), notes: ['Raumgrenze aus gemeinsam referenzierten Wandachsen; lichte Maße separat bestätigen.'] });
       // Floor build-ups end at the finished wall faces, not at the wall axes.
-      const clear = rectangularRoomClearPoints(snapshot, element.id), layerArea = clear ? decimalString(new D(contourAreaMm2(polygonContour(clear))).div(1000000)) : area;
-      const layerNote = clear ? 'Lichte Raumfläche zwischen den Wandoberflächen; Türleibungen und Verschnitt nicht enthalten.' : 'Fläche bis zu den Wandachsen, weil keine rechteckige lichte Raumfläche ableitbar ist. Menge vor Bestellung prüfen.';
+      const clear = roomClearPoints(snapshot, element.id), layerArea = clear ? decimalString(new D(contourAreaMm2(polygonContour(clear))).div(1000000)) : area;
+      const layerNote = clear ? 'Lichte Raumfläche zwischen den Wandoberflächen; Türleibungen und Verschnitt nicht enthalten.' : 'Fläche bis zu den Wandachsen, weil Wandstärken fehlen oder die Wände nicht geschlossen aneinander anschließen. Menge vor Bestellung prüfen.';
       for (const layer of element.floorLayers) {
         const thickness = measureValue(snapshot, layer.thicknessMeasureId);
         lines.push({ ...base(`${element.id}:${layer.id}`, `${element.label} · Bodenschicht`, 'Schichtaufbau'), elementId: element.id,

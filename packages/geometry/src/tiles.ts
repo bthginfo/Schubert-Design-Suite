@@ -1,7 +1,7 @@
 import type { Contour, DesignSnapshot, TileLayout } from '@schubert/contracts';
 import { contourBounds, polygonContour } from './contours.js';
 import { mm } from './precision.js';
-import { rectangularRoomClearPoints } from './room-dimensions.js';
+import { roomClearPoints } from './room-dimensions.js';
 import { applyMatrix, surfaceMatrix } from './transforms.js';
 import { roomContour } from './validation.js';
 import { projectPoint, type DesignView } from './views.js';
@@ -87,7 +87,7 @@ export function isStripLayout(contour: Contour, layout: TileLayout): boolean {
 export const jointAreaM2 = (contour: Contour, plan: TilePlan) => Math.max(0, contourArea(contour) / 1e6 - plan.coveredM2);
 /** The floor a tiler covers: between the finished walls where they are known, otherwise the room outline. */
 export function roomFloorContour(snapshot: DesignSnapshot, roomId: string): Contour | null {
-  const clear = rectangularRoomClearPoints(snapshot, roomId); return clear ? polygonContour(clear) : roomContour(snapshot, roomId);
+  const clear = roomClearPoints(snapshot, roomId); return clear ? polygonContour(clear) : roomContour(snapshot, roomId);
 }
 /** Joint lines of all laid coverings that this view shows face on. Drawn as fine lines, never as part outlines. */
 export function projectTileJoints(snapshot: DesignSnapshot, view: DesignView): Map<string, [number, number, number, number][]> {

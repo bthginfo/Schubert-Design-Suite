@@ -2,7 +2,7 @@ import { objectShape, type DesignElement, type DesignOperation, type DesignSnaps
 import { rectangleContour } from './contours.js';
 import { measureValue } from './model.js';
 import { mm, targetMeasure } from './precision.js';
-import { rectangularRoomClearPoints } from './room-dimensions.js';
+import { insideOutline, roomClearEdges } from './room-dimensions.js';
 import { openingPlanGap } from './openings.js';
 import { projectDesign } from './views.js';
 
@@ -43,44 +43,50 @@ const variants: Record<GroupKey, Variant[]> = {
 const names: Record<GroupKey, string> = { shower: 'Dusche', tub: 'Badewanne', wash: 'Waschplatz', wash_small: 'Waschplatz', wash_double: 'Waschplatz', wc: 'WC', radiator: 'Handtuchheizkörper' };
 
 type Box = { x0: number; y0: number; x1: number; y1: number };
-type Wall = { x: number; y: number; ux: number; uy: number; long: number };
+/** `open` marks an end where the room steps back: nothing stands against a corner there. */
+type Wall = { x: number; y: number; ux: number; uy: number; long: number; openStart: boolean; openEnd: boolean };
 type Spot = { group: GroupKey; variant: Variant; wall: Wall; start: number; mirrored: boolean; body: Box; zone: Box; front: Box };
 const hits = (a: Box, b: Box) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1;
-const within = (a: Box, b: Box) => a.x0 >= b.x0 - 1 && a.y0 >= b.y0 - 1 && a.x1 <= b.x1 + 1 && a.y1 <= b.y1 + 1;
+const cornersOf = (box: Box) => [{ x: box.x0, y: box.y0 }, { x: box.x1, y: box.y0 }, { x: box.x1, y: box.y1 }, { x: box.x0, y: box.y1 }];
 const span = (points: { x: number; y: number }[]): Box => ({ x0: Math.min(...points.map(p => p.x)), y0: Math.min(...points.map(p => p.y)), x1: Math.max(...points.map(p => p.x)), y1: Math.max(...points.map(p => p.y)) });
 const at = (wall: Wall, along: number, away: number) => ({ x: wall.x + wall.ux * along - wall.uy * away, y: wall.y + wall.uy * along + wall.ux * away });
 const area = (wall: Wall, from: number, to: number, near: number, far: number) => span([at(wall, from, near), at(wall, to, far)]);
 const angle = (degrees: number) => { const value = Number(degrees.toFixed(6)); return Object.is(value, -0) ? '0' : String(value); };
 
 export type BathLayout = { operations: DesignOperation[]; ids: string[]; pieces: number; notes: string[] };
-/** Rooms with four right-angled walls and known thicknesses; other shapes are furnished piece by piece. */
-export const furnishableRooms = (snapshot: DesignSnapshot) => snapshot.elements.filter(item => item.kind === 'room' && !!rectangularRoomClearPoints(snapshot, item.id));
+/** Closed rooms with straight walls and known thicknesses. Pieces stand along the walls that run parallel or square to the longest one. */
+export const furnishableRooms = (snapshot: DesignSnapshot) => snapshot.elements.filter(item => item.kind === 'room' && !!roomClearEdges(snapshot, item.id));
 
 export function buildBathLayout(snapshot: DesignSnapshot, input: { set: BathSetKey; id: string; roomId: string }): BathLayout {
-  const set = bathSets.find(item => item.key === input.set), points = rectangularRoomClearPoints(snapshot, input.roomId);
+  const set = bathSets.find(item => item.key === input.set), edges = roomClearEdges(snapshot, input.roomId);
   if (!set) throw new Error('Diese Einrichtung ist unbekannt.');
-  if (!points) throw new Error('Die Einrichtung braucht einen rechteckigen Raum mit bekannten Wandstärken. In anderen Räumen die Ausstattung einzeln setzen.');
-  const corners = points.map(point => ({ x: Number(point.xMm), y: Number(point.yMm) })), floor = Number(points[0]!.zMm), inner = span(corners);
-  const walls = corners.map((from, i): Wall => { const to = corners[(i + 1) % 4]!, long = Math.hypot(to.x - from.x, to.y - from.y); return { x: from.x, y: from.y, ux: (to.x - from.x) / long, uy: (to.y - from.y) / long, long }; });
-  if (walls.some(wall => Math.abs(wall.ux) > .001 && Math.abs(wall.uy) > .001)) throw new Error('Der Raum steht schräg im Plan. Bitte die Ausstattung einzeln setzen.');
+  if (!edges) throw new Error('Die Einrichtung braucht einen geschlossenen Raum mit bekannten Wandstärken.');
+  // Everything is measured along the longest wall, so rooms that stand askew in the plan work the same way.
+  const flat = edges.map(({ from, to }) => ({ from: { x: Number(from.xMm), y: Number(from.yMm) }, to: { x: Number(to.xMm), y: Number(to.yMm) } })), size = (edge: typeof flat[number]) => Math.hypot(edge.to.x - edge.from.x, edge.to.y - edge.from.y), main = flat.reduce((best, edge) => size(edge) > size(best) + .5 ? edge : best);
+  const heading = Math.atan2(main.to.y - main.from.y, main.to.x - main.from.x), quarter = Math.PI / 2, skew = heading - Math.round(heading / quarter) * quarter, turn = Math.abs(skew) < 1e-5 ? 0 : skew, cos = Math.cos(turn), sin = Math.sin(turn);
+  const local = (p: { x: number; y: number }) => ({ x: p.x * cos + p.y * sin, y: p.y * cos - p.x * sin }), world = (p: { x: number; y: number }) => ({ x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos });
+  const sides = flat.map(edge => ({ from: local(edge.from), to: local(edge.to) })), outline = sides.flatMap(edge => [edge.from, edge.to]), floor = Number(edges[0]!.from.zMm);
+  const direction = (edge: typeof sides[number]) => { const long = Math.hypot(edge.to.x - edge.from.x, edge.to.y - edge.from.y); return { ux: (edge.to.x - edge.from.x) / long, uy: (edge.to.y - edge.from.y) / long, long }; };
+  const inwards = (index: number) => { const a = direction(sides[(index + sides.length - 1) % sides.length]!), b = direction(sides[index]!); return a.ux * b.uy - a.uy * b.ux > .001; };
+  const walls = sides.flatMap((edge, i): Wall[] => { const { ux, uy, long } = direction(edge); return Math.abs(ux) > .001 && Math.abs(uy) > .001 ? [] : [{ ...edge.from, ux: Math.round(ux), uy: Math.round(uy), long, openStart: !inwards(i), openEnd: !inwards((i + 1) % sides.length) }]; });
   const doors: Box[] = [], windows: Box[] = [], taken: Box[] = [];
   for (const opening of snapshot.elements) {
     if (opening.kind !== 'opening' || opening.phase === 'demolition') continue;
     const gap = openingPlanGap(snapshot, opening); if (!gap) continue;
-    const box = span(gap.outer.map(edge => ({ x: Number(edge.from.xMm), y: Number(edge.from.yMm) }))), width = Number(measureValue(snapshot, opening.widthMeasureId)), lying = box.x1 - box.x0 >= box.y1 - box.y0;
+    const box = span(gap.outer.map(edge => local({ x: Number(edge.from.xMm), y: Number(edge.from.yMm) }))), width = Number(measureValue(snapshot, opening.widthMeasureId)), lying = box.x1 - box.x0 >= box.y1 - box.y0;
     const reach = opening.openingType === 'window' ? 200 : Math.max(width, 700), grown = lying ? { ...box, y0: box.y0 - reach, y1: box.y1 + reach } : { ...box, x0: box.x0 - reach, x1: box.x1 + reach };
     (opening.openingType === 'window' ? windows : doors).push(grown);
   }
   const standing = new Set(snapshot.elements.filter(item => (item.kind === 'stone_piece' && item.purpose !== 'floor' && item.purpose !== 'wall') || item.kind === 'catalog_object').filter(item => item.phase !== 'demolition').map(item => item.id)), found = new Map<string, { x: number; y: number }[]>();
-  for (const shape of projectDesign(snapshot, 'top').shapes) if (standing.has(shape.elementId)) found.set(shape.elementId, [...found.get(shape.elementId) ?? [], ...shape.points.map(p => ({ x: Number(p.xMm), y: Number(p.yMm) }))]);
+  for (const shape of projectDesign(snapshot, 'top').shapes) if (standing.has(shape.elementId)) found.set(shape.elementId, [...found.get(shape.elementId) ?? [], ...shape.points.map(p => local({ x: Number(p.xMm), y: Number(p.yMm) }))]);
   for (const all of found.values()) if (all.length) taken.push(span(all));
 
   const spots = (group: GroupKey, variant: Variant): Spot[] => walls.flatMap(wall => {
     const last = wall.long - variant.w; if (last < -.5) return [];
-    const starts = variant.corner ? [0, last] : [last / 2, variant.side, last - variant.side, ...Array.from({ length: Math.floor(last / 100) }, (_, i) => (i + 1) * 100)];
+    const starts = variant.corner ? [...(wall.openStart ? [] : [0]), ...(wall.openEnd ? [] : [last])] : [last / 2, variant.side, last - variant.side, ...Array.from({ length: Math.floor(last / 100) }, (_, i) => (i + 1) * 100)];
     return [...new Set(starts.map(value => Math.round(value)))].filter(start => start >= 0 && start <= last + 1).flatMap(start => {
       const spot: Spot = { group, variant, wall, start, mirrored: variant.corner && start > last / 2, body: area(wall, start, start + variant.w, 0, variant.d), zone: area(wall, Math.max(0, start - variant.side), Math.min(wall.long, start + variant.w + variant.side), 0, variant.d), front: area(wall, start, start + variant.w, variant.d, variant.d + variant.front) };
-      return start - variant.side < -1 && !variant.corner || start + variant.w + variant.side > wall.long + 1 && !variant.corner || !within(spot.front, inner) || [...doors, ...taken].some(box => hits(box, spot.body)) || taken.some(box => hits(box, spot.front)) || variant.tall && windows.some(box => hits(box, spot.body)) ? [] : [spot];
+      return start - variant.side < -1 && !variant.corner || start + variant.w + variant.side > wall.long + 1 && !variant.corner || !insideOutline(outline, cornersOf(spot.front)) || !insideOutline(outline, cornersOf(spot.body)) || [...doors, ...taken].some(box => hits(box, spot.body)) || taken.some(box => hits(box, spot.front)) || variant.tall && windows.some(box => hits(box, spot.body)) ? [] : [spot];
     });
   });
   const fits = (a: Spot, b: Spot) => !hits(a.zone, b.body) && !hits(a.body, b.zone) && !hits(a.body, b.front) && !hits(a.front, b.body);
@@ -94,14 +100,14 @@ export function buildBathLayout(snapshot: DesignSnapshot, input: { set: BathSetK
 
   const parent = snapshot.frames[0]!.id, base = { phase: 'planned' as const, locked: false, sourceEvidenceVersionIds: [] as string[] }, operations: DesignOperation[] = [], ids: string[] = []; let pieces = 0;
   chosen.forEach((spot, index) => {
-    const { variant, wall } = spot, grouped = variant.pieces.length > 1, id = `${input.id}:${index}`, turned = Math.atan2(-wall.uy, -wall.ux) * 180 / Math.PI;
+    const { variant, wall } = spot, grouped = variant.pieces.length > 1, id = `${input.id}:${index}`, turned = (Math.atan2(-wall.uy, -wall.ux) + turn) * 180 / Math.PI;
     // Back edge on the wall, front edge towards the room: local x runs against the wall direction, local y to the wall.
-    const corner = at(wall, spot.start + variant.w, variant.d), origin = { xMm: mm(corner.x), yMm: mm(corner.y), zMm: mm(floor) };
+    const corner = world(at(wall, spot.start + variant.w, variant.d)), origin = { xMm: mm(corner.x), yMm: mm(corner.y), zMm: mm(floor) };
     if (grouped) { const group: DesignElement = { ...base, id, parentId: parent, label: names[spot.group], kind: 'group', transform: { position: origin, rotationDeg: { x: '0', y: '0', z: angle(turned) } } }; operations.push({ type: 'add_element', element: group }); }
     variant.pieces.forEach((piece, number) => {
       const along = spot.mirrored ? variant.w - piece.x - piece.w : piece.x, x = variant.w - along - piece.w, y = variant.d - piece.y - piece.d, elementId = grouped ? `${id}:${number}` : id, heightId = `${elementId}:height`, measurements: Record<string, Measure> = { [heightId]: targetMeasure(mm(piece.h)) };
-      const local = piece.across ? { x: x + piece.w, y, turn: 90 } : { x, y, turn: 0 };
-      operations.push({ type: 'add_element', measurements, element: { ...base, id: elementId, parentId: grouped ? id : parent, label: piece.label ?? objectShape(piece.shape)!.label, kind: 'catalog_object', transform: grouped ? { position: { xMm: mm(local.x), yMm: mm(local.y), zMm: mm(piece.z) }, rotationDeg: { x: '0', y: '0', z: angle(local.turn) } } : { position: { ...origin, zMm: mm(floor + piece.z) }, rotationDeg: { x: '0', y: '0', z: angle(turned) } }, productVariantVersionId: 'unassigned:envelope', assetVersionId: null, accuracy: 'approximate', displayShape: piece.shape as never, footprint: piece.across ? rectangleContour(mm(piece.d), mm(piece.w)) : rectangleContour(mm(piece.w), mm(piece.d)), heightMeasureId: heightId, connectionElementIds: [], clearanceElementIds: [] } });
+      const place = piece.across ? { x: x + piece.w, y, turn: 90 } : { x, y, turn: 0 };
+      operations.push({ type: 'add_element', measurements, element: { ...base, id: elementId, parentId: grouped ? id : parent, label: piece.label ?? objectShape(piece.shape)!.label, kind: 'catalog_object', transform: grouped ? { position: { xMm: mm(place.x), yMm: mm(place.y), zMm: mm(piece.z) }, rotationDeg: { x: '0', y: '0', z: angle(place.turn) } } : { position: { ...origin, zMm: mm(floor + piece.z) }, rotationDeg: { x: '0', y: '0', z: angle(turned) } }, productVariantVersionId: 'unassigned:envelope', assetVersionId: null, accuracy: 'approximate', displayShape: piece.shape as never, footprint: piece.across ? rectangleContour(mm(piece.d), mm(piece.w)) : rectangleContour(mm(piece.w), mm(piece.d)), heightMeasureId: heightId, connectionElementIds: [], clearanceElementIds: [] } });
       pieces++;
     });
     ids.push(id);

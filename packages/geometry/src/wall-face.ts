@@ -2,7 +2,7 @@ import type { Contour, DesignSnapshot, Transform } from '@schubert/contracts';
 import { contourBounds, polygonContour } from './contours.js';
 import { measureValue } from './model.js';
 import { decimalString, mm } from './precision.js';
-import { rectangularRoomClearPoints } from './room-dimensions.js';
+import { roomClearEdges } from './room-dimensions.js';
 import { worldPoint } from './transforms.js';
 
 export type WallFace = { transform: Transform; contours: Contour[]; openingIds: string[]; unresolvedOpenings: string[] };
@@ -38,14 +38,14 @@ export function rectangleWithout(width: number, height: number, cuts: Rect[]): C
 }
 
 /**
- * The finished face of a wall towards a rectangular room, seen from inside the room: x runs to the
+ * The finished face of a wall towards a closed room, seen from inside the room: x runs to the
  * right, y upwards, z into the room. Doors, windows and niches with known sizes are left out.
  */
 export function wallFace(snapshot: DesignSnapshot, wallId: string, side: 'left' | 'right'): WallFace | null {
   const wall = snapshot.elements.find(e => e.id === wallId); if (wall?.kind !== 'wall' || wall.phase === 'demolition') return null;
-  const room = snapshot.elements.find(e => e.kind === 'room' && e.phase !== 'demolition' && e.boundary.some(b => b.wallId === wallId && b.side === side)), points = room && rectangularRoomClearPoints(snapshot, room.id), height = Number(measureValue(snapshot, wall.heightMeasureId) ?? 0);
-  if (room?.kind !== 'room' || !points || !(height > 0)) return null;
-  const at = room.boundary.findIndex(b => b.wallId === wallId && b.side === side), from = points[(at + 1) % 4]!, to = points[at]!, dx = Number(to.xMm) - Number(from.xMm), dy = Number(to.yMm) - Number(from.yMm), width = Math.hypot(dx, dy), ux = dx / width, uy = dy / width;
+  const room = snapshot.elements.find(e => e.kind === 'room' && e.phase !== 'demolition' && e.boundary.some(b => b.wallId === wallId && b.side === side)), edges = room && roomClearEdges(snapshot, room.id), height = Number(measureValue(snapshot, wall.heightMeasureId) ?? 0);
+  if (room?.kind !== 'room' || !edges || !(height > 0)) return null;
+  const { from: to, to: from } = edges[room.boundary.findIndex(b => b.wallId === wallId && b.side === side)]!, dx = Number(to.xMm) - Number(from.xMm), dy = Number(to.yMm) - Number(from.yMm), width = Math.hypot(dx, dy), ux = dx / width, uy = dy / width;
   const floor = Math.max(0, Number(measureValue(snapshot, room.finishedFloorLevelMeasureId) ?? 0)); if (height - floor < 1) return null;
   const start = worldPoint(snapshot, wall.startNodeId), end = worldPoint(snapshot, wall.endNodeId), length = Math.hypot(Number(end.xMm) - Number(start.xMm), Number(end.yMm) - Number(start.yMm)), sx = (Number(end.xMm) - Number(start.xMm)) / length, sy = (Number(end.yMm) - Number(start.yMm)) / length;
   const along = (distance: number) => (Number(start.xMm) + sx * distance - Number(from.xMm)) * ux + (Number(start.yMm) + sy * distance - Number(from.yMm)) * uy, cuts: Rect[] = [], openingIds: string[] = [], unresolvedOpenings: string[] = [];

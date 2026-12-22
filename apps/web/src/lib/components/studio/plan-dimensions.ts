@@ -14,7 +14,9 @@ const isAxis=(d:ProjectedDimension)=>d.label.endsWith(' · Wandachse');
  * measures, drawn outside the walls (below and left) so they never cross a door
  * swing or furniture. Wall-axis measures of such a room are an optional display
  * setting; they then appear on the opposite sides. Walls without a clear room
- * measure keep their axis measure, because it is their only length.
+ * measure keep their axis measure, because it is their only length. Rooms of any
+ * other shape show every inner edge; edges beside a missing corner join the measure
+ * chain outside the room, so their lines never cross in the corner.
  */
 export function planDimensions(snapshot:DesignSnapshot,view:DesignView,options:{axes?:boolean;hidden?:ReadonlySet<string>}={}):PlanDimension[]{
   const all=projectDimensions(snapshot,view);
@@ -25,7 +27,7 @@ export function planDimensions(snapshot:DesignSnapshot,view:DesignView,options:{
     if(room?.kind==='room')for(const boundary of room.boundary)covered.add(boundary.wallId);
     // Measure along the bottom and the left inner edge, where plans are read first: the
     // opposite edge of the rectangle has the same length.
-    const across=clear.find(other=>other!==original&&other.elementId===original.elementId);
+    const own=clear.filter(other=>other.elementId===original.elementId),across=own.length===2?own.find(other=>other!==original):undefined;
     let d=original;
     if(across){
       const vx=Number(across.b.xMm)-Number(across.a.xMm),vy=Number(across.b.yMm)-Number(across.a.yMm),inward=vx*original.outward.x+vy*original.outward.y>0?1:-1;
@@ -45,10 +47,17 @@ export function planDimensions(snapshot:DesignSnapshot,view:DesignView,options:{
       if(offset>.01&&offset<distance&&along>0&&along<length){wall=candidate;distance=offset;}
     }
     if(!wall)continue;
+    // How far the room still reaches on this side, unless another part of it lies in between.
+    let beyond=0,blocked=false;
+    for(const edge of own){
+      const points=[edge.a,edge.b].map(p=>{const x=Number(p.xMm)-ax,y=Number(p.yMm)-ay;return{along:(x*ux+y*uy)/length,out:x*out.x+y*out.y};});
+      const reach=Math.max(...points.map(p=>p.out));beyond=Math.max(beyond,reach);
+      if(reach>1&&Math.max(...points.map(p=>p.along))>1&&Math.min(...points.map(p=>p.along))<length-1)blocked=true;
+    }
     const element=snapshot.elements.find(e=>e.id===wall!.elementId),core=element?.kind==='wall'?Number(measureValue(snapshot,element.coreThicknessMeasureId)??0):0;
     under.add(wall);
     // From the inner corners past the wall body; the usual label gap follows outside the wall.
-    moved.set(original,{...d,outward:out,offsetMm:40,clearMm:distance+core/2});
+    moved.set(original,{...d,outward:out,offsetMm:40,clearMm:distance+core/2+(blocked?0:beyond)});
   }
   const kept=new Set(withoutRepeatedWallAxes(all.filter(d=>!isAxis(d)||!covered.has(d.elementId))));
   return all.filter(d=>!options.hidden?.has(d.elementId)).flatMap((d):PlanDimension[]=>{

@@ -11,7 +11,7 @@
   onMount(()=>{dialog.showModal();return()=>dialog?.close();});
   const line=(points:{xMm:string;yMm:string}[],closed:boolean)=>points.map((point,index)=>`${index?'L':'M'}${point.xMm} ${-Number(point.yMm)}`).join('')+(closed?'Z':'');
   function option(key:BathSetKey){
-    if(!room)return{result:null,error:'Zuerst einen rechteckigen Raum anlegen.',view:'',shapes:[]};
+    if(!room)return{result:null,error:'Zuerst einen geschlossenen Raum mit bekannten Wandstärken anlegen.',view:'',shapes:[]};
     try{
       const result=buildBathLayout(snapshot,{set:key,id,roomId:room.id}),model=projectDesign(applyOperations(snapshot,result.operations),'top'),outline=model.shapes.filter(shape=>shape.elementId===room.id).flatMap(shape=>shape.points),xs=outline.map(point=>Number(point.xMm)),ys=outline.map(point=>-Number(point.yMm)),pad=180,[x0,x1,y0,y1]=[Math.min(...xs)-pad,Math.max(...xs)+pad,Math.min(...ys)-pad,Math.max(...ys)+pad];
       return{result,error:'',view:`${x0} ${y0} ${x1-x0} ${y1-y0}`,shapes:model.shapes.filter(shape=>['wall','opening','catalog_object','stone_piece'].includes(shape.kind)&&shape.points.length>1&&!shape.secondary).map(shape=>({d:line(shape.points,shape.closed)+shape.holes.map(hole=>line(hole,true)).join(''),kind:shape.erase?'erase':shape.elementId.startsWith(id)?'new':shape.kind}))};

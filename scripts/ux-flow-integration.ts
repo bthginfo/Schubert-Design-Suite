@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {withTenant,rows,one,insert,insertMany} from '@schubert/db';
-import {executeCommand,loadPage,invalidateReads,baseData,prepareAssistantContext,assistantInputSchema,applyAIProposal,register} from '@schubert/application';
+import {executeCommand,loadPage,invalidateReads,baseData,referenceSearch,prepareAssistantContext,assistantInputSchema,applyAIProposal,register} from '@schubert/application';
 import {searchPlanningProducts} from '../packages/application/src/catalog-search.js';
 import {planningQuoteContext} from '../packages/application/src/planning-quote-context.js';
 import {validatePlanningReferences} from '../packages/application/src/planning.js';
@@ -139,6 +139,10 @@ export async function uxFlowIntegration(actor:(role:string)=>ActorContext,test:(
   const changed=await call(owner,'planning.design.change',{base_revision_id:drafted.revision.id,operations:[{type:'set_stone_spec',elementId:stone.id,materialSpecVersionId:own.versionId}]},drafted.variant);
   assert.equal(changed.revision.snapshot.elements.find((e:any)=>e.id===stone.id).materialSpecVersionId,own.versionId);await assert.rejects(()=>withTenant(owner,db=>validatePlanningReferences(db,owner,changed.revision.snapshot,true)));
   const page=await loadPage(owner,'studio/'+project.project.id,new URL('https://test.invalid/studio/'+project.project.id));assert(page.related.materials.some((m:any)=>m.id===own.versionId&&m.properties.color==='#5f7461'&&!('tenant_id' in m)));
+ });
+ await test('Names are chosen in German order whatever the collation of the server',async()=>{
+  const mark=randomUUID().slice(0,8);for(const name of ['Zeller','Ärmel','anna','Berg','Öhler'])await call(owner,'crm.customer.create',{name:`${name} ${mark}`});
+  const found=await referenceSearch(owner,'customers',{q:mark});assert.deepEqual(found.map((row:any)=>row.name.split(' ')[0]),['anna','Ärmel','Berg','Öhler','Zeller']);
  });
  await test('Public manufacturer catalog imports once, retains provenance, plans a real size and blocks technical release',async()=>{
   const imported=await call(owner,'catalog.reference.import');assert(imported.added>=0&&imported.added<=publicProducts.length);

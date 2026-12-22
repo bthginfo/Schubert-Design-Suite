@@ -114,10 +114,10 @@ describe('quantities and shown dimensions', () => {
     expect([layer.quantity, layer.netAreaM2, layer.volumeM3]).toEqual(['12', '12', '0.12']);
     expect(lines.find(l => l.category === 'Raumfläche')!.quantity).toBe('13.7376');
   });
-  it('keeps the axis area with a note when no rectangular clear area exists', () => {
+  it('measures the clear floor of a room whose wall was split', () => {
     const plan = applyOperations(room('4000', '3000', '240', true), ops({ type: 'split_wall', elementId: 'w0', newNodeId: 'x', newWallId: 'wx', distanceMm: '1500' }));
     const layer = calculateBOM(plan).lines.find(l => l.category === 'Schichtaufbau')!;
-    expect(layer.quantity).toBe('13.7376'); expect(layer.notes.join()).toContain('Wandachsen');
+    expect(layer.quantity).toBe('12'); expect(layer.notes.join()).not.toContain('Wandachsen');
   });
   it('deducts overlapping openings of a stored plan once', () => {
     const area = (operations: DesignOperation[]) => calculateBOM(stored(room(), operations)).lines.find(l => l.elementId === 'w0')!.netAreaM2;

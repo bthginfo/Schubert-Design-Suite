@@ -4,7 +4,7 @@ import {applyMatrix,surfaceMatrix,worldPoint} from './transforms.js';
 import {measureValue} from './model.js';
 import {projectPoint,projectDesign,type DesignView} from './views.js';
 import {mm} from './precision.js';
-import {rectangularRoomClearPoints} from './room-dimensions.js';
+import {rectangularRoomClearPoints,roomClearEdges} from './room-dimensions.js';
 
 /** `clearMm` is the distance the witness lines first run past neighbouring stones
  * before the usual offset starts (a stele standing inside its Sockel footprint). */
@@ -61,9 +61,10 @@ export function projectDimensions(snapshot:DesignSnapshot,view:DesignView):Proje
   for(const e of snapshot.elements){
     if(e.phase==='demolition')continue;
     if(e.kind==='room'&&view==='top'){
-      const points=rectangularRoomClearPoints(snapshot,e.id);
-      if(points)for(let i=0;i<2;i++){
-        const a=points[i],b=points[i+1],dx=Number(b.xMm)-Number(a.xMm),dy=Number(b.yMm)-Number(a.yMm),length=Math.hypot(dx,dy);
+      // A rectangle has one width and one depth; every other outline is only known by all its sides.
+      const points=rectangularRoomClearPoints(snapshot,e.id),sides=points?[0,1].map(i=>({from:points[i],to:points[i+1]})):roomClearEdges(snapshot,e.id)??[];
+      for(const{from:a,to:b}of sides){
+        const dx=Number(b.xMm)-Number(a.xMm),dy=Number(b.yMm)-Number(a.yMm),length=Math.hypot(dx,dy);
         add(e.id,`${e.label} · Lichtes Innenmaß`,mm(length),'reference',a,b,{xMm:mm(Number(a.xMm)-dy/length),yMm:mm(Number(a.yMm)+dx/length),zMm:a.zMm},150);
       }
     }

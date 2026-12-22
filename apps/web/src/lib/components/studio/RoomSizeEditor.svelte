@@ -4,7 +4,7 @@
   import MeasurementField from './MeasurementField.svelte';
   import {usePlanningUnits} from '#lib/client/planning-units.svelte.ts';
   import type {DesignElement,DesignOperation,DesignSnapshot} from '@schubert/contracts';
-  import {parseMillimetres,rectangularRoomSize,resizeRoomOperations,sharedRoomHeightMeasureId,type RoomSide} from '@schubert/geometry';
+  import {contourArea,lengthLabel,parseMillimetres,polygonContour,rectangularRoomSize,roomClearEdges,roomClearPoints,resizeRoomOperations,sharedRoomHeightMeasureId,type RoomSide} from '@schubert/geometry';
   import {describeStudioIssue} from './issues.ts';
   /** Width, depth and height of a room as plain numbers; the floor area follows. */
   let {snapshot,room,disabled=false,actorId='',canConfirm=false,evidence=[],onchange}:{snapshot:DesignSnapshot;room:Extract<DesignElement,{kind:'room'}>;disabled?:boolean;actorId?:string;canConfirm?:boolean;evidence?:any[];onchange:(operations:DesignOperation[])=>void}=$props();
@@ -12,7 +12,11 @@
   const uid=$props.id();
   const size=$derived(rectangularRoomSize(snapshot,room.id));
   const heightId=$derived(sharedRoomHeightMeasureId(snapshot,room.id));
-  const area=$derived(size?(Number(size.widthMm)*Number(size.depthMm)/1e6).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}):'');
+  /** Every other closed outline is described by its sides, listed in the order of the walls. */
+  const sides=$derived(size?[]:roomClearEdges(snapshot,room.id)?.map(edge=>({id:edge.wallId,label:wallName(edge.wallId),length:lengthLabel(String(Math.hypot(Number(edge.to.xMm)-Number(edge.from.xMm),Number(edge.to.yMm)-Number(edge.from.yMm))),units.unit)}))??[]);
+  const wallName=(id:string)=>{const label=snapshot.elements.find(e=>e.id===id)?.label??'Wand';return label.startsWith(room.label+' · ')?label.slice(room.label.length+3):label;};
+  const outline=$derived(roomClearPoints(snapshot,room.id));
+  const area=$derived(outline?(contourArea(polygonContour(outline))/1e6).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}):'');
   const covering=$derived(snapshot.elements.some(e=>e.kind==='surface'&&e.surfaceType==='floor'&&e.phase!=='demolition'));
   let error=$state(''),attempts=$state<Record<RoomSide,number>>({width:0,depth:0});
   /** A refused size shows the real one again. Only its own field is rebuilt, so the keyboard stays where it is. */
@@ -36,7 +40,10 @@
     {#if error}<p class="error" id={uid+'-error'} role="alert">{error}</p>{/if}
     <p class="area"><span>Bodenfläche</span><strong>{area} m²</strong></p>
   {:else}
-    <p class="note">Dieser Raum ist nicht rechteckig oder seine Wandstärken sind unvollständig. Wählen Sie im Plan eine Wand, um sie zu versetzen.</p>
+    {#if sides.length}<dl class="sides">{#each sides as side (side.id)}<div><dt>{side.label}</dt><dd>{side.length}</dd></div>{/each}</dl>
+      <p class="area"><span>Bodenfläche</span><strong>{area} m²</strong></p>
+      <p class="note">Zum Ändern die Wand im Plan wählen und versetzen.</p>
+    {:else}<p class="note">Innenmaße und Bodenfläche stehen hier, sobald alle Wände eine Stärke haben und den Raum schließen.</p>{/if}
   {/if}
   {#if heightId}<MeasurementField {snapshot} measureId={heightId} label="Raumhöhe" {actorId} {canConfirm} {evidence} {disabled} {onchange}/>{/if}
   {#if size&&covering}<p class="note">Belagsflächen und freistehende Bauteile behalten ihre Größe und Lage.</p>{/if}
@@ -47,6 +54,9 @@
   .line label { font-size: 14px; font-weight: 600; }
   .line > span { color: var(--muted); font-size: 14px; }
   .line :global(input) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; padding: 7px 10px; border: 1px solid color-mix(in srgb, var(--muted) 42%, var(--line)); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; }
+  .sides { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .sides > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; }
+  .sides dt { color: var(--muted); } .sides dd { margin: 0; font-weight: 600; }
   .area { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0; padding: 10px 0; border-block: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums; }
   .note { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
   .error { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--danger-wash); color: var(--danger); font-size: 14px; line-height: 1.5; }

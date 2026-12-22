@@ -140,6 +140,16 @@ test('A bathroom is furnished in one step and its plan becomes a saved quote',as
  await expect(page.getByText(/1\.309,00\s€ brutto/).first()).toBeVisible();await expect(page.getByText(/Duschwanne/).first()).toBeVisible();
  await page.getByRole('link',{name:'Planung öffnen'}).click();await page.waitForURL(/\/studio\/[0-9a-f-]{36}\?variant=/);
 });
+test('An L-shaped room is drawn in one step, furnished and measured by its clear floor',async({page})=>{
+ test.setTimeout(180000);const problems:string[]=[];page.on('pageerror',error=>problems.push(error.message));await login(page,'PLANNER');await page.goto('/studio');await page.getByRole('button',{name:/Raum & Naturstein/}).click();
+ await page.getByRole('textbox',{name:'Projektname',exact:true}).fill('TEST L-Raum '+randomUUID().slice(0,6));await page.getByRole('button',{name:'Planung beginnen',exact:true}).click();
+ const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'L-Form'}).click();await dialog.getByRole('button',{name:/Bad 4,00/}).click();await audit(page);
+ await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();await expect(dialog).toBeHidden();
+ await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Bad einrichten/}).click();await expect(dialog.locator('li svg')).toHaveCount(4);await dialog.getByRole('button',{name:/^Wannenbad/}).click();await expect(dialog).toBeHidden();
+ await expect(page.locator('.plan-shape.kind-catalog_object[tabindex="0"]').first()).toBeVisible();await page.keyboard.press('Control+s');await expect(page.getByText(/^Gespeichert/).first()).toBeVisible();
+ await page.reload();await page.locator('#studio-elements-toggle').click();await page.locator('#studio-elements-panel').getByRole('button',{name:/^Raum\s+Raum$/}).click();await expect(page.getByText(/10,20\sm²/).first()).toBeVisible();await audit(page);
+ await page.getByRole('button',{name:'3D',exact:true}).first().click();await expect(page.locator('.three-canvas canvas')).toBeVisible();expect(problems).toEqual([]);
+});
 test('A plan opened on the phone leads to a readable quote without sideways scrolling',async({page})=>{
  test.setTimeout(150000);await page.setViewportSize({width:390,height:844});await login(page,'OFFICE');await newMemorial(page,'TEST Angebot mobil '+randomUUID().slice(0,6));
  await page.getByRole('button',{name:/^Projekt/}).first().click();await page.getByRole('button',{name:/^Angebot erstellen/}).first().click();await page.waitForURL(/\/quotes\?/,{timeout:30000});

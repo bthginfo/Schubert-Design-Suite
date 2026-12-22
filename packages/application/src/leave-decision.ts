@@ -1,4 +1,4 @@
-import {one,rows,type DbClient} from '@schubert/db';
+import {GERMAN,one,rows,type DbClient} from '@schubert/db';
 import type {ActorContext} from '@schubert/contracts';
 import {dec} from '@schubert/domain';
 
@@ -16,7 +16,7 @@ export async function leaveDecision(db:DbClient,ctx:ActorContext,request:Request
  const [assignments,absences,balance]=[
   await affectedAssignments(db,request),
   await rows<{name:string;starts_on:string;ends_on:string;status:string}>(db,`SELECT e.name,to_char(l.starts_on,'YYYY-MM-DD') starts_on,to_char(l.ends_on,'YYYY-MM-DD') ends_on,l.status FROM leave_requests l JOIN employees e ON e.id=l.employee_id
-   WHERE l.legal_entity_id=$5 AND l.id<>$4 AND l.employee_id<>$1 AND l.status IN('requested','approved') AND l.starts_on<=$3::date AND l.ends_on>=$2::date ORDER BY l.status,l.starts_on,e.name LIMIT 20`,[request.employee_id,request.starts_on,request.ends_on,request.id,ctx.legalEntityId]),
+   WHERE l.legal_entity_id=$5 AND l.id<>$4 AND l.employee_id<>$1 AND l.status IN('requested','approved') AND l.starts_on<=$3::date AND l.ends_on>=$2::date ORDER BY l.status,l.starts_on,e.name ${GERMAN} LIMIT 20`,[request.employee_id,request.starts_on,request.ends_on,request.id,ctx.legalEntityId]),
   request.kind==='vacation'?await one<{year:number;entitlement:string|null;ledger:string;drafts:number}>(db,`SELECT y.year::int,(SELECT CASE WHEN count(*)>0 THEN sum(days)::text END FROM leave_entitlements WHERE employee_id=$1 AND year=y.year AND status='approved') entitlement,
    (SELECT COALESCE(sum(days),0)::text FROM leave_ledger WHERE employee_id=$1 AND year=y.year) ledger,(SELECT count(*)::int FROM leave_entitlements WHERE employee_id=$1 AND year=y.year AND status<>'approved') drafts
    FROM(SELECT EXTRACT(year FROM $2::date) AS year)y`,[request.employee_id,request.starts_on]):null];

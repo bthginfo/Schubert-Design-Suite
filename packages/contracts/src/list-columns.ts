@@ -11,7 +11,7 @@ export const listColumns:Record<string,string[]>={
  inquiries:['title','customer_name','business_unit','next_contact','status'],
  documents:['name','mime_type','status','created_at'],
  quotes:['title','customer_name','net_total','valid_until','status'],
- orders:['title','customer_name','business_unit','due_date','status'],
+ orders:['title','customer_name','budget_net','due_date','status'],
  'work-packages':['name','order_id','kind','assigned_to','due_date','status'],
  'change-orders':['title','order_id','amount_net','days_effect','status'],
  deliveries:['title','order_id','delivery_date','status'],

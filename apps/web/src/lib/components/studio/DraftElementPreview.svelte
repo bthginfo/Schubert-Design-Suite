@@ -1,14 +1,14 @@
 <script lang="ts">
   import {onMount} from 'svelte';
   import type { DesignSnapshot, InscriptionElement } from '@schubert/contracts';
-  import { contourBounds, lengthLabel, memorialContour, parseMillimetres, sampleRing, targetMeasure, type MemorialShape } from '@schubert/geometry';
+  import { contourBounds, lengthLabel, lShapedRoomAxisPoints, memorialContour, parseMillimetres, polygonContour, type RoomNotchCorner, sampleRing, targetMeasure, type MemorialShape } from '@schubert/geometry';
   import { usePlanningUnits } from '#lib/client/planning-units.svelte.ts';
   import {inscriptionCenter, letteringLayout, loadPlanningFont} from './lettering-layout.ts';
   import Icon from '../Icon.svelte';
   import {stoneAppearance} from './stone-appearance.ts';
 
   let {
-    kind, width, height, depth, thickness, shape, radius, archRise, text, fontKey, color, hostId, snapshot, gap, maxWidth, u, v, purpose = '', material = null,
+    kind, width, height, depth, thickness, shape, radius, archRise, text, fontKey, color, hostId, snapshot, gap, maxWidth, u, v, purpose = '', material = null, notch = null,
   }: {
     kind: string; width: string; height: string; depth: string; thickness: string;
     shape: MemorialShape; radius: string; archRise: string; text: string; fontKey: NonNullable<InscriptionElement['previewFontKey']>; color: string;
@@ -16,6 +16,8 @@
     gap: string; maxWidth: string; u: string; v: string;
     /** UI purpose of a stone piece (`base` = Sockel) and the stone's material, if any. */
     purpose?: string; material?: any;
+    /** The corner an L-shaped room does not have. */
+    notch?: { width: string; depth: string; corner: RoomNotchCorner } | null;
   } = $props();
   const patternId = $props.id();
   const upright = $derived(purpose === 'memorial' || purpose === 'base');
@@ -33,7 +35,9 @@
       const w = Number(existing?.width ?? parseMillimetres(width));
       const h = Number(existing?.height ?? parseMillimetres(kind === 'room' ? depth : height));
       if (!(w > 0 && h > 0)) return null;
-      const outline = contour ?? memorialContour(kind === 'room' ? 'rectangle' : shape, String(w), String(h), {
+      const [nw, nd] = notch ? [parseMillimetres(notch.width), parseMillimetres(notch.depth)] : [null, null];
+      const cut = notch && Number(nw) > 0 && Number(nd) > 0 && Number(nw) < w && Number(nd) < h ? polygonContour(lShapedRoomAxisPoints(String(w), String(h), { widthMm: nw!, depthMm: nd!, corner: notch.corner }, null, { xMm: '0', yMm: '0', zMm: '0' }, 'axis')) : null;
+      const outline = contour ?? cut ?? memorialContour(kind === 'room' ? 'rectangle' : shape, String(w), String(h), {
         ...(radius ? { radiusMm: parseMillimetres(radius) ?? '' } : {}),
         ...(archRise ? { archRiseMm: parseMillimetres(archRise) ?? '' } : {}),
       });

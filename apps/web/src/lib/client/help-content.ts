@@ -95,7 +95,7 @@ export const guides:HelpGuide[]=[
  ],tip:'Unter der Zeichnung stellen Sie mm, cm oder m ein. „So geht’s“ erklärt die Bedienung direkt im Studio.'},
  {id:'room',section:'planning',permission:'planning',title:'Einen Grundriss planen',intro:'Raum, Öffnungen und Naturstein maßhaltig zeichnen.',href:'/studio',action:'Planungsstudio öffnen',words:'bad küche raum wand tür fenster fensterbank arbeitsplatte aufmaß einrichten dusche wanne wc waschtisch',steps:[
   '„Raum & Naturstein“ wählen und mit Maßen oder mit einem vorhandenen Plan beginnen. Bei einem Plan zuerst den Maßstab an einem bekannten Maß einstellen.',
-  'Raum anlegen und angeben, ob Ihre Maße Innenmaße oder Achsmaße sind. Türen und Fenster über „Hinzufügen“ ergänzen.',
+  'Raum als Rechteck oder L-Form anlegen und angeben, ob Ihre Maße Innenmaße oder Achsmaße sind. Türen und Fenster über „Hinzufügen“ ergänzen.',
   'Mit „Bad einrichten“ setzen Sie Waschplatz, WC, Dusche oder Wanne auf einmal in den Raum. Danach lässt sich jedes Teil verschieben oder durch ein Herstellerprodukt ersetzen.',
   'Arbeitsplatten, Fensterbänke oder Beläge hinzufügen. Zum Ändern das Bauteil anklicken; seine Angaben stehen unter „Eigenschaften“, am Handy unter „Details“.',
   'In 3D prüfen, ob alles passt. Verdeckte Bauteile sehen Sie, wenn Sie dort die Wände ausschalten.',

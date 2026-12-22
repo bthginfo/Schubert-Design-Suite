@@ -76,7 +76,7 @@
     {:else if face}<label class="cover-maker"><span>Fliesenformat eines Herstellers</span><select value="" {disabled} onchange={event=>{const item=tileFormats[Number(event.currentTarget.value)];if(event.currentTarget.value&&item)coverWall(item);}}><option value="">Hersteller und Serie wählen</option>{#each makers as group}<optgroup label={group.maker}>{#each group.items as {item,index}}<option value={String(index)}>{group.maker} {item.name}, {cm(item.lengthMm)} × {cm(item.widthMm)} cm</option>{/each}</optgroup>{/each}</select></label>
       <label class="cover-maker"><span>Wandbelag in Bahnen</span><select value="" {disabled} onchange={event=>{const item=wallCoverings[Number(event.currentTarget.value)];if(event.currentTarget.value&&item)coverWall(item);}}><option value="">Hersteller und Träger wählen</option>{#each wallCoverings as item,index}<option value={String(index)}>{item.maker} {item.name}, Bahn {cm(item.widthMm)} cm</option>{/each}</select></label>
       <p class="cover-note">Der Belag bedeckt die ganze Wandseite. Türen, Fenster und Nischen bleiben ausgespart.{#if face.unresolvedOpenings.length} Noch ohne Maße und deshalb nicht ausgespart: {face.unresolvedOpenings.join(', ')}.{/if}</p>
-    {:else}<p class="cover-note">Dafür braucht die Wand eine bekannte Höhe und einen rechteckigen Raum. Sonst legen Sie unter „Hinzufügen“ eine Belagsfläche von Hand an.</p>{/if}
+    {:else}<p class="cover-note">Dafür braucht die Wand eine bekannte Höhe und Stärke und muss zu einem geschlossenen Raum gehören. Sonst legen Sie unter „Hinzufügen“ eine Belagsfläche von Hand an.</p>{/if}
   {/if}
 </div>
 <style>

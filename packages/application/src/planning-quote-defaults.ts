@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {one,rows,type DbClient} from '@schubert/db';
+import {GERMAN,one,rows,type DbClient} from '@schubert/db';
 import {assertVersion,dec,requireRule} from '@schubert/domain';
 import {register} from './core.js';
 import type {QuoteServices,QuoteServiceRule} from './planning-quote-lines.js';
@@ -16,7 +16,7 @@ export async function planningQuoteDefaults(db:DbClient,legalEntityId:string):Pr
 }
 /** Choice for the settings page, with the number of prices that are approved and valid today. */
 export const quoteServiceOptions=(db:DbClient)=>rows<{id:string;name:string;unit:string|null;prices:number}>(db,`SELECT p.id,p.name,p.unit,(SELECT count(*)::int FROM sales_price_versions v WHERE v.product_id=p.id AND v.status='approved' AND v.approved_at IS NOT NULL AND v.valid_from<=(now() AT TIME ZONE 'Europe/Berlin')::date AND(v.valid_until IS NULL OR v.valid_until>=(now() AT TIME ZONE 'Europe/Berlin')::date)) prices
- FROM products p WHERE p.kind=ANY($1::text[]) AND p.active IS DISTINCT FROM false AND p.status NOT IN('deleted','archived','inactive') ORDER BY p.name LIMIT 500`,[quoteServiceKinds]);
+ FROM products p WHERE p.kind=ANY($1::text[]) AND p.active IS DISTINCT FROM false AND p.status NOT IN('deleted','archived','inactive') ORDER BY p.name ${GERMAN} LIMIT 500`,[quoteServiceKinds]);
 
 register('settings.planning_quote.update','admin',async r=>{
  const p=input.parse(r.payload),waste=p.waste_percent&&dec(p.waste_percent).gt(0)?p.waste_percent:null;

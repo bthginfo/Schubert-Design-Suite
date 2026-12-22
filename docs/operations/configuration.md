@@ -67,7 +67,9 @@ Claude erzeugt weder Bilder noch Transkripte. Fotorealistische Konzeptbilder (`g
 
 ## Sichere Aktualisierung
 
-Zuerst Entwicklungsmigrationen, automatisierte Tests, private Providerprüfung und Browserabnahme durchführen. Datenbankschema vor dem neuen Hauptserver bereitstellen. Der separate Maintenance-Build erhält die Besitzerverbindung ausschließlich für die Migration; danach die Datenbankintegration von diesem Projekt wieder trennen. Die Hauptanwendung behält ausschließlich `schubert_app`. Einen Vercel-Produktionsbuild vor Promotion mit passender Datenbankversion prüfen. Migrationen sind vorwärtsgerichtet und per SHA an ihren Inhalt gebunden; Rollback des Servers ersetzt keinen Datenbank-Restore.
+Zuerst Entwicklungsmigrationen, automatisierte Tests, private Providerprüfung und Browserabnahme durchführen. Datenbankschema vor dem neuen Hauptserver bereitstellen. Der separate Maintenance-Build wird mit `node scripts/prepare-maintenance.mjs --host … --tenant … --entity …` vorbereitet. Er nimmt nur die dort benannte Datenbank an, spielt alle offenen Migrationen in einer einzigen Transaktion ein und prüft vor dem Abschluss Prüfsummen, Zeilenschutz, Rechte und Datensatzzahlen. Schlägt etwas fehl, bleibt der alte Stand vollständig erhalten. Neue Tabellen ohne Mandantenregel müssen mit `--unscoped` ausdrücklich genannt werden. Dieser Build erhält die Besitzerverbindung ausschließlich für die Migration; danach die Datenbankintegration von diesem Projekt wieder trennen. Die Hauptanwendung behält ausschließlich `schubert_app`. Einen Vercel-Produktionsbuild vor Promotion mit passender Datenbankversion prüfen. Migrationen sind vorwärtsgerichtet und per SHA an ihren Inhalt gebunden; Rollback des Servers ersetzt keinen Datenbank-Restore.
+
+Der Dokumentdienst `schubert-suite-documents` (Quellen in `apps/document-worker`) hängt nicht am Git-Stand. Ein Push auf `main` aktualisiert ihn nicht. Nach Änderungen dort zuerst eine Vorschauversion dieses Projekts bauen, eine synthetische E-Rechnung samt veraPDF-Prüfung erzeugen und erst danach als Produktion ausrollen.
 
 ## Aufwendige Renderings
 

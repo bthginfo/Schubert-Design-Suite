@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {modelLoader} from './model-loader.ts';
-import {contourPolygon,insetRing,measureValue,roomContour} from '@schubert/geometry';
+import {contourPolygon,insetRing,measureValue,roomClearPoints,roomContour} from '@schubert/geometry';
 import {detectObjectShape,type DesignSnapshot} from '@schubert/contracts';
 import library from './library.json' with {type:'json'};
 import {planMatrix,PLAN_TO_SCENE} from './build-plan.ts';
@@ -135,7 +135,9 @@ export function dressRoom(context:DressingContext):Dressing{
   for(let i=0;i<nx;i++)for(let k=0;k<nz&&lamps.length<9;k++){const x=nx>1?x0+(x1-x0)*i/(nx-1):(x0+x1)/2,z=nz>1?z0+(z1-z0)*k/(nz-1):(z0+z1)/2;if(!inside(ring,x,z))continue;lamps.push(new THREE.Vector3(x,height/1000-.012,z));for(const[geometry,look]of[[disc,glow],[trim,metal]] as const){const mesh=new THREE.Mesh(geometry,look);mesh.rotation.x=Math.PI/2;mesh.position.set(x,height/1000-.004,z);mesh.userData.ceiling=true;group.add(mesh);}}}
  const ready=(async()=>{
   if(nodes.length<3)return;const box=new THREE.Box3(),taken=root.children.filter(child=>!child.userData.wall&&child.userData.elementId).map(child=>box.setFromObject(child).clone()).filter(b=>b.max.y-b.min.y>.05),cx=nodes.reduce((s,n)=>s+n[0],0)/nodes.length,cz=nodes.reduce((s,n)=>s+n[1],0)/nodes.length;
-  let best:{x:number;z:number;gap:number}|null=null;for(const[x0,z0]of nodes){const x=x0+Math.sign(cx-x0)*.42,z=z0+Math.sign(cz-z0)*.42,gap=Math.min(9,...taken.map(b=>Math.hypot(Math.max(b.min.x-x,0,x-b.max.x),Math.max(b.min.z-z,0,z-b.max.z))));if(!best||gap>best.gap)best={x,z,gap};}
+  // Only corners that point into a room: where an L-shaped room steps back, the pot would stand in the wall.
+  const spots=snapshot.elements.flatMap(e=>{const points=e.kind==='room'?roomClearPoints(snapshot,e.id):null;return points?.flatMap((p,i)=>{const at=(q:typeof p)=>[Number(q.xMm)/1000,Number(q.yMm)/1000] as Point,[x,y]=at(p),leg=(q:Point):Point=>{const l=Math.hypot(q[0]-x,q[1]-y)||1;return[(q[0]-x)/l,(q[1]-y)/l];},a=leg(at(points.at(i-1)!)),b=leg(at(points[(i+1)%points.length]!));return b[0]*a[1]-b[1]*a[0]>.5?[[x+(a[0]+b[0])*.36,-(y+(a[1]+b[1])*.36)] as Point]:[];})??[];});
+  let best:{x:number;z:number;gap:number}|null=null;for(const[x,z]of spots.length?spots:nodes.map(([x0,z0])=>[x0+Math.sign(cx-x0)*.42,z0+Math.sign(cz-z0)*.42] as Point)){const gap=Math.min(9,...taken.map(b=>Math.hypot(Math.max(b.min.x-x,0,x-b.max.x),Math.max(b.min.z-z,0,z-b.max.z))));if(!best||gap>best.gap)best={x,z,gap};}
   if(!best||best.gap<.34)return;const variants=await loadPlants('potted');if(!live)return;const plant=new THREE.Group();for(const part of variants[0]!){const mesh=new THREE.Mesh(part.geometry,part.material);mesh.castShadow=mesh.receiveShadow=true;plant.add(mesh);}plant.position.set(best.x,Math.max(ground,0)+floorTop(root,best.x,best.z),best.z);plant.scale.setScalar(1.15);plant.rotation.y=1.1;plant.userData.dressing=true;group.add(plant);
  })().catch(()=>{/* Optional decoration only. */});
  return{group,lamps,glows,ready,dispose(){live=false;for(const item of owned)item.dispose();group.clear();}};

@@ -2,7 +2,7 @@ import type { Contour, DesignElement, DesignOperation, DesignSnapshot, EdgeProfi
 import { polygonContour, rectangleContour } from './contours.js';
 import { mm, targetMeasure } from './precision.js';
 import { memorialContour } from './presets.js';
-import { rectangularRoomClearPoints } from './room-dimensions.js';
+import { insideOutline, roomClearEdges } from './room-dimensions.js';
 import { measureValue } from './model.js';
 import { worldPoint } from './transforms.js';
 import { projectDesign } from './views.js';
@@ -53,13 +53,14 @@ export function assemblyPlace(snapshot: DesignSnapshot, size: { width: number; d
   if (!boxes.size) return { position: { xMm: '0', yMm: '0', zMm: '0' }, rotationDeg: '0', beside: false };
   const blocked = snapshot.elements.filter(item => (item.kind === 'stone_piece' && item.purpose !== 'floor' && item.purpose !== 'wall') || item.kind === 'catalog_object' || (item.kind === 'opening' && item.openingType === 'door')).flatMap(item => boxes.get(item.id) ?? []);
   if (atWall) for (const room of snapshot.elements) {
-    const points = room.kind === 'room' && room.phase !== 'demolition' ? rectangularRoomClearPoints(snapshot, room.id) : null; if (!points) continue;
-    for (let i = 0; i < points.length; i++) {
-      const from = points[i]!, to = points[(i + 1) % points.length]!, dx = Number(to.xMm) - Number(from.xMm), dy = Number(to.yMm) - Number(from.yMm), long = Math.hypot(dx, dy), ux = dx / long, uy = dy / long; if (long + .5 < size.width) continue;
+    const edges = room.kind === 'room' ? roomClearEdges(snapshot, room.id) : null; if (!edges) continue;
+    const outline = edges.flatMap(edge => [edge.from, edge.to]).map(point => ({ x: Number(point.xMm), y: Number(point.yMm) }));
+    for (const { from, to } of edges) {
+      const dx = Number(to.xMm) - Number(from.xMm), dy = Number(to.yMm) - Number(from.yMm), long = Math.hypot(dx, dy), ux = dx / long, uy = dy / long; if (long + .5 < size.width) continue;
       for (const start of [(long - size.width) / 2, 0, long - size.width]) {
         // Back edge on the wall, front edge towards the room.
         const ox = Number(from.xMm) + ux * (start + size.width) - uy * size.depth, oy = Number(from.yMm) + uy * (start + size.width) + ux * size.depth, xs = [ox, ox - ux * size.width, ox + uy * size.depth, ox - ux * size.width + uy * size.depth], ys = [oy, oy - uy * size.width, oy - ux * size.depth, oy - uy * size.width - ux * size.depth], area = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
-        if (!blocked.some(box => hits(box, area))) return { position: { xMm: mm(ox), yMm: mm(oy), zMm: mm(from.zMm) }, rotationDeg: angle(Math.atan2(-uy, -ux) * 180 / Math.PI), beside: false };
+        if (insideOutline(outline, [0, 1, 3, 2].map(k => ({ x: xs[k]!, y: ys[k]! }))) && !blocked.some(box => hits(box, area))) return { position: { xMm: mm(ox), yMm: mm(oy), zMm: mm(from.zMm) }, rotationDeg: angle(Math.atan2(-uy, -ux) * 180 / Math.PI), beside: false };
       }
     }
   }
@@ -146,19 +147,23 @@ export function buildAssembly(snapshot: DesignSnapshot, input: AssemblyInput): A
     }
     if (overhang < inset + 8) notes.push('Der Überstand ist zu klein für eine Tropfnut vor der Mauer.'); notes.push(`${count} ${count === 1 ? 'Platte' : 'Platten'} mit je ${(long / 10).toLocaleString('de-DE', { maximumFractionDigits: 1 })} cm. Gefälle und Befestigung festlegen.`);
   } else if (input.kind === 'skirting') {
-    const room = snapshot.elements.find(item => item.id === input.hostId) ?? snapshot.elements.find(item => item.kind === 'room' && item.phase !== 'demolition'), points = room?.kind === 'room' ? rectangularRoomClearPoints(snapshot, room.id) : null; if (room?.kind !== 'room' || !points) throw new Error('Sockelleisten brauchen einen rechteckigen Raum mit festgelegten Wandmaßen.');
-    const height = size('height'), thickness = size('thickness'), max = size('maxLength'), floor = Number(measureValue(snapshot, room.finishedFloorLevelMeasureId) ?? points[0]!.zMm); rotation = 0; origin = { xMm: '0', yMm: '0', zMm: '0' }; let number = 0;
-    points.forEach((from, index) => {
-      const to = points[(index + 1) % points.length]!, dx = Number(to.xMm) - Number(from.xMm), dy = Number(to.yMm) - Number(from.yMm), long = Math.hypot(dx, dy), ux = dx / long, uy = dy / long, wall = snapshot.elements.find(item => item.id === room.boundary[index]?.wallId), gaps: [number, number][] = [];
+    const room = snapshot.elements.find(item => item.id === input.hostId) ?? snapshot.elements.find(item => item.kind === 'room' && item.phase !== 'demolition'), sides = room?.kind === 'room' ? roomClearEdges(snapshot, room.id) : null; if (room?.kind !== 'room' || !sides) throw new Error('Sockelleisten brauchen einen geschlossenen Raum mit festgelegten Wandstärken.');
+    const height = size('height'), thickness = size('thickness'), max = size('maxLength'), floor = Number(measureValue(snapshot, room.finishedFloorLevelMeasureId) ?? sides[0]!.from.zMm); rotation = 0; origin = { xMm: '0', yMm: '0', zMm: '0' }; let number = 0;
+    // Turn from one wall to the next: 90° in a room corner, -90° where the room steps back.
+    const turnAt = (index: number) => { const [a, b] = [sides[(index + sides.length - 1) % sides.length]!, sides[index]!].map(side => Math.atan2(Number(side.to.yMm) - Number(side.from.yMm), Number(side.to.xMm) - Number(side.from.xMm))) as [number, number]; return Math.atan2(Math.sin(b - a), Math.cos(b - a)); };
+    const reach = (index: number) => { const turn = turnAt(index), sin = Math.sin(turn), cos = -Math.cos(turn); return Math.abs(turn) < .01 ? { start: 0, end: 0 } : turn < 0 ? { start: 0, end: thickness * Math.tan(-turn / 2) } : { start: thickness * (1 + Math.max(0, cos)) / sin, end: -thickness * Math.max(0, cos) / sin }; };
+    sides.forEach(({ wallId, from, to }, index) => {
+      const dx = Number(to.xMm) - Number(from.xMm), dy = Number(to.yMm) - Number(from.yMm), long = Math.hypot(dx, dy), ux = dx / long, uy = dy / long, wall = snapshot.elements.find(item => item.id === wallId), finish = long + reach((index + 1) % sides.length).end, gaps: [number, number][] = [];
       if (wall?.kind === 'wall') for (const item of snapshot.elements) if (item.kind === 'opening' && item.wallId === wall.id && item.phase !== 'demolition' && item.openingType !== 'recess' && Number(measureValue(snapshot, item.sillHeightMeasureId) ?? 0) < height) {
         const a = worldPoint(snapshot, wall.startNodeId), b = worldPoint(snapshot, wall.endNodeId), run = Math.hypot(Number(b.xMm) - Number(a.xMm), Number(b.yMm) - Number(a.yMm)), offset = Number(measureValue(snapshot, item.offsetAlongWallMeasureId)), open = Number(measureValue(snapshot, item.widthMeasureId)); if (!Number.isFinite(offset) || !(open > 0)) { notes.push(`${item.label}: Lage oder Breite fehlt, deshalb läuft die Leiste durch.`); continue; }
         const at = (t: number) => (Number(a.xMm) + (Number(b.xMm) - Number(a.xMm)) * t / run - Number(from.xMm)) * ux + (Number(a.yMm) + (Number(b.yMm) - Number(a.yMm)) * t / run - Number(from.yMm)) * uy, ends = [at(offset), at(offset + open)].sort((x, y) => x - y); gaps.push([ends[0]!, ends[1]!]);
       }
-      // Each strip butts against the face of the one before it.
-      let cursor = thickness; const runs: [number, number][] = []; for (const [start, end] of gaps.sort((x, y) => x[0] - y[0])) { if (start > cursor) runs.push([cursor, Math.min(start, long)]); cursor = Math.max(cursor, end); } if (cursor < long) runs.push([cursor, long]);
+      // Each strip butts against the face of the one before it; around an outer corner the first one covers the end of the next.
+      let cursor = reach(index).start; const runs: [number, number][] = []; for (const [start, end] of gaps.sort((x, y) => x[0] - y[0])) { if (start > cursor) runs.push([cursor, Math.min(start, finish)]); cursor = Math.max(cursor, end); } if (cursor < finish) runs.push([cursor, finish]);
       for (const [start, end] of runs) { const count = Math.ceil((end - start) / max); if (end - start < 5) continue; for (let i = 0; i < count; i++) { const step = (end - start) / count, last = start + step * (i + 1); number++; if (number > 300) throw new Error('Bitte längere Leisten wählen, es entstehen über 300 Teile.');
         part({ key: `strip${number}`, label: `Sockelleiste ${number}`, purpose: 'wall', x: Number(from.xMm) + ux * last - uy * thickness, y: Number(from.yMm) + uy * last + ux * thickness, z: floor, contour: rectangleContour(mm(step), mm(height)), thickness, upright: true, turn: Math.atan2(-uy, -ux) * 180 / Math.PI, edges: [2], sizes: { height: 'strip-height' } }); } }
     });
+    if (sides.some((_, index) => { const turn = Math.abs(turnAt(index)); return turn > .01 && Math.abs(turn - Math.PI / 2) > .01; })) notes.push('An schrägen Ecken die Leisten auf Gehrung schneiden.');
     notes.push(`${number} Leisten. Türen sind ausgespart, Fugen zwischen den Leisten kommen beim Versetzen dazu.`);
   } else {
     const width = size('width'), depth = size('depth'), thickness = size('thickness'), top = size('top'), count = Number(values.split), joint = count > 1 ? size('joint', true) : 0, long = (depth - joint * (count - 1)) / count, middle = Math.floor(count / 2);
