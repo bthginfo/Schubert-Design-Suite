@@ -1,12 +1,12 @@
 import {zipSync} from 'fflate';
 import {crc32,inflateSync} from 'node:zlib';
 import {z} from 'zod';
-import {designSnapshotSchema,type ActorContext,type DesignSnapshot} from '@schubert/contracts';
+import {designSnapshotSchema,type ActorContext,type DesignElement,type DesignSnapshot} from '@schubert/contracts';
 import {withTenant,one,rows,insert,update,type DbClient} from '@schubert/db';
 import {requireRule,DomainError} from '@schubert/domain';
 import {callWorker,contentHash,privateBytes} from '@schubert/adapters';
 import {createPlanningPdf} from '@schubert/documents';
-import {calculateBOM,validateDesign,renderTechnicalSvg} from '@schubert/geometry';
+import {calculateBOM,validateDesign,renderTechnicalSvg,projectTileJoints,workshopList,workshopCsv,partsDxf} from '@schubert/geometry';
 import {baseData,canonical,getRecord,hash} from './core.js';
 import {validatePlanningReferences} from './planning.js';
 import {buildRenderRequest,buildDocumentSource} from './render-request.js';
@@ -69,7 +69,10 @@ async function revisionData(ctx:ActorContext,job:any,forRelease=false){return wi
   await validatePlanningReferences(db,ctx,snapshot,forRelease);
   const fontIds=[...new Set(snapshot.elements.filter(e=>e.kind==='inscription').map(e=>e.fontVariantVersionId))].filter(id=>z.uuid().safeParse(id).success);
   const fonts=fontIds.length?await rows<any>(db,'SELECT id,name,selection_ref,material_article_ref,source_url FROM font_variants WHERE id=ANY($1::uuid[])',[fontIds]):[];
-  return{revision:{...revision,snapshot},variant,project,validation,fonts};
+  const stoneIds=[...new Set(calculateBOM(snapshot).lines.map(line=>line.materialSpecVersionId))].filter(id=>z.uuid().safeParse(id).success);
+  const stones=stoneIds.length?await rows<any>(db,'SELECT v.id,COALESCE(v.name,m.name) name,v.revision,v.density_kg_m3,v.properties FROM material_spec_versions v JOIN material_specs m ON m.id=v.material_spec_id WHERE v.id=ANY($1::uuid[]) AND (v.legal_entity_id=$2 OR v.legal_entity_id IS NULL)',[stoneIds,ctx.legalEntityId]):[];
+  const materials=Object.fromEntries(stones.map(stone=>[stone.id,{name:stone.name,revision:stone.revision,density_kg_m3:stone.density_kg_m3,properties:stone.properties,sourceUrl:stone.properties?.sourceUrl,checkedOn:stone.properties?.checkedOn,sourceCatalog:stone.properties?.sourceCatalog}]));
+  return{revision:{...revision,snapshot},variant,project,validation,fonts,materials};
 });}
 
 async function packageRelease(db:DbClient,ctx:ActorContext,job:any,revision:any){
@@ -169,12 +172,12 @@ export async function runPlanningArtifact(ctx:ActorContext,job:any,helpers:Plann
   if(job.job_type==='planning.composite')return protectedComposite(ctx,job,helpers);
   const isPackage=job.job_type==='planning.package';
   try{
-    const data=await revisionData(ctx,job,isPackage),{revision,project,fonts}=data;
+    const data=await revisionData(ctx,job,isPackage),{revision,project,fonts,materials}=data;
     if(!isPackage){const output=await render(ctx,job,helpers,revision,job.payload.profile==='final'?'final':'preview');return{revisionId:revision.id,contentHash:revision.content_hash,documentId:output.image.documentId,documentVersionId:output.image.documentVersionId,manifestDocumentId:output.proofDocument.documentId,maskDocumentId:output.mask?.documentId??null,width:output.dimensions.width,height:output.dimensions.height,accuracy:output.result.accuracy};}
     const release=await withTenant(ctx,async db=>{await liveFence(db,job);return packageRelease(db,ctx,job,revision);});
     if(release.packet.package_ready){const report=release.packet.validation_report;requireRule(report?.zipDocumentId&&report?.manifestDocumentId&&report.revisionId===revision.id&&report.contentHash===revision.content_hash&&report.renderWidth>=3840&&report.renderHeight>=2160&&report.artifacts?.length>=6,'PLANNING_PACKAGE_INCOMPLETE','Ein älteres Paket ohne vollständiges Archiv benötigt eine erneute Paketerstellung.');await withTenant(ctx,async db=>{await liveFence(db,job);for(const artifact of report.artifacts){const version=await getRecord(db,'document_versions',artifact.documentVersionId),doc=await getRecord(db,'documents',artifact.documentId);requireRule(doc.status==='available'&&version.status==='available'&&version.document_id===doc.id&&doc.entity_id===revision.id&&version.content_hash===artifact.contentHash,'PLANNING_PACKAGE_INCOMPLETE','Ein archiviertes Teilartefakt ist nicht mehr vollständig verfügbar.');}});return report;}
     const fontLabels=Object.fromEntries(fonts.map(f=>[f.id,f.name])),fontReferences=Object.fromEntries(fonts.map(f=>[f.id,{sourceUrl:f.source_url??undefined,selectionRef:f.selection_ref??undefined,materialArticleRef:f.material_article_ref??undefined}]));
-    const pdf=await createPlanningPdf(revision.snapshot,{title:project.name??'Fertigungspaket',revision:String(revision.revision_number),status:'Zur Fertigung freigegeben',audience:'internal',contentHash:revision.content_hash,projectReference:project.number??project.id,orderReference:project.order_id??undefined,createdBy:revision.created_by??undefined,generatedAt:new Date(revision.created_at).toISOString(),fontLabels,fontReferences});
+    const pdf=await createPlanningPdf(revision.snapshot,{title:project.name??'Fertigungspaket',revision:String(revision.revision_number),status:'Zur Fertigung freigegeben',audience:'internal',contentHash:revision.content_hash,projectReference:project.number??project.id,orderReference:project.order_id??undefined,createdBy:revision.created_by??undefined,generatedAt:new Date(revision.created_at).toISOString(),fontLabels,fontReferences,materials});
     const technical=await archive(ctx,job,helpers,revision,'technical_pdf','Technische_Zeichnung.pdf','application/pdf',pdf);
     const bom=calculateBOM(revision.snapshot),bomFile=await archive(ctx,job,helpers,revision,'bom','Stueckliste.json','application/json',Buffer.from(canonical({...bom,revisionId:revision.id,contentHash:revision.content_hash,geometryEngineVersion:revision.snapshot.geometryEngineVersion})));
     const frozenBom=await withTenant(ctx,db=>one<any>(db,"SELECT * FROM bom_snapshots WHERE revision_id=$1 AND content_hash=$2 AND status='frozen' ORDER BY created_at LIMIT 1",[revision.id,revision.content_hash]));
@@ -182,7 +185,9 @@ export async function runPlanningArtifact(ctx:ActorContext,job:any,helpers:Plann
     const output=await render(ctx,job,helpers,revision,'final');
     const artifacts:SavedArtifact[]=[technical,bomFile,output.image,output.proofDocument,...(output.mask?[output.mask]:[])];
     const extras:Record<string,Uint8Array>={'Planstand.json':Buffer.from(canonical(revision.snapshot))};
-    for(const view of ['front','top','side'] as const)extras[`Ansicht_${view}.svg`]=Buffer.from(renderTechnicalSvg(revision.snapshot,view,20));
+    for(const view of ['front','top','side'] as const)extras[`Ansicht_${view}.svg`]=Buffer.from(renderTechnicalSvg(revision.snapshot,view,20,projectTileJoints(revision.snapshot,view)));
+    const stones=workshopList(revision.snapshot,materials);if(stones.rows.length)extras['Werkliste.csv']=Buffer.from(workshopCsv(stones));
+    if(revision.snapshot.elements.some((element:DesignElement)=>element.kind==='stone_piece'&&element.phase==='planned'))extras['Werkstuecke.dxf']=Buffer.from(partsDxf(revision.snapshot));
     const manifest={schemaVersion:PACKAGE_VERSION,revisionId:revision.id,contentHash:revision.content_hash,revisionNumber:revision.revision_number,planningProjectId:project.id,variantId:revision.variant_id,releaseId:release.release.id,releaseManifestId:release.manifest.id,releaseManifestHash:release.manifest.content_hash,geometryEngineVersion:revision.snapshot.geometryEngineVersion,documentGeneratorVersion:'schubert-documents-1',renderGeneratorVersion:output.result.manifest.generatorVersion,generatedAt:new Date(release.release.created_at).toISOString(),audience:'internal',unit:'mm',coordinateSystem:'right_handed_z_up',render:{width:output.dimensions.width,height:output.dimensions.height,accuracy:output.result.accuracy,imageHash:output.image.contentHash,manifestHash:output.result.manifestHash,camera:output.result.manifest.camera,warnings:output.result.manifest.warnings??[]},approvalIds:release.approvals.map(a=>a.id).sort(),artifacts:artifacts.map(descriptor),additionalFiles:Object.entries(extras).map(([name,bytes])=>({name,contentHash:contentHash(bytes),byteLength:bytes.length})),validation:data.validation,rightsNotice:'Originaldateien bleiben privat. Dieses Paket enthält keine zusätzliche Nutzungs- oder Herstellerfreigabe.'};
     const manifestFile=await archive(ctx,job,helpers,revision,'manifest','Manifest.json','application/json',Buffer.from(canonical(manifest)));
     const files:Record<string,[Uint8Array,{mtime:Date;level:0}]>={};const mtime=new Date('2000-01-01T00:00:00.000Z');

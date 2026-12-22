@@ -71,13 +71,20 @@ export const letteringFinishSchema=z.enum(keys(letteringFinishes));
 export type ObjectShape={key:string;label:string;group:'bath'|'kitchen'|'grave'|'other';sizeMm:[number,number,number];color:string;words:RegExp};
 /** Neutral shapes drawn exactly inside the stated outer dimensions. Not manufacturer models. */
 export const objectShapes:readonly ObjectShape[]=[
+ {key:'faucet_wall',label:'Armatur, Wandmodell',group:'bath',sizeMm:[200,190,80],color:'#c9cccd',words:/wandarmatur|wandauslauf|unterputz.?armatur/i},
+ {key:'rain_shower',label:'Regendusche mit Handbrause',group:'bath',sizeMm:[300,460,1100],color:'#c9cccd',words:/regendusche|kopfbrause|duschsystem|duschsäule|brausegarnitur/i},
  {key:'faucet',label:'Armatur, Standmodell',group:'bath',sizeMm:[50,170,210],color:'#c9cccd',words:/armatur|mischer|faucet|wasserhahn|mixer/i},
  {key:'cabinet',label:'Unterschrank',group:'kitchen',sizeMm:[600,560,760],color:'#8b7a66',words:/schrank|cabinet|kommode|möbel|unterbau/i},
+ {key:'bathtub_classic',label:'Badewanne mit Füßen',group:'bath',sizeMm:[1700,790,610],color:'#f4f4f1',words:/gusswanne|(wanne|bathtub).*(füße|feet)|löwenf/i},
+ {key:'bathtub_oval',label:'Badewanne, oval freistehend',group:'bath',sizeMm:[1700,780,580],color:'#f4f4f1',words:/freistehend\w*.*wanne|wanne.*(freistehend|oval)|oval\w*.*wanne/i},
+ {key:'bathtub_rect',label:'Badewanne, rechteckig',group:'bath',sizeMm:[1700,750,570],color:'#f4f4f1',words:/(einbau|rechteck)\w*.*wanne/i},
  {key:'bathtub',label:'Badewanne',group:'bath',sizeMm:[1700,750,570],color:'#f4f4f1',words:/badewanne|wanne|bathtub|\btub\b|bath\b/i},
  {key:'shower_tray',label:'Duschwanne',group:'bath',sizeMm:[1200,900,30],color:'#f1f1ee',words:/dusch(wanne|fläche|tasse)|shower tray/i},
  {key:'shower_screen',label:'Glaswand',group:'bath',sizeMm:[1000,10,2000],color:'#dfe9e8',words:/glaswand|duschwand|walk.?in|glasscheibe|duschabtrennung/i},
  {key:'wc',label:'WC, wandhängend',group:'bath',sizeMm:[370,540,360],color:'#f4f4f1',words:/\bwc\b|toilette|klosett|toilet/i},
  {key:'bidet',label:'Bidet, wandhängend',group:'bath',sizeMm:[370,540,300],color:'#f4f4f1',words:/bidet/i},
+ {key:'washbasin_round',label:'Waschschale, rund',group:'bath',sizeMm:[420,420,140],color:'#f4f4f1',words:/waschschale|waschtischschale|rund\w* (aufsatz|wasch)becken|(aufsatz|wasch)becken.*rund/i},
+ {key:'washbasin_box',label:'Waschtisch, rechteckig',group:'bath',sizeMm:[600,400,120],color:'#f4f4f1',words:/rechteckig\w* (aufsatz|wasch)becken|(aufsatz|wasch)becken.*rechteck/i},
  {key:'washbasin',label:'Waschtisch',group:'bath',sizeMm:[650,490,160],color:'#f4f4f1',words:/waschtisch|waschbecken|handwasch|washbasin|aufsatzbecken|basin/i},
  {key:'mirror',label:'Spiegel',group:'bath',sizeMm:[900,25,800],color:'#dfe5e6',words:/spiegel|mirror/i},
  {key:'radiator',label:'Handtuchheizkörper',group:'bath',sizeMm:[600,90,1500],color:'#e9e9e6',words:/heizk[öo]rper|radiator/i},

@@ -40,12 +40,15 @@ async function planningPdfReferences(db: DbClient, ctx: ActorContext, snapshot: 
     .map(e=>e.fontVariantVersionId).filter(id=>z.uuid().safeParse(id).success))];
   const materialIds = [...new Set(calculateBOM(snapshot).lines.map(line=>line.materialSpecVersionId)
     .filter(id=>z.uuid().safeParse(id).success))];
-  const [fonts,materials]=await Promise.all([
+  const productIds = [...new Set(snapshot.elements.flatMap(e=>e.kind==='catalog_object'?[e.productVariantVersionId]:[]).filter(id=>z.uuid().safeParse(id).success))];
+  const [fonts,materials,products]=await Promise.all([
     fontIds.length?rows<any>(db,'SELECT id,name,selection_ref,source_url FROM font_variants WHERE id=ANY($1::uuid[])',[fontIds]):[],
-    materialIds.length?rows<any>(db,'SELECT v.id,COALESCE(v.name,m.name) name,v.revision,v.properties FROM material_spec_versions v JOIN material_specs m ON m.id=v.material_spec_id WHERE v.id=ANY($1::uuid[]) AND (v.legal_entity_id=$2 OR v.legal_entity_id IS NULL)',[materialIds,ctx.legalEntityId]):[],
+    materialIds.length?rows<any>(db,'SELECT v.id,COALESCE(v.name,m.name) name,v.revision,v.density_kg_m3,v.properties FROM material_spec_versions v JOIN material_specs m ON m.id=v.material_spec_id WHERE v.id=ANY($1::uuid[]) AND (v.legal_entity_id=$2 OR v.legal_entity_id IS NULL)',[materialIds,ctx.legalEntityId]):[],
+    productIds.length?rows<any>(db,'SELECT id,name,manufacturer_sku,source_url FROM product_variant_versions WHERE id=ANY($1::uuid[]) AND (legal_entity_id=$2 OR legal_entity_id IS NULL)',[productIds,ctx.legalEntityId]):[],
   ]);
   return {
-    materials:Object.fromEntries(materials.map(m=>[m.id,{name:m.name,revision:m.revision,sourceUrl:m.properties?.sourceUrl,checkedOn:m.properties?.checkedOn,sourceCatalog:m.properties?.sourceCatalog}])),
+    materials:Object.fromEntries(materials.map(m=>[m.id,{name:m.name,revision:m.revision,sourceUrl:m.properties?.sourceUrl,checkedOn:m.properties?.checkedOn,sourceCatalog:m.properties?.sourceCatalog,density_kg_m3:m.density_kg_m3,properties:m.properties}])),
+    products:Object.fromEntries(products.map(p=>[p.id,{name:[p.name,p.manufacturer_sku].filter(Boolean).join(' · '),sourceUrl:p.source_url?.startsWith('https:')?p.source_url:undefined}])),
     fontLabels:Object.fromEntries(fonts.map(f=>[f.id,f.name])),
     fontReferences:Object.fromEntries(fonts.map(f=>[f.id,{selectionRef:f.selection_ref,sourceUrl:f.source_url}])),
   };

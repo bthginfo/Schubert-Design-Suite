@@ -4,12 +4,13 @@ import {planningFontBase64}from'./planning-fonts.js';
 import { inscriptionPreviewDefaults, type DesignSnapshot, type InscriptionElement } from '@schubert/contracts';
 import { placeSheetLabels, type PlacedSheetLabel, type SheetBox, type SheetLabel, type SheetLine } from './planning-dimensions.js';
 import { glyphOutline, loadPreviewFont, previewFontLabel, type PreviewFont } from './planning-lettering.js';
-import { applyMatrix, calculateBOM, mm, projectDesign, projectTileJoints, projectedBodyBounds, projectDimensions, withoutRepeatedWallAxes, projectPoint, dimensionTextAnchor, layoutDimension, measureValue, surfaceMatrix, validateDesign,contourParts, type DesignView, type ViewShape } from '@schubert/geometry';
+import { applyMatrix, calculateBOM, mm, projectDesign, projectTileJoints, projectedBodyBounds, projectDimensions, withoutRepeatedWallAxes, projectPoint, dimensionTextAnchor, layoutDimension, measureValue, workshopList, surfaceMatrix, validateDesign,contourParts, type DesignView, type ViewShape } from '@schubert/geometry';
 
 export type PlanningPdfMeta = {
   title: string; revision: string; status: string; audience?: 'internal' | 'customer' | 'supplier';
   contentHash?: string; projectReference?: string; orderReference?: string; createdBy?: string; checkedBy?: string;
-  materials?: Record<string,{name:string;revision?:number;sourceUrl?:string;checkedOn?:string;sourceCatalog?:string}>;
+  materials?: Record<string,{name:string;revision?:number;sourceUrl?:string;checkedOn?:string;sourceCatalog?:string;density_kg_m3?:unknown;properties?:any}>;
+  products?: Record<string,{name:string;sourceUrl?:string}>;
   generatedAt?: string; fontLabels?: Record<string,string>;
   fontReferences?: Record<string,{sourceUrl?:string; selectionRef?:string; materialArticleRef?:string}>;
   referenceImages?: Array<{fontVersionId:string;bytes:Uint8Array;mime:'image/png'|'image/jpeg';rightsVerified:boolean}>;
@@ -271,7 +272,8 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
       page.drawLine({start:{x:180,y:barY},end:{x:208,y:barY},thickness:.9,color:removed,dashArray:[7,4]});
       draw(page,'Rückbau (entfällt)',214,barY-3,9,removed);
     }
-    const note = customer
+    const brands = snapshot.elements.some(element=>element.kind==='catalog_object') ? ' Produkte vereinfacht dargestellt. Marken und Designs gehören den jeweiligen Herstellern, Darstellung unverbindlich.' : '';
+    const note = brands ? (customer ? 'Maße in mm. Entwurf zur Abstimmung, keine Fertigungsfreigabe. Maße, Material und Schrift werden vor der Fertigung vor Ort und fachlich geprüft.' : 'Maße in mm. Planmaße sind kein bestätigtes Aufmaß.' + (snapshot.kind==='memorial' ? ' Schrift wird nicht durch ähnliche Zeichensätze ersetzt; Wortlaut und Herstellerreferenz stehen im Inschriftenplan.' : '')) + brands : customer
       ? 'Maße in mm. Entwurf zur Abstimmung von Form, Maßen, Material und Inschrift. Maße, Material und Schrift werden vor der Fertigung vor Ort und fachlich geprüft; dieser Entwurf ist keine Fertigungsfreigabe.'
       : snapshot.kind==='memorial'?'Maße in mm. Planmaße sind kein bestätigtes Aufmaß. Schrift wird nicht durch ähnliche Zeichensätze ersetzt. Wortlaut und Herstellerreferenz stehen im Inschriftenplan. Speicherpräzision 0,01 mm ist keine Fertigungstoleranz.':'Maße in mm. „Achse“ bezeichnet die Wandachse; „innen“ das modellierte lichte Innenmaß. Planmaße sind kein bestätigtes Aufmaß. Wandaufbau und Einbaumaße vor Ort prüfen. Speicherpräzision 0,01 mm ist keine Fertigungstoleranz.';
     label(page,note,310,116,9,A3[0]-310-356);
@@ -279,6 +281,8 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
     label(page,`Höhenbezug: ${snapshot.frames.map(f=>f.datumLabel).join(' · ')}`,45,70,9,A3[0]-90-336,muted);
   }
   if(inspect) return review;
+  const products=snapshot.elements.some(element=>element.kind==='catalog_object'&&element.phase!=='demolition');
+  const productNote='Produkte sind vereinfacht in ihren Außenmaßen dargestellt. Marken und Designs gehören den jeweiligen Herstellern, Darstellung unverbindlich.';
   let page:PDFPage=pages[pages.length-1].page,y=A4[1]-125;
   if(!customer){
   page=newPage('Stück- und Bearbeitungsliste');
@@ -288,12 +292,29 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
   for(const item of bom.lines){
     const axisArea=snapshot.elements.some(element=>element.id===item.elementId&&element.kind==='room');
     const material=item.materialSpecVersionId?meta.materials?.[item.materialSpecVersionId]:undefined;
-    const detail=[item.category,...(axisArea?['Flächenbezug: Wandachsen, kein lichtes Innenmaß']:[]),...(item.materialSpecVersionId?[`Materialstand: ${material?`${material.name}${material.revision?' · Version '+material.revision:''}`:'noch nicht zugeordnet / Bezeichnung nicht verfügbar'}`]:[]),...(material?.sourceCatalog?[`Katalog: ${material.sourceCatalog}`]:[]),...(material?.sourceUrl?[`Herstellerquelle: ${material.sourceUrl}`]:[]),...(material?.checkedOn?[`Quellenprüfung: ${material.checkedOn}`]:[]),...(item.thicknessMm!==null?[`Stärke ${decimalLabel(item.thicknessMm)} mm`]:[]),...(item.netAreaM2!==null?[`${axisArea?'Achsfläche':'Netto'} ${decimalLabel(item.netAreaM2)} m²`]:[]),...(item.volumeM3!==null?[`Volumen ${decimalLabel(item.volumeM3)} m³`]:[]),...(item.edgeLengthM!==null?[`${axisArea?'Umfang zwischen Wandachsen':'Bearbeitete Kante'} ${decimalLabel(item.edgeLengthM)} m`]:[]),...(['Bearbeitung','Anschlusspunkt','Freiraumkontrolle','Gef\u00e4llevorgabe'].includes(item.category)?item.notes:item.notes.filter(note=>/^(Rohma\u00df:|Oberfl\u00e4chenstand:|Untergrund:|Ausf\u00fchrungsregel:|Bewegungsfugen:|Technische Quellen:)/.test(note)))].join(' · ');
+    const detail=[item.category,...(axisArea?['Flächenbezug: Wandachsen, kein lichtes Innenmaß']:[]),...(item.materialSpecVersionId?[`Materialstand: ${material?`${material.name}${material.revision?' · Version '+material.revision:''}`:'noch nicht zugeordnet / Bezeichnung nicht verfügbar'}`]:[]),...(material?.sourceCatalog?[`Katalog: ${material.sourceCatalog}`]:[]),...(material?.sourceUrl?[`Herstellerquelle: ${material.sourceUrl}`]:[]),...(material?.checkedOn?[`Quellenprüfung: ${material.checkedOn}`]:[]),...(item.productVariantVersionId&&meta.products?.[item.productVariantVersionId]?[meta.products[item.productVariantVersionId].name,...(meta.products[item.productVariantVersionId].sourceUrl?[`Herstellerangabe: ${meta.products[item.productVariantVersionId].sourceUrl}`]:[])]:[]),...(item.thicknessMm!==null?[`Stärke ${decimalLabel(item.thicknessMm)} mm`]:[]),...(item.netAreaM2!==null?[`${axisArea?'Achsfläche':'Netto'} ${decimalLabel(item.netAreaM2)} m²`]:[]),...(item.volumeM3!==null?[`Volumen ${decimalLabel(item.volumeM3)} m³`]:[]),...(item.edgeLengthM!==null?[`${axisArea?'Umfang zwischen Wandachsen':'Bearbeitete Kante'} ${decimalLabel(item.edgeLengthM)} m`]:[]),...(['Bearbeitung','Anschlusspunkt','Freiraumkontrolle','Gef\u00e4llevorgabe'].includes(item.category)?item.notes:item.notes.filter(note=>/^(Rohma\u00df:|Oberfl\u00e4chenstand:|Untergrund:|Ausf\u00fchrungsregel:|Bewegungsfugen:|Technische Quellen:)/.test(note)))].join(' · ');
     const rows=wrap(detail,9,325),labels=wrap(item.label,11,325),height=16+labels.length*15+rows.length*13;
     if(y-height<75){page=newPage('Stück- und Bearbeitungsliste · Fortsetzung');y=A4[1]-125;tableHead();}
     labels.forEach((row,i)=>draw(page,row,44,y-i*15,11));draw(page,decimalLabel(item.quantity),389,y,10);draw(page,item.unit,460,y,10);
     rows.forEach((row,i)=>draw(page,row,44,y-labels.length*15-3-i*13,9,muted));
     y-=height;page.drawLine({start:{x:36,y:y+16},end:{x:A4[0]-36,y:y+16},thickness:.4,color:line});
+  }
+  const stones=workshopList(snapshot,meta.materials??{}),amount=(value:string,digits=0)=>Number.isFinite(Number(value))?Number(value).toLocaleString('de-DE',{maximumFractionDigits:digits}):value;
+  if(stones.rows.length){
+    const listStart=page,listY=y;page=newPage('Werkliste Naturstein');y=A4[1]-125;
+    const stoneHead=()=>{page.drawRectangle({x:36,y:y-24,width:A4[0]-72,height:24,color:warm});for(const[text,x]of[['POS.',44],['WERKSTÜCK / AUSFÜHRUNG',76],['LÄNGE × BREITE × STÄRKE',322],['STÜCK',466],['CA. KG',512]] as const)draw(page,text,x,y-16,8,green);y-=42;};
+    stoneHead();
+    for(const row of stones.rows){
+      const lines=[[row.use,row.material??'Material offen',...row.finishes].join(' · '),...(row.roughMm?[`Rohmaß ${row.roughMm} mm`]:[]),...(row.edges.length?[`Kanten: ${row.edges.map(edge=>edge.text).join('; ')}`]:[]),...(row.machining.length?[`Bearbeitung: ${row.machining.join('; ')}`]:[]),...row.notes].flatMap(text=>wrap(text,9,236));
+      const names=wrap(row.label,11,236),height=16+names.length*15+lines.length*13;
+      if(y-height<75){page=newPage('Werkliste Naturstein · Fortsetzung');y=A4[1]-125;stoneHead();}
+      draw(page,String(row.position),44,y,10);names.forEach((text,i)=>draw(page,text,76,y-i*15,11));
+      draw(page,[row.lengthMm,row.widthMm,row.thicknessMm??'offen'].map(value=>amount(value,1)).join(' × ')+' mm',322,y,10);draw(page,String(row.pieces),466,y,10);draw(page,row.weightKg===null?'offen':amount(row.weightKg,1),512,y,10);
+      lines.forEach((text,i)=>draw(page,text,76,y-names.length*15-3-i*13,9,muted));y-=height;page.drawLine({start:{x:36,y:y+16},end:{x:A4[0]-36,y:y+16},thickness:.4,color:line});
+    }
+    const weights=stones.rows.length>stones.withoutWeight?`Richtgewicht zusammen ${amount(stones.weightKg,1)} kg${stones.heaviestKg?`, schwerstes Werkstück ${amount(stones.heaviestKg,1)} kg`:''}.`:'Gewichte offen, weil kein Material mit Rohdichte zugeordnet ist.';
+    const closing=[weights,...(stones.withoutWeight&&stones.rows.length>stones.withoutWeight?[`${stones.withoutWeight} Werkstücke ohne Gewicht.`]:[]),...(stones.estimatedDensity?['Rohdichten teils als Richtwert der Gesteinsart, nicht aus dem Datenblatt.']:[]),'Maße sind Fertigmaße aus dem Entwurf. Kantenlage wie in der Ansicht des Werkstücks. Ohne Verschnitt und Reserve.'].join(' ');
+    if(y-wrap(closing,9,A4[0]-72).length*14<75){page=newPage('Werkliste Naturstein · Hinweise');y=A4[1]-125;}label(page,closing,36,y-8,9,A4[0]-72,muted);page=listStart;y=listY;
   }
   if(y<135){page=newPage('Mengengrundlage');y=A4[1]-125;}
   label(page,'Mengen entstehen aus dieser Revision. Kein pauschaler Verschnitt, keine erfundenen Einkaufsdaten, keine Gewichtsannahme ohne belegte Materialdichte. Modellierte Ausschnitte werden explizit abgezogen. Flächenregeln für die Abrechnung separat fachlich bestätigen.',36,y-10,10,A4[0]-72);
@@ -369,6 +390,7 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
   if(labelsForReview)notices.push('Ausgabelayout: '+labelsForReview+' Maßtexte in der Vorschau auf Überlagerungen prüfen.');
   if(!notices.length)notices.push('Geometrieprüfung bestanden. Fachliche Freigaben, Genehmigung und passendes Fertigungspaket werden separat nachgewiesen.');
   notices.push(snapshot.kind==='memorial'?'Geometrieprüfung ersetzt keine Prüfung von Standsicherheit, Verankerung, Materialeignung, Lasten oder Friedhofsvorgaben.':'Geometrieprüfung ersetzt keine Prüfung von Untergrund, Abdichtung, Materialeignung, Lasten oder Einbausituation.');
+  if(products)notices.push(productNote);
   if((meta.audience??'internal')!=='internal')notices.push('Diese Fassung enthält keine internen Preise, Kalkulationen oder Personalangaben.');
   for(const notice of [...new Set(notices)]){const rows=wrap(notice,10,A4[0]-89);if(y-rows.length*15<78){page=newPage('Prüfstand · Fortsetzung');y=A4[1]-125;}draw(page,'•',37,y,11,green);y-=label(page,notice,52,y,10,A4[0]-89)+12;}
   const unsupported=[...new Set(snapshot.elements.filter(e=>e.kind==='inscription').flatMap(e=>e.kind==='inscription'?Array.from(e.exactText).filter(c=>c!=='\n'&&!sets.some(s=>s.has(c.codePointAt(0)!))):[]))];

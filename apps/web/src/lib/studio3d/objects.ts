@@ -50,6 +50,17 @@ function vessel(ring:Ring,{w,d,h}:Size,o:{foot:number;wall:number;depth:number;f
 }
 const builders:Record<string,(s:Size)=>ObjectPart[]>={
  bathtub:s=>vessel(superellipse(s.w/s.d>2.1?3.4:2.7),s,{foot:.84,wall:.045,depth:s.h-.11,floor:.74,drain:.028}),
+ bathtub_oval:s=>vessel(superellipse(2.15),s,{foot:.76,wall:.034,depth:s.h-.09,floor:.72,drain:.028}),
+ bathtub_rect:s=>vessel(superellipse(12),s,{foot:.985,wall:.055,depth:s.h-.12,floor:.8,rim:.012,drain:.028}),
+ /** Cast tub with a rolled rim on four turned feet. */
+ bathtub_classic:s=>{
+  const legs=Math.min(.13,s.h*.22),roll=Math.min(.022,s.h*.05),ring=superellipse(2.35),parts=vessel(ring,{w:s.w-roll*2,d:s.d-roll*2,h:s.h-legs-roll},{foot:.7,wall:.03,depth:s.h-legs-roll-.06,floor:.68,drain:.026}).map(part=>({...part,geometry:at(part.geometry,roll,roll,legs)})),rows:Row[]=[];
+  for(let i=0;i<=16;i++){const t=i/16*TAU;rows.push({z:s.h-roll+roll*Math.sin(t),a:s.w/2-roll+roll*Math.cos(t),b:s.d/2-roll+roll*Math.cos(t)});}
+  parts.push({geometry:at(loft(ring,rows.reverse()),s.w/2,s.d/2,0),role:'body'});
+  for(const x of[.24,.76])for(const y of[.26,.74])parts.push({geometry:at(lathe([[0,0],[.75,0],[1,.012],[.8,.03],[.42,.045],[.5,legs*.6],[.95,legs*.95],[1,legs*1.5],[0,legs*1.5]],.07,.07),s.w*x-.035,s.d*y-.035,0),role:'metal'});return parts;
+ },
+ washbasin_round:s=>vessel(superellipse(2),s,{foot:.46,wall:.011,depth:s.h*.86,floor:.4}),
+ washbasin_box:s=>vessel(superellipse(16),s,{foot:.99,wall:.014,depth:Math.min(s.h*.8,.12),floor:.9,rim:.004}),
  washbasin:s=>vessel(superellipse(5),s,{foot:.8,wall:.016,depth:Math.min(s.h*.8,.13),floor:.7}),
  sink:s=>vessel(superellipse(11),s,{foot:.99,wall:.008,depth:s.h-.006,floor:.95,rim:.002,drain:.045}).map(part=>part.role==='body'?{...part,role:'metal' as const}:part),
  bowl:s=>vessel(superellipse(2),s,{foot:.45,wall:Math.min(s.w,s.d)*.07,depth:s.h*.72,floor:.6,drain:.004}).slice(0,1),
@@ -57,6 +68,11 @@ const builders:Record<string,(s:Size)=>ObjectPart[]>={
  wc:s=>ceramic(s,true),bidet:s=>ceramic(s,false),
  faucet:({w,d,h})=>{const r=Math.min(w/2,d*.16),y=d-r,spout=r*.52,parts:ObjectPart[]=[{geometry:rod(w/2,y,0,r,h*.86),role:'chrome'},{geometry:rod(w/2,y,0,Math.min(w/2,r*1.0),.004),role:'chrome'}];
   parts.push({geometry:bar(w/2,(d-r)/2,h*.62,spout,d-r,'y'),role:'chrome'},{geometry:rod(w/2,spout*1.15,h*.62-spout*1.5,spout*.72,spout),role:'chrome'},{geometry:rod(w/2,y,h*.875,r*.96,h*.075),role:'chrome'},{geometry:box(w/2-r*.22,y-d*.42,h*.95,r*.44,d*.42,h*.05,.0008),role:'chrome'});return parts;},
+ /** Two roses on the wall, the longer one carries the spout. */
+ faucet_wall:({w,d,h})=>{const rose=Math.min(h/2,w*.19),r=Math.min(rose*.42,d*.1),z=h-rose,x=rose,y=w-rose,plate=.008;
+  const parts:ObjectPart[]=[x,y].map(at=>({geometry:bar(at,d-plate/2,z,rose,plate,'y'),role:'chrome' as const}));parts.push({geometry:bar(x,(d+r)/2,z,r,d-r,'y'),role:'chrome'},{geometry:rod(x,r,0,r,z),role:'chrome'},{geometry:bar(y,d-Math.min(.045,d*.3)/2,z,r*1.5,Math.min(.045,d*.3),'y'),role:'chrome'},{geometry:box(y-r*.3,d-Math.min(.045,d*.3)-.004,z,r*.6,.008,Math.max(.004,rose),.0008),role:'chrome'});return parts;},
+ rain_shower:({w,d,h})=>{const r=Math.min(.011,w*.05),head=Math.min(w/2,d*.45),wall=d-Math.min(.045,d*.12),top=h-r,parts:ObjectPart[]=[{geometry:rod(w/2,wall,h*.04,r,h*.96-r),role:'chrome'},{geometry:bar(w/2,(head+wall)/2,top,r,wall-head,'y'),role:'chrome'},{geometry:rod(w/2,head,top-.055,r*.9,.055),role:'chrome'},{geometry:rod(w/2,head,top-.065,head,.01,64),role:'chrome'},{geometry:box(0,wall-r*1.9,0,w,r*3.8,r*3.8,.004),role:'chrome'},{geometry:rod(w/2+r*2.6,wall-.035,h*.42,r*1.3,Math.min(.2,h*.2)),role:'chrome'}];
+  for(const z of[h*.5,h*.92])parts.push({geometry:bar(w/2,(wall+d)/2,z,r*1.4,d-wall,'y'),role:'chrome'});if(w/2>head+.0005)parts.push({geometry:box(0,wall-r*1.9,0,w,.002,.002,.0002),role:'chrome'});return parts;},
  mirror:({w,d,h})=>[{geometry:box(0,.004,0,w,d-.004,h),role:'metal'},{geometry:box(.002,0,.002,w-.004,.004,h-.004,.001),role:'mirror'}],
  radiator:({w,d,h})=>{const r=Math.min(.016,d/4),post=Math.min(.02,w/8,d/2.2),parts:ObjectPart[]=[post,w-post].map(x=>({geometry:rod(x,d-post-.02>post?d-post-.02:d/2,0,post,h),role:'body' as const})),y=Math.max(r,d-post-.02-post-r*.4),count=Math.max(3,Math.floor(h/.052));
   for(let i=0,index=0;i<count;i++){if(count>12&&i%8===7)continue;index++;parts.push({geometry:bar(w/2,y,r+(h-2*r)*(i+.5)/count,r,w,'x'),role:'body'});}for(const z of[h*.12,h*.88])for(const x of[post,w-post])parts.push({geometry:bar(x,d-.012,z,.007,.024,'y'),role:'body'});parts.push({geometry:bar(w/2,r,h*.5,Math.min(.0001,r),.001,'y'),role:'body'});return parts;},
@@ -95,7 +111,7 @@ export function objectMaterial(role:ObjectPart['role'],shape:string,color?:strin
  const own=objectColor(shape,color),furniture=['cabinet','bench'].includes(shape),powder=shape==='radiator';
  switch(role){
   case'body':return shape==='lantern'?{color:'#f3e6cf',roughness:.5}:shape==='bowl'?{color:own,roughness:.7}:furniture?{color:own,roughness:.55}:powder?{color:own,roughness:.45}:{color:own,roughness:.12,clearcoat:.6,clearcoatRoughness:.05};
-  case'chrome':return{color:shape==='faucet'?own:'#cfd2d3',roughness:.09,metalness:1};
+  case'chrome':return{color:['faucet','faucet_wall','rain_shower'].includes(shape)?own:'#cfd2d3',roughness:.09,metalness:1};
   case'metal':return{color:shape==='sink'?own:'#b9bdbe',roughness:.3,metalness:1};
   case'warm':return{color:'#'+new THREE.Color(own).offsetHSL(0,-.12,-.03).getHexString(),roughness:.46,metalness:.82};
   case'dark':return shape==='cooktop'?{color:own,roughness:.06}:{color:'#3a3b3a',roughness:.7};

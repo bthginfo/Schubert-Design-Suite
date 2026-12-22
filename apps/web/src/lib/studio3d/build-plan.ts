@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {assumedFinish,detectObjectShape,resolveStoneLook,surfaceFinishSchema,type Contour,type DesignSnapshot,type SurfaceFinishKey,type TileLayout} from '@schubert/contracts';
+import {assumedFinish,detectObjectShape,objectShape,resolveStoneLook,surfaceFinishSchema,type Contour,type DesignSnapshot,type SurfaceFinishKey,type TileLayout} from '@schubert/contracts';
 import {buildStoneSolid,contourBounds,contourPolygon,insetRing,clipConvex,hasAssetUsage,hostMachining,layTiles,layerSlices,measureValue,miterCut,roomContour,roomFloorContour,slabLayout,stoneDepthSlices,surfaceMatrix,wallCoreMesh,wallLayerMeshes,worldPoint,type SolidMesh,type StoneSolid} from '@schubert/geometry';
 import {clipSolid} from '../components/studio/clip-solid.ts';
 import {inscriptionPlane} from '../components/studio/lettering-3d.ts';
@@ -116,7 +116,9 @@ export function buildPlan(snapshot:DesignSnapshot,context:PlanContext):PlanBuild
    }
   }
   if(e.kind==='catalog_object'){
-   const height=measureValue(snapshot,e.heightMeasureId??null),bounds=contourBounds(e.footprint),matrix=planMatrix(snapshot,e.id),shape=e.displayShape??detectObjectShape(e.label).key,parts=height!==null?objectParts(shape,{w:Number(bounds.width)/1000,d:Number(bounds.height)/1000,h:Number(height)/1000}):null;
+   const shape=e.displayShape??detectObjectShape(e.label).key,known=measureValue(snapshot,e.heightMeasureId??null),usual=objectShape(shape),
+    // A catalogue without a height still shows the object; the inspector names the height as open.
+    height=known??(usual&&usual.key!=='envelope'?String(usual.sizeMm[2]):null),bounds=contourBounds(e.footprint),matrix=planMatrix(snapshot,e.id),parts=height!==null?objectParts(shape,{w:Number(bounds.width)/1000,d:Number(bounds.height)/1000,h:Number(height)/1000}):null;
    if(parts){const origin=matrix.clone().multiply(new THREE.Matrix4().makeTranslation(Number(bounds.minX)/1000,Number(bounds.minY)/1000,0));
     for(const part of parts){const glass=part.role==='glass';const mesh=add(part.geometry,origin,new THREE.MeshPhysicalMaterial({...objectMaterial(part.role,shape,e.displayColor),side:THREE.DoubleSide,...(glass?{depthWrite:false}:{})}),{owned:true,role:'object'});if(mesh)mesh.userData.part=part.role;if(mesh&&glass)mesh.castShadow=false;}}
    else{const h=height===null?0:Number(height);if(h>0){const solid=buildStoneSolid({contour:e.footprint,bottomMm:0,topMm:h,heightMm:h,defaultProfile:{profile:'sharp',sizeMm:0},triangulate});for(const mesh of[solid.face,solid.side,solid.back])add(toGeometry(mesh),matrix,ghost(0x4c7463),{ghost:true,owned:true,role:'envelope'});}else flat(e.footprint,matrix,0,ghost(0x4c7463),e.id,{ghost:true,owned:true});}

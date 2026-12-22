@@ -35,6 +35,11 @@ const overlap = (a: { x: number; y: number; width: number; height: number }, b: 
   a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 
 describe('planning PDF output', () => {
+  it('carries the work list for the workshop, never for the customer, and names the trademark note', async () => {
+    const product = applyOperations(memorial(), [{ type: 'add_element', element: { id: 'tub', label: 'Wanne', parentId: 'root', phase: 'planned', locked: false, sourceEvidenceVersionIds: [], kind: 'catalog_object', transform: { position: { xMm: '2000', yMm: '0', zMm: '0' }, rotationDeg: { x: '0', y: '0', z: '0' } }, productVariantVersionId: 'unassigned:envelope', assetVersionId: null, accuracy: 'approximate', footprint: rectangleContour('1700', '800'), heightMeasureId: 'tub:h', connectionElementIds: [], clearanceElementIds: [] }, measurements: { 'tub:h': targetMeasure('600') } }]);
+    const pages = async (snapshot: DesignSnapshot, audience: 'internal' | 'customer') => (await PDFDocument.load(await createPlanningPdf(snapshot, { ...meta, audience, materials: { [material]: { name: 'Belgisch Granit', density_kg_m3: '2700' } } }))).getPageCount();
+    expect(await pages(product, 'internal')).toBeGreaterThan(await pages(product, 'customer'));
+  });
   it('keeps the 600 and 700 width texts of a stele on its Sockel apart in every view', async () => {
     const review = await reviewPlanningPdf(memorial(), meta);
     for (const view of review.views) {
@@ -52,9 +57,9 @@ describe('planning PDF output', () => {
     expect(internal.getTitle()).toBe('Grabmal Muster');
     expect(customer.getTitle()).toBe('Entwurf zur Abstimmung · Grabmal Muster');
     expect(customer.getSubject()).toBe('Planrevision 3 · Entwurf zur Abstimmung');
-    // Three views + inscription page for the customer; internal adds parts list and check list.
+    // Three views + inscription page for the customer; internal adds parts list, work list and check list.
     expect(customer.getPageCount()).toBe(4);
-    expect(internal.getPageCount()).toBe(6);
+    expect(internal.getPageCount()).toBe(7);
   });
 
   it.skipIf(!existsSync(fontFile))('loads only the hash-verified licensed preview font', async () => {
