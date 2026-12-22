@@ -22,6 +22,7 @@ import {
 } from "@schubert/geometry";
 import { DomainError, requireRule } from "@schubert/domain";
 import { planningDraftOperations } from "./planning-draft.js";
+import { expandShorthand, shorthandInstructions, shorthandTypes } from "./planning-shorthand.js";
 
 const names: Record<string, string> = {
   stone_piece: "Natursteinbauteil",
@@ -167,6 +168,33 @@ export function normalizePlanningEdits(
       );
       operations.push(...expanded);
       current = applyOperations(current, expanded, { validate: false });
+      continue;
+    }
+    if (shorthandTypes.includes(raw.type)) {
+      const local = typeof raw.id === "string" ? raw.id : null,
+        expanded = expandShorthand(
+          current,
+          {
+            ...raw,
+            ...(raw.elementId ? { elementId: aliases.get(raw.elementId) ?? raw.elementId } : {}),
+            ...(raw.hostId ? { hostId: aliases.get(raw.hostId) ?? raw.hostId } : {}),
+          },
+          context.selectedElementIds ?? [],
+        ),
+        locked = expanded.operations.some((operation) => "elementId" in operation && current.elements.some((e) => e.id === operation.elementId && e.locked));
+      if (local && expanded.id) {
+        reserve(local);
+        aliases.set(local, expanded.id);
+      }
+      if (!locked) {
+        current = applyOperations(current, expanded.operations, { validate: false });
+        operations.push(...expanded.operations);
+        continue;
+      }
+      // Protected parts take the ordinary path, which opens and restores the lock.
+      const ordinary = normalizePlanningEdits({ ...context, snapshot: current }, expanded.operations);
+      current = applyOperations(current, ordinary, { validate: false });
+      operations.push(...ordinary);
       continue;
     }
     requireRule(
@@ -669,6 +697,8 @@ inputJson enthält base_revision_id und operations. Du darfst den gesamten berec
 ## Weitere Formen
 - Skizze als Vorlage: add_element mit element:{kind:"plan_reference",id:"new:vorlage",sourceDocumentId,label?}; Original und Hash bindet der Server.
 - Gleiche Änderung an mehreren Elementen: {type:"apply_to_elements",elementIds:[...IDs] oder "all_inscriptions",operation:{type:...,weitereFelder...}}.
+
+${shorthandInstructions}
 
 ## Zulässige Operationen mit Feldern
 ${operationFields.join("; ")}.

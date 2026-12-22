@@ -65,5 +65,5 @@ export function planningStepInstructions(kind:string,step:PlanningStep,presetId?
 }
 
 export function planningOperationAllowed(step:PlanningStep,type:string){
-  return designOperationSchema.options.some(schema=>schema.shape.type.value===type)&&!['confirm_design_target','record_survey_measurement','confirm_survey_measurement','correct_existing_inscription','set_inscription_originals','confirm_contour_import','add_asset_reference'].includes(type);
+  return designOperationSchema.options.some(schema=>schema.shape.type.value===type)&&!['confirm_design_target','record_survey_measurement','confirm_survey_measurement','correct_existing_inscription','set_inscription_originals','confirm_contour_import','add_asset_reference','set_slab_photo'].includes(type);
 }

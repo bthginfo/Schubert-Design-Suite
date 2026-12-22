@@ -1,4 +1,9 @@
 import {
+  edgeProfile,
+  layingPatternLabel,
+  letteringFinishes,
+  objectShape,
+  surfaceFinishLabel,
   designSnapshotSchema,
   designOperationSchema,
   type DesignOperation,
@@ -9,6 +14,7 @@ import {
   inverseOperations,
   projectDesign,
   contourBounds,
+  edgeSide,
 } from "@schubert/geometry";
 import type { AppData, Row } from "./types.ts";
 import { planningFont } from "../components/studio/planning-fonts.ts";
@@ -46,7 +52,17 @@ const names: Record<string, string> = {
   supplyForm: "Lieferform",
   materialSpecVersionId: "Material",
   materialArticleReference: "Herstellerartikel",
-  finishSpecVersionId: "Oberfläche",
+  finishSpecVersionId: "Oberflächenvorgabe",
+  surfaceFinish: "Oberfläche",
+  sideFinish: "Oberfläche der Seiten",
+  backFinish: "Oberfläche der Rückseite",
+  edgeProfiles: "Kantenprofile",
+  tileLayout: "Verlegemuster",
+  layers: "Schichten und Beläge",
+  floorLayers: "Bodenaufbau",
+  displayShape: "Darstellung",
+  displayColor: "Farbe der Darstellung",
+  previewFinish: "Schriftausführung",
   glyphPlacements: "Einzelzeichen und Positionen",
 };
 const decimal = (value: unknown) => String(value).replace(".", ",");
@@ -89,6 +105,26 @@ function value(v: any): string {
       } as Record<string, string>
     )[String(v)] ?? String(v)
   );
+}
+/** Stone finishes, edges, patterns and shapes in the words of the inspector. */
+function crafted(snapshot: DesignSnapshot, element: Row, key: string, labels: Record<string, string>): string | null {
+  const v = element[key];
+  if (v == null) return null;
+  if (["surfaceFinish", "sideFinish", "backFinish"].includes(key)) return surfaceFinishLabel(v) ?? null;
+  if (key === "displayShape") return objectShape(v)?.label ?? null;
+  if (key === "previewFinish") return letteringFinishes.find((item) => item.key === v)?.label ?? null;
+  if (key === "tileLayout") return `${layingPatternLabel(v.pattern)}, ${decimal(v.lengthMm)} × ${decimal(v.widthMm)} mm, Fuge ${decimal(v.jointMm)} mm`;
+  if (key === "edgeProfiles") {
+    const contour = element.finishedContour, groups = new Map<string, Set<string>>();
+    for (const use of v) {
+      const profile = edgeProfile(use.profile), name = `${profile?.label ?? use.profile}${profile?.sized ? ` ${decimal(use.sizeMm)} mm` : ""}`;
+      groups.set(name, (groups.get(name) ?? new Set()).add(contour ? edgeSide(contour, use.edgeIndex) : "Kante"));
+    }
+    return [...groups].map(([name, where]) => `${name}: ${[...where].join(", ")}`).join("\n") || "Keine";
+  }
+  if (["layers", "floorLayers"].includes(key))
+    return v.map((layer: Row) => [labels[layer.materialSpecVersionId] ?? (String(layer.materialSpecVersionId).startsWith("unassigned:") ? "Material offen" : "Material"), surfaceFinishLabel(layer.surfaceFinish), snapshot.measurements[layer.thicknessMeasureId]?.valueMm ? decimal(snapshot.measurements[layer.thicknessMeasureId]!.valueMm) + " mm" : "Stärke offen"].filter(Boolean).join(", ")).join("\n") || "Keine";
+  return null;
 }
 function dimensionFields(
   snapshot: DesignSnapshot,
@@ -157,7 +193,7 @@ export function planChanges(
               : "Nicht festgelegt"
             : key === "previewFontKey" && a[key]
               ? planningFont(a[key]).label
-              : (labels[a[key]] ?? value(a[key])),
+              : (crafted(before, a, key, labels) ?? labels[a[key]] ?? value(a[key])),
           after: key.endsWith("MeasureId")
             ? b[key]
               ? decimal(after.measurements[b[key]]?.valueMm ?? "offen") +
@@ -165,7 +201,7 @@ export function planChanges(
               : "Nicht festgelegt"
             : key === "previewFontKey" && b[key]
               ? planningFont(b[key]).label
-              : (labels[b[key]] ?? value(b[key])),
+              : (crafted(after, b, key, labels) ?? labels[b[key]] ?? value(b[key])),
         });
     for (const [key, label] of [
       ["position", "Position"],
