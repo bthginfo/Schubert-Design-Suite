@@ -15,20 +15,20 @@ export const surroundings:{key:Surrounding;label:string;hint:string}[]=[
  {key:'interior',label:'Innenraum',hint:'Weiches Licht eines hellen Raums'},
 ];
 export const defaultSurrounding=(kind:string):Surrounding=>kind==='memorial'?'garden':'interior';
-const settings:Record<Surrounding,{environment:number;sun:number;color:number;shadow:number;exposure:number;sky:number;skyColor:number;groundColor:number;softness:number;offset:[number,number,number]}>={
- studio:{environment:.62,sun:1.9,color:0xfff8ee,shadow:.34,exposure:1,sky:.75,skyColor:0xffffff,groundColor:0x8f8d88,softness:.16,offset:[.62,1.25,.95]},
- garden:{environment:.8,sun:4.6,color:0xfff0d8,shadow:.5,exposure:1.16,sky:.5,skyColor:0xe3ecf7,groundColor:0x4c5236,softness:.022,offset:[.7,1.05,.9]},
- interior:{environment:.66,sun:.8,color:0xfffaf3,shadow:.26,exposure:1.13,sky:1.08,skyColor:0xfffdf8,groundColor:0xe6e0d6,softness:.14,offset:[.35,2.2,.45]},
+const settings:Record<Surrounding,{environment:number;sun:number;color:number;shadow:number;exposure:number;sky:number;skyColor:number;groundColor:number;bounce:number;softness:number;offset:[number,number,number]}>={
+ studio:{environment:.62,sun:1.9,color:0xfff8ee,shadow:.34,exposure:1,sky:.75,skyColor:0xffffff,groundColor:0x8f8d88,bounce:1,softness:.16,offset:[.62,1.25,.95]},
+ garden:{environment:.8,sun:4.6,color:0xfff0d8,shadow:.5,exposure:1.16,sky:.5,skyColor:0xe3ecf7,groundColor:0x4c5236,bounce:1,softness:.022,offset:[.7,1.05,.9]},
+ interior:{environment:.66,sun:.8,color:0xfffaf3,shadow:.26,exposure:1.13,sky:1.08,skyColor:0xfffdf8,groundColor:0xf0ece4,bounce:1.75,softness:.14,offset:[.35,2.2,.45]},
 };
 /** Polished dark stone mirrors whatever is behind the viewer. A strongly green garden would tint it, so reflections are calmed. */
-function neutralise(data:Float32Array){for(let i=0;i+3<data.length;i+=4){const grey=data[i]!*.2126+data[i+1]!*.7152+data[i+2]!*.0722;for(let c=0;c<3;c++)data[i+c]=data[i+c]!*.35+grey*.65+.09;}}
+function neutralise(data:Float32Array){for(let i=0;i+3<data.length;i+=4){const grey=data[i]!*.2126+data[i+1]!*.7152+data[i+2]!*.0722;for(let c=0;c<3;c++)data[i+c]=data[i+c]!*.35+grey*.65+.14;}}
 const LAMP_LIGHT=13;
 const cache=new Map<Surrounding,Promise<THREE.DataTexture>>();
 /** Daylight pictures contain the bare sun. It is limited here because the sun is its own light in the scene. */
 export function loadLight(key:Surrounding):Promise<THREE.DataTexture>{
  let entry=cache.get(key);if(entry)return entry;
  const light=library.lights.find(item=>item.id===key)!;
- entry=new HDRLoader().setDataType(THREE.FloatType).loadAsync(light.path).then(texture=>{const data=texture.image.data as Float32Array;for(let i=0;i<data.length;i++)if(data[i]!>18)data[i]=18;if(key==='garden')neutralise(data);texture.mapping=THREE.EquirectangularReflectionMapping;texture.needsUpdate=true;return texture;});
+ entry=new HDRLoader().setDataType(THREE.FloatType).loadAsync(light.path).then(texture=>{const data=texture.image.data as Float32Array;const peak=key==='interior'?2.6:18;for(let i=0;i<data.length;i++)if(data[i]!>peak)data[i]=peak;if(key==='garden')neutralise(data);texture.mapping=THREE.EquirectangularReflectionMapping;texture.needsUpdate=true;return texture;});
  cache.set(key,entry);entry.catch(()=>cache.delete(key));return entry;
 }
 /** Softly blurred surroundings, as with a lens focused on the stone. */
@@ -45,7 +45,6 @@ export class Stage{
  private dressing:Dressing|null=null;private plan:{snapshot:DesignSnapshot;root:THREE.Group}|null=null;private groundLevel=0;private furnish=true;readonly small=matchMedia('(max-width: 760px)').matches;
  /** Planting and surroundings around the plan. They are never part of it. */
  dress(plan:{snapshot:DesignSnapshot;root:THREE.Group}|null,furnish:boolean){this.plan=plan;this.furnish=furnish;this.redress();}
- get lampLights(){return this.lamps.children.filter(child=>(child as THREE.SpotLight).isSpotLight) as THREE.SpotLight[];}
  get dressed(){return this.dressing?.group??null;}
  get dressingReady(){return this.dressing?.ready??Promise.resolve();}
  private hang(places:THREE.Vector3[]){this.lampPlaces=places;for(const child of[...this.lamps.children])this.lamps.remove(child);const power=LAMP_LIGHT/Math.max(1,places.length)**.5;for(const place of places){const lamp=new THREE.SpotLight(0xffecd2,power,0,.72,.85,2);lamp.position.copy(place);lamp.target.position.copy(place).y-=1;this.lamps.add(lamp,lamp.target);}this.lamp.intensity=power*places.length;}
@@ -77,7 +76,7 @@ export class Stage{
  rest(){if(!this.sky.visible)return;this.sky.visible=false;this.lamp.visible=false;this.lamps.visible=true;this.sun.position.copy(this.sunHome);this.fill.color.set(settings[this.current].skyColor);}
  private arrange(){
   const s=settings[this.current],light=library.lights.find(item=>item.id===this.current)!,box=this.box;
-  this.renderer.toneMapping=THREE.NeutralToneMapping;this.renderer.toneMappingExposure=s.exposure;this.sun.color.set(s.color);this.sun.intensity=s.sun;this.scene.environmentIntensity=s.environment/Math.max(.4,light.meanLuminance);this.skyPower=s.environment*Math.PI*(1-OPEN_SKY)*s.sky;this.fill.color.set(s.skyColor);this.fill.groundColor.set(s.groundColor);this.fill.intensity=this.skyPower;
+  this.renderer.toneMapping=THREE.NeutralToneMapping;this.renderer.toneMappingExposure=s.exposure;this.sun.color.set(s.color);this.sun.intensity=s.sun;this.scene.environmentIntensity=s.environment/Math.max(.4,light.meanLuminance);this.skyPower=s.environment*Math.PI*(1-OPEN_SKY)*s.sky;this.fill.color.set(s.skyColor);this.fill.groundColor.set(s.groundColor).multiplyScalar(s.bounce);this.fill.intensity=this.skyPower;
   const direction=new THREE.Vector3(...s.offset).applyAxisAngle(new THREE.Vector3(0,1,0),this.facing).normalize(),turn=Math.atan2(light.sun[0]!,light.sun[2]!)-Math.atan2(direction.x,direction.z);
   this.scene.environmentRotation.set(0,-turn,0);this.scene.backgroundRotation.set(0,-turn,0);
   const garden=this.current==='garden';

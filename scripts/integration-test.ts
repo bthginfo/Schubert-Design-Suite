@@ -1,3 +1,4 @@
+import {planningShareIntegration} from './planning-share-integration.js';
 import {dashboardRoleIntegration} from './dashboard-role-integration.js';
 import {fieldWorkerIntegration} from './field-worker-integration.js';
 import {aiToolsIntegration} from './ai-tools-integration.js';
@@ -138,6 +139,7 @@ await test('Personal onboarding is persisted, optimistic and cannot target anoth
 });
 await usabilityDocumentIntegration(actor,test);
 await planningRoleIntegration(actor,test);
+await planningShareIntegration(actor,test);
 await dashboardRoleIntegration(actor,test);
 await fieldWorkerIntegration(actor,test);
 await backofficeUsabilityIntegration(actor,test);

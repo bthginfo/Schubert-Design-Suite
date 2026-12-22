@@ -22,11 +22,13 @@
   /** Something visible changed: show it at once, then let the resting picture refine itself. */
   let still:StillRenderer|undefined,moved=true,lastFrame=0,slowFrames=0;
   function touch(){moved=true;context.invalidate();}
+  let paused=false;
+  const lens=()=>stage?.current==='garden'&&snapshot.kind==='memorial'&&controls?{radius:camera.position.distanceTo(controls.target)*.0022,focus:camera.position.distanceTo(controls.target)}:null;
   context.autoRender.set(false);
   useTask(()=>{
-    if(!still||!mounted)return;const canvas=context.renderer.domElement;if(!canvas.width||!canvas.height)return;
-    const moving=moved,now=performance.now();moved=false;if(moving&&lastFrame&&now-lastFrame<900)slowFrames=THREE.MathUtils.clamp(slowFrames+(now-lastFrame>75?1:-.25),0,8);lastFrame=moving?now:0;stage?.lighten(moving&&slowFrames>=4);const lens=stage?.current==='garden'&&snapshot.kind==='memorial'&&controls?{radius:camera.position.distanceTo(controls.target)*.0022,focus:camera.position.distanceTo(controls.target)}:null;
-    if(still.draw(camera,canvas.width,canvas.height,{moving,total:stage?.small?40:72,budgetMs:3600,lens}))context.invalidate();
+    if(!still||!mounted||paused)return;const canvas=context.renderer.domElement;if(!canvas.width||!canvas.height)return;
+    const moving=moved,now=performance.now();moved=false;if(moving&&lastFrame&&now-lastFrame<900)slowFrames=THREE.MathUtils.clamp(slowFrames+(now-lastFrame>75?1:-.25),0,8);lastFrame=moving?now:0;stage?.lighten(moving&&slowFrames>=4);
+    if(still.draw(camera,canvas.width,canvas.height,{moving,total:stage?.small?40:72,budgetMs:3600,lens:lens()}))context.invalidate();
   },{stage:context.renderStage,autoInvalidate:false});
   let fitted=false,lastReset=-1,generation=0;const downloads=new Set<AbortController>();
   let fittedDistance=1,lastCommand:CameraCommand|null=null;
@@ -62,7 +64,7 @@
     camera.position.copy(best!.position);controls.minDistance=.05;controls.target.set(center.x,eye-.32,center.z);camera.fov=66;camera.near=.02;camera.updateProjectionMatrix();controls.update();cameraChanged();
   }
   function navigate(command:CameraCommand){
-    if(!controls)return;if(command.action==='inside'){standInside();return;}
+    if(!controls)return;if(command.action==='inside'){standInside();return;}if(command.action==='overview'){fitCamera(true);return;}
     const offset=camera.position.clone().sub(controls.target),distance=Math.max(.00001,offset.length());
     if(command.action==='inscription'){offset.copy(inscriptionViewDirection(snapshot)).setLength(distance);camera.position.copy(controls.target).add(offset);}
     else if(command.action.startsWith('pan_')){const step=distance*.08,right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion),translation=command.action==='pan_left'?right.multiplyScalar(-step):command.action==='pan_right'?right.multiplyScalar(step):up.multiplyScalar(command.action==='pan_up'?step:-step);camera.position.add(translation);controls.target.add(translation);}
@@ -159,7 +161,7 @@
     still=new StillRenderer(renderer,scene,()=>stage);
     scene.add(highlight,mirrors);
     controls=new OrbitControls(camera,canvas);controls.enableDamping=false;controls.maxPolarAngle=Math.PI*.497;controls.addEventListener('change',cameraChanged);mounted=true;
-    onscene({renderer,scene,camera,get still(){return still!;},touch,get root(){return root;},stage,ready:async()=>{await stage!.settled;await stage!.dressingReady;await planReady;await library!.settled();}});
+    onscene({renderer,scene,camera,get lens(){return lens();},pause(value){paused=value;if(!value)touch();},get root(){return root;},stage,ready:async()=>{await stage!.settled;await stage!.dressingReady;await planReady;await library!.settled();}});
     return()=>{canvas.removeEventListener('pointerdown',pickDown);canvas.removeEventListener('pointermove',pickMove);canvas.removeEventListener('pointerup',pickUp);canvas.removeEventListener('pointercancel',pickCancel);mounted=false;onscene(null);dispose();controls?.dispose();for(const child of [...highlight.children])disposeObject(child);scene.remove(highlight,mirrors);for(const child of mirrors.children as Reflector[]){child.geometry.dispose();child.dispose();}stage?.dispose();stage=undefined;still?.dispose();still=undefined;library?.dispose();library=undefined;};
   });
   $effect(()=>{snapshot;assets;glyphs;materials;letteringRetryKey;if(mounted)rebuild();});

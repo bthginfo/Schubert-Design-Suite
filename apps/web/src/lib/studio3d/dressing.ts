@@ -39,7 +39,7 @@ function tuft(){
  const random=sequence(11),position:number[]=[],normal:number[]=[],color:number[]=[],index:number[]=[];
  for(let blade=0;blade<11;blade++){
   const angle=random()*Math.PI*2,offset=Math.sqrt(random())*.03,x=Math.cos(angle)*offset,z=Math.sin(angle)*offset,turn=random()*Math.PI*2,width=.0009+random()*.0007,height=.55+random()*.45,lean=.2+random()*.75,dx=Math.cos(turn),dz=Math.sin(turn),base=position.length/3;
-  for(const[t,w]of[[0,1],[.5,.85],[1,0]] as const){const bend=lean*t*t*.034,y=height*t*.036,shade=.2+.8*t;for(const side of w?[-1,1]:[0]){position.push(x-dz*width*w*side+dx*bend,y,z+dx*width*w*side+dz*bend);normal.push(dx*.25,.95,dz*.25);color.push(shade,shade,shade*.9);}}
+  for(const[t,w]of[[0,1],[.5,.85],[1,0]] as const){const bend=lean*t*t*.034,y=height*t*.03,shade=.2+.8*t;for(const side of w?[-1,1]:[0]){position.push(x-dz*width*w*side+dx*bend,y,z+dx*width*w*side+dz*bend);normal.push(dx*.25,.95,dz*.25);color.push(shade,shade,shade*.9);}}
   index.push(base,base+1,base+2,base+1,base+3,base+2,base+2,base+3,base+4);
  }
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(color,3));geometry.setIndex(index);return geometry;
@@ -77,19 +77,19 @@ export function dressMemorial(context:DressingContext):Dressing{
  // Lawn made of real blades; the picture below only closes the gaps.
  const lawn:{matrix:THREE.Matrix4;color:THREE.Color}[]=[],count=small?20000:54000,shade=new THREE.Color();
  for(let i=0;i<count;i++){
-  const u=(random()*2-1)*(reach+.4),near=random(),v=back-.2+(pathEnd+1.7-back)*near;if(v>pathStart-.015+random()*.02&&v<pathEnd+.015-random()*.02)continue;const[x,z]=toScene(u,v);
+  const close=random()<.55,u=close?(random()*2-1)*Math.min(reach,width+1.1):(random()*2-1)*(reach+.4),v=close?back+(pathStart-back)*random():back-.2+(pathEnd+1.7-back)*random();if(v>pathStart-.015+random()*.02&&v<pathEnd+.015-random()*.02)continue;const[x,z]=toScene(u,v);
   if(plots.some(p=>inside(p.outer,x,z))||blocked(obstacles,x,z,.004))continue;const dry=random();
-  lawn.push({matrix:place(x,ground,z,random()*Math.PI*2,.8+random()*.55,0,.75+random()*.6),color:shade.clone().setHSL(.232+random()*.04-(dry>.95?.06:0),dry>.95?.4:.6+random()*.16,.13+random()*.085)});
+  lawn.push({matrix:place(x,ground,z,random()*Math.PI*2,.8+random()*.55,0,.75+random()*.6),color:shade.clone().setHSL(.25+random()*.035-(dry>.95?.06:0),dry>.95?.4:.56+random()*.16,.11+random()*.08)});
  }
  const blades=instanced(own(tuft()),material({vertexColors:true,side:THREE.DoubleSide,roughness:.85}),lawn,false);blades.userData.heavy=true;add(blades);
  // Clipped hedge behind and beside the grave.
  const leaves:{matrix:THREE.Matrix4;color:THREE.Color}[]=[],hedgeHeight=1.32,hedgeDepth=.62,core=material({color:0x16240f,roughness:1}),quaternion=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),scale=new THREE.Vector3();
  const hedge=(from:Point,to:Point,density:number)=>{const a=new THREE.Vector2(...from),b=new THREE.Vector2(...to),along=b.clone().sub(a),length=along.length();along.normalize();const out=new THREE.Vector2(-along.y,along.x),middle=a.clone().add(b).multiplyScalar(.5);if(out.dot(new THREE.Vector2(center.x,center.z).sub(middle))<0)out.negate();
-  const body=new THREE.Mesh(own(new THREE.BoxGeometry(length,hedgeHeight-.005,hedgeDepth-.08)),core);body.position.set(middle.x-out.x*hedgeDepth/2,ground+hedgeHeight/2-.003,middle.y-out.y*hedgeDepth/2);body.rotation.y=-Math.atan2(along.y,along.x);body.castShadow=body.receiveShadow=true;add(body);
-  const total=Math.round(length*density);for(let i=0;i<total;i++){const top=random()<.4,s=random()*length,h=top?hedgeHeight:random()*(hedgeHeight+.045),d=top?random()*hedgeDepth:0,bump=(Math.sin(s*3.1)+Math.sin(s*7.7+h*5))*.012+random()*.055-.015,direction=(top?new THREE.Vector3(0,1,0):new THREE.Vector3(out.x,.25,out.y)).add(new THREE.Vector3(random()-.5,random()-.35,random()-.5).multiplyScalar(1.5)).normalize();
-   quaternion.setFromUnitVectors(up,direction);quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(up,random()*6.28));const g=.75+random()*.7;scale.set(g,g,g);
-   leaves.push({matrix:new THREE.Matrix4().compose(new THREE.Vector3(a.x+along.x*s-out.x*(d-(top?0:bump)),ground+h+(top?bump:0),a.y+along.y*s-out.y*(d-(top?0:bump))),quaternion,scale),color:new THREE.Color().setHSL(.245+random()*.055,.45+random()*.18,.075+random()*random()*.17+(top?.035:0))});}};
- const density=small?2200:5200;hedge(toScene(-reach,back),toScene(reach,back),density);hedge(toScene(-reach,back),toScene(-reach,pathStart-.3),density*.55);hedge(toScene(reach,back),toScene(reach,pathStart-.3),density*.55);
+  const body=new THREE.Mesh(own(new THREE.BoxGeometry(length,hedgeHeight-.05,hedgeDepth-.13)),core);body.position.set(middle.x-out.x*hedgeDepth/2,ground+hedgeHeight/2-.025,middle.y-out.y*hedgeDepth/2);body.rotation.y=-Math.atan2(along.y,along.x);body.castShadow=body.receiveShadow=true;add(body);
+  const total=Math.round(length*density*1.1);for(let i=0;i<total;i++){const deep=random()<.36,top=!deep&&random()<.4,s=random()*length,h=top?hedgeHeight-.03+random()*.03:random()*(hedgeHeight+.03),d=top?random()*hedgeDepth:0,bump=deep?-.028:(Math.sin(s*3.1)+Math.sin(s*7.7+h*5))*.012+random()*.055-.015,direction=(top?new THREE.Vector3(0,1,0):new THREE.Vector3(out.x,.25,out.y)).add(new THREE.Vector3(random()-.5,random()-.35,random()-.5).multiplyScalar(1.5)).normalize();
+   quaternion.setFromUnitVectors(up,direction);quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(up,random()*6.28));const g=deep?1.5:.7+random()*.65;scale.set(g,g,g);
+   leaves.push({matrix:new THREE.Matrix4().compose(new THREE.Vector3(a.x+along.x*s-out.x*(d-(top?0:bump)),ground+h+(top?bump:0),a.y+along.y*s-out.y*(d-(top?0:bump))),quaternion,scale),color:new THREE.Color().setHSL(.245+random()*.055,.45+random()*.18,deep?.045:.075+random()*random()*.17+(top?.035:0))});}};
+ const density=small?2800:7600;hedge(toScene(-reach,back),toScene(reach,back),density);hedge(toScene(-reach,back),toScene(-reach,pathStart-.3),density*.55);hedge(toScene(reach,back),toScene(reach,pathStart-.3),density*.55);
  add(instanced(own(leaf()),material({side:THREE.DoubleSide,roughness:.42}),leaves,true));
  // Grave soil and planting. Lamps and vases standing on the ground stay visible: the soil never rises above their base.
  const products=new Set(snapshot.elements.filter(e=>e.kind==='catalog_object'&&e.phase!=='demolition').map(e=>e.id)),bases=new Map<string,THREE.Box3>();for(const child of root.children){const id=child.userData.elementId as string;if(products.has(id))bases.set(id,(bases.get(id)??new THREE.Box3()).union(new THREE.Box3().setFromObject(child)));}
@@ -136,12 +136,3 @@ export function dressRoom(context:DressingContext):Dressing{
  return{group,lamps,ready,dispose(){live=false;for(const item of owned)item.dispose();group.clear();}};
 }
 function floorTop(root:THREE.Group,x:number,z:number){const hit=new THREE.Raycaster(new THREE.Vector3(x,1.2,z),new THREE.Vector3(0,-1,0)).intersectObjects(root.children.filter(c=>!c.userData.wall),true)[0];return hit?Math.max(0,hit.point.y):0;}
-/** Plain meshes for programs that do not know instances, limited to what a camera can see. */
-export function expandInstances(mesh:THREE.InstancedMesh,camera:THREE.Camera|null):THREE.Mesh{
- const source=mesh.geometry,position=source.getAttribute('position'),normal=source.getAttribute('normal'),uv=source.getAttribute('uv'),color=source.getAttribute('color'),index=source.index!,matrix=new THREE.Matrix4(),visible:number[]=[],frustum=camera?new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)):null,sphere=new THREE.Sphere();source.computeBoundingSphere();mesh.updateWorldMatrix(true,false);
- for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,matrix);matrix.premultiply(mesh.matrixWorld);sphere.copy(source.boundingSphere!).applyMatrix4(matrix);sphere.radius*=2.5;if(!frustum||frustum.intersectsSphere(sphere))visible.push(i);}
- const n=position.count,p=new Float32Array(visible.length*n*3),nn=new Float32Array(p.length),c=new Float32Array(p.length),t=uv?new Float32Array(visible.length*n*2):null,ids=new Uint32Array(visible.length*index.count),v=new THREE.Vector3(),tone=new THREE.Color(),normalMatrix=new THREE.Matrix3();
- visible.forEach((instance,k)=>{mesh.getMatrixAt(instance,matrix);matrix.premultiply(mesh.matrixWorld);normalMatrix.getNormalMatrix(matrix);if(mesh.instanceColor)mesh.getColorAt(instance,tone);else tone.setRGB(1,1,1);const o=k*n;for(let i=0;i<n;i++){v.fromBufferAttribute(position,i).applyMatrix4(matrix).toArray(p,(o+i)*3);v.fromBufferAttribute(normal,i).applyMatrix3(normalMatrix).normalize().toArray(nn,(o+i)*3);c[(o+i)*3]=tone.r*(color?color.getX(i):1);c[(o+i)*3+1]=tone.g*(color?color.getY(i):1);c[(o+i)*3+2]=tone.b*(color?color.getZ(i):1);if(t){t[(o+i)*2]=uv!.getX(i);t[(o+i)*2+1]=uv!.getY(i);}}for(let i=0;i<index.count;i++)ids[k*index.count+i]=o+index.getX(i);});
- const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(p,3));geometry.setAttribute('normal',new THREE.BufferAttribute(nn,3));geometry.setAttribute('color',new THREE.BufferAttribute(c,3));if(t)geometry.setAttribute('uv',new THREE.BufferAttribute(t,2));geometry.setIndex(new THREE.BufferAttribute(ids,1));
- const material=(mesh.material as THREE.MeshStandardMaterial).clone();material.vertexColors=true;const result=new THREE.Mesh(geometry,material);result.userData.expanded=true;return result;
-}

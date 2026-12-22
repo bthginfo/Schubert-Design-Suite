@@ -25,12 +25,16 @@ export type Lens={radius:number;focus:number};
  */
 export class StillRenderer{
  private readonly screen=new Screen();private frame:THREE.WebGLRenderTarget;private quick:THREE.WebGLRenderTarget;private sums:[THREE.WebGLRenderTarget,THREE.WebGLRenderTarget];private count=0;private began=0;
- private readonly blend=new THREE.ShaderMaterial({uniforms:{a:{value:null},b:{value:null},w:{value:1}},vertexShader:fullScreen,fragmentShader:'varying vec2 v;uniform sampler2D a;uniform sampler2D b;uniform float w;void main(){vec4 n=min(texture2D(b,v),vec4(60.));gl_FragColor=w>=1.?n:mix(texture2D(a,v),n,w);}',depthTest:false,depthWrite:false,toneMapped:false});
+ private readonly blend=new THREE.ShaderMaterial({uniforms:{a:{value:null},b:{value:null},w:{value:1}},vertexShader:fullScreen,fragmentShader:'varying vec2 v;uniform sampler2D a;uniform sampler2D b;uniform float w;void main(){vec4 n=min(texture2D(b,v),vec4(5.));gl_FragColor=w>=1.?n:mix(texture2D(a,v),n,w);}',depthTest:false,depthWrite:false,toneMapped:false});
  private readonly show=new THREE.ShaderMaterial({uniforms:{a:{value:null},exposure:{value:1}},vertexShader:fullScreen,fragmentShader:`varying vec2 v;uniform sampler2D a;uniform float exposure;${DEVELOP}void main(){gl_FragColor=vec4(develop(texture2D(a,v).rgb,exposure),1.);}`,depthTest:false,depthWrite:false,toneMapped:false});
  constructor(private readonly renderer:THREE.WebGLRenderer,private readonly scene:THREE.Scene,private readonly stage:()=>Stage|undefined){
   const type=renderer.extensions.has('EXT_color_buffer_float')?THREE.FloatType:THREE.HalfFloatType,plain={depthBuffer:false,type,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter} as const;
   this.quick=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4});this.frame=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});this.sums=[new THREE.WebGLRenderTarget(1,1,plain),new THREE.WebGLRenderTarget(1,1,plain)];
  }
+ private fence:WebGLSync|null=null;
+ /** Work is only handed out once the graphics chip has finished the last exposure, so slow devices never fall behind. */
+ get busy(){const gl=this.renderer.getContext() as WebGL2RenderingContext;if(!this.fence)return false;const state=gl.clientWaitSync(this.fence,0,0);if(state===gl.TIMEOUT_EXPIRED)return true;gl.deleteSync(this.fence);this.fence=null;return false;}
+ private mark(){const gl=this.renderer.getContext() as WebGL2RenderingContext;if(this.fence)gl.deleteSync(this.fence);this.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();}
  get samples(){return this.count;}
  reset(){this.count=0;}
  private resize(width:number,height:number){for(const target of[this.quick,this.frame,...this.sums])if(target.width!==width||target.height!==height){target.setSize(width,height);this.reset();}}
@@ -46,17 +50,19 @@ export class StillRenderer{
  /** Returns true while the picture still improves and another call is worthwhile. */
  draw(camera:THREE.PerspectiveCamera,width:number,height:number,options:{moving:boolean;total:number;budgetMs:number;lens:Lens|null}):boolean{
   this.resize(width,height);const before=this.renderer.getRenderTarget();
-  if(options.moving||!options.total){this.reset();this.stage()?.rest();this.renderer.setRenderTarget(this.quick);this.renderer.render(this.scene,camera);this.present(this.quick.texture,null);this.renderer.setRenderTarget(before);return options.total>0;}
+  if(options.moving||!options.total){this.reset();this.stage()?.rest();this.renderer.setRenderTarget(this.quick);this.renderer.render(this.scene,camera);this.present(this.quick.texture,null);this.renderer.setRenderTarget(before);this.mark();return options.total>0;}
+  if(this.busy)return true;
   if(this.count>=options.total||this.count>=8&&performance.now()-this.began>options.budgetMs){this.present(this.sums[0].texture,null);this.renderer.setRenderTarget(before);return false;}
   if(!this.count)this.began=performance.now();this.expose(camera,this.count,options.total,options.lens);this.count++;this.stage()?.rest();
   // The first exposures are too rough to show; the quick picture stays until the average has settled.
   if(this.count>=Math.min(8,options.total))this.present(this.sums[0].texture,null);else this.present(this.quick.texture,null);
-  this.renderer.setRenderTarget(before);return this.count<options.total;
+  this.renderer.setRenderTarget(before);this.mark();return this.count<options.total;
  }
- /** One finished picture in any size, read back as pixels. */
- capture(camera:THREE.PerspectiveCamera,width:number,height:number,total:number,lens:Lens|null):Uint8Array<ArrayBuffer>{
-  const before=this.renderer.getRenderTarget(),old:[number,number]=[this.frame.width,this.frame.height];this.resize(width,height);this.reset();for(let i=0;i<total;i++)this.expose(camera,i,total,lens);this.stage()?.rest();
-  const flat=new THREE.WebGLRenderTarget(width,height,{depthBuffer:false}),pixels=new Uint8Array(width*height*4);this.present(this.sums[0].texture,flat);this.renderer.readRenderTargetPixels(flat,0,0,width,height,pixels);flat.dispose();this.renderer.setRenderTarget(before);this.resize(...old);this.reset();return pixels;
+ /** Exposures for a picture in any size, one at a time so that progress can be shown. */
+ step(camera:THREE.PerspectiveCamera,width:number,height:number,total:number,lens:Lens|null){const before=this.renderer.getRenderTarget();this.resize(width,height);this.expose(camera,this.count,total,lens);this.count++;this.stage()?.rest();this.renderer.setRenderTarget(before);this.mark();return this.count;}
+ read():ImageData{
+  const{width,height}=this.frame,before=this.renderer.getRenderTarget(),flat=new THREE.WebGLRenderTarget(width,height,{depthBuffer:false}),pixels=new Uint8Array(width*height*4),image=new ImageData(width,height),row=width*4;this.present(this.sums[0].texture,flat);this.renderer.readRenderTargetPixels(flat,0,0,width,height,pixels);flat.dispose();this.renderer.setRenderTarget(before);
+  for(let y=0;y<height;y++)image.data.set(pixels.subarray((height-1-y)*row,(height-y)*row),y*row);return image;
  }
  dispose(){for(const target of[this.quick,this.frame,...this.sums])target.dispose();this.blend.dispose();this.show.dispose();this.screen.dispose();}
 }

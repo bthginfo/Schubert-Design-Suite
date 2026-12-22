@@ -4,6 +4,7 @@ export const tables:Record<string,TableDefinition>={};
 const typeFor=(type:string)=>type==='checkbox'?'boolean':type==='date'?'date':type==='datetime-local'?'timestamptz':type==='money'||type==='number'?'numeric(20,6)':type==='reference'?'uuid':'text';
 for(const m of modules){tables[m.table]??={};for(const f of m.fields)if(!['name','title','notes','number','status'].includes(f.key))tables[m.table][f.key]??=typeFor(f.type);}
 function add(name:string,fields:TableDefinition){tables[name]={...tables[name],...fields};}
+add('design_shares',{variant_id:'uuid',revision_id:'uuid',content_hash:'text',message:'text',show_dimensions:'boolean NOT NULL DEFAULT false',image_version_ids:'uuid[]',token_hash:'text',password_hash:'text',expires_at:'timestamptz',revoked_at:'timestamptz',opened_count:'integer NOT NULL DEFAULT 0',last_opened_at:'timestamptz'});
 add('manufacturer_deliveries',{manufacturer:'text',market:'text',source_document_version_id:'uuid',source_hash:'text',source_url:'text',payload:'jsonb',report:'jsonb',applied_at:'timestamptz'});
 add('manufacturer_assets',{document_version_id:'uuid',source_unit:'text',use_planning:'boolean',use_ai:'boolean',rights_statement:'text',published_by:'text',published_at:'timestamptz',source_hash:'text'});
 add('feedback_reports',{actor_id:'text',submitter_name:'text',submitter_role:'text',category:'text',message:'text',expected:'text',page_path:'text',page_label:'text',context:'jsonb',server_release:'text',priority:'text',admin_notes:'text',resolution_ref:'text'});

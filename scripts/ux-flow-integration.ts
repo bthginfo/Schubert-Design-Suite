@@ -4,6 +4,7 @@ import {withTenant,rows,one,insert,insertMany} from '@schubert/db';
 import {executeCommand,loadPage,invalidateReads,baseData,prepareAssistantContext,assistantInputSchema,applyAIProposal,register} from '@schubert/application';
 import {searchPlanningProducts} from '../packages/application/src/catalog-search.js';
 import {validatePlanningReferences} from '../packages/application/src/planning.js';
+import {STONE_CATALOG_VERSION,stoneCatalog} from '../packages/application/src/stone-catalog-data.js';
 import {rectangleContour} from '@schubert/geometry';
 import type {ActorContext} from '@schubert/contracts';
 import {planningDraftOperations} from '../packages/ai/src/planning-draft.js';
@@ -18,8 +19,8 @@ export async function uxFlowIntegration(actor:(role:string)=>ActorContext,test:(
   const counts=await withTenant(owner,db=>one<any>(db,'SELECT (SELECT count(*)::int FROM tasks WHERE title=$1) tasks,(SELECT count(*)::int FROM audit_events WHERE action=$2) audit,(SELECT count(*)::int FROM outbox_events WHERE event_type=$3) outbox',['Synthetic deadlock rollback '+marker,name,name+'.v1']));assert.deepEqual(counts,{tasks:1,audit:1,outbox:1});
  });
  await test('Real stone reference import is complete, tenant scoped and does not forge technical approvals',async()=>{
-  const imported=await call(owner,'catalog.stones.import');assert.equal(imported.total,96);
-  const found=await withTenant(owner,db=>rows<any>(db,"SELECT * FROM material_spec_versions WHERE properties->>'sourceCatalog'=$1",['rossittis-public-2026-10-19-v1']));assert.equal(found.length,96);assert.ok(found.every(row=>!row.approved_at&&row.status==='source_reference'&&row.properties.sourceUrl.startsWith('https://rossittis.de/material/')&&/^[a-f0-9]{64}$/.test(row.properties.sourceHash)));
+  const imported=await call(owner,'catalog.stones.import');assert.equal(imported.total,stoneCatalog.length);
+  const found=await withTenant(owner,db=>rows<any>(db,"SELECT * FROM material_spec_versions WHERE properties->>'sourceCatalog'=$1",[STONE_CATALOG_VERSION]));assert.equal(found.length,stoneCatalog.length);assert.ok(found.every(row=>!row.approved_at&&row.status==='source_reference'&&row.properties.sourceUrl.startsWith('https://rossittis.de/material/')&&/^[a-f0-9]{64}$/.test(row.properties.sourceHash)));
   const repeat=await call(owner,'catalog.stones.import');assert.equal(repeat.added,0);await assert.rejects(()=>call(employee,'catalog.stones.import'));
  });
  await test('Expanded onboarding persists later version-3 stations and remains backward compatible',async()=>{
