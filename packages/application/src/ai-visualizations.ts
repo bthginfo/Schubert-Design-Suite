@@ -1,9 +1,10 @@
 import {z} from 'zod';
-import {withTenant,one,update} from '@schubert/db';
+import {withTenant,one,rows,update} from '@schubert/db';
 import {assertVersion,requireRule,dec} from '@schubert/domain';
 import {integrationConfiguration,privateBytes,contentHash,callWorker} from '@schubert/adapters';
 import {planningVisualizationContext,imageQualitySchema,imageSizeSchema,imageIntentSchema,visualizationInstructions,visualizationPromptVersion} from '@schubert/ai';
 import {createPlanningPdf} from '@schubert/documents';
+import {workshopList} from '@schubert/geometry';
 import type {ActorContext} from '@schubert/contracts';
 import {register,getRecord,hash,assertOrderScope} from './core.js';
 import {assertDocumentAccess,assertManufacturerUse,personnelDocumentTypes} from './document-access.js';
@@ -34,7 +35,7 @@ async function imageBasis(db:any,ctx:ActorContext,p:z.infer<typeof visualization
   const version=await getRecord(db,'document_versions',doc.current_version_id),preview=await one<any>(db,"SELECT result FROM job_runs WHERE id=$2 AND job_type IN('document.preview','planning.source.preview') AND payload->>'documentVersionId'=$1 AND status='completed'",[version.id,p.reference_preview_job_ids[index]]);
   await assertManufacturerUse(db,doc,version.id,'ai');
   requireRule(version.status==='available'&&preview?.result?.sourceHash===version.content_hash&&preview.result.width>0&&preview.result.width<=1440&&preview.result.height>0&&preview.result.height<=1440,'IMAGE_REFERENCE_PREPARE','Die ausgewählte Bildseite zuerst vorbereiten und prüfen.');
-  references.push({documentId:doc.id,documentVersionId:version.id,sourceHash:version.content_hash,...preview.result});
+  references.push({documentId:doc.id,documentVersionId:version.id,sourceHash:version.content_hash,...preview.result,...(p.intent==='plan'&&doc.entity_type==='studio'&&doc.entity_id===project.id&&/^Foto \d/.test(String(doc.name))?{studioPhoto:true}:{})});
  }
  const protectedContent=revision.snapshot.elements.some((e:any)=>e.kind==='inscription'&&(e.locked||e.phase==='existing'));
  return{revision,variant,project,references,protectedContent,evidenceHash};
@@ -58,6 +59,12 @@ register('planning.visualization.request','planning',async r=>{
  const existing=await one<any>(r.db,"SELECT * FROM job_runs WHERE job_type='planning.ai_visualization' AND payload->>'requestHash'=$1 AND status IN('pending','retry','running','completed','outcome_unknown') ORDER BY created_at DESC LIMIT 1",[requestHash]);if(existing)return{...existing,command_noop:true};
  return r.insert('job_runs',{job_type:'planning.ai_visualization',name:'Fotorealistisches Konzept · '+pricing.preferredModel,payload:{...p,requestHash,revisionHash:basis.revision.content_hash,connectionVersionId:pricing.connectionVersionId,pricing,references:basis.references,protectedContent:basis.protectedContent,rightsEvidenceHash:basis.evidenceHash,rightsDeclaredBy:r.ctx.actorId},status:'pending'});
 });
+/** The stones in plain words: what it is, which rock, how it is worked. Measures stay in the drawing. */
+async function stoneParts(ctx:ActorContext,snapshot:any){
+ const ids=[...new Set(workshopList(snapshot).rows.map(row=>row.materialId))].filter(id=>z.uuid().safeParse(id).success);
+ const stones=ids.length?await withTenant(ctx,db=>rows<any>(db,'SELECT id,name,density_kg_m3,properties FROM material_spec_versions WHERE id=ANY($1::uuid[]) AND (legal_entity_id=$2 OR legal_entity_id IS NULL)',[ids,ctx.legalEntityId])):[];
+ return workshopList(snapshot,Object.fromEntries(stones.map(stone=>[stone.id,stone]))).rows.slice(0,30).map(row=>[`${row.label}: ${row.material??'Stein noch offen'}`,...row.finishes,...new Set(row.edges.map(edge=>'Kante '+edge.profile.toLowerCase())),...row.notes.filter(note=>/Fuge/.test(note))].join(', ').slice(0,260));
+}
 export async function runAIVisualization(ctx:ActorContext,job:any,deps:{guardLease:Function;generatedDocument:Function}){
  const p=job.payload,checkpoint=await withTenant(ctx,db=>one<any>(db,"SELECT d.* FROM documents d WHERE d.generation_key=$1 AND status='available'",[job.id+':design_revision:KI_Konzept_'+p.revision_id+'.png']));
  if(checkpoint)return{documentId:checkpoint.id,documentVersionId:checkpoint.current_version_id,revisionId:p.revision_id,accuracy:'generative_visualization',protectedContentRequiresComposite:p.protectedContent};
@@ -71,9 +78,9 @@ export async function runAIVisualization(ctx:ActorContext,job:any,deps:{guardLea
  }
  for(const ref of p.references){
   const source=await withTenant(ctx,async db=>{const version=await getRecord(db,'document_versions',ref.document_version_id),doc=await getRecord(db,'documents',version.document_id);await assertDocumentAccess(db,ctx,doc);requireRule(doc.status==='available'&&version.status==='available'&&version.content_hash===ref.previewHash,'IMAGE_SOURCE_CHANGED','Eine gebundene Bildvorlage ist nicht mehr verfügbar.');return{version,blob:await getRecord(db,'blob_objects',version.blob_object_id)};});
-  const bytes=await privateBytes(source.blob.storage_key,2500000,ctx);requireRule(contentHash(bytes)===ref.previewHash,'IMAGE_SOURCE_HASH','Bildvorlage wurde verändert.');references.push({bytes,name:'reference.png'});
+  const bytes=await privateBytes(source.blob.storage_key,2500000,ctx);requireRule(contentHash(bytes)===ref.previewHash,'IMAGE_SOURCE_HASH','Bildvorlage wurde verändert.');if(ref.studioPhoto)references.unshift({bytes,name:'studio-view.png'});else references.push({bytes,name:'reference.png'});
  }
- const context=planningVisualizationContext({snapshot:basis.revision.snapshot,entityType:'planning',designKind:basis.project.kind}),prompt=visualizationInstructions(basis.project.kind,p.intent??'plan',p.prompt)+'\nGespeicherte Planungsdaten als Orientierung (ausgelassene Elemente nicht erfinden): '+context;
+ const context=planningVisualizationContext({snapshot:basis.revision.snapshot,entityType:'planning',designKind:basis.project.kind}),prompt=visualizationInstructions(basis.project.kind,p.intent??'plan',p.prompt,{studioPhoto:p.references.some((ref:any)=>ref.studioPhoto),parts:await stoneParts(ctx,basis.revision.snapshot)})+'\nGespeicherte Planungsdaten als Orientierung (ausgelassene Elemente nicht erfinden): '+context;
  const {generateVisualization}=await import('@schubert/ai');await deps.guardLease(ctx,job);const output=await generateVisualization(ctx,prompt,references,false,{connectionVersionId:p.connectionVersionId,pricing:p.pricing,requestId:job.id});requireRule(output.bytes.length>24&&output.bytes.length<=2800000,'IMAGE_OUTPUT','Das Anbieterbild überschreitet die sichere Verarbeitungsgröße. Kein automatischer neuer Bildauftrag.');
  await deps.guardLease(ctx,job);const labelled=await callWorker('/image/label',{bytes:output.bytes.toString('base64'),label:'KI-Visualisierung · Konzept · keine technische Zeichnung',revision:p.revision_id});requireRule(labelled.contentHash&&labelled.pngBase64,'IMAGE_LABEL','Die Konzeptkennzeichnung konnte nicht bestätigt werden.');const bytes=Buffer.from(labelled.pngBase64,'base64');requireRule(contentHash(bytes)===labelled.contentHash,'IMAGE_LABEL_HASH','Bildkennzeichnung stimmt nicht mit dem gesicherten Ergebnis überein.');
  const doc=await deps.generatedDocument(ctx,bytes,'KI_Konzept_'+p.revision_id+'.png','image/png','design_revision',p.revision_id,'internal',job);await withTenant(ctx,db=>update(db,'ai_runs',output.runId,{result:{documentId:doc.id,documentVersionId:doc.current_version_id,revisionId:p.revision_id,contentHash:doc.content_hash,accuracy:'generative_visualization'}}));
