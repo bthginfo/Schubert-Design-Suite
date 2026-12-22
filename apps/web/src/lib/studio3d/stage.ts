@@ -32,7 +32,7 @@ const moods:Record<PhotoDirection['light'],{sun:number;sunColor:number|null;rise
 /** Rooms live from their lamps: evening is warm in there, and daylight comes in softly. */
 const roomMoods:Partial<Record<PhotoDirection['light'],Partial<(typeof moods)['day']>>>={
  day:{exposure:1.1},golden:{sun:1.3,sky:.9,reflection:.8,exposure:1.02,lamps:1.15,grade:[1.05,1,.92]},
- evening:{sun:0,sky:.24,skyColor:0xb9bfd6,reflection:.3,exposure:1.02,lamps:1.15,grade:[1.05,.99,.9]},
+ evening:{sun:0,sky:.2,skyColor:0xffe2bd,reflection:.3,exposure:1.02,lamps:1.15,grade:[1.05,.99,.9]},
 };
 export type Mood=Pick<PhotoDirection,'light'|'side'|'brightness'>;
 export const plainMood:Mood={light:'day',side:'left',brightness:0};
@@ -95,7 +95,9 @@ export class Stage{
   this.sun.position.copy(this.sunHome).addScaledVector(side,Math.cos(golden)*spread).addScaledVector(up,Math.sin(golden)*spread);
   // Evenly over the dome; a reversed order of bits keeps every partial average balanced.
   let bits=index,height=0,half=.5;while(bits>0){if(bits&1)height+=half;bits>>=1;half/=2;}height=.04+.96*height;const ring=Math.sqrt(1-height*height),angle=index*1.618034*Math.PI*2;
-  this.sky.visible=true;this.sky.color.set(this.tone.skyColor??s.skyColor);this.sky.intensity=this.skyPower*2;this.sky.position.copy(center).add(new THREE.Vector3(Math.cos(angle)*ring,height,Math.sin(angle)*ring).multiplyScalar(this.reach*4.4));this.fill.color.setRGB(0,0,0);
+  this.sky.visible=true;this.sky.color.set(this.tone.skyColor??s.skyColor);this.sky.intensity=this.skyPower*2;this.sky.position.copy(center).add(new THREE.Vector3(Math.cos(angle)*ring,height,Math.sin(angle)*ring).multiplyScalar(this.reach*4.4));
+  // After dark no sky shines through the openings of a room; the walls pass on the light of the lamps evenly instead.
+  if(this.current==='interior'&&this.mood.light==='evening')this.sky.intensity=0;else this.fill.color.setRGB(0,0,0);
   // One lamp after the other casts its shadow; together they give the light of all lamps.
   if(this.lampPlaces.length){const place=this.lampPlaces[index%this.lampPlaces.length]!,turn=index*2.399963,r=.035*Math.sqrt((index*.618034)%1);this.lamps.visible=false;this.lamp.visible=true;this.lamp.position.set(place.x+Math.cos(turn)*r,place.y,place.z+Math.sin(turn)*r);this.lamp.target.position.copy(this.lamp.position).y-=1;this.lamp.target.updateMatrixWorld();}
  }

@@ -69,6 +69,7 @@ Die Fotoregie wurde nur gegen einen lokalen Ersatz für Claude geprüft. Wie gut
 | Beim Anlegen eines Produkts erschienen Name und Maße doppelt | Während Suche und Anlegen steht nur das im Fenster |
 | Zwei Suchfelder für Steine; ein Teil der Bibliothek war nicht durchsuchbar, neue Steine blieben bis zum Neuladen grau | Ein Suchfeld über die ganze Bibliothek, neue Steine erscheinen sofort im Plan |
 | Beim Öffnen der 3D-Ansicht wurde für jede eintreffende Datei ein ganzes Bild gerechnet | Zwischenbilder werden zusammengefasst; ohne Grafikkarte sinkt der Start von rund 19 auf 14 Sekunden |
+| Im Abendfoto eines Raums fiel Himmelslicht als harte Schräge auf die Wand | Abends beleuchten nur die Lampen den Raum. Nach dieser letzten Änderung liefen Typprüfung, Unit-Tests, Build und `stonemason.spec.ts` erneut, nicht die übrigen Browsertests |
 | Drei Schaltflächen im Foto-Fenster liefen am Handy ineinander | Zweizeilige Anordnung |
 
 ## Abschließende Prüfläufe

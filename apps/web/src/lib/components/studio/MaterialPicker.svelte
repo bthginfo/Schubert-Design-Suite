@@ -11,7 +11,7 @@
   let query=$state(''),tone=$state(''),limit=$state(first),changing=$state(false),own=$state(false),busy=$state(false),error=$state(''),asked=$state('');
   let timer:ReturnType<typeof setTimeout>|undefined,generation=0,root:HTMLDivElement;
   const stoneName=(material:any)=>String(material.name??'Ohne Bezeichnung').replace(/\s*·\s*Katalogreferenz$/,'');
-  const facts=(material:any)=>[material.properties?.kind==='own_stone_entry'?'Eigener Stein':'',material.properties?.stoneType,material.properties?.origin].filter(Boolean).join(', ');
+  const facts=(material:any)=>[material.properties?.kind==='own_stone_entry'?'Eigener Stein':'',String(material.properties?.origin??'').includes(material.properties?.stoneType)?'':material.properties?.stoneType,material.properties?.origin].filter(Boolean).join(', ');
   const stones=$derived(library.merged(materials).map(material=>{const look=stoneAppearance(material);return{material,look,tone:stoneTone(look.color),text:[stoneName(material),material.properties?.stoneType,material.properties?.origin,material.properties?.supplier,...(Array.isArray(material.properties?.aliases)?material.properties.aliases:[])].filter(Boolean).join(' ')};}));
   const searched=$derived(stoneSearch(query,stones)),hits=$derived(searched.hits.map(index=>stones[index]!).filter(stone=>!tone||stone.look.known&&stone.tone===tone));
   const chosen=$derived(value?stones.find(stone=>stone.material.id===value)??null:null);
@@ -53,7 +53,7 @@
   .finder-status{margin:6px 0 8px;color:var(--muted);font-size:14px;line-height:1.5}
   .stones{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}.stones:empty{display:none}
   .stones button{display:flex;flex-direction:column;min-width:0;padding:0 0 9px;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--paper);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.stones button:hover{border-color:var(--forest)}.stones button[aria-pressed=true]{border-color:var(--forest);outline:1px solid var(--forest)}.stones button:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
-  .stones .swatch{height:66px;margin-bottom:8px;background-size:cover}.stones strong{padding:0 9px;font-size:14px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}.stones small{padding:2px 9px 0;color:var(--muted);font-size:14px;line-height:1.35}
+  .stones .swatch{height:66px;margin-bottom:8px;background-size:cover}.stones strong{padding:0 9px;font-size:14px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}.stones small{hyphens:auto;overflow-wrap:anywhere;padding:2px 9px 0;color:var(--muted);font-size:14px;line-height:1.35}
   .chosen-stone{display:flex;flex-wrap:wrap;align-items:center;gap:10px 13px;padding:10px;border:1px solid var(--forest);border-radius:var(--radius-control);background:var(--accent-wash)}.chosen-stone .swatch{flex:none;width:58px;height:58px;border-radius:4px;background-color:var(--line);background-size:cover}
   .copy{flex:1;min-width:110px}.copy strong{display:block;font-size:14.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}.copy p{margin:2px 0 0;color:var(--muted);font-size:14px;line-height:1.4}.copy a{color:var(--forest)}
   .chosen-actions,.finder-actions{display:flex;flex-wrap:wrap;gap:8px}.finder-actions{margin-top:10px}.finder-actions .btn{display:inline-flex;align-items:center;gap:7px;min-height:40px}.chosen-actions .btn{min-height:38px}
