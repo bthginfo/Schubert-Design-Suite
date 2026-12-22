@@ -18,5 +18,4 @@ Raum 4,00 × 3,00 m innen, Höhe 2,50 m, Kniestock 1,00 m, 45°: volle Höhe ab 
 
 - Dachfenster, Gauben, Kehlbalken und gebogene Schrägen.
 - Schrägen an einer Wand, über deren Flucht der Raum hinausreicht (einspringende Ecke).
-- Ein Belag auf der Schräge folgt einer späteren Änderung der Neigung nicht; er ist neu anzulegen.
 - Dachaufbau, Dämmung und Tragwerk werden nicht geplant oder nachgewiesen.

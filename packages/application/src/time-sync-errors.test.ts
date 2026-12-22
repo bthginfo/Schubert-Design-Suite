@@ -16,4 +16,8 @@ describe('Offline time failure classification',()=>{
   it('allows transient errors to be retried without disclosing infrastructure details',()=>{
     const result=timeSyncFailure(new Error('private database address'));expect(result.status).toBe('retry');expect(result.error.message).not.toContain('database');
   });
+  it('reports a refused choice as a conflict to settle, not as a line that is retried forever',()=>{
+    for(const status of [400,404,409,422])expect(timeSyncFailure(new DomainError('NOT_FOUND','Auftrag ist nicht verfügbar.',status)).status).toBe('conflict');
+    expect(timeSyncFailure(new Error('timeout')).status).toBe('retry');
+  });
 });

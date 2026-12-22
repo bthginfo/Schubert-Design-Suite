@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {createHmac,generateKeyPairSync,randomUUID,sign} from 'node:crypto';
+import {createServer} from 'node:http';
 import {withTenant,insert,insertMany,one,rows} from '@schubert/db';
-import {baseData,executeCommand,exportTable,invalidateReads,loadPage,referenceSearch} from '@schubert/application';
+import {baseData,executeCommand,exportTable,invalidateReads,loadPage,processPending,referenceSearch} from '@schubert/application';
+import {hash} from '../packages/application/src/core.js';
+import {runErasure} from '../packages/application/src/privacy.js';
 import {createSuiteReadScope} from '../packages/application/src/assistant-suite.js';
 import {rolePermissions} from '@schubert/domain';
 import {portalToken,portalLogin,portalContext,portalPage,portalMessage,portalDeclaration} from '../packages/application/src/portal.js';
@@ -295,6 +298,34 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   assert.notEqual((await record('tasks',mine.id)).assigned_to,worker.employeeId);
   const found:any=await withTenant(worker,db=>createSuiteReadScope().lookup(db,worker,{area:'tasks',query:marker,status:null,from:null,to:null,details:false}));assert.deepEqual(found.items.map((item:any)=>item.id),[mine.id]);
  });
+ await test('Running time can be finished after its appointment was cancelled, but not started or switched to it',async()=>{
+  const worker=await person(),job=await order(),visit=await withTenant(owner,db=>insert(db,'dispatch_assignments',{...baseData(owner),order_id:job.id,employee_id:worker.employeeId,title:'Synthetischer Einsatz',starts_at:new Date(Date.now()+3600000),ends_at:new Date(Date.now()+7200000),status:'confirmed'}) as Promise<any>);
+  const sessionId=randomUUID();let sequence=1;const track=(kind:string,minutes:number,version?:number,id=sessionId)=>{const commandId=randomUUID();return executeCommand(worker,{name:'workforce.time.'+kind,id,expectedVersion:version,idempotencyKey:commandId,payload:{command_id:commandId,device_id:'Prüfgerät',client_sequence:sequence++,time_session_id:id,occurred_at:new Date(Date.now()-minutes*60000).toISOString(),timezone:'Europe/Berlin',order_id:job.id,activity:'Montage'}}) as Promise<any>;};
+  const started=await track('start',30);await call(owner,'workforce.dispatch.cancelled',{reason:'Einsatz wird verschoben'},visit);
+  const paused=await track('pause',20,started.version),resumed=await track('resume',10,paused.version),finished=await track('finish',1,resumed.version);assert.equal(finished.status,'finished');
+  await assert.rejects(track('start',0,undefined,randomUUID()));
+ });
+ await test('Finance and tax advice export only their own absences, like the list shows them',async()=>{
+  const worker=await person();await call(worker,'workforce.leave.create',{kind:'unavailable',starts_on:'2027-06-07',ends_on:'2027-06-08',days:'2',notes:'Vertraulich'});
+  for(const role of ['Finance','TaxAdvisor']){const reader=await person(role),table=await exportTable(reader,'leave',new URL('https://test.invalid/?kind=leave'));assert.equal(table.records.length,0,role);}
+ });
+ await test('A person withdraws an own undecided leave request, nobody else does and a decided one stays',async()=>{
+  const worker=await person(),other=await person(),create=(from:string)=>call(worker,'workforce.leave.create',{kind:'unavailable',starts_on:from,ends_on:from,days:'1'}),request=await create('2027-07-05');
+  await assert.rejects(call(other,'workforce.leave.withdraw',{},request));assert.equal((await call(worker,'workforce.leave.withdraw',{},request)).status,'cancelled');
+  const decided=await create('2027-07-05');const rejected=await call(owner,'workforce.leave.reject',{reason:'Betrieblich nicht möglich'},decided);await assert.rejects(call(worker,'workforce.leave.withdraw',{},rejected),code('LEAVE_STATE'));
+ });
+ await test('An exhausted interrupted job ends as failed instead of running again forever',async()=>{
+  const job=await withTenant(owner,db=>insert(db,'job_runs',{...baseData(owner),name:'Synthetischer Abbruch',job_type:'no.such',payload:{},status:'running',attempts:5,max_attempts:5,next_attempt_at:new Date(Date.now()-3600000),lease_until:new Date(Date.now()-3600000)}) as Promise<any>);
+  await processPending({...owner,actorType:'service'},1,job.id);const ended=await record('job_runs',job.id);assert.equal(ended.status,'failed');assert.match(ended.last_error,/mehrmals/);
+ });
+ await test('An archived file comes back when it is uploaded again, an erased one is stored anew',async()=>{
+  const duplicate=async(state:Record<string,unknown>)=>{const job=await order(),doc=await withTenant(owner,db=>insert(db,'documents',{...baseData(owner),name:'Original',original_name:'original.pdf',...file,entity_type:'orders',entity_id:job.id,visibility:'internal',...state}) as Promise<any>);
+   const fields={name:'Original',original_name:'original.pdf',...file,storage_key:owner.tenantId+'/'+randomUUID(),entity_type:'orders',entity_id:job.id},before=process.env.BETTER_AUTH_SECRET;process.env.BETTER_AUTH_SECRET??='synthetic-upload-secret-0123456789abcdef';
+   const signature=createHmac('sha256',process.env.BETTER_AUTH_SECRET).update(owner.tenantId+':'+owner.legalEntityId+':'+owner.actorId+':'+hash(fields)).digest('hex'),result=await call(owner,'documents.upload.register',{...fields,registration_signature:signature});if(before===undefined)delete process.env.BETTER_AUTH_SECRET;
+   return{doc,result};};
+  const archived=await duplicate({status:'available',archived:true});assert.equal(archived.result.id,archived.doc.id);assert.equal((await record('documents',archived.doc.id)).archived,false);
+  const erased=await duplicate({status:'erased'});assert.notEqual(erased.result.id,erased.doc.id);assert.equal(erased.result.status,'quarantine');
+ });
  await test('A blocked erasure request ends with a reason, evidence and without erasing anything',async()=>{
   const admin={...owner,reauthenticatedAt:new Date()},customer=await call(owner,'crm.customer.create',{name:'Synthetisches Profil '+randomUUID()});await call(owner,'sales.order.create',{title:'Synthetischer laufender Auftrag',customer_id:customer.id,currency:'EUR'});
   const request=()=>call(admin,'privacy.erasure.request',{party_id:customer.id,reason:'Synthetischer Antrag der betroffenen Person'}),open=await request();assert(open.decision.blockers.length);
@@ -308,6 +339,16 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   const withdrawn=await approve();await call(admin,'privacy.erasure.reject',{reason:'Die Person hat den Antrag zurückgezogen'},withdrawn);assert.equal((await job(withdrawn.id)).status,'cancelled');
   const running=await approve();await query("UPDATE job_runs SET status='running',lease_until=now()+interval '5 minutes' WHERE id=$1",[(await job(running.id)).id]);await assert.rejects(call(admin,'privacy.erasure.reject',{reason:'Die Person hat den Antrag zurückgezogen'},running),code('ERASURE_RUNNING'));
   await query("UPDATE job_runs SET status='cancelled',lease_until=NULL WHERE id=$1",[(await job(running.id)).id]);
+ });
+ await test('Erasing a profile closes its customer portal and removes the contact name',async()=>{
+  const customer=await call(owner,'crm.customer.create',{name:'Synthetisches Portalprofil '+randomUUID()}),access=await withTenant(owner,db=>insert(db,'portal_accesses',{...baseData(owner),customer_id:customer.id,contact_name:'Synthetische Kontaktperson',password_hash:'x',token_hash:'t'+randomUUID(),identity_assurance:'individual_session',expires_at:new Date(Date.now()+86400000),status:'active'}) as Promise<any>);
+  const request=await withTenant(owner,db=>insert(db,'deletion_jobs',{...baseData(owner),party_id:customer.id,reason:'Synthetischer Antrag',decision:{},status:'approved'}) as Promise<any>),lease=await withTenant(owner,db=>insert(db,'job_runs',{...baseData(owner),name:'Entfernung',job_type:'privacy.erase',payload:{deletionJobId:request.id},status:'running',fencing_token:1,lease_until:new Date(Date.now()+600000)}) as Promise<any>);
+  // The separate vault is not part of this test. This answers exactly what it signs for a stored journal entry.
+  const keys=generateKeyPairSync('ed25519'),vault=createServer((request,response)=>{let body='';request.on('data',part=>body+=part);request.on('end',()=>{const proof={entryHash:hash(JSON.parse(body).entry),key:'synthetic'};response.end(JSON.stringify({...proof,signature:sign(null,Buffer.from(JSON.stringify(proof)),keys.privateKey).toString('base64')}));});});
+  await new Promise<void>(resolve=>vault.listen(0,'127.0.0.1',resolve));const names=['BACKUP_VAULT_URL','BACKUP_TRIGGER_SECRET','BACKUP_SIGN_PUBLIC_KEY'],before=names.map(name=>process.env[name]);
+  try{process.env.BACKUP_VAULT_URL='http://127.0.0.1:'+(vault.address() as any).port;process.env.BACKUP_TRIGGER_SECRET='synthetic';process.env.BACKUP_SIGN_PUBLIC_KEY=keys.publicKey.export({type:'spki',format:'pem'}).toString();assert.equal((await runErasure(owner,lease,async()=>undefined)).deleted,true);}
+  finally{names.forEach((name,index)=>{if(before[index]===undefined)delete process.env[name];else process.env[name]=before[index];});vault.close();}
+  const closed=await record('portal_accesses',access.id);assert.deepEqual([closed.status,closed.contact_name,!!closed.revoked_at],['revoked','Entfernter Kontakt',true]);assert.equal((await record('parties',customer.id)).status,'erased');await query("UPDATE job_runs SET status='completed',lease_until=NULL WHERE id=$1",[lease.id]);
  });
  await test('Nobody is notified about their own action, while planned own work and the resulting task remain',async()=>{
   const office=await person('Office'),planner=await person('Dispatcher'),job=await order(),customer=await call(owner,'crm.customer.create',{name:'Synthetischer Anfragekunde '+randomUUID()});

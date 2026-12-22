@@ -17,6 +17,7 @@ import './hr.js';
 import './integration-settings.js';
 import './sales.js';
 import './finance.js';
+export * from './payment-corrections.js';
 import './reports.js';
 import './inventory.js';
 import './workforce.js';

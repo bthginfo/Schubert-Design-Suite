@@ -39,6 +39,16 @@ register('migration.cutover.reconcile','imports',async r=>{
  assertPermission(r.ctx.permissions,'finance');const c=await locked(r);requireRule(['source_fenced','reconciled'].includes(c.status),'CUTOVER_STATE','Zuerst tatsächliche Quellsperre und finalen Deltaimport bestätigen.');const result=await actual(r,c.id),matches=hash(result.totals)===hash(c.source_totals);
  return r.update('migration_cutovers',c.id,{reconciliation:{...result,matches,expected:c.source_totals,checkedAt:new Date().toISOString(),contentHash:hash(result)},status:matches?'reconciled':'source_fenced'},c.version);
 });
+/** Wrong target figures or a wrongly assigned file: back to the first step. The posting lock stays until the change is released. */
+register('migration.cutover.reopen','imports',async r=>{
+ assertPermission(r.ctx.permissions,'finance');assertFreshAuth(r.ctx.reauthenticatedAt);const c=await locked(r);requireRule(['source_fenced','reconciled'].includes(c.status),'CUTOVER_STATE','Nur ein gesperrter, noch nicht freigegebener Wechsel lässt sich wieder öffnen.');
+ z.string().trim().min(5).max(2000).parse(r.payload.reason);return r.update('migration_cutovers',c.id,{status:'draft',reconciliation:null},c.version);
+});
+register('migration.cutover.detach','imports',async r=>{
+ const c=await locked(r);requireRule(c.status!=='released','CUTOVER_STATE','Einen abgeschlossenen Wechsel nicht nachträglich verändern.');const b=await getRecord(r.db,'import_batches',z.uuid().parse(r.payload.batch_id),true);
+ requireRule(b.cutover_id===c.id,'CUTOVER_BATCH_SCOPE','Diese Datei gehört nicht zu diesem Wechsel.');await r.update('import_batches',b.id,{cutover_id:null,is_final_delta:false},b.version);
+ return r.update('migration_cutovers',c.id,{status:c.status==='reconciled'?'source_fenced':c.status,reconciliation:null},c.version);
+});
 register('migration.cutover.release','imports',async r=>{
  assertPermission(r.ctx.permissions,'finance');assertFreshAuth(r.ctx.reauthenticatedAt);const c=await locked(r);requireRule(c.status==='reconciled'&&c.reconciliation?.matches,'CUTOVER_RECONCILIATION','Anzahlen, Rechnungsbeträge, offene Posten und Zahlungen müssen vollständig übereinstimmen.');
  const statement=z.string().min(30).max(10000).parse(r.payload.statement),result=await actual(r,c.id);requireRule(hash(result)===c.reconciliation.contentHash&&hash(result.totals)===hash(c.source_totals),'CUTOVER_CHANGED','Bestand hat sich nach dem Abgleich geändert. Erneut abgleichen.',409);

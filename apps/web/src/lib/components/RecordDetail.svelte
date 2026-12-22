@@ -41,6 +41,7 @@
   import FontReference from "./FontReference.svelte";
   import InvoiceReadiness from "./InvoiceReadiness.svelte";
   import FinancialDetails from "./FinancialDetails.svelte";
+  import PaymentUses from "./PaymentUses.svelte";
   import FieldOrderView from "./FieldOrderView.svelte";
   import QuoteProgress from "./QuoteProgress.svelte";
   import QuotePlanChanges from "./QuotePlanChanges.svelte";
@@ -292,7 +293,7 @@
       (module.slug === "payments" &&
         ["allocated", "partially_allocated"].includes(record.status)) ||
       (module.slug === "accounting-periods" && record.status === "locked") ||
-      (["bank-imports", "datev", "purchase-orders"].includes(module.slug) &&
+      (["bank-imports", "datev", "purchase-orders", "quotes", "orders"].includes(module.slug) &&
         record.status !== "draft") ||
       (module.slug === "leave" && record.status !== "requested") ||
       (module.slug === "dunning" && !["draft", "ready"].includes(record.status)) ||
@@ -348,6 +349,7 @@
     return a;
   }
   const deadlineRunning = $derived(module.slug === "dunning" && Number(record.stage) > 0 && String(record.next_due_date ?? "").slice(0, 10) >= new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }));
+  const quoteExpired = $derived(isQuote && record.status === "published" && !!record.valid_until && String(record.valid_until).slice(0, 10) < new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }));
   const actionList = $derived(
     module.actions.map(named).filter(
       (a) =>
@@ -359,6 +361,12 @@
         !(a.name === "inventory.cutting.complete" && !["slab", "remnant"].includes(record.kind)) &&
         // The cost is entered once, while it is still unknown.
         !(a.name === "inventory.stock.value" && (record.cost_known !== false || !(Number(record.quantity) > 0))) &&
+        // A withdrawn request is the own one.
+        !(a.name === "workforce.leave.withdraw" && (!data.context?.employeeId || record.employee_id !== data.context.employeeId)) &&
+        // A correction corrects an original once; a draft that already exists is opened instead.
+        !(a.name === "billing.invoice.correct" && (["correction", "credit"].includes(record.kind) || data.summary?.correction?.complete || data.summary?.correction?.draft_id)) &&
+        // An offer that ran out can no longer be accepted.
+        !(a.name === "sales.quote.accept" && quoteExpired) &&
         // Nobody approves their own absence.
         !(module.slug === "leave" && data.summary?.leaveDecision?.own && a.name.endsWith(".approve")) &&
         (!(isOrder && ["Employee", "Workshop", "Dispatcher"].includes(data.context?.role ?? ""))) && (a.permission
@@ -635,7 +643,7 @@
   });
   // The quote progress panel names and offers the one next step; the header and side list do not repeat it.
   const quoteNextAction = $derived(isQuote && tab === "overview"
-    ? actionList.find(action => action.name === ({draft:"sales.quote.review",under_review:"sales.quote.approve",approved:"sales.quote.publish",published:"sales.quote.accept",rejected:"sales.quote.revise",expired:"sales.quote.revise"} as Record<string,string>)[record.status])
+    ? actionList.find(action => action.name === ({draft:"sales.quote.review",under_review:"sales.quote.approve",approved:"sales.quote.publish",published:quoteExpired?"sales.quote.revise":"sales.quote.accept",rejected:"sales.quote.revise",expired:"sales.quote.revise"} as Record<string,string>)[record.status])
     : undefined);
   // Responsibility and date stay editable in the header where other records have „Bearbeiten“.
   const organize = $derived(actionList.find(action => action.name === "sales.order.organize"));
@@ -656,7 +664,7 @@
     return state.overdue ? { href: "/dunning?" + new URLSearchParams({ create: "1", receivable_id: record.id }), label: "Zahlungserinnerung vorbereiten" } : undefined;
   });
   /** Corrections and holds are exceptions. They never look like the expected next step. */
-  const exceptional = new Set(["billing.invoice.correct", "finance.receivable.dispute", "finance.dunning.case.block", "finance.dunning.case.close", "workforce.dispatch.draft", "billing.payment.update"]);
+  const exceptional = new Set(["billing.invoice.correct", "workforce.leave.withdraw", "sales.quote.reject", "finance.receivable.dispute", "finance.dunning.case.block", "finance.dunning.case.close", "workforce.dispatch.draft", "billing.payment.update"]);
   /** An approved purchase order waits for its goods; without any stocked product it can only be closed after delivery. */
   const goodsLines = $derived(module.slug === "purchase-orders" ? lineRows.filter((line: Row) => line.product_id) : []);
   const purchaseStep = $derived(module.slug === "purchase-orders" ? actionList.find(action => action.name === (goodsLines.length ? "purchasing.goods.receive" : "purchasing.order.close")) : undefined);
@@ -727,6 +735,8 @@
       {#if module.slug === "dispatch" && record.status === "confirmed"}Dieser Einsatz ist bestätigt. Zum Ändern „Zur Umplanung öffnen“ wählen, zum Absagen „Einsatz stornieren“.{:else if module.slug === "bank-imports" && record.status === "processing"}{data.summary?.importStuck ? "Das Einlesen wurde unterbrochen. „Erneut einlesen“ startet es neu; dabei wird nichts doppelt gebucht." : "Der Auszug wird gerade eingelesen."}{:else if module.slug === "payments"}{record.status === "allocated" ? "Die Zahlung ist vollständig zugeordnet. Verwendungszweck und Notiz lassen sich noch ändern." : "Ein Teil der Zahlung ist zugeordnet. Den Rest ordnen Sie mit „Zahlung zuordnen“ zu."}{:else if module.slug === "purchase-orders"}{goodsLines.length ? "Die Bestellung ist freigegeben. Artikel, Mengen und Preise bleiben unverändert, Lieferungen buchen Sie als Wareneingang." : "Die Bestellung ist freigegeben und bleibt unverändert. Ihre Positionen sind keine Lagerartikel: Nach der Lieferung „Bestellung abschließen“."}{:else if actionList.length}Dieser Stand ist geschützt. Zum Ändern gibt es „{actionList[0].label}“.{:else if module.slug === "leave"}Über diesen Antrag ist entschieden. Für einen anderen Zeitraum stellen Sie einen neuen Antrag.{:else}Dieser Stand ist abgeschlossen und bleibt unverändert.{/if}
     </div>
   </div>{/if}
+{#if isOrder && record.status === "cancelled"}<div class="notice info"><Icon name="lock" /><div>Dieser Auftrag ist storniert{record.cancelled_at ? ` (${display(record.cancelled_at, "date")})` : ""}.{#if record.cancellation_reason}{" "}Grund: {record.cancellation_reason}{/if}</div></div>{/if}
+{#if data.summary?.correction?.draft_id}<div class="notice info"><Icon name="file" /><div>Zu dieser Rechnung ist eine Korrektur in Arbeit. <a class="text-link" href={`/invoices/${data.summary.correction.draft_id}`}>Korrekturentwurf öffnen</a></div></div>{:else if data.summary?.correction?.complete}<div class="notice info"><Icon name="check" /><div>Diese Rechnung ist vollständig berichtigt. Soll die Leistung noch berechnet werden, erstellen Sie eine neue Rechnung.</div></div>{/if}
 {#if actionError}<div class="notice error" role="alert">
     {actionError}
   </div>{/if}
@@ -794,6 +804,7 @@
     {#if tab === "overview" && isQuote}<QuoteOutput {data} />{/if}
     {#if tab === "overview" && module.slug === "invoices"}<InvoiceReadiness {data} {record} onedit={editable ? () => (editor = true) : undefined} />{/if}
     {#if tab === "overview"}<FinancialDetails {data} />{/if}
+    {#if tab === "overview" && data.summary?.paymentUses}<PaymentUses {data} onaction={perform} />{/if}
     {#if tab === "overview" && module.slug === "fonts"}<FontReference
         {data}
       />{/if}

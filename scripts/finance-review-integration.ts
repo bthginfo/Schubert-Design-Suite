@@ -8,6 +8,7 @@ import {rolePermissions} from '@schubert/domain';
 import {baseData,executeCommand,exportTable,invalidateReads,loadPage,processPending,referenceSearch} from '@schubert/application';
 import {invoiceValidationModel} from '../packages/application/src/invoice-model.js';
 import {reportDetails} from '../packages/application/src/report-data.js';
+import {mailAudienceIn} from '../packages/application/src/mail-evidence.js';
 
 /** Money flows in an own synthetic tenant: payments, offsets, final invoices, DATEV, bank import, dunning and supplier credits. */
 export async function financeReviewIntegration(test:(label:string,run:()=>Promise<void>)=>Promise<void>){
@@ -124,6 +125,77 @@ export async function financeReviewIntegration(test:(label:string,run:()=>Promis
     const options=await referenceSearch(ctx,'quote-options',{parentId:quote.id});assert.deepEqual(options.map((item:any)=>Number(item.position)),[position]);
     assert.equal((await call('sales.quote.accept',{...acceptance,selected_options:[position]},quote)).budget_net,'1250.00');
     assert.equal((await referenceSearch(ctx,'quote-options',{parentId:quote.id})).length,0);
+  });
+
+  await test('Finance: a wrong allocation is reversed, and a returned debit opens its invoice again',async()=>{
+    const customer=await newCustomer(),first=await issue(await draft('normal',customer,'100')),second=await issue(await draft('normal',customer,'100'));
+    let payment=await allocate(await pay(customer,'119'),await receivable(first));assert.equal(payment.status,'allocated');
+    const allocation=(await query('SELECT * FROM payment_allocations WHERE payment_id=$1',[payment.id]))[0];
+    payment=await call('billing.payment.allocation.reverse',{allocation_id:allocation.id,reason:'Falsche Rechnung gewählt'},payment);
+    assert.equal(payment.status,'unallocated');assert.equal((await receivable(first)).open_amount,'119.00');assert.equal((await record('invoices',first.id)).payment_status,'open');
+    await assert.rejects(()=>call('billing.payment.allocation.reverse',{allocation_id:allocation.id,reason:'Noch einmal'},payment),refused('ALLOCATION_REVERSED'));
+    payment=await allocate(payment,await receivable(second));assert.equal((await record('invoices',second.id)).payment_status,'paid');
+    const uses=(await page('payments/'+payment.id)).summary.paymentUses;assert.equal(uses.free,'0.00');assert.deepEqual(uses.allocations.map((item:any)=>!!item.reversed_reason),[true,false]);
+    // The booked allocation itself is never changed.
+    assert.equal((await query('SELECT amount FROM payment_allocations WHERE id=$1',[allocation.id]))[0].amount,'119.00');
+    await assert.rejects(()=>query("UPDATE payment_allocation_reversals SET reason='x' WHERE allocation_id=$1",[allocation.id]));
+    let back=await pay(customer,'119',{direction:'outgoing'});const offered=(await page('payments/'+back.id)).summary.paymentUses.counterparts;assert.deepEqual(offered.map((item:any)=>item.id),[payment.id]);
+    await assert.rejects(()=>call('billing.payment.return',{original_payment_id:payment.id,kind:'refund',reason:'Falsch gewählt'},back),refused('PAYMENT_RETURN_USED'));
+    back=await call('billing.payment.return',{original_payment_id:payment.id,kind:'returned',reason:'Konto nicht gedeckt'},back);assert.equal(back.status,'allocated');
+    assert.equal((await receivable(second)).open_amount,'119.00');assert.equal((await record('invoices',second.id)).payment_status,'open');assert.equal((await record('payments',payment.id)).status,'allocated');
+    await assert.rejects(async()=>allocate(await record('payments',payment.id),await receivable(second)),(error:any)=>/PAYMENT|ALLOCATION/.test(error.code));
+  });
+
+  await test('Finance: a repaid surplus settles both payments and leaves the invoice paid',async()=>{
+    const customer=await newCustomer(),invoice=await issue(await draft('normal',customer,'100'));let payment=await allocate(await pay(customer,'150'),await receivable(invoice));
+    assert.equal(payment.status,'partially_allocated');const other=await pay(await newCustomer(),'31',{direction:'outgoing'});
+    await assert.rejects(()=>call('billing.payment.return',{original_payment_id:payment.id,kind:'refund',reason:'Fremde Zahlung'},other),refused('PAYMENT_RETURN_SCOPE'));
+    const back=await call('billing.payment.return',{original_payment_id:payment.id,kind:'refund',reason:'Zu viel überwiesen'},await pay(customer,'31',{direction:'outgoing'}));
+    assert.equal(back.status,'allocated');assert.equal((await record('payments',payment.id)).status,'allocated');assert.equal((await record('invoices',invoice.id)).payment_status,'paid');
+    const report=await withTenant(ctx,db=>reportDetails(db,ctx,new URL('https://test.invalid/reports')));assert(report);
+  });
+
+  await test('Finance: a payment that a final invoice already counts stays allocated until that invoice is corrected',async()=>{
+    const customer=await newCustomer(),order=await orderFor(customer,'1000'),advance=await issue(await draft('advance',customer,'200',{order_id:order.id})),payment=await allocate(await pay(customer,'238'),await receivable(advance));
+    const final=await issue(await draft('final',customer,'1000',{order_id:order.id})),allocation=(await query('SELECT id FROM payment_allocations WHERE payment_id=$1',[payment.id]))[0];
+    await assert.rejects(()=>call('billing.payment.allocation.reverse',{allocation_id:allocation.id,reason:'Zu spät bemerkt'},payment),refused('PAYMENT_TRANSFERRED'));
+    await cancelInvoice(final);await call('billing.payment.allocation.reverse',{allocation_id:allocation.id,reason:'Jetzt möglich'},await record('payments',payment.id));assert.equal((await receivable(advance)).open_amount,'238.00');
+  });
+
+  await test('Finance: an invoice is corrected once, and a correction is never corrected',async()=>{
+    const customer=await newCustomer(),invoice=await issue(await draft('normal',customer,'100')),correct=async(target:any)=>call('billing.invoice.correct',{reason:'Synthetische Stornierung',confirmed:true},await record('invoices',target.id));
+    const first=await correct(invoice);await assert.rejects(()=>correct(invoice),refused('CREDIT_DRAFT_EXISTS'));
+    assert.equal((await page('invoices/'+invoice.id)).summary.correction.draft_id,first.id);
+    const credit=await issue(first);await assert.rejects(()=>correct(credit),refused('CREDIT_ORIGINAL'));await assert.rejects(()=>correct(invoice),refused('CREDIT_COMPLETE'));
+    assert.equal((await page('invoices/'+invoice.id)).summary.correction.complete,true);
+  });
+
+  await test('Finance: a refused quote keeps its reason, and a cancelled order takes back what lies ahead',async()=>{
+    const customer=await newCustomer();let quote=await call('sales.quote.create',{title:'Absage',customer_id:customer.id,currency:'EUR',valid_until:day(30),lines:[line('500')]});
+    for(const step of ['review','approve','publish'])quote=await call('sales.quote.'+step,{},quote);
+    quote=await call('sales.quote.reject',{reason:'Andere Firma beauftragt'},quote);assert.deepEqual([quote.status,quote.decision_reason],['rejected','Andere Firma beauftragt']);
+    await assert.rejects(()=>call('sales.quote.accept',{person_name:'Auftraggeber',statement:'Doch angenommen.',channel:'written'},quote));
+    const order=await orderFor(customer,'1000'),worker=await add('employees',{name:'Synthetische Monteurperson',status:'active',active:true});
+    const visit=await add('dispatch_assignments',{order_id:order.id,employee_id:worker.id,title:'Montage',starts_at:new Date(Date.now()+86400000),ends_at:new Date(Date.now()+90000000),status:'confirmed'});
+    const past=await add('dispatch_assignments',{order_id:order.id,employee_id:worker.id,title:'Aufmaß',starts_at:new Date(Date.now()-90000000),ends_at:new Date(Date.now()-86400000),status:'confirmed'});
+    const task=await add('work_packages',{order_id:order.id,name:'Zuschnitt',status:'open'}),invoice=await issue(await draft('normal',customer,'100',{order_id:order.id}));
+    const supplier=await call('purchasing.supplier.create',{name:'Lieferant '+randomUUID().slice(0,6)}),purchase=await add('purchase_orders',{title:'Material',number:'BE-'+randomUUID().slice(0,6),supplier_id:supplier.id,order_id:order.id,currency:'EUR',status:'sent'});
+    const cancel=async(values:Record<string,unknown>={})=>call('sales.order.cancel',{reason:'Bauvorhaben abgesagt',confirmed:true,...values},await record('orders',order.id));
+    await assert.rejects(()=>cancel(),refused('ORDER_CANCEL_INVOICES',new RegExp(invoice.number)));await cancelInvoice(invoice);
+    await assert.rejects(()=>cancel(),refused('ORDER_CANCEL_PURCHASES',new RegExp(purchase.number)));
+    assert.equal((await page('orders/'+order.id)).summary.orderCancel.appointments,1);
+    const cancelled=await cancel({purchases_settled:true});assert.deepEqual([cancelled.status,cancelled.cancellation_reason],['cancelled','Bauvorhaben abgesagt']);
+    assert.equal((await record('dispatch_assignments',visit.id)).status,'cancelled');assert.equal((await record('dispatch_assignments',past.id)).status,'confirmed');assert.equal((await record('work_packages',task.id)).status,'cancelled');
+    assert.equal((await query("SELECT count(*)::int n FROM outbox_events WHERE aggregate_id=$1 AND event_type LIKE 'workforce.dispatch.cancelled%'",[visit.id]))[0].n,1);
+    await assert.rejects(()=>cancel({purchases_settled:true}),refused('ORDER_STATE'));
+  });
+
+  await test('Finance: a reminder is not sent once its invoice is paid',async()=>{
+    const customer=await newCustomer(),invoice=await issue(await draft('normal',customer,'100')),item=await receivable(invoice),source=await original();
+    const matter=await add('dunning_cases',{receivable_id:item.id,status:'open'});await add('dunning_events',{case_id:matter.id,document_id:source.id,stage:1,snapshot:{},content_hash:'h'+randomUUID(),status:'confirmed'});
+    const version=(await query('SELECT id FROM document_versions WHERE document_id=$1',[source.id]))[0],files=[{document_version_id:version.id,entity_type:'dunning',entity_id:matter.id}];
+    await allocate(await pay(customer,'119'),item);
+    await assert.rejects(()=>withTenant(ctx,db=>mailAudienceIn(db,ctx,files)),refused('REMINDER_SETTLED',new RegExp(invoice.number)));
   });
 
   await test('Finance: accepted change orders reach the invoice proposal and count once in the report',async()=>{
@@ -254,5 +326,17 @@ export async function financeReviewIntegration(test:(label:string,run:()=>Promis
     const count=async(table:string,slug:keyof typeof activeStatusGroups)=>{const group=activeStatusGroups[slug] as any;return (await query('SELECT status FROM '+table)).filter((row:any)=>group.only?group.only.includes(row.status):!group.except.includes(row.status)).length;};
     const nested=metrics.metrics??metrics;assert.equal(await active('orders'),Number(nested.activeOrders));assert.equal(await active('quotes'),Number(nested.openQuotes));
     assert(Number(nested.activeOrders)>0);assert.equal(await active('invoices'),await count('invoices','invoices'));assert.equal(await active('purchase-orders'),await count('purchase_orders','purchase-orders'));
+  });
+
+  await test('Finance: wrong target figures of a system change can be corrected while the posting lock stays',async()=>{
+    const proof=(await original()) as any,version=(await query('SELECT id FROM document_versions WHERE document_id=$1',[proof.id]))[0];
+    let cut=await call('migration.cutover.create',{name:'Wechsel',source_system:'csv'});const fence=(customers:number)=>({source_fence_kind:'write_stop',source_fence_statement:'Im bisherigen System wird nichts mehr eingegeben.',evidence_document_version_id:version.id,source_totals:{counts:{customers,suppliers:0,products:0,orders:0,invoices:0,payments:0,employees:0,historical_documents:0},currencies:{}}});
+    cut=await call('migration.cutover.fence',fence(7),cut);const locked=async()=>(await record('legal_entities',ctx.legalEntityId)).recovery_locked;assert.equal(await locked(),true);
+    let batch=await add('import_batches',{name:'Bestand',source_system:'csv',status:'committed',created_at:new Date(Date.now()+60000)});
+    cut=await call('migration.cutover.attach',{batch_ids:[batch.id],is_final_delta:true},cut);cut=await call('migration.cutover.reconcile',{},cut);assert.equal(cut.reconciliation.matches,false);
+    cut=await call('migration.cutover.detach',{batch_id:batch.id},cut);assert.equal((await record('import_batches',batch.id)).cutover_id,null);
+    cut=await call('migration.cutover.reopen',{reason:'Anzahl der Kunden war falsch'},cut);assert.equal(cut.status,'draft');assert.equal(await locked(),true);
+    cut=await call('migration.cutover.fence',fence(0),cut);cut=await call('migration.cutover.attach',{batch_ids:[batch.id],is_final_delta:false},cut);batch=await record('import_batches',batch.id);assert.equal(batch.cutover_id,cut.id);
+    await withTenant(ctx,db=>db.query('UPDATE legal_entities SET recovery_locked=false WHERE id=$1',[ctx.legalEntityId]));
   });
 }

@@ -13,6 +13,6 @@ export async function timeDetails(db:DbClient,ctx:ActorContext,url:URL){const se
  COALESCE((SELECT jsonb_agg(x) FROM(SELECT id,order_id,performed_on,description,status FROM work_reports WHERE employee_id=$1 ORDER BY created_at DESC LIMIT 25)x),'[]'::jsonb) work_reports,
  COALESCE((SELECT jsonb_agg(x) FROM(SELECT id,order_id,performed_on,quantity,unit,activity,status FROM time_quantity_entries WHERE employee_id=$1 ORDER BY created_at DESC LIMIT 25)x),'[]'::jsonb) time_quantity_entries,
  (SELECT COALESCE(sum(seconds),0)::numeric/3600 FROM time_account_ledger WHERE employee_id=$1 AND kind IN('work','correction')) approved_hours,
- (SELECT CASE WHEN count(*)>0 THEN sum(days)+(SELECT COALESCE(sum(days),0) FROM leave_ledger WHERE employee_id=$1 AND year=EXTRACT(year FROM now())) ELSE NULL END FROM leave_entitlements WHERE employee_id=$1 AND year=EXTRACT(year FROM now()) AND status='approved') leave_balance
+ (SELECT CASE WHEN count(*)>0 THEN sum(days)+(SELECT COALESCE(sum(days),0) FROM leave_ledger WHERE employee_id=$1 AND year=EXTRACT(year FROM now() AT TIME ZONE 'Europe/Berlin')) ELSE NULL END FROM leave_entitlements WHERE employee_id=$1 AND year=EXTRACT(year FROM now() AT TIME ZONE 'Europe/Berlin') AND status='approved') leave_balance
  `,[ctx.employeeId,ctx.permissions.includes('time.approve'),day]);return {...(data??{}),selected_day:day};}
 export {reportRange,reportDetails} from './report-data.js';

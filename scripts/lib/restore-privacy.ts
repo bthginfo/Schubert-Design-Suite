@@ -15,6 +15,7 @@ export function replayPrivacy(snapshot:any,entries:any[]){
  const runs=new Set<string>();for(const a of t.ai_runs??[])if((a.source_document_ids??[]).some((id:string)=>documents.has(id))){runs.add(a.id);a.result=null;a.status='source_erased';}
  for(const p of t.ai_proposals??[])if(runs.has(p.ai_run_id)){p.commands=[];p.missing_inputs={};p.status='source_erased';}
  for(const p of t.parties??[])if(parties.has(p.id)){p.name='Entferntes Geschäftspartnerprofil';for(const key of ['email','phone','street','postal_code','city','country','vat_id','notes'])p[key]=null;p.active=false;p.status='erased';}
+ for(const a of t.portal_accesses??[])if(parties.has(a.customer_id)){a.contact_name='Entfernter Kontakt';a.status='revoked';a.revoked_at??=new Date().toISOString();}
  t.contacts=(t.contacts??[]).filter((p:any)=>!parties.has(p.party_id));t.addresses=(t.addresses??[]).filter((p:any)=>!parties.has(p.party_id));
  const all=new Set([...documents,...parties]);for(const r of t.command_receipts??[])if(all.has(r.result?.id)&&!r.command_name.startsWith('privacy.'))r.result={id:r.result.id,status:'source_erased'};
  return{documents,parties,excludedStorage,matchedDocuments:(t.documents??[]).filter((d:any)=>documents.has(d.id)).length};

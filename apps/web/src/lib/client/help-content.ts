@@ -136,9 +136,10 @@ export const guides:HelpGuide[]=[
   '„Rechnung ausstellen“ vergibt die Nummer und erzeugt den Beleg. Danach ist die Rechnung unveränderlich.',
   'Fehler nach der Ausstellung über „Korrektur erstellen“ berichtigen.',
  ],tip:'Die Ausstellung ist erst möglich, wenn Betriebsdaten, Steuerprofil und Archiv fachlich freigegeben sind.'},
- {id:'payments',section:'office',permission:'finance',title:'Zahlungen zuordnen und erinnern',intro:'Eingänge verbuchen und offene Beträge im Blick behalten.',href:'/payments',action:'Zahlungen öffnen',words:'mahnung bank kontoauszug offene posten überweisung erinnerung',steps:[
+ {id:'payments',section:'office',permission:'finance',title:'Zahlungen zuordnen und erinnern',intro:'Eingänge verbuchen und offene Beträge im Blick behalten.',href:'/payments',action:'Zahlungen öffnen',words:'rücklastschrift erstattung rückzahlung falsch zugeordnet mahnung bank kontoauszug offene posten überweisung erinnerung',steps:[
   'Zahlung mit Betrag und Buchungstag erfassen oder einen Kontoauszug unter „Kontoauszüge“ einlesen.',
   '„Zahlung zuordnen“ wählen und auf eine oder mehrere offene Rechnungen verteilen.',
+  'Falsch zugeordnet: in der Zahlung „Zuordnung lösen“ wählen. Kam Geld zurück, dort die beiden Zahlungen „Verbinden“.',
   'Überfällige Rechnungen unter „Offene Forderungen“ prüfen. Eine Zahlungserinnerung bereiten Sie als Entwurf vor und geben sie bewusst frei.',
  ]},
  {id:'datev',section:'office',permission:'finance',title:'Belege an die Steuerkanzlei übergeben',intro:'Buchungsstapel mit Originalen für DATEV.',href:'/datev',action:'DATEV-Übergaben öffnen',words:'steuerberater export buchhaltung',steps:[
@@ -176,7 +177,7 @@ export const guides:HelpGuide[]=[
  ],tip:'Das geht auch ohne Netz. Die Zeiten bleiben auf dem Gerät und werden übertragen, sobald Sie wieder online sind.'},
  {id:'leave',section:'time',permission:'time',title:'Urlaub oder Abwesenheit eintragen',intro:'Antrag stellen und Entscheidung verfolgen.',href:'/leave',action:'Urlaub & Abwesenheit öffnen',words:'krank krankheit frei ferien antrag',steps:[
   '„Abwesenheitsantrag anlegen“ wählen und Art, ersten und letzten Tag eintragen.',
-  'Speichern. Den Stand der Entscheidung sehen Sie in der Liste.',
+  'Speichern. Den Stand der Entscheidung sehen Sie in der Liste. Solange niemand entschieden hat, können Sie den „Antrag zurückziehen“.',
   'Hat sich etwas geändert, sprechen Sie die zuständige Person an; genehmigte Tage werden dort storniert.',
  ]},
  {id:'review',section:'time',permission:'time.approve',title:'Teamzeiten prüfen',intro:'Abgegebene Tage freigeben oder zurückfragen.',href:'/time?tab=review',action:'Teamzeiten prüfen',words:'genehmigen korrektur stunden freigeben',steps:[

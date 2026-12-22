@@ -15,6 +15,7 @@
   } from "#lib/client/api.ts";
   import type { Action, AppData, Row, Field } from "#lib/client/types.ts";
   import LeaveDecision from "./LeaveDecision.svelte";
+  import OrderCancelFacts from "./OrderCancelFacts.svelte";
   import DeliverySummary from "./DeliverySummary.svelte";
   import FieldInput from "./FieldInput.svelte";
   import Icon from "./Icon.svelte";
@@ -199,6 +200,7 @@
           !(action.preset && field.key in action.preset) &&
           !(field.key === "reason" && action.requiresReason) &&
           !(field.key === "confirm_affected_assignments" && records.length === 1 && data.summary?.leaveDecision && !data.summary.leaveDecision.assignments.length) &&
+          !(field.key === "purchases_settled" && records.length === 1 && data.summary?.orderCancel && !data.summary.orderCancel.purchases.length) &&
           !(field.key === "purchase_order_line_id" && action.name === "purchasing.goods.receive" && orderedGoods.length < 2) &&
           // A first date needs no explanation, a changed one does.
           !(field.key === "reason" && action.name === "sales.order.organize" && (!records.some((record) => record.due_date) || (prefilled && (payload.due_date || "") === records[0].due_date))) &&
@@ -380,7 +382,7 @@
       <div>
         <h2 id="action-title">{action.label}</h2>
         <p>
-          {#if action.name === "sales.order.organize"}Leistungsumfang, Preise und die bereits erstellte Auftragsbestätigung bleiben unverändert.{:else if stockAction}Die Buchung bleibt dauerhaft im Bestandsverlauf stehen.{:else}Prüfen Sie den angezeigten Stand. Die Aktion wird erst nach Ihrer
+          {#if action.name === "sales.order.cancel"}Angebot, Belege und erfasste Zeiten bleiben erhalten.{:else if action.name === "sales.order.organize"}Leistungsumfang, Preise und die bereits erstellte Auftragsbestätigung bleiben unverändert.{:else if stockAction}Die Buchung bleibt dauerhaft im Bestandsverlauf stehen.{:else}Prüfen Sie den angezeigten Stand. Die Aktion wird erst nach Ihrer
           Bestätigung ausgeführt.{/if}
         </p>
       </div>
@@ -524,7 +526,7 @@
             Maschinen- und Transportleistungen zum Auftrag. Eine Gutschrift wird
             mit negativem Betrag verrechnet. Diese Zuordnung erzeugt keine
             zweite Zahlung.
-          </p>{/if}{#if action.name === "workforce.leave.approve" && records.length === 1 && data.summary?.leaveDecision}<div class="mb"><LeaveDecision decision={data.summary.leaveDecision} /></div>{/if}{#if goodsReceipt}{#if orderedGoods.length}<ul class="goods-open" aria-label="Offene Mengen">{#each orderedGoods as line}<li><span>{line.description}</span><strong>{display(line.received_quantity ?? "0", "quantity")} von {display(line.quantity, "quantity")} {display(line.unit)} erhalten</strong></li>{/each}</ul>{:else}<div class="notice warning mb"><Icon name="alert" /><div><strong>Keine Position mit Lagerartikel</strong><p>Der Wareneingang bucht Lagerbestand und braucht dafür ein Produkt aus „Produkte & Leistungen“. Diese Bestellung enthält nur frei beschriebene Positionen. Ist die Lieferung da, beenden Sie die Bestellung mit „Bestellung abschließen“.</p></div></div>{/if}{/if}{#if action.name === "workforce.leave.cancel"}<p
+          </p>{/if}{#if action.name === "workforce.leave.approve" && records.length === 1 && data.summary?.leaveDecision}<div class="mb"><LeaveDecision decision={data.summary.leaveDecision} /></div>{/if}{#if action.name === "sales.order.cancel" && records.length === 1 && data.summary?.orderCancel}<OrderCancelFacts facts={data.summary.orderCancel} />{/if}{#if goodsReceipt}{#if orderedGoods.length}<ul class="goods-open" aria-label="Offene Mengen">{#each orderedGoods as line}<li><span>{line.description}</span><strong>{display(line.received_quantity ?? "0", "quantity")} von {display(line.quantity, "quantity")} {display(line.unit)} erhalten</strong></li>{/each}</ul>{:else}<div class="notice warning mb"><Icon name="alert" /><div><strong>Keine Position mit Lagerartikel</strong><p>Der Wareneingang bucht Lagerbestand und braucht dafür ein Produkt aus „Produkte & Leistungen“. Diese Bestellung enthält nur frei beschriebene Positionen. Ist die Lieferung da, beenden Sie die Bestellung mit „Bestellung abschließen“.</p></div></div>{/if}{/if}{#if action.name === "workforce.leave.cancel"}<p
             class="field-help mb"
           >
             Die bestätigte Abwesenheit erhält nachvollziehbare Gegenbuchungen.

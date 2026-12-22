@@ -260,3 +260,9 @@ add('user_preferences',{actor_id:'text NOT NULL',accent:'text NOT NULL',mode:'te
 // Columns introduced by the versioned catalog migrations, also used by bounded bulk imports.
 add('material_spec_versions',{revision:'integer NOT NULL',content_hash:'text',approved_at:'timestamptz'});
 add('product_variant_versions',{approved_at:'timestamptz',approved_by:'text',validation_report:'jsonb'});
+
+// Reversing entries for payments and the reasons of a declined quote or a cancelled order.
+add('payment_allocation_reversals',{allocation_id:'uuid NOT NULL',effective_on:'date NOT NULL',reason:'text NOT NULL'});
+add('payment_returns',{original_payment_id:'uuid NOT NULL',return_payment_id:'uuid NOT NULL',kind:'text NOT NULL',amount:'numeric(20,2) NOT NULL',reason:'text NOT NULL'});
+add('quotes',{decision_reason:'text'});
+add('orders',{cancellation_reason:'text',cancelled_at:'timestamptz'});

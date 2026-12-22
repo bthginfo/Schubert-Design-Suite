@@ -20,10 +20,12 @@
     expired: { action: "sales.quote.revise", title: "Angebot abgelaufen", detail: "Die Gültigkeit ist vorbei. Für eine erneute Zusage eine neue Version mit aktueller Gültigkeit erstellen." },
     superseded: { action: "", title: "Durch eine neue Version ersetzt", detail: "Diese Fassung bleibt unverändert im Verlauf erhalten." },
   };
-  const closed = $derived(["rejected", "expired", "superseded"].includes(record.status));
+  /** A published offer runs out by its date; nobody has to set a status for that. */
+  const state = $derived(record.status === "published" && record.valid_until && String(record.valid_until).slice(0, 10) < new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }) ? "expired" : record.status);
+  const closed = $derived(["rejected", "expired", "superseded"].includes(state));
   const accepted = $derived(record.status === "accepted");
   const position = $derived(closed ? 3 : Math.max(0, steps.findIndex((step) => step.status === record.status)));
-  const step = $derived(plan[record.status]);
+  const step = $derived(plan[state]);
   const action = $derived(step?.action ? actions.find((item) => item.name === step.action) : undefined);
   const order: Row | null = $derived(
     record.order_id ? ((data.related?.orders || []).find((item) => item.id === record.order_id) ?? { id: record.order_id }) : null,
@@ -51,6 +53,7 @@
     {:else if step}
       <div>
         <h2 id="quote-progress-heading">{#if closed}{step.title}{:else}<span class="quote-next-kicker">Nächster Schritt:</span> {step.title}{/if}</h2>
+        {#if state === "rejected" && record.decision_reason}<p>Grund: {record.decision_reason}</p>{/if}
         <p>{step.detail}</p>
         {#if step.action && !action && !closed}<p class="quote-next-owner"><Icon name="lock" size={14} />Diesen Schritt führt eine dafür berechtigte Person aus.</p>{/if}
       </div>
