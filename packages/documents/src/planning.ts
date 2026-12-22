@@ -4,7 +4,7 @@ import {planningFontBase64}from'./planning-fonts.js';
 import { inscriptionPreviewDefaults, type DesignSnapshot, type InscriptionElement } from '@schubert/contracts';
 import { placeSheetLabels, type PlacedSheetLabel, type SheetBox, type SheetLabel, type SheetLine } from './planning-dimensions.js';
 import { glyphOutline, loadPreviewFont, previewFontLabel, type PreviewFont } from './planning-lettering.js';
-import { applyMatrix, calculateBOM, mm, projectDesign, projectTileJoints, projectedBodyBounds, planDimensions, projectPoint, dimensionTextAnchor, layoutDimension, measureValue, workshopList, surfaceMatrix, validateDesign,contourParts, type DesignView, type ViewShape } from '@schubert/geometry';
+import { ceilingGuideLabel, ceilingGuides, applyMatrix, calculateBOM, mm, projectDesign, projectTileJoints, projectedBodyBounds, planDimensions, projectPoint, dimensionTextAnchor, layoutDimension, measureValue, workshopList, surfaceMatrix, validateDesign,contourParts, type DesignView, type ViewShape } from '@schubert/geometry';
 
 export type PlanningPdfMeta = {
   title: string; revision: string; status: string; audience?: 'internal' | 'customer' | 'supplier';
@@ -166,6 +166,12 @@ async function buildPlanningOutput(snapshot: DesignSnapshot, meta: PlanningPdfMe
     [...projected.shapes.filter(behind), ...projected.shapes.filter(shape => !behind(shape))].forEach(shape => stroke(page, shape, p, outlines, obstacles));
     // Joints are a fine background pattern; one path keeps large floors small in the file.
     for (const lines of projectTileJoints(snapshot, view).values()) page.drawSvgPath(lines.map(([x1, y1, x2, y2]) => { const a = p(x1, y1), b = p(x2, y2); return `M${a.x.toFixed(2)} ${(-a.y).toFixed(2)}L${b.x.toFixed(2)} ${(-b.y).toFixed(2)}`; }).join(''), { x: 0, y: 0, borderColor: rgb(.62,.65,.62), borderWidth: .25 });
+    // Under a sloped ceiling the floor plan says where standing height and full height begin.
+    if (view === 'top') for (const line of ceilingGuides(snapshot)) line.segments.forEach(([a, b], index) => {
+      const flip = b[0] < a[0] - .5 || Math.abs(b[0] - a[0]) <= .5 && b[1] < a[1], from = p(...(flip ? b : a)), to = p(...(flip ? a : b)), angle = Math.atan2(to.y - from.y, to.x - from.x);
+      page.drawLine({ start: from, end: to, thickness: .6, color: rgb(.42,.47,.44), dashArray: [6, 3] });
+      if (!index) page.drawText(ceilingGuideLabel(line), { x: from.x + 6 * Math.cos(angle) - 3 * Math.sin(angle), y: from.y + 6 * Math.sin(angle) + 3 * Math.cos(angle), size: 7.5, font: fonts[0]!, color: rgb(.32,.37,.34), rotate: degrees(angle * 180 / Math.PI) });
+    });
     // Inscriptions appear in the chosen preview font wherever the view shows their surface
     // true to scale and unmirrored (front view of an upright stone, top view of a slab).
     const letteringBoxes: SheetBox[] = [], drawnInscriptions = new Set<string>();

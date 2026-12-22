@@ -5,6 +5,7 @@ import { sampleRing,contourParts } from './contours.js';
 import { measureValue } from './model.js';
 import { applyMatrix, worldMatrix, surfaceMatrix, worldPoint } from './transforms.js';
 import { roomContour } from './validation.js';
+import {ceilingGuides,ceilingPolyline,wallTopLine} from './ceiling.js';
 import {calibrateReference,sourcePointToMm}from'./references.js';
 import{doorSwingContour,openingPlanGap}from'./openings.js';
 
@@ -14,6 +15,13 @@ export type ProjectedDesign = { shapes: ViewShape[]; texts: Array<{ elementId: s
   bounds: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number } };
 export function projectPoint(point: Point3, view: DesignView): Point2 {
   return view === 'top' ? { xMm: point.xMm, yMm: point.yMm } : view === 'front' ? { xMm: point.xMm, yMm: point.zMm } : { xMm: point.yMm, yMm: point.zMm };
+}
+/** Outline of a wall seen from the side; under a sloped ceiling its upper edge follows the slope. */
+function wallElevation(snapshot:DesignSnapshot,wallId:string,a:Point3,b:Point3,startExtension:number,height:string):Point3[]{
+  const top=wallTopLine(snapshot,wallId),x=Number(a.xMm),y=Number(a.yMm),length=Math.hypot(Number(b.xMm)-x,Number(b.yMm)-y);
+  if(!top||!length)return[a,b,{...b,zMm:mm(new D(b.zMm).plus(height))},{...a,zMm:mm(new D(a.zMm).plus(height))}];
+  const ux=(Number(b.xMm)-x)/length,uy=(Number(b.yMm)-y)/length;
+  return[a,b,...ceilingPolyline(top,-startExtension,length-startExtension).reverse().map(([s,h])=>({xMm:mm(x+ux*(s+startExtension)),yMm:mm(y+uy*(s+startExtension)),zMm:mm(Number(a.zMm)+h)}))];
 }
 export function projectDesign(snapshot: DesignSnapshot, view: DesignView = snapshot.kind === 'memorial' ? 'front' : 'top'): ProjectedDesign {
   const shapes: ViewShape[] = [], texts: ProjectedDesign['texts'] = [];
@@ -28,7 +36,7 @@ export function projectDesign(snapshot: DesignSnapshot, view: DesignView = snaps
       if (view === 'top' && thickness !== null) {
         const footprint=wallCoreFootprint(snapshot,element.id);if(footprint)shapes.push({elementId:element.id,label:element.label,kind:element.kind,points:sampleRing(footprint.outer),holes:[],closed:true});
         for(const layer of wallLayerFootprints(snapshot,element.id))shapes.push({elementId:element.id,label:`${element.label} · Schicht`,kind:'wall',points:sampleRing(layer.contour.outer),holes:[],closed:true,secondary:true});
-      } else if (height !== null && view !== 'top') shapes.push({ elementId: element.id, label: element.label, kind: element.kind, points: [a,b,{...b,zMm:mm(new D(b.zMm).plus(height))},{...a,zMm:mm(new D(a.zMm).plus(height))}].map(p => projectPoint(p,view)), holes: [], closed: true });
+      } else if (height !== null && view !== 'top') shapes.push({ elementId: element.id, label: element.label, kind: element.kind, points: wallElevation(snapshot,element.id,a,b,Number(ends?.startExtensionMm??0),height).map(p => projectPoint(p,view)), holes: [], closed: true });
       else shapes.push({ elementId: element.id, label: element.label, kind: element.kind, points:[projectPoint(a,view),projectPoint(b,view)],holes:[],closed:false,estimated:true });
     }
     if (element.kind === 'opening') {
@@ -49,6 +57,8 @@ export function projectDesign(snapshot: DesignSnapshot, view: DesignView = snaps
       let matrix = surfaceMatrix(snapshot, element.id);
       if (element.kind === 'machining') matrix = surfaceMatrix(snapshot, element.hostElementId);
       const project = (points: Point2[], zMm='0') => points.map(p=>projectPoint(applyMatrix({...p,zMm},matrix),view));
+      // A covering under the ceiling hangs above everything else: the floor plan only shows its outline.
+      if(view==='top'&&element.kind==='surface'&&element.surfaceType==='ceiling'){for(const part of contourParts(contour)){const ring=project(sampleRing(part.outer));shapes.push({elementId:element.id,label:element.label,kind:element.kind,points:[...ring,ring[0]],holes:[],closed:false,estimated:true});}continue;}
       for(const part of contourParts(contour)){const base = sampleRing(part.outer),front=project(base);
       // An edge-on curved face is a line, not a stack of sampling facets.
       const area=front.reduce((sum,p,i)=>{const q=front[(i+1)%front.length];return sum+Number(p.xMm)*Number(q.yMm)-Number(q.xMm)*Number(p.yMm);},0);
@@ -97,6 +107,8 @@ export function projectedBodyBounds(snapshot:DesignSnapshot,projected:ProjectedD
   const xs=points.map(p=>Number(p.xMm)),ys=points.map(p=>Number(p.yMm)),low=(values:number[])=>values.reduce((a,b)=>Math.min(a,b),Infinity),high=(values:number[])=>values.reduce((a,b)=>Math.max(a,b),-Infinity);
   const minX=low(xs),minY=low(ys),maxX=high(xs),maxY=high(ys);return{minX,minY,maxX,maxY,width:Math.max(1,maxX-minX),height:Math.max(1,maxY-minY)};
 }
+/** Plain name of a height line under a slope, e.g. „Höhe 2,00 m“. */
+export const ceilingGuideLabel=(guide:{heightMm:number;full:boolean})=>(guide.full?'Volle Höhe ':'Höhe ')+(guide.heightMm/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:3})+' m';
 export function escapeXml(value: string): string {return value.replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]!));}
 export function scaledDrawingSize(widthMm: string, heightMm: string, scale=20): { widthMm: string; heightMm:string } {
   if (!Number.isFinite(scale)||scale<=0) throw new Error('Maßstab muss positiv sein.');
@@ -107,5 +119,6 @@ export function renderTechnicalSvg(snapshot: DesignSnapshot, view:DesignView=sna
   const model=projectDesign(snapshot,view),b=model.bounds,size=scaledDrawingSize(String(b.width),String(b.height),scale);
   const path=(points:Point2[],closed:boolean)=>points.map((p,i)=>`${i?'L':'M'}${p.xMm},${mm(new D(p.yMm).negated())}`).join(' ')+(closed?' Z':'');
   const shapes=model.shapes.filter(s=>s.points.length>1).map(s=>`<path data-element-id="${escapeXml(s.elementId)}" d="${path(s.points,s.closed)} ${s.holes.map(h=>path(h,true)).join(' ')}" fill="${s.erase?'#ffffff':s.kind==='room'?'#f6f5f2':s.kind==='clearance'?'none':s.closed&&!s.secondary?'#eceeea':'none'}" fill-rule="evenodd" stroke="${s.erase?'#ffffff':s.kind==='opening'?'#315c4c':'#202522'}" stroke-width="${scale*(s.erase?.5:.25)}"${!s.erase&&(s.secondary||s.estimated||s.demolition||s.kind==='clearance')?' stroke-dasharray="'+scale*1.5+' '+scale+'"':''}><title>${escapeXml(s.demolition?'Rückbau: '+s.label:s.label)}</title></path>${jointPath(s.elementId)}`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size.widthMm}mm" height="${size.heightMm}mm" viewBox="${b.minX} ${-b.maxY} ${b.width} ${b.height}" role="img" aria-label="${escapeXml(view)} · Revision ${escapeXml(snapshot.revisionId)} · 1:${scale}"><metadata>Revision ${escapeXml(snapshot.revisionId)}; Kernel ${escapeXml(snapshot.geometryEngineVersion)}; mm; 1:${scale}. Inschrifttext separat: keine Ersatzglyphen oder Bohrschablone.</metadata>${shapes}</svg>`;
+  const guides=view!=='top'?'':ceilingGuides(snapshot).map(guide=>`<path data-ceiling="${escapeXml(guide.roomId)}" d="${guide.segments.map(([a,b])=>`M${a[0].toFixed(1)},${(-a[1]).toFixed(1)}L${b[0].toFixed(1)},${(-b[1]).toFixed(1)}`).join('')}" fill="none" stroke="#6f7a72" stroke-width="${scale*.18}" stroke-dasharray="${scale*3} ${scale*1.5}"><title>${escapeXml(ceilingGuideLabel(guide))}</title></path>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size.widthMm}mm" height="${size.heightMm}mm" viewBox="${b.minX} ${-b.maxY} ${b.width} ${b.height}" role="img" aria-label="${escapeXml(view)} · Revision ${escapeXml(snapshot.revisionId)} · 1:${scale}"><metadata>Revision ${escapeXml(snapshot.revisionId)}; Kernel ${escapeXml(snapshot.geometryEngineVersion)}; mm; 1:${scale}. Inschrifttext separat: keine Ersatzglyphen oder Bohrschablone.</metadata>${shapes}${guides}</svg>`;
 }

@@ -6,7 +6,7 @@
   import {Reflector} from 'three/addons/objects/Reflector.js';
   import {modelLoader} from '#lib/studio3d/model-loader.ts';
   import {detectObjectShape,type DesignSnapshot} from '@schubert/contracts';
-  import { hasAssetUsage } from '@schubert/geometry';
+  import {slopeClearance, hasAssetUsage } from '@schubert/geometry';
   import {buildPlan,disposeObject as disposeWith,planMatrix,PLAN_TO_SCENE} from '#lib/studio3d/build-plan.ts';
   import {StoneLibrary,type SlabPhoto} from '#lib/studio3d/stone-library.ts';
   import type {SceneHandle} from '#lib/studio3d/photo.ts';
@@ -49,9 +49,12 @@
    * the far walls stay visible from every side without switching walls off.
    */
   const sceneCenter=new THREE.Vector3(),planBox=new THREE.Box3();
+  /** Ceiling above a place under a slope, in scene metres. Everywhere else the box of the plan is the limit. */
+  const slopedCeilings=$derived(snapshot.elements.flatMap(e=>e.kind==='room'&&e.ceilingSlopes?.length?[slopeClearance(snapshot,e.id)]:[]).filter(room=>room!==null));
+  function ceilingAt(place:THREE.Vector3){for(const room of slopedCeilings){const height=room.at(place.x*1000,-place.z*1000);if(height!==null)return(room.baseZ+height)/1000;}return Infinity;}
   function applyCutaway(eye=camera.position,target=controls?.target){
     if(!target||snapshot.kind==='memorial')return;
-    const indoors=planBox.containsPoint(eye);const view=eye.clone().sub(target),steep=Math.abs(view.y)/Math.max(.00001,view.length())>.94;view.y=0;
+    const indoors=planBox.containsPoint(eye)&&eye.y<ceilingAt(eye);const view=eye.clone().sub(target),steep=Math.abs(view.y)/Math.max(.00001,view.length())>.94;view.y=0;
     const flat=view.lengthSq()<1e-8||steep||indoors;if(!flat)view.normalize();
     for(const child of root.children){
       const center=child.userData.center as THREE.Vector3|undefined;if(!center)continue;
@@ -66,8 +69,11 @@
   /** Standing in the room at eye height, looking across its longest free line. */
   function standingPlace(){
     if(planBox.isEmpty())return null;const size=planBox.getSize(new THREE.Vector3()),center=planBox.getCenter(new THREE.Vector3()),eye=planBox.min.y+Math.min(1.55,size.y*.72);
-    const solids=root.children.filter(child=>child.visible&&!child.userData.ghost),ray=new THREE.Raycaster();let best:{position:THREE.Vector3;score:number}|null=null;
-    for(const sx of[-1,1])for(const sz of[-1,1]){const position=new THREE.Vector3(center.x+sx*(size.x/2-.42),eye,center.z+sz*(size.z/2-.42)),toward=new THREE.Vector3(center.x,eye-.35,center.z).sub(position),distance=toward.length();ray.set(position,toward.normalize());ray.far=distance*2;
+    const solids=root.children.filter(child=>child.visible&&!child.userData.ghost),ray=new THREE.Raycaster(),middle=new THREE.Vector3(center.x,eye,center.z);let best:{position:THREE.Vector3;score:number}|null=null;
+    for(const sx of[-1,1])for(const sz of[-1,1]){const position=new THREE.Vector3(center.x+sx*(size.x/2-.42),eye,center.z+sz*(size.z/2-.42));
+      // Under a slope the viewer steps forward until the head is free.
+      for(let step=0;step<40&&ceilingAt(position)<eye+.18;step++)position.lerp(middle,.06);
+      const toward=new THREE.Vector3(center.x,eye-.35,center.z).sub(position),distance=toward.length();ray.set(position,toward.normalize());ray.far=distance*2;
       const blocked=ray.intersectObjects(solids,true)[0]?.distance??distance*2;let seen=0;for(const child of solids){if(child.userData.wall||!child.userData.elementId)continue;const middle=new THREE.Box3().setFromObject(child).getCenter(new THREE.Vector3()).sub(position).normalize();if(middle.dot(toward)>.62)seen++;}
       const score=Math.min(blocked,distance*1.4)*3+seen;if(!best||score>best.score)best={position,score};}
     return{position:best!.position,target:new THREE.Vector3(center.x,eye-.32,center.z),fov:66};
@@ -84,7 +90,7 @@
     else{const tops=live.filter(e=>e.kind==='stone_piece'&&e.purpose==='countertop').map(e=>e.id),fallback=live.filter(e=>e.kind==='catalog_object').map(e=>e.id).slice(0,1);detail=boxOf(new Set(tops.length?tops:fallback));
       // The mirror and tap above and the cabinet below belong to the washplace.
       if(detail){const near=detail.clone().expandByVector(new THREE.Vector3(.15,1.3,.15));for(const element of live){if(element.kind!=='catalog_object')continue;const box=boxOf(new Set([element.id]));if(box&&near.containsPoint(box.getCenter(new THREE.Vector3())))detail.union(box);}}}
-    const front=snapshot.kind==='memorial'?inscriptionViewDirection(snapshot):null,box=new THREE.Box3().setFromObject(root);return{kind:snapshot.kind==='memorial'?'memorial':'room_plan',box:snapshot.kind==='memorial'?box:planBox.clone(),detail,front,target:controls?.target.clone()??box.getCenter(new THREE.Vector3()),ground:Math.max(box.min.y,snapshot.kind==='memorial'?0:-Infinity),standing:standingPlace};
+    const front=snapshot.kind==='memorial'?inscriptionViewDirection(snapshot):null,box=new THREE.Box3().setFromObject(root);return{kind:snapshot.kind==='memorial'?'memorial':'room_plan',box:snapshot.kind==='memorial'?box:planBox.clone(),detail,front,ceiling:ceilingAt,target:controls?.target.clone()??box.getCenter(new THREE.Vector3()),ground:Math.max(box.min.y,snapshot.kind==='memorial'?0:-Infinity),standing:standingPlace};
   }
   function navigate(command:CameraCommand){
     if(!controls)return;if(command.action==='inside'){standInside();return;}if(command.action==='overview'){fitCamera(true);return;}

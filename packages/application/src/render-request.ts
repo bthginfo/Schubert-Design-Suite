@@ -5,7 +5,7 @@ import {designSnapshotSchema} from '@schubert/contracts';
 import {withTenant,one} from '@schubert/db';
 import {requireRule} from '@schubert/domain';
 import {privateBytes,readPrivate,callWorker} from '@schubert/adapters';
-import {validateDesign,worldMatrix,surfaceMatrix,worldPoint,measureValue,roomContour,multiplyMatrix,transformMatrix,IDENTITY_TRANSFORM,hasAssetUsage,wallCoreEnds,wallCoreMesh,wallLayerMeshes,layerSlices,withThroughCutouts,miterCut,machiningDepth,mm,wallJoinConsistencyIssues} from '@schubert/geometry';
+import {ceilingPolyline,polygonContour,wallTopLine,validateDesign,worldMatrix,surfaceMatrix,worldPoint,measureValue,roomContour,multiplyMatrix,transformMatrix,IDENTITY_TRANSFORM,hasAssetUsage,wallCoreEnds,wallCoreMesh,wallLayerMeshes,layerSlices,withThroughCutouts,miterCut,machiningDepth,mm,wallJoinConsistencyIssues} from '@schubert/geometry';
 import {canonical,hash,getRecord} from './core.js';
 import {assertDocumentAccess} from './document-access.js';
 export const RENDER_SCENE_VERSION='schubert-scene/1.0.4';
@@ -109,7 +109,7 @@ export function renderGeometry(snapshot:DesignSnapshot){
     if(e.kind==='wall'){
       const a=worldPoint(snapshot,e.startNodeId),b=worldPoint(snapshot,e.endNodeId),dx=Number(b.xMm)-Number(a.xMm),dy=Number(b.yMm)-Number(a.yMm),length=Math.hypot(dx,dy),h=value(e.heightMeasureId),t=value(e.coreThicknessMeasureId);if(!length||h===null||t===null){warnings.push(`${e.id}: Wandabmessungen offen.`);continue;}
       const rect=(x:number,y:number,w:number,h:number):Contour=>{const points=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];return{outer:points.map((p,i)=>({kind:'line',from:{xMm:String(p[0]),yMm:String(p[1])},to:{xMm:String(points[(i+1)%4][0]),yMm:String(points[(i+1)%4][1])}})),holes:[]};};
-      const ends=wallCoreEnds(snapshot,e.id),start=Number(ends?.startExtensionMm??0),end=Number(ends?.endExtensionMm??0);const contour=rect(-start,0,length+start+end,Number(h));for(const opening of snapshot.elements)if(opening.kind==='opening'&&opening.wallId===e.id&&opening.openingType!=='recess'&&opening.phase!=='demolition'){
+      const ends=wallCoreEnds(snapshot,e.id),start=Number(ends?.startExtensionMm??0),end=Number(ends?.endExtensionMm??0);const contour=rect(-start,0,length+start+end,Number(h)),slope=wallTopLine(snapshot,e.id);if(slope){const points=[[-start,0],[length+end,0],...ceilingPolyline(slope,-start,length+end).reverse()].map(([x,y])=>({xMm:mm(x!),yMm:mm(y!)}));contour.outer=polygonContour(points).outer;}for(const opening of snapshot.elements)if(opening.kind==='opening'&&opening.wallId===e.id&&opening.openingType!=='recess'&&opening.phase!=='demolition'){
         const o=value(opening.offsetAlongWallMeasureId),w=value(opening.widthMeasureId),oh=value(opening.heightMeasureId),s=value(opening.sillHeightMeasureId);if([o,w,oh,s].includes(null)){warnings.push(`${opening.id}: Öffnungsabmessungen offen.`);continue;}contour.holes.push(rect(Number(o),Number(s),Number(w),Number(oh)).outer);
       }
       const ux=dx/length,uy=dy/length;const matrix=[ux,0,uy,Number(a.xMm)-uy*Number(t)/2,uy,0,-ux,Number(a.yMm)+ux*Number(t)/2,0,1,0,Number(a.zMm),0,0,0,1];const coreMesh=wallCoreMesh(snapshot,e.id);for(const id of coreMesh?.unresolvedOpeningIds??[])warnings.push(`${snapshot.elements.find(e=>e.id===id)?.label??'Wandöffnung'}: Öffnungsmaße oder Nischentiefe offen; die Öffnung wird nicht geraten.`);bodies.push({id:e.id,kind:e.kind,matrix,contour,mesh:coreMesh,depthMm:t,zMm:'0',cuts:[]});

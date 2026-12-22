@@ -45,9 +45,14 @@ export const openingElementSchema = z.strictObject({ ...base, kind: z.literal('o
   openingType: z.enum(['door','window','recess','passage']), offsetAlongWallMeasureId: idSchema,
   widthMeasureId: idSchema, heightMeasureId: idSchema, sillHeightMeasureId: idSchema,
   hingeSide: z.enum(['left','right']).nullable(), openingDirection: z.enum(['inward','outward','sliding','none']),recessDepthMeasureId:idSchema.nullable().optional(),recessSide:z.enum(['left','right']).optional() });
+/** A sloped ceiling: starts at the inner face of one boundary wall at the knee height and rises into the room. */
+export const ceilingSlopeSchema = z.strictObject({ wallId: idSchema,
+  kneeHeightMm: mmSchema.refine(value => Number(value) >= 0 && Number(value) <= 10000, 'Kniestock zwischen 0 und 10.000 mm angeben.'),
+  pitchDeg: decimalAngleSchema.refine(value => Number(value) >= 5 && Number(value) <= 85, 'Dachneigung zwischen 5° und 85° angeben.') });
+export type CeilingSlope = z.infer<typeof ceilingSlopeSchema>;
 export const roomElementSchema = z.strictObject({ ...base, kind: z.literal('room'), roomId: idSchema, floorId: idSchema,
   boundary: z.array(z.strictObject({ wallId: idSchema, side: z.enum(['left','right']) })).max(1000),
-  floorLayers: z.array(materialLayerSchema).max(100), finishedFloorLevelMeasureId: idSchema, tileLayout: tileLayoutSchema.nullable().optional() });
+  floorLayers: z.array(materialLayerSchema).max(100), finishedFloorLevelMeasureId: idSchema, tileLayout: tileLayoutSchema.nullable().optional(), ceilingSlopes: z.array(ceilingSlopeSchema).max(12).optional() });
 /** Where a stone is cut from the photographed slab. */
 export const slabPlacementSchema = z.strictObject({ xMm: mmSchema, yMm: mmSchema, rotationDeg: decimalAngleSchema });
 const slabSizeSchema = mmSchema.refine(value => Number(value) >= 50 && Number(value) <= 10000, 'Plattenmaß zwischen 50 und 10.000 mm angeben.');
@@ -172,7 +177,7 @@ export const designOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({type:z.literal('confirm_contour_import'),elementId:idSchema,evidenceVersionId:idSchema,acceptedErrorMm:mmSchema,statement:z.string().min(10).max(10000),confirmedBy:idSchema.optional(),confirmedAt:z.iso.datetime({offset:true}).optional()}),
   z.strictObject({ type: z.literal('set_technical_note'), elementId: idSchema, text: z.string().max(10000), category: noteElementSchema.shape.category, ruleVersionId: idSchema.nullable() }),
   z.strictObject({ type: z.literal('set_connection_spec'), elementId: idSchema, connectionType: connectionElementSchema.shape.connectionType, specificationVersionId: idSchema.nullable(), hostElementId: idSchema.nullable() }),
-  z.strictObject({ type: z.literal('set_room_spec'), elementId: idSchema, roomId: idSchema.optional(), floorId: idSchema.optional(), floorLayers: z.array(materialLayerSchema).optional(),boundary:roomElementSchema.shape.boundary.optional(),tileLayout:tileLayoutSchema.nullable().optional() }),
+  z.strictObject({ type: z.literal('set_room_spec'), elementId: idSchema, roomId: idSchema.optional(), floorId: idSchema.optional(), floorLayers: z.array(materialLayerSchema).optional(),boundary:roomElementSchema.shape.boundary.optional(),tileLayout:tileLayoutSchema.nullable().optional(),ceilingSlopes:z.array(ceilingSlopeSchema).max(12).optional() }),
   z.strictObject({ type: z.literal('set_grave_border_spec'), elementId: idSchema, materialSpecVersionId: idSchema }),
   z.strictObject({ type: z.literal('set_clearance_spec'), elementId: idSchema, hostElementId: idSchema.nullable(), ruleVersionId: idSchema.nullable() }),
   z.strictObject({ type: z.literal('set_slope_spec'), elementId: idSchema, hostElementId:idSchema.optional(), start: point3Schema.optional(), end: point3Schema.optional(), ruleVersionId: idSchema.nullable().optional() }),

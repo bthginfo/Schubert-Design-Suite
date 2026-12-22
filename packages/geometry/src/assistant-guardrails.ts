@@ -132,6 +132,7 @@ export function assistantGuardrailIssues(
     if (
       guardrails.preserveMeasurements &&
       (op.type === "set_design_target" ||
+        (op.type === "set_room_spec" && !!op.ceilingSlopes) ||
         (["move_element", "set_element_position"].includes(op.type) &&
           element &&
           ["node", "wall", "room"].includes(element.kind)))

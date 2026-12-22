@@ -58,6 +58,7 @@ const names: Record<string, string> = {
   backFinish: "Oberfläche der Rückseite",
   edgeProfiles: "Kantenprofile",
   tileLayout: "Verlegemuster",
+  ceilingSlopes: "Dachschrägen",
   layers: "Schichten und Beläge",
   floorLayers: "Bodenaufbau",
   displayShape: "Darstellung",
@@ -114,6 +115,7 @@ function crafted(snapshot: DesignSnapshot, element: Row, key: string, labels: Re
   if (key === "displayShape") return objectShape(v)?.label ?? null;
   if (key === "previewFinish") return letteringFinishes.find((item) => item.key === v)?.label ?? null;
   if (key === "tileLayout") return `${layingPatternLabel(v.pattern)}, ${decimal(v.lengthMm)} × ${decimal(v.widthMm)} mm, Fuge ${decimal(v.jointMm)} mm`;
+  if (key === "ceilingSlopes") return (v as Row[]).map((slope) => `${snapshot.elements.find((item) => item.id === slope.wallId)?.label ?? "Wand"}: Kniestock ${decimal(slope.kneeHeightMm)} mm, Neigung ${decimal(slope.pitchDeg)}°`).join("\n") || "Keine";
   if (key === "edgeProfiles") {
     const contour = element.finishedContour, groups = new Map<string, Set<string>>();
     for (const use of v) {

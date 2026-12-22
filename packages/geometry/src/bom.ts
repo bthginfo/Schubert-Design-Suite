@@ -7,6 +7,7 @@ import { roomContour, validateDesign } from './validation.js';
 import{roomClearPoints}from'./room-dimensions.js';
 import{surfaceAreaMm2,surfaceEdgeLengthMm,surfaceSlope}from'./slope.js';
 import{hostMachining,machiningDepth,machiningVolumeMm3,machiningNames,miterCut}from'./machining.js';
+import{areaBelow,ceilingFaces,wallTopLine}from'./ceiling.js';
 import{wallCoreMesh,wallLayerMeshes,wallMeshVolumeMm3}from'./walls.js';
 
 export type BomLine = {
@@ -74,6 +75,9 @@ export function calculateBOM(snapshot: DesignSnapshot): BomSnapshot {
       lines.push({ ...base(element.id, element.label, 'Raumfläche'), quantity: area, unit: 'm²', grossAreaM2: area, netAreaM2: area, edgeLengthM: decimalString(new D(contourPerimeterMm(contour)).div(1000)), notes: ['Raumgrenze aus gemeinsam referenzierten Wandachsen; lichte Maße separat bestätigen.'] });
       // Floor build-ups end at the finished wall faces, not at the wall axes.
       const clear = roomClearPoints(snapshot, element.id), layerArea = clear ? decimalString(new D(contourAreaMm2(polygonContour(clear))).div(1000000)) : area;
+      for (const face of ceilingFaces(snapshot, element.id)) if (face.plane) { const slope = element.ceilingSlopes!.find(item => item.wallId === face.wallId)!, wall = snapshot.elements.find(item => item.id === face.wallId)?.label ?? 'Wand';
+        lines.push({ ...base(`${element.id}:slope:${face.wallId}`, `${element.label} · Dachschräge an ${wall}`, 'Dachschräge'), elementId: element.id, quantity: decimalString(new D(face.areaM2.toFixed(6))), unit: 'm²', grossAreaM2: decimalString(new D(face.areaM2.toFixed(6))), netAreaM2: decimalString(new D(face.areaM2.toFixed(6))),
+          notes: [`Kniestock ${slope.kneeHeightMm.replace('.', ',')} mm · Neigung ${slope.pitchDeg.replace('.', ',')}°`, 'Sichtbare Schrägfläche innen; Dachfenster und Aufbau sind nicht enthalten.'] }); }
       const layerNote = clear ? 'Lichte Raumfläche zwischen den Wandoberflächen; Türleibungen und Verschnitt nicht enthalten.' : 'Fläche bis zu den Wandachsen, weil Wandstärken fehlen oder die Wände nicht geschlossen aneinander anschließen. Menge vor Bestellung prüfen.';
       for (const layer of element.floorLayers) {
         const thickness = measureValue(snapshot, layer.thicknessMeasureId);
@@ -86,7 +90,7 @@ export function calculateBOM(snapshot: DesignSnapshot): BomSnapshot {
       const start = snapshot.elements.find(e => e.id === element.startNodeId), end = snapshot.elements.find(e => e.id === element.endNodeId);
       if (start?.kind !== 'node' || end?.kind !== 'node') continue;
       const length = distance(worldPoint(snapshot, start.id), worldPoint(snapshot, end.id)), height = measureValue(snapshot, element.heightMeasureId);
-      const gross = height === null ? null : new D(length).times(height);
+      const slope = wallTopLine(snapshot, element.id), gross = height === null ? null : slope ? new D(areaBelow(slope, 0, Number(length)).toFixed(4)) : new D(length).times(height);
       const openingArea = snapshot.elements.filter(e => e.kind === 'opening' && e.wallId === element.id && e.openingType !== 'recess' && e.phase !== 'demolition').reduce<{unplaced:InstanceType<typeof D>;placed:number[][]}>((result, opening) => {
         if (opening.kind !== 'opening') return result;
         const [w, h, x, z] = [opening.widthMeasureId, opening.heightMeasureId, opening.offsetAlongWallMeasureId, opening.sillHeightMeasureId].map(id => measureValue(snapshot, id));

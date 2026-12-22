@@ -340,6 +340,8 @@ export function applyOperations(input: DesignSnapshot, operations: DesignOperati
       case 'set_technical_note':case 'set_connection_spec':case 'set_room_spec':case 'set_grave_border_spec':case 'set_clearance_spec':case 'set_slope_spec':{
         const expected={set_technical_note:'technical_note',set_connection_spec:'connection',set_room_spec:'room',set_grave_border_spec:'grave_border',set_clearance_spec:'clearance',set_slope_spec:'slope'}[operation.type];
         if(element!.kind!==expected)throw new Error('Fachoperation passt nicht zum Elementtyp.');const{type:_type,elementId:_id,...changes}=operation;Object.assign(element!,changes);
+        // A slope belongs to its wall; without the wall in the room outline it has no place, and an empty list means a flat ceiling.
+        if(element!.kind==='room'&&element!.ceilingSlopes){const room=element!;const slopes=room.ceilingSlopes!.filter(s=>operation.type==='set_room_spec'&&operation.ceilingSlopes||room.boundary.some(b=>b.wallId===s.wallId));if(slopes.length)room.ceilingSlopes=slopes;else delete room.ceilingSlopes;}
         if(element!.kind==='slope'&&operation.type==='set_slope_spec'&&(operation.start||operation.end))for(const[id,value]of[[element!.riseMeasureId,mm(new D(element!.end.zMm).minus(element!.start.zMm))],[element!.runMeasureId,mm(new D(element!.end.xMm).minus(element!.start.xMm).pow(2).plus(new D(element!.end.yMm).minus(element!.start.yMm).pow(2)).sqrt())]])if(snapshot.measurements[id]?.semantic==='design_target')snapshot.measurements[id]=targetMeasure(value,snapshot.measurements[id].isEstimated);
         break;
       }

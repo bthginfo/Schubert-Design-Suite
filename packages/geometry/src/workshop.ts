@@ -6,6 +6,7 @@ import { D, decimalString } from './precision.js';
 import { contourPolygon, insetRing } from './polygon-view.js';
 import { surfaceAreaMm2, surfaceEdgeLengthMm } from './slope.js';
 import { isStripLayout, layTiles, roomFloorContour } from './tiles.js';
+import { wallTopLine } from './ceiling.js';
 import { wallLayerMeshes, wallMeshVolumeMm3 } from './walls.js';
 
 /**
@@ -72,7 +73,7 @@ export function workshopList(snapshot: DesignSnapshot, materials: Record<string,
     } else if (element.kind === 'wall') {
       for (const { layerId, mesh } of wallLayerMeshes(snapshot, element.id)) { const layer = element.layers.find(item => item.id === layerId), thickness = layer && measureValue(snapshot, layer.thicknessMeasureId); if (!layer || !thickness || !(Number(thickness) > 0) || mesh.unresolvedOpeningIds.length || !densityOf(materials[layer.materialSpecVersionId]) && !layer.surfaceFinish) continue;
         const volume = wallMeshVolumeMm3(mesh), start = snapshot.elements.find(item => item.id === element.startNodeId), end = snapshot.elements.find(item => item.id === element.endNodeId), area = new D(volume).div(thickness), height = measureValue(snapshot, element.heightMeasureId); if (start?.kind !== 'node' || end?.kind !== 'node') continue;
-        add({ elementId: element.id, label: element.label + ', Wandbelag', use: 'Belag', materialId: layer.materialSpecVersionId, pieces: 1, lengthMm: height ? plain(area.div(height).toFixed(), 0)! : 'offen', widthMm: plain(height) ?? 'offen', thicknessMm: plain(thickness), roughMm: null, areaM2: area.div(1e6).toDecimalPlaces(3).toFixed(), finishes: layer.surfaceFinish ? [surfaceFinishLabel(layer.surfaceFinish)!] : [], edges: [], edgeLengthM: '0', machining: [], volumeMm3: new D(volume).toFixed(), notes: ['Fläche nach Abzug der Öffnungen, Länge rechnerisch', 'Plattenaufteilung noch offen'] }); }
+        add({ elementId: element.id, label: element.label + ', Wandbelag', use: 'Belag', materialId: layer.materialSpecVersionId, pieces: 1, lengthMm: height ? plain(area.div(height).toFixed(), 0)! : 'offen', widthMm: plain(height) ?? 'offen', thicknessMm: plain(thickness), roughMm: null, areaM2: area.div(1e6).toDecimalPlaces(3).toFixed(), finishes: layer.surfaceFinish ? [surfaceFinishLabel(layer.surfaceFinish)!] : [], edges: [], edgeLengthM: '0', machining: [], volumeMm3: new D(volume).toFixed(), notes: [`Fläche nach Abzug der Öffnungen${wallTopLine(snapshot, element.id) ? ' und unter der Dachschräge' : ''}, Länge rechnerisch`, 'Plattenaufteilung noch offen'] }); }
     } else if (element.kind === 'surface') covering(element.id, element.label, element.contour, surfaceAreaMm2(snapshot, element.id, element.contour), element.tileLayout, [...element.layers].reverse().find(layer => densityOf(materials[layer.materialSpecVersionId]) || layer.surfaceFinish) ?? (element.tileLayout ? element.layers.at(-1) : undefined));
     else if (element.kind === 'room') {
       const contour = roomFloorContour(snapshot, element.id), layer = element.floorLayers.find(item => densityOf(materials[item.materialSpecVersionId]) || item.surfaceFinish) ?? (element.tileLayout ? element.floorLayers[0] : undefined);

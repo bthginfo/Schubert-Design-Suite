@@ -12,4 +12,4 @@
 
 ## Nicht enthalten
 
-- Dachschrägen (jede Wand hat eine einheitliche Höhe) und gebogene Wände.
+- Gebogene Wände. Dachschrägen: siehe `dachschraegen-und-planstand-2026-12-22.md`.

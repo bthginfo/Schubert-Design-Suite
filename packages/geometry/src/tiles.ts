@@ -93,7 +93,7 @@ export function roomFloorContour(snapshot: DesignSnapshot, roomId: string): Cont
 export function projectTileJoints(snapshot: DesignSnapshot, view: DesignView): Map<string, [number, number, number, number][]> {
   const result = new Map<string, [number, number, number, number][]>();
   for (const element of snapshot.elements) {
-    if ((element.kind !== 'room' && element.kind !== 'surface') || element.phase === 'demolition' || !element.tileLayout) continue;
+    if ((element.kind !== 'room' && element.kind !== 'surface') || element.phase === 'demolition' || !element.tileLayout || (view === 'top' && element.kind === 'surface' && element.surfaceType === 'ceiling')) continue;
     const contour = element.kind === 'room' ? roomFloorContour(snapshot, element.id) : element.contour; if (!contour || (element.kind === 'room' && view !== 'top')) continue;
     const matrix = element.kind === 'room' ? null : surfaceMatrix(snapshot, element.id), at = (x: number, y: number): [number, number] => { if (!matrix) return [x, y]; const p = projectPoint(applyMatrix({ xMm: mm(x), yMm: mm(y), zMm: '0' }, matrix), view); return [Number(p.xMm), Number(p.yMm)]; };
     const [o, u, v] = [at(0, 0), at(1000, 0), at(0, 1000)]; if (Math.abs((u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0])) < 1e5) continue;

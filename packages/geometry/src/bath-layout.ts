@@ -2,6 +2,7 @@ import { objectShape, type DesignElement, type DesignOperation, type DesignSnaps
 import { rectangleContour } from './contours.js';
 import { measureValue } from './model.js';
 import { mm, targetMeasure } from './precision.js';
+import { slopeClearance } from './ceiling.js';
 import { insideOutline, roomClearEdges } from './room-dimensions.js';
 import { openingPlanGap } from './openings.js';
 import { projectDesign } from './views.js';
@@ -21,6 +22,8 @@ export const bathSets: BathSet[] = [
 ];
 /** Free floor kept in front of every piece; a usual starting value, not a certified movement area. */
 export const BATH_FRONT_MM = 600;
+/** Height kept free where people stand under a sloped ceiling; a usual starting value as well. */
+export const BATH_HEAD_MM = 1900;
 
 /** Local position: x along the wall seen from inside, y from the wall into the room, z above the floor. */
 type Piece = { shape: string; x: number; y: number; z: number; w: number; d: number; h: number; label?: string; across?: boolean };
@@ -81,12 +84,18 @@ export function buildBathLayout(snapshot: DesignSnapshot, input: { set: BathSetK
   for (const shape of projectDesign(snapshot, 'top').shapes) if (standing.has(shape.elementId)) found.set(shape.elementId, [...found.get(shape.elementId) ?? [], ...shape.points.map(p => local({ x: Number(p.xMm), y: Number(p.yMm) }))]);
   for (const all of found.values()) if (all.length) taken.push(span(all));
 
+  // Under a slope every piece needs its own height, and in front of it somebody has to stand upright.
+  const clearance = slopeClearance(snapshot, input.roomId), heightAt = (p: { x: number; y: number }) => { const q = world(p); return clearance ? (clearance.at(q.x, q.y) ?? Infinity) - clearance.floor : Infinity; };
+  const upright = (group: GroupKey, variant: Variant, wall: Wall, start: number, mirrored: boolean) => !clearance || variant.pieces.every(piece => {
+    const from = start + (mirrored ? variant.w - piece.x - piece.w : piece.x); return [[from + 1, piece.y + 1], [from + piece.w - 1, piece.y + 1], [from + 1, piece.y + piece.d - 1], [from + piece.w - 1, piece.y + piece.d - 1]].every(([along, away]) => heightAt(at(wall, along!, away!)) >= piece.z + piece.h);
+  }) && (group === 'tub' || heightAt(at(wall, start + variant.w / 2, variant.d + variant.front / 2)) >= BATH_HEAD_MM);
+
   const spots = (group: GroupKey, variant: Variant): Spot[] => walls.flatMap(wall => {
     const last = wall.long - variant.w; if (last < -.5) return [];
     const starts = variant.corner ? [...(wall.openStart ? [] : [0]), ...(wall.openEnd ? [] : [last])] : [last / 2, variant.side, last - variant.side, ...Array.from({ length: Math.floor(last / 100) }, (_, i) => (i + 1) * 100)];
     return [...new Set(starts.map(value => Math.round(value)))].filter(start => start >= 0 && start <= last + 1).flatMap(start => {
       const spot: Spot = { group, variant, wall, start, mirrored: variant.corner && start > last / 2, body: area(wall, start, start + variant.w, 0, variant.d), zone: area(wall, Math.max(0, start - variant.side), Math.min(wall.long, start + variant.w + variant.side), 0, variant.d), front: area(wall, start, start + variant.w, variant.d, variant.d + variant.front) };
-      return start - variant.side < -1 && !variant.corner || start + variant.w + variant.side > wall.long + 1 && !variant.corner || !insideOutline(outline, cornersOf(spot.front)) || !insideOutline(outline, cornersOf(spot.body)) || [...doors, ...taken].some(box => hits(box, spot.body)) || taken.some(box => hits(box, spot.front)) || variant.tall && windows.some(box => hits(box, spot.body)) ? [] : [spot];
+      return start - variant.side < -1 && !variant.corner || start + variant.w + variant.side > wall.long + 1 && !variant.corner || !insideOutline(outline, cornersOf(spot.front)) || !insideOutline(outline, cornersOf(spot.body)) || [...doors, ...taken].some(box => hits(box, spot.body)) || taken.some(box => hits(box, spot.front)) || variant.tall && windows.some(box => hits(box, spot.body)) || !upright(group, variant, wall, start, spot.mirrored) ? [] : [spot];
     });
   });
   const fits = (a: Spot, b: Spot) => !hits(a.zone, b.body) && !hits(a.body, b.zone) && !hits(a.body, b.front) && !hits(a.front, b.body);
@@ -96,7 +105,7 @@ export function buildBathLayout(snapshot: DesignSnapshot, input: { set: BathSetK
     const search = (index: number, placed: Spot[]): Spot[] | null => { if (index === options.length) return placed; for (const spot of options[index]!) { if (++steps > 60000) return null; if (placed.every(other => fits(other, spot))) { const done = search(index + 1, [...placed, spot]); if (done) return done; } } return null; };
     chosen = search(0, []);
   }
-  if (!chosen) throw new Error(`Für „${set.label}“ ist neben Türen${taken.length ? ', vorhandener Ausstattung' : ''} und Bewegungsflächen zu wenig Platz. Eine kleinere Einrichtung wählen oder einzeln planen.`);
+  if (!chosen) throw new Error(`Für „${set.label}“ ist neben Türen${taken.length ? ', vorhandener Ausstattung' : ''}${clearance ? ', Dachschräge' : ''} und Bewegungsflächen zu wenig Platz. Eine kleinere Einrichtung wählen oder einzeln planen.`);
 
   const parent = snapshot.frames[0]!.id, base = { phase: 'planned' as const, locked: false, sourceEvidenceVersionIds: [] as string[] }, operations: DesignOperation[] = [], ids: string[] = []; let pieces = 0;
   chosen.forEach((spot, index) => {
@@ -112,5 +121,5 @@ export function buildBathLayout(snapshot: DesignSnapshot, input: { set: BathSetK
     });
     ids.push(id);
   });
-  return { operations, ids, pieces, notes: [`Vor jedem Teil bleiben mindestens ${BATH_FRONT_MM / 10} cm frei, vor dem Heizkörper 30 cm.`, 'Anschlüsse, Gefälle und Vorwände sind nicht berücksichtigt.'] };
+  return { operations, ids, pieces, notes: [`Vor jedem Teil bleiben mindestens ${BATH_FRONT_MM / 10} cm frei, vor dem Heizkörper 30 cm.`, ...(clearance ? [`Unter der Dachschräge ist vor den Teilen mindestens ${(BATH_HEAD_MM / 1000).toLocaleString('de-DE', { minimumFractionDigits: 2 })} m Höhe frei, vor der Wanne nicht geprüft.`] : []), 'Anschlüsse, Gefälle und Vorwände sind nicht berücksichtigt.'] };
 }

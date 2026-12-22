@@ -4,6 +4,7 @@ import {applyMatrix,surfaceMatrix,worldPoint} from './transforms.js';
 import {measureValue} from './model.js';
 import {projectPoint,projectDesign,type DesignView} from './views.js';
 import {mm} from './precision.js';
+import {ceilingFaces,flatCeilingHeight,roomFloorLevel} from './ceiling.js';
 import {rectangularRoomClearPoints,roomClearEdges} from './room-dimensions.js';
 
 /** `clearMm` is the distance the witness lines first run past neighbouring stones
@@ -66,6 +67,16 @@ export function projectDimensions(snapshot:DesignSnapshot,view:DesignView):Proje
       for(const{from:a,to:b}of sides){
         const dx=Number(b.xMm)-Number(a.xMm),dy=Number(b.yMm)-Number(a.yMm),length=Math.hypot(dx,dy);
         add(e.id,`${e.label} · Lichtes Innenmaß`,mm(length),'reference',a,b,{xMm:mm(Number(a.xMm)-dy/length),yMm:mm(Number(a.yMm)+dx/length),zMm:a.zMm},150);
+      }
+    }
+    // Seen along the knee wall a slope has two measures on site: the knee wall and where the full height begins.
+    if(e.kind==='room'&&view!=='top'&&e.ceilingSlopes?.length){
+      const faces=ceilingFaces(snapshot,e.id),flat=flatCeilingHeight(snapshot,e),level=faces.some(face=>!face.plane),floor=roomFloorLevel(snapshot,e),base=Number(roomClearEdges(snapshot,e.id)?.[0]?.from.zMm??0);
+      for(const{plane}of faces){
+        if(!plane||flat===null||Math.abs(view==='front'?plane.along.ux:plane.along.uy)>1e-6)continue;
+        const at=(away:number,z:number):Point3=>({xMm:mm(plane.along.x+plane.nx*away),yMm:mm(plane.along.y+plane.ny*away),zMm:mm(base+z)});
+        if(plane.base-floor>.5)add(e.id,`${e.label} · Kniestock`,mm(plane.base-floor),'reference',at(0,floor),at(0,plane.base),at(1,floor),90);
+        if(level)add(e.id,`${e.label} · Volle Höhe ab`,mm((flat-plane.base)/plane.rise),'reference',at(0,flat),at((flat-plane.base)/plane.rise,flat),at(0,flat+1),60);
       }
     }
     if(e.kind==='wall'&&view==='top'){

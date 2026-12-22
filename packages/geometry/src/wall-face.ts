@@ -1,4 +1,5 @@
 import type { Contour, DesignSnapshot, Transform } from '@schubert/contracts';
+import { ceilingAlong, ceilingFaces, ceilingPlanes, ceilingPolyline } from './ceiling.js';
 import { contourBounds, polygonContour } from './contours.js';
 import { measureValue } from './model.js';
 import { decimalString, mm } from './precision.js';
@@ -55,8 +56,36 @@ export function wallFace(snapshot: DesignSnapshot, wallId: string, side: 'left' 
     if (offset == null || w == null || h == null || sill == null) { unresolvedOpenings.push(opening.label); continue; }
     const a = along(Number(offset)), b = along(Number(offset) + Number(w)); cuts.push([Math.min(a, b), Number(sill) - floor, Math.max(a, b), Number(sill) + Number(h) - floor]); openingIds.push(opening.id);
   }
-  const contours = rectangleWithout(width, height - floor, cuts); if (!contours.length) return null;
+  let contours = rectangleWithout(width, height - floor, cuts);
+  const planes = ceilingPlanes(snapshot, room.id); if (planes.length) contours = underCeiling(contours, ceilingPolyline(ceilingAlong(planes, height, Number(from.xMm), Number(from.yMm), ux, uy), 0, width).map(([x, h]) => [x, h - floor]));
+  if (!contours.length) return null;
   return { transform: { position: { xMm: from.xMm, yMm: from.yMm, zMm: mm(Number(from.zMm) + floor) }, rotationDeg: { x: '90', y: '0', z: decimalString(Math.atan2(uy, ux) * 180 / Math.PI, 8) } }, contours, openingIds, unresolvedOpenings };
+}
+/** Wall parts cut along the sloped ceiling. Openings lie below it, so only the upper rim changes. */
+function underCeiling(contours: Contour[], top: [number, number][]): Contour[] {
+  const at = (x: number) => { const i = Math.max(1, top.findIndex(p => p[0] >= x - .001)), a = top[i - 1]!, b = top[i] ?? a; return b[0] - a[0] < .001 ? Math.min(a[1], b[1]) : a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0]))); };
+  const ring = (edges: Contour['outer']): Contour['outer'] | null => {
+    const points = edges.flatMap(({ from, to }) => { const x0 = Number(from.xMm), y0 = Number(from.yMm), x1 = Number(to.xMm), y1 = Number(to.yMm), kinks = Math.abs(y1 - y0) < .001 ? top.map(p => p[0]).filter(x => (x - x0) * (x - x1) < -1e-4).sort((a, b) => (a - b) * Math.sign(x1 - x0)) : []; return [[x0, y0], ...kinks.map(x => [x, y0])] as [number, number][]; })
+      .map(([x, y]) => [x, Math.max(0, Math.min(y, at(x)))] as [number, number]);
+    const open = points.filter((p, i) => { const q = points[(i + points.length - 1) % points.length]!; return Math.hypot(p[0] - q[0], p[1] - q[1]) > .01; });
+    const corners = open.filter((p, i) => { const a = open[(i + open.length - 1) % open.length]!, b = open[(i + 1) % open.length]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]); return l < .01 || Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l > .005; });
+    return corners.length < 3 ? null : polygonContour(corners.map(([x, y]) => ({ xMm: mm(x), yMm: mm(y) }))).outer;
+  };
+  return contours.flatMap(contour => { const outer = ring(contour.outer); return outer ? [{ outer, holes: contour.holes.flatMap(hole => ring(hole) ?? []).length ? contour.holes.flatMap(hole => { const cut = ring(hole); return cut ? [cut] : []; }) : [] }] : []; });
+}
+/** The finished lower side of a sloped ceiling, seen from the room: x runs to the right, y up the slope. */
+export function slopeFace(snapshot: DesignSnapshot, roomId: string, wallId: string): WallFace | null {
+  const face = ceilingFaces(snapshot, roomId).find(item => item.wallId === wallId), edge = roomClearEdges(snapshot, roomId)?.find(item => item.wallId === wallId); if (!face?.plane || !edge) return null;
+  const { plane } = face, { ux, uy, length } = plane.along, x = plane.along.x + ux * length, y = plane.along.y + uy * length, stretch = Math.hypot(1, plane.rise);
+  // Seen from the room the knee wall runs from the end of its edge to the start.
+  const contours = face.polygons.map(polygon => { const points = polygon.map(([px, py]) => ({ xMm: mm(-(px - x) * ux - (py - y) * uy), yMm: mm(Math.max(0, plane.nx * px + plane.ny * py - plane.offset) * stretch) })), turn = points.reduce((sum, a, i) => { const b = points[(i + 1) % points.length]!; return sum + Number(a.xMm) * Number(b.yMm) - Number(b.xMm) * Number(a.yMm); }, 0); return polygonContour(turn < 0 ? points.reverse() : points); });
+  return { transform: { position: { xMm: mm(x), yMm: mm(y), zMm: mm(Number(edge.from.zMm) + plane.base) }, rotationDeg: { x: decimalString(180 - plane.pitchDeg, 8), y: '0', z: decimalString(Math.atan2(-uy, -ux) * 180 / Math.PI, 8) } }, contours, openingIds: [], unresolvedOpenings: [] };
+}
+/** Coverings that already lie on this slope, wherever they start on it. */
+export function surfacesOnSlope(snapshot: DesignSnapshot, face: WallFace) {
+  const p = face.transform.position, r = face.transform.rotationDeg, tilt = Number(r.x) * Math.PI / 180, turn = Number(r.z) * Math.PI / 180, n = [Math.sin(tilt) * Math.sin(turn), -Math.sin(tilt) * Math.cos(turn), Math.cos(tilt)] as const;
+  return snapshot.elements.filter(e => e.kind === 'surface' && e.surfaceType === 'ceiling' && e.phase !== 'demolition' && Math.abs(Number(e.transform.rotationDeg.x) - Number(r.x)) < .05 && Math.abs(Math.sin((Number(e.transform.rotationDeg.z) - Number(r.z)) * Math.PI / 360)) < .001
+    && Math.abs((Number(e.transform.position.xMm) - Number(p.xMm)) * n[0] + (Number(e.transform.position.yMm) - Number(p.yMm)) * n[1] + (Number(e.transform.position.zMm) - Number(p.zMm)) * n[2]) < 60);
 }
 /** Wall covering surfaces that already lie on this face. */
 export function surfacesOnFace(snapshot: DesignSnapshot, face: WallFace) {
