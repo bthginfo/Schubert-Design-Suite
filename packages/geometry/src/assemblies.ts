@@ -87,7 +87,7 @@ export function buildAssembly(snapshot: DesignSnapshot, input: AssemblyInput): A
     operations.push({ type: 'add_element', measurements, element: { ...frame, id: partId, label: p.label, kind: 'stone_piece', purpose: p.purpose, transform: { position: { xMm: mm(p.x), yMm: mm(p.y), zMm: mm(p.z) }, rotationDeg: { x: p.upright ? '90' : '0', y: '0', z: angle(p.turn ?? 0) } }, finishedContour: p.contour, thicknessMeasureId: measure(p.thicknessKey ?? 'thickness', p.thickness), materialSpecVersionId: input.materialId || 'unassigned:material', stockItemId: null, grainDirectionDeg: null, edgeTreatments: [], machiningFeatureIds: [], ...(input.surfaceFinish ? { surfaceFinish: input.surfaceFinish as StonePieceElement['surfaceFinish'] } : {}), ...(profile.length ? { edgeProfiles: profile } : {}) } });
     for (const [feature, all, name] of [['width', xs, 'Breite'], ['height', ys, p.upright ? 'Höhe' : 'Tiefe']] as const) {
       const value = Math.max(...all) - Math.min(...all), group = p.sizes?.[feature] ?? `${p.key}:${feature}`, known = shared.get(group);
-      if (known) known.ids.push(partId); else shared.set(group, { ids: [partId], feature, label: `${p.sizes?.[feature] ? label : p.label}, ${name}`, measureId: measure(group, value) });
+      if (known) known.ids.push(partId); else shared.set(group, { ids: [partId], feature, label: group === 'step-width' ? 'Laufbreite' : `${p.sizes?.[feature] ? p.label.replace(/ \d+$/, '') : p.label}, ${name}`, measureId: measure(group, value) });
     }
     return partId;
   };
@@ -170,7 +170,9 @@ export function buildAssembly(snapshot: DesignSnapshot, input: AssemblyInput): A
   }
   const parent = snapshot.frames[0]!.id, group: DesignElement = { ...frame, id, parentId: parent, label, kind: 'group', transform: { position: origin, rotationDeg: { x: '0', y: '0', z: angle(rotation) } } };
   const dimensions: DesignOperation[] = [];
-  // Equal parts share one driving measure, so changing it changes all of them.
-  for (const [key, use] of shared) for (let i = 0; i < use.ids.length; i += 20) dimensions.push({ type: 'add_element', measurements, element: { ...frame, id: `${id}:dimension:${key}:${i / 20}`, label: use.label, kind: 'dimension', refs: use.ids.slice(i, i + 20).map(elementId => ({ elementId, feature: use.feature })), measureId: use.measureId, mode: 'driving', offsetMm: '30' } });
+  // Equal parts share one driving measure, so changing it changes all of them. Sizes that also set the
+  // position of the next part stay with the single part: driving them together would open gaps.
+  const positional = new Set(['riser-height', 'tread-depth', 'slab-length']);
+  for (const [key, use] of shared) for (let i = 0; i < use.ids.length; i += positional.has(key) ? use.ids.length : 20) dimensions.push({ type: 'add_element', measurements, element: { ...frame, id: `${id}:dimension:${key}:${i / 20}`, label: use.label, kind: 'dimension', refs: use.ids.slice(i, i + (positional.has(key) ? 1 : 20)).map(elementId => ({ elementId, feature: use.feature })), measureId: use.measureId, mode: 'driving', offsetMm: '30' } });
   return { operations: [{ type: 'add_element', element: group }, ...operations, ...dimensions], id, pieces, notes };
 }

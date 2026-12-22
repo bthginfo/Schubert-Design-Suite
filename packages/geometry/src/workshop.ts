@@ -1,13 +1,11 @@
 import { densityOf, edgeProfile, layingPatternLabel, surfaceFinishLabel, type Contour, type DesignSnapshot, type StonePieceElement, type TileLayout } from '@schubert/contracts';
-import { contourAreaMm2, contourBounds, contourEdges, polygonContour } from './contours.js';
+import { contourAreaMm2, contourBounds, contourEdges } from './contours.js';
 import { hostMachining, machiningDepth, machiningNames, machiningVolumeMm3 } from './machining.js';
 import { measureValue } from './model.js';
 import { D, decimalString } from './precision.js';
 import { contourPolygon, insetRing } from './polygon-view.js';
-import { rectangularRoomClearPoints } from './room-dimensions.js';
 import { surfaceAreaMm2, surfaceEdgeLengthMm } from './slope.js';
-import { layTiles } from './tiles.js';
-import { roomContour } from './validation.js';
+import { layTiles, roomFloorContour } from './tiles.js';
 import { wallLayerMeshes, wallMeshVolumeMm3 } from './walls.js';
 
 /**
@@ -77,7 +75,7 @@ export function workshopList(snapshot: DesignSnapshot, materials: Record<string,
         add({ elementId: element.id, label: element.label + ', Wandbelag', use: 'Belag', materialId: layer.materialSpecVersionId, pieces: 1, lengthMm: height ? plain(area.div(height).toFixed(), 0)! : 'offen', widthMm: plain(height) ?? 'offen', thicknessMm: plain(thickness), roughMm: null, areaM2: area.div(1e6).toDecimalPlaces(3).toFixed(), finishes: layer.surfaceFinish ? [surfaceFinishLabel(layer.surfaceFinish)!] : [], edges: [], edgeLengthM: '0', machining: [], volumeMm3: new D(volume).toFixed(), notes: ['Fläche nach Abzug der Öffnungen, Länge rechnerisch', 'Plattenaufteilung noch offen'] }); }
     } else if (element.kind === 'surface') covering(element.id, element.label, element.contour, surfaceAreaMm2(snapshot, element.id, element.contour), element.tileLayout, [...element.layers].reverse().find(layer => densityOf(materials[layer.materialSpecVersionId]) || layer.surfaceFinish) ?? (element.tileLayout ? element.layers.at(-1) : undefined));
     else if (element.kind === 'room') {
-      const clear = rectangularRoomClearPoints(snapshot, element.id), contour = clear ? polygonContour(clear) : roomContour(snapshot, element.id), layer = element.floorLayers.find(item => densityOf(materials[item.materialSpecVersionId]) || item.surfaceFinish) ?? (element.tileLayout ? element.floorLayers[0] : undefined);
+      const contour = roomFloorContour(snapshot, element.id), layer = element.floorLayers.find(item => densityOf(materials[item.materialSpecVersionId]) || item.surfaceFinish) ?? (element.tileLayout ? element.floorLayers[0] : undefined);
       if (contour) covering(element.id, element.label + ', Bodenbelag', contour, contourAreaMm2(contour), element.tileLayout, layer);
     }
   }

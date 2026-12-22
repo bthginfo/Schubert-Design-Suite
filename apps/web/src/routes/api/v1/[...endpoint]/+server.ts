@@ -17,7 +17,7 @@ import {executeCommand,auditEvent,hash,getRecord,baseData,assertOrderScope,loadP
 import {readPrivate} from '@schubert/adapters';
 import {assistant,transcribe,type AssistantProgress} from '@schubert/ai';
 import {createPlanningPdf,reviewPlanningPdf,csvExport,type PlanningPdfMeta} from '@schubert/documents';
-import {validateDesign,renderTechnicalSvg,calculateBOM,workshopList,workshopCsv,partsDxf} from '@schubert/geometry';
+import {validateDesign,renderTechnicalSvg,projectTileJoints,calculateBOM,workshopList,workshopCsv,partsDxf} from '@schubert/geometry';
 import QRCode from 'qrcode';
 
 function context(e:any):ActorContext{requireRule(e.locals.context,'AUTH_REQUIRED','Bitte persönlich anmelden.',401);return e.locals.context;}
@@ -165,7 +165,7 @@ if(design){
   if(kind==='dxf'){requireRule(rev.snapshot.elements.some((element:any)=>element.kind==='stone_piece'&&element.phase==='planned'),'DXF_EMPTY','Diese Planung enthält noch kein Natursteinbauteil für eine DXF-Datei.');return new Response(partsDxf(rev.snapshot),{headers:{'Content-Type':'application/dxf','Content-Disposition':fileName('Bauteile.dxf')}});}
   if(kind==='svg'){
     const view=e.url.searchParams.get('view')??'top';
-    return new Response(renderTechnicalSvg(rev.snapshot,view as any),{headers:{'Content-Type':'image/svg+xml','Content-Disposition':'attachment; filename="Plan.svg"'}});
+    return new Response(renderTechnicalSvg(rev.snapshot,view as any,20,projectTileJoints(rev.snapshot,view as any)),{headers:{'Content-Type':'image/svg+xml','Content-Disposition':'attachment; filename="Plan.svg"'}});
   }
   const meta:PlanningPdfMeta={title:project.name??project.title??'Planung',revision:String(rev.revision_number),
     status:variant.status,audience:e.url.searchParams.get('audience')==='customer'?'customer':'internal',contentHash:rev.content_hash,generatedAt:new Date(rev.created_at).toISOString(),...refs};

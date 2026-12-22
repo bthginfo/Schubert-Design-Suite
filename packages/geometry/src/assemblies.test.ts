@@ -1,6 +1,6 @@
 import { designSnapshotSchema, type DesignOperation, type DesignSnapshot } from '@schubert/contracts';
 import { describe, expect, it } from 'vitest';
-import { applyOperations, inverseOperations, assemblyPlace, buildAssembly, createDesign, measureValue, partsDxf, projectDimensions, rectangularRoomAxisPoints, targetMeasure, validateDesign, workshopList, worldPoint, type AssemblyInput } from './index.js';
+import { applyOperations, inverseOperations, assemblyPlace, buildAssembly, createDesign, measureValue, partsDxf, projectDimensions, projectTileJoints, rectangularRoomAxisPoints, renderTechnicalSvg, targetMeasure, validateDesign, workshopList, worldPoint, type AssemblyInput } from './index.js';
 
 const empty = (kind: 'memorial' | 'room_plan' = 'room_plan') => createDesign(kind);
 const add = (snapshot: DesignSnapshot, input: Partial<AssemblyInput> & Pick<AssemblyInput, 'kind'>) => { const result = buildAssembly(snapshot, { id: 'a', values: {}, ...input }), next = applyOperations(snapshot, result.operations); expect(() => designSnapshotSchema.parse(next)).not.toThrow(); return { ...result, snapshot: next }; };
@@ -25,7 +25,7 @@ describe('stonework assemblies', () => {
     expect(pieces).toBe(6); expect(notes[0]).toContain('63 cm'); expect(at(snapshot, 'a:tread3')[2]).toBe(510); expect(at(snapshot, 'a:riser2')).toEqual([0, 290, 170]);
     // The next riser stands on the tread: tread top 170, riser from 170 up to the underside of the next tread.
     expect(at(snapshot, 'a:riser2', 0, 140)[2]).toBe(310);
-    expect(projectDimensions(snapshot, 'top').filter(item => item.label.includes('Breite'))).toHaveLength(1);
+    expect(projectDimensions(snapshot, 'top').filter(item => item.label==='Laufbreite')).toHaveLength(1);
     const wider = applyOperations(snapshot, [{ type: 'set_design_target', measureId: 'a:step-width', valueMm: '1400' }]);
     expect(workshopList(wider, {}).rows.every(row => row.lengthMm === '1400')).toBe(true);
     expect(applyOperations(snapshot, inverseOperations(start, operations)!).elements).toEqual(start.elements);
@@ -71,5 +71,13 @@ describe('stonework assemblies', () => {
     expect(at(coping.snapshot, 'a:slab3', 996.67)[0]).toBeCloseTo(3000, 1);
     const cover = add(empty('memorial'), { kind: 'grave_cover', values: { split: '2', opening: 'circle' } }); expect(cover.pieces).toBe(2); expect(cover.snapshot.elements.filter(item => item.kind === 'machining')).toHaveLength(1);
     expect(() => buildAssembly(empty('memorial'), { kind: 'grave_cover', id: 'a', values: { opening: 'circle', openingWidth: '780' } })).toThrow('mindestens 5 cm');
+  });
+});
+describe('joints in the drawing', () => {
+  it('starts the pattern at the finished wall and stays inside the room', () => {
+    const plan = applyOperations(room(), [{ type: 'set_room_spec', elementId: 'room', tileLayout: { pattern: 'grid', lengthMm: '597', widthMm: '597', jointMm: '3', rotationDeg: '0' } }]), lines = projectTileJoints(plan, 'top').get('room')!;
+    expect(lines.length).toBeGreaterThan(20); expect(lines.every(([x1, y1, x2, y2]) => [x1, x2].every(x => x >= -.01 && x <= 3000.01) && [y1, y2].every(y => y >= -.01 && y <= 2000.01))).toBe(true);
+    expect(lines.some(([x1, , x2]) => x1 === 597 && x2 === 597)).toBe(true); expect(projectTileJoints(plan, 'front').size).toBe(0);
+    expect(renderTechnicalSvg(plan, 'top', 20, projectTileJoints(plan, 'top')).match(/data-joints/g)).toHaveLength(1);
   });
 });

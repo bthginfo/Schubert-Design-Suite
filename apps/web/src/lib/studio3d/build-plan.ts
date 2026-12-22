@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {assumedFinish,detectObjectShape,resolveStoneLook,surfaceFinishSchema,type Contour,type DesignSnapshot,type SurfaceFinishKey,type TileLayout} from '@schubert/contracts';
-import {buildStoneSolid,contourBounds,contourPolygon,insetRing,clipConvex,hasAssetUsage,hostMachining,layTiles,layerSlices,measureValue,miterCut,roomContour,stoneDepthSlices,surfaceMatrix,wallCoreMesh,wallLayerMeshes,worldPoint,type SolidMesh,type StoneSolid} from '@schubert/geometry';
+import {buildStoneSolid,contourBounds,contourPolygon,insetRing,clipConvex,hasAssetUsage,hostMachining,layTiles,layerSlices,measureValue,miterCut,roomContour,roomFloorContour,stoneDepthSlices,surfaceMatrix,wallCoreMesh,wallLayerMeshes,worldPoint,type SolidMesh,type StoneSolid} from '@schubert/geometry';
 import {clipSolid} from '../components/studio/clip-solid.ts';
 import {inscriptionPlane} from '../components/studio/lettering-3d.ts';
 import {isWallSurface} from '../components/studio/wall-visibility.ts';
@@ -105,10 +105,12 @@ export function buildPlan(snapshot:DesignSnapshot,context:PlanContext):PlanBuild
   }
   if(e.kind==='room'){
    const contour=roomContour(snapshot,e.id),{layers}=layerSlices(snapshot,e),identity=new THREE.Matrix4();
+   // The slab reaches under the walls and into doorways, the pattern starts at the finished wall as in the plan.
+   const floor=roomFloorContour(snapshot,e.id),inner=floor&&contourBounds(floor),outer=contour&&contourBounds(contour),laid=e.tileLayout&&inner&&outer?{...e.tileLayout,offsetXMm:String(Number(e.tileLayout.offsetXMm??0)+Number(inner.minX)-Number(outer.minX)),offsetYMm:String(Number(e.tileLayout.offsetYMm??0)+Number(inner.minY)-Number(outer.minY))}:e.tileLayout??null;
    if(contour){
     if(!layers.length){const level=measureValue(snapshot,e.finishedFloorLevelMeasureId);if(level!==null)flat(contour,identity,Number(level),materialOf(e.floorLayers[0]?.materialSpecVersionId)?stone(e.floorLayers[0]!.materialSpecVersionId,e.floorLayers[0]!.surfaceFinish,'floor'):library.plain('#cfccc4',{roughness:.95,relief:'sandblasted',strength:.25}),e.id);}
     const upper=Math.max(...layers.map(l=>Number(l.topMm)));
-    for(const layer of layers){const source=e.floorLayers.find(l=>l.id===layer.layerId),own=materialOf(layer.materialSpecVersionId);addLayer(contour,identity,Number(layer.bottomMm),Number(layer.topMm),own?stone(layer.materialSpecVersionId,source?.surfaceFinish,'floor'):library.plain('#cfccc4',{roughness:.95,relief:'sandblasted',strength:.25}),e.id+layer.layerId,Number(layer.topMm)===upper?e.tileLayout??null:null,false);}
+    for(const layer of layers){const source=e.floorLayers.find(l=>l.id===layer.layerId),own=materialOf(layer.materialSpecVersionId);addLayer(contour,identity,Number(layer.bottomMm),Number(layer.topMm),own?stone(layer.materialSpecVersionId,source?.surfaceFinish,'floor'):library.plain('#cfccc4',{roughness:.95,relief:'sandblasted',strength:.25}),e.id+layer.layerId,Number(layer.topMm)===upper?laid:null,false);}
    }
   }
   if(e.kind==='catalog_object'){

@@ -1,6 +1,6 @@
 <script lang="ts">
   import {layingPatterns,surfaceFinishes,type DesignElement,type DesignOperation,type DesignSnapshot,type TileLayout} from '@schubert/contracts';
-  import {layTiles,measureValue,polygonContour,rectangularRoomClearPoints,roomContour} from '@schubert/geometry';
+  import {layTiles,measureValue,roomFloorContour} from '@schubert/geometry';
   import LengthInput from './LengthInput.svelte';
   import MaterialPicker from './MaterialPicker.svelte';
   /** Visible stone covering of a floor, wall or surface: stone, thickness, finish and slab format in one place. */
@@ -12,7 +12,7 @@
   const layers=$derived<Layer[]>(element.kind==='room'?element.floorLayers:element.layers);
   // Rooms are listed from the finished floor downwards, walls and surfaces from the core outwards.
   const top=$derived(element.kind==='room'?layers[0]:layers.filter(layer=>layer.side===side).at(-1)),thickness=$derived(top?measureValue(snapshot,top.thicknessMeasureId):null),layout=$derived(element.kind==='wall'?null:element.tileLayout??null);
-  const contour=$derived.by(()=>{if(element.kind==='surface')return element.contour;if(element.kind!=='room')return null;const clear=rectangularRoomClearPoints(snapshot,element.id);return clear?polygonContour(clear):roomContour(snapshot,element.id);}),plan=$derived(layout&&contour?layTiles(contour,layout):null);
+  const contour=$derived.by(()=>{if(element.kind==='surface')return element.contour;if(element.kind!=='room')return null;return roomFloorContour(snapshot,element.id);}),plan=$derived(layout&&contour?layTiles(contour,layout):null);
   const formats=[['600','300'],['600','600'],['900','450'],['1200','600']] as const;
   function store(fields:{layers?:Layer[];tileLayout?:TileLayout|null},before:DesignOperation[]=[]){const {layers:next,...rest}=fields;onchange([...before,(element.kind==='room'?{type:'set_room_spec',elementId:element.id,...rest,...(next?{floorLayers:next}:{})}:element.kind==='wall'?{type:'set_wall',elementId:element.id,...(next?{layers:next}:{})}:{type:'set_surface_spec',elementId:element.id,...rest,...(next?{layers:next}:{})}) as DesignOperation]);}
   const plain=()=>structuredClone($state.snapshot(layers)) as Layer[];

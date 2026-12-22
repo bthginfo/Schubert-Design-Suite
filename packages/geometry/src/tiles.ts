@@ -1,4 +1,10 @@
-import type { Contour, TileLayout } from '@schubert/contracts';
+import type { Contour, DesignSnapshot, TileLayout } from '@schubert/contracts';
+import { polygonContour } from './contours.js';
+import { mm } from './precision.js';
+import { rectangularRoomClearPoints } from './room-dimensions.js';
+import { applyMatrix, surfaceMatrix } from './transforms.js';
+import { roomContour } from './validation.js';
+import { projectPoint, type DesignView } from './views.js';
 import { contourArea, contourPolygon, type Polygon } from './polygon-view.js';
 
 /**
@@ -74,3 +80,20 @@ export function layTiles(contour: Contour, layout: TileLayout, options: { joints
 }
 /** Area of the contour not covered by slabs, i.e. the joints (m²). */
 export const jointAreaM2 = (contour: Contour, plan: TilePlan) => Math.max(0, contourArea(contour) / 1e6 - plan.coveredM2);
+/** The floor a tiler covers: between the finished walls where they are known, otherwise the room outline. */
+export function roomFloorContour(snapshot: DesignSnapshot, roomId: string): Contour | null {
+  const clear = rectangularRoomClearPoints(snapshot, roomId); return clear ? polygonContour(clear) : roomContour(snapshot, roomId);
+}
+/** Joint lines of all laid coverings that this view shows face on. Drawn as fine lines, never as part outlines. */
+export function projectTileJoints(snapshot: DesignSnapshot, view: DesignView): Map<string, [number, number, number, number][]> {
+  const result = new Map<string, [number, number, number, number][]>();
+  for (const element of snapshot.elements) {
+    if ((element.kind !== 'room' && element.kind !== 'surface') || element.phase === 'demolition' || !element.tileLayout) continue;
+    const contour = element.kind === 'room' ? roomFloorContour(snapshot, element.id) : element.contour; if (!contour || (element.kind === 'room' && view !== 'top')) continue;
+    const matrix = element.kind === 'room' ? null : surfaceMatrix(snapshot, element.id), at = (x: number, y: number): [number, number] => { if (!matrix) return [x, y]; const p = projectPoint(applyMatrix({ xMm: mm(x), yMm: mm(y), zMm: '0' }, matrix), view); return [Number(p.xMm), Number(p.yMm)]; };
+    const [o, u, v] = [at(0, 0), at(1000, 0), at(0, 1000)]; if (Math.abs((u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0])) < 1e5) continue;
+    const plan = layTiles(contour, element.tileLayout, { joints: true }); if (plan.limited || plan.joints.length > 12000) continue;
+    result.set(element.id, plan.joints.map(([x1, y1, x2, y2]) => [...at(x1, y1), ...at(x2, y2)] as [number, number, number, number]));
+  }
+  return result;
+}
