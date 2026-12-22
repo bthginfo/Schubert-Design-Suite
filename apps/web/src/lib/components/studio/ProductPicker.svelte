@@ -1,6 +1,6 @@
 <script lang="ts">
   import {onDestroy,onMount} from 'svelte';
-  import {objectShape,tileFormats} from '@schubert/contracts';
+  import {isMakerSource,objectShape,sourceLinkLabel,tileFormats,wallCoverings} from '@schubert/contracts';
   import {lengthInput} from '@schubert/geometry';
   import {command,request} from '#lib/client/api.ts';
   import {usePlanningUnits} from '#lib/client/planning-units.svelte.ts';
@@ -37,7 +37,7 @@
   }
   $effect(()=>{engaged=own||!!query.trim()||!!manufacturer;});
   /** Tiles are a covering, not an object: say where they are chosen instead of finding nothing. */
-  const tileSearch=$derived(shapeKeys.length>0&&(/flies|kachel|mosaik|plattenformat/i.test(query)||tileFormats.some(item=>query.trim().length>2&&item.maker.toLowerCase().startsWith(query.trim().toLowerCase()))));
+  const tileSearch=$derived(shapeKeys.length>0&&(/flies|kachel|mosaik|plattenformat|tapete|wandbelag/i.test(query)||[...tileFormats,...wallCoverings].some(item=>query.trim().length>2&&item.maker.toLowerCase().startsWith(query.trim().toLowerCase()))));
   function later(){clearTimeout(timer);timer=setTimeout(search,220);}
   function done(versionId:string){changing=own=false;onchange(versionId);}
   async function choose(product:Choice){
@@ -57,7 +57,7 @@
 {#if value&&!changing}
   <div class="selected-product">
     {#if selected}<ShapeIcon shape={productShape(selected)}/><div class="copy"><strong>{productName(selected)}</strong><p>{[selected.manufacturer_name,selected.manufacturer_sku,size(selected)].filter(Boolean).join(', ')}</p>
-      <p>{isOwn(selected)?'Eigene Angabe, technische Prüfung offen':selected.status==='source_reference'?`Herstellerangabe vom ${selected.validation_report?.checkedOn?day(selected.validation_report.checkedOn):'Quellenstand'}, technische Prüfung offen`:'Technisch freigegebene Fassung'}{#if selected.source_url}. <a href={selected.source_url} target="_blank" rel="noreferrer">Beim Hersteller ansehen</a>{/if}</p>
+      <p>{isOwn(selected)?'Eigene Angabe, technische Prüfung offen':selected.status==='source_reference'?`${!selected.source_url||isMakerSource(selected.source_url)?'Herstellerangabe':'Angabe aus Händlerquelle'} vom ${selected.validation_report?.checkedOn?day(selected.validation_report.checkedOn):'Quellenstand'}, technische Prüfung offen`:'Technisch freigegebene Fassung'}{#if selected.source_url}. <a href={selected.source_url} target="_blank" rel="noreferrer">{sourceLinkLabel(selected.source_url)}</a>{/if}</p>
       {#if availabilityNames[selected.availability_status]}<p>{availabilityNames[selected.availability_status]}{#if selected.availability_checked_on}, Auskunft vom {day(selected.availability_checked_on)}, gültig bis {day(selected.availability_valid_until)}{/if}</p>{/if}</div>
     {:else}<div class="copy"><strong>Gespeicherter Produktstand</strong></div>{/if}
     <div class="selected-actions"><button type="button" class="btn small" onclick={()=>changing=true}>Ändern</button>{#if allowEmpty}<button type="button" class="btn small" onclick={()=>onchange('')}>Entfernen</button>{/if}</div>
@@ -69,7 +69,7 @@
   <div class="search-box"><Icon name="search" size={18}/><input {id} type="search" maxlength="150" autocomplete="off" placeholder={shapeKeys.includes('vase')?'z. B. Laterne, Vase 20 cm, Strassacker':'z. B. Waschtisch 60 cm, Kaldewei, Artikelnummer'} bind:value={query} oninput={later} onkeydown={keys} aria-describedby={id+'-status'}/></div>
   {#if onlyShape&&objectShape(onlyShape)}<p class="limit">Nur {objectShape(onlyShape)!.label}<button type="button" onclick={()=>{limited=false;void search();}}>Alle Formen</button></p>{/if}
   <p class="finder-status" id={id+'-status'} role="status" hidden={!active}>{#if busy}Wird gesucht …{:else if active&&!error}{#if corrected}Gezeigt wird „{corrected}“. {/if}{found.length?`${found.length}${more?' oder mehr':''} ${found.length===1?'Produkt':'Produkte'}`:searched?`Kein gespeichertes Produkt zu „${searched}“.`:'Kein gespeichertes Produkt.'}{/if}</p>
-  {#if tileSearch}<p class="limit">Fliesen und Platten wählen Sie am Boden oder an einer Fläche: Bauteil antippen, dann „Belag“.</p>{/if}
+  {#if tileSearch}<p class="limit">Fliesen, Platten und Tapeten wählen Sie am Boden oder an der Wand: Bauteil antippen, dann „Belag“.</p>{/if}
   {#if error}<p class="problem" role="alert">{error}</p>{/if}
   {#if active}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

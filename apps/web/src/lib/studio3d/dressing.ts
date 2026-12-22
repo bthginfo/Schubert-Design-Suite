@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {modelLoader} from './model-loader.ts';
 import {contourPolygon,insetRing,measureValue,roomContour} from '@schubert/geometry';
-import type {DesignSnapshot} from '@schubert/contracts';
+import {detectObjectShape,type DesignSnapshot} from '@schubert/contracts';
 import library from './library.json' with {type:'json'};
 import {planMatrix,PLAN_TO_SCENE} from './build-plan.ts';
 import type {StoneLibrary} from './stone-library.ts';
@@ -122,8 +122,12 @@ export function dressRoom(context:DressingContext):Dressing{
  const nodes=snapshot.elements.filter(e=>e.kind==='node').map(n=>[Number((n as any).point.xMm)/1000,-Number((n as any).point.yMm)/1000] as Point);
  // White ceiling for the view from inside. Light passes it from above, so the room stays as bright as with lamps.
  const owned:{dispose():void}[]=[],lamps:THREE.Vector3[]=[];
+ // Planned ceiling lights give the light; only a room without any gets neutral recessed lamps.
+ for(const e of snapshot.elements){if(e.kind!=='catalog_object'||e.phase==='demolition'||(e.displayShape??detectObjectShape(e.label).key)!=='ceiling_light')continue;const b=new THREE.Box3();for(const child of root.children)if(child.userData.elementId===e.id)b.expandByObject(child);if(b.isEmpty()||lamps.length>8)continue;const at=b.getCenter(new THREE.Vector3());lamps.push(at.setY(b.min.y-.004));}
+ const planned=lamps.length>0;
  for(const e of snapshot.elements){if(e.kind!=='room'||e.phase==='demolition')continue;const contour=roomContour(snapshot,e.id);if(!contour)continue;const heights=e.boundary.map(b=>snapshot.elements.find(w=>w.id===b.wallId)).map(w=>w?.kind==='wall'?Number(measureValue(snapshot,w.heightMeasureId)??0):0),height=Math.min(...heights.filter(h=>h>0));if(!Number.isFinite(height))continue;
   const outline=contourPolygon(contour)[0];if(!outline)continue;const geometry=flatShape((outline.outer as Point[]).map(([x,y])=>[x/1000,-y/1000])),material=new THREE.MeshStandardMaterial({color:0xf6f4ef,roughness:.95,side:THREE.BackSide}),ceiling=new THREE.Mesh(geometry,material);ceiling.position.y=height/1000-.002;ceiling.userData.ceiling=true;owned.push(geometry,material);group.add(ceiling);
+  if(planned)continue;
   // Recessed lamps in an even grid, half a metre away from the walls.
   const ring=(outline.outer as Point[]).map(([x,y])=>[x/1000,-y/1000] as Point),xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),x0=Math.min(...xs)+.62,x1=Math.max(...xs)-.62,z0=Math.min(...zs)+.62,z1=Math.max(...zs)-.62,nx=Math.max(1,Math.min(3,Math.round((x1-x0)/1.25)+1)),nz=Math.max(1,Math.min(3,Math.round((z1-z0)/1.25)+1));
   const disc=new THREE.CircleGeometry(.038,28),trim=new THREE.RingGeometry(.038,.05,28),glow=new THREE.MeshStandardMaterial({color:0x000000,emissive:0xfff1dc,emissiveIntensity:7}),metal=new THREE.MeshStandardMaterial({color:0xe8e8e6,roughness:.4});owned.push(disc,trim,glow,metal);

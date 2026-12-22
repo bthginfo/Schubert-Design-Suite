@@ -40,6 +40,7 @@ export const catalogProviders: readonly CatalogProvider[] = [
   { id: "nevobad", name: "NevoBad", group: "Bad & Spa", website: "https://nevobad.de/produkte/", coverage: "index" },
   { id: "nimbus", name: "Nimbus", group: "Licht & Spiegel", website: "https://nimbus-lighting.com/en/products/families", coverage: "website" },
   { id: "oraitaliana", name: "14oraitaliana", group: "Fliesen & Stein", website: "https://www.14oraitaliana.com/public/download/14ORAITALIANA_marzo_25.pdf", coverage: "website" },
+  { id: "rapsel", name: "Rapsel", group: "Bad & Spa", website: "https://www.rapsel.it/", coverage: "website" },
   { id: "sicis", name: "SICIS", group: "Fliesen & Stein", website: "https://www.sicis.com/en", coverage: "index" },
   { id: "strassacker", name: "Strassacker", group: "Grabmal", website: "https://shop.strassacker.com/", coverage: "website" },
   { id: "terma", name: "Terma", group: "Heizkörper", website: "https://de.termaheat.com/produkte/heizkoerper", coverage: "index" },

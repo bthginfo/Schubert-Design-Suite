@@ -89,3 +89,19 @@ test('Bathroom equipment lands on the countertop and inside the room',async({pag
  expect(bowl.transform.position.zMm).toBe(top.transform.position.zMm);expect(Math.abs(Number(bowl.transform.rotationDeg.z))).toBe(180);
  for(const axis of['xMm','yMm'])expect(Number(tub.transform.position[axis])).toBeGreaterThanOrEqual(0);expect(Number(tub.transform.position.xMm)).toBeLessThanOrEqual(3000);expect(Number(tub.transform.position.yMm)).toBeLessThanOrEqual(2400);
 });
+test('A wall takes a covering in strips, and a ceiling light hangs below the ceiling',async({page})=>{
+ test.setTimeout(150000);await login(page,'OFFICE');await page.goto('/studio');await page.getByRole('heading',{name:'Was möchten Sie planen?',exact:true}).waitFor();
+ await page.getByRole('button',{name:/Raum & Naturstein/}).first().click();await page.getByRole('textbox',{name:'Projektname',exact:true}).fill('TEST Wandbelag '+randomUUID().slice(0,6));await page.getByRole('button',{name:'Planung beginnen',exact:true}).click();
+ const dialog=page.getByRole('dialog'),apply=dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true});await dialog.getByRole('button',{name:/^Bad 3,00/}).click();await apply.click();await expect(dialog).toBeHidden();
+ const sent:any[]=[];page.on('request',request=>{if(request.method()!=='GET'&&request.postData()?.includes('add_element'))sent.push(request.postDataJSON());});
+ const elements=()=>{const found:any[]=[];const collect=(value:any)=>{if(value&&typeof value==='object'){if(value.kind&&value.label)found.push(value);Object.values(value).forEach(collect);}};sent.forEach(collect);return found;};
+ await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Ausstattung/}).click();await dialog.locator('#add-product-version').fill('Nimbus Deckenleuchte');await dialog.locator('.results button').first().click();await expect(dialog.locator('.selected-product')).toContainText('Quelle ansehen (Händler)');await apply.click();await expect(dialog).toBeHidden();
+ await page.locator('#studio-elements-toggle').click();await page.locator('#studio-elements-panel').getByRole('button',{name:/Wand 1/}).first().click();
+ await page.getByLabel('Wandbelag in Bahnen').selectOption({label:'Glamora GlamFusion Plus, Bahn 95 cm'});
+ await expect(page.locator('.cover-count')).toContainText('Bahnen');await expect(page.locator('.covering')).toContainText('0,4 mm stark');await audit(page);
+ await page.getByLabel('Wandbelag in Bahnen').selectOption({label:'Wall&decò WET System, Bahn 94 cm'});await expect(page.locator('.covering')).toContainText('Quelle ansehen (Händler)');
+ await page.keyboard.press('Control+s');await expect(page.getByText(/^Gespeichert/).first()).toBeVisible();await expect.poll(()=>JSON.stringify(sent)).toContain('GlamFusion');
+ const light=elements().find(item=>item.displayShape==='ceiling_light'),cover=elements().find(item=>item.kind==='surface');expect(Number(light.transform.position.zMm)).toBeGreaterThan(2000);expect(cover.transform.rotationDeg.x).toBe('90');expect(cover.surfaceType).toBe('wall');
+ // The covering is known again from the wall it lies on.
+ await page.locator('#studio-elements-panel').getByRole('button',{name:/Wand 1/}).first().click();await expect(page.locator('.covering').getByRole('button',{name:/Wall&decò WET System öffnen/})).toBeVisible();
+});

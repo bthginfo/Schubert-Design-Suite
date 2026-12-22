@@ -7,7 +7,7 @@ import {objectShape,type ObjectShape} from '@schubert/contracts';
  * normally the wall side, lies at y = depth. They show the kind of object and
  * its space, never the design of a particular manufacturer.
  */
-export type ObjectPart={geometry:THREE.BufferGeometry;role:'body'|'chrome'|'dark'|'glass'|'mirror'|'warm'|'metal'};
+export type ObjectPart={geometry:THREE.BufferGeometry;role:'body'|'chrome'|'dark'|'glass'|'mirror'|'warm'|'metal'|'light'};
 type Size={w:number;d:number;h:number};
 type Ring=(u:number)=>[number,number];
 const TAU=Math.PI*2,SEGMENTS=72;
@@ -76,6 +76,8 @@ const builders:Record<string,(s:Size)=>ObjectPart[]>={
  /** Head below the ceiling; with much more depth than width it hangs on an arm from the wall. */
  shower_head:({w,d,h})=>{const arm=d>w*1.35,head=arm?w:d,r=Math.min(.013,h*.2),plate=Math.min(.014,h*.45),round=Math.abs(w-head)<.002&&w<.36,parts:ObjectPart[]=[round?{geometry:rod(w/2,head/2,0,w/2,plate,64),role:'chrome'}:{geometry:box(0,0,0,w,head,plate,.002),role:'chrome'},{geometry:box(w*.04,head*.04,-.0006,w*.92,head*.92,.0008,.0002),role:round?'chrome':'metal'}];
   if(arm){parts.push({geometry:rod(w/2,head/2,plate,r,h-plate-r),role:'chrome'},{geometry:bar(w/2,(head/2+d)/2,h-r,r,d-head/2,'y'),role:'chrome'},{geometry:bar(w/2,d-.004,h-r*1.9,r*1.9,.008,'y'),role:'chrome'});}else parts.push({geometry:rod(w/2,d/2,plate,Math.min(r*1.3,w*.2),h-plate),role:'chrome'});return parts;},
+ /** Flat housing at the ceiling; the light leaves it downwards. */
+ ceiling_light:({w,d,h})=>{const edge=Math.min(.006,w*.04),glass=Math.min(.002,h*.2);return[{geometry:box(0,0,glass,w,d,h-glass,.0015),role:'metal'},{geometry:box(edge,edge,0,w-2*edge,d-2*edge,glass,.0005),role:'light'}];},
  towel_rail:({w,d,h})=>{const r=Math.min(.012,h/2,d/3),z=h/2,rose=Math.min(h/2,.028),parts:ObjectPart[]=[{geometry:bar(w/2,r,z,r,w,'x'),role:'chrome'}];for(const x of[Math.max(rose,w*.05),w-Math.max(rose,w*.05)])parts.push({geometry:bar(x,(r+d)/2,z,r*.8,d-r,'y'),role:'chrome'},{geometry:bar(x,d-.004,z,rose,.008,'y'),role:'chrome'});return parts;},
  washbasin_column:s=>{const top=Math.min(.18,s.h*.3),round=Math.abs(s.w-s.d)<.02,ring=superellipse(round?2:7),basin=vessel(ring,{w:s.w,d:s.d,h:top},{foot:.86,wall:.02,depth:top*.72,floor:.6,rim:.006}).map(part=>({...part,geometry:at(part.geometry,0,0,s.h-top)})),a=s.w/2*.86,b=s.d/2*.86;return[...basin,{geometry:at(loft(ring,[{z:0,a:a*.8,b:b*.8},{z:s.h*.35,a:a*.78,b:b*.78},{z:(s.h-top)*.85,a:a*.9,b:b*.9},{z:s.h-top+.002,a,b}],true,true),s.w/2,s.d/2,0),role:'body'}];},
  radiator_panel:({w,d,h})=>{if(Math.abs(w-d)<.03)return[{geometry:rod(w/2,d/2,0,w/2,h*.012,64),role:'dark'},{geometry:rod(w/2,d/2,h*.012,w*.36,h*.988,64),role:'body'}];const plate=Math.min(.03,d*.45),parts:ObjectPart[]=[{geometry:box(0,0,0,w,plate,h,.004),role:'body'}];for(const z of[h*.12,h*.86])for(const x of[w*.2,w*.8])parts.push({geometry:bar(x,(plate+d)/2,z,.012,d-plate,'y'),role:'metal'});return parts;},
@@ -121,9 +123,10 @@ export function objectMaterial(role:ObjectPart['role'],shape:string,color?:strin
  switch(role){
   case'body':return shape==='lantern'?{color:'#f3e6cf',roughness:.5}:shape==='bowl'?{color:own,roughness:.7}:furniture?{color:own,roughness:.55}:powder?{color:own,roughness:.45}:{color:own,roughness:.12,clearcoat:.6,clearcoatRoughness:.05};
   case'chrome':return{color:['faucet','faucet_wall','rain_shower','shower_head','towel_rail'].includes(shape)?own:'#cfd2d3',roughness:.09,metalness:1};
-  case'metal':return{color:shape==='sink'?own:'#b9bdbe',roughness:.3,metalness:1};
+  case'metal':return{color:['sink','ceiling_light'].includes(shape)?own:'#b9bdbe',roughness:.3,metalness:1};
   case'warm':return{color:'#'+new THREE.Color(own).offsetHSL(0,-.12,-.03).getHexString(),roughness:.46,metalness:.82};
   case'dark':return shape==='cooktop'?{color:own,roughness:.06}:{color:'#3a3b3a',roughness:.7};
+  case'light':return{color:'#fff6e6',roughness:.5,emissive:'#ffe9c8',emissiveIntensity:2.2};
   case'mirror':return{color:'#eef1f1',roughness:.015,metalness:1};
   case'glass':return{color:'#eaf3f1',roughness:.03,transparent:true,opacity:.22,ior:1.5};
  }

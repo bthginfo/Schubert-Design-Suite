@@ -5,7 +5,7 @@ import { measureValue } from './model.js';
 import { D, decimalString } from './precision.js';
 import { contourPolygon, insetRing } from './polygon-view.js';
 import { surfaceAreaMm2, surfaceEdgeLengthMm } from './slope.js';
-import { layTiles, roomFloorContour } from './tiles.js';
+import { isStripLayout, layTiles, roomFloorContour } from './tiles.js';
 import { wallLayerMeshes, wallMeshVolumeMm3 } from './walls.js';
 
 /**
@@ -47,7 +47,7 @@ export function workshopList(snapshot: DesignSnapshot, materials: Record<string,
     if (!layer) return; const box = contourBounds(contour), thickness = measureValue(snapshot, layer.thicknessMeasureId), plan = layout ? layTiles(contour, layout) : null, counted = plan && !plan.limited;
     add({ elementId: id, label, use: 'Belag', materialId: layer.materialSpecVersionId, pieces: counted ? plan.full + plan.cut : 1, lengthMm: plain(layout?.lengthMm ?? box.width)!, widthMm: plain(layout?.widthMm ?? box.height)!, thicknessMm: thickness, roughMm: null,
       areaM2: new D(area).div(1e6).toDecimalPlaces(3).toFixed(), finishes: layer.surfaceFinish ? [surfaceFinishLabel(layer.surfaceFinish)!] : [], edges: [], edgeLengthM: '0', machining: [], volumeMm3: thickness === null ? null : new D(area).times(thickness).toFixed(),
-      notes: layout ? [`${layingPatternLabel(layout.pattern)}, Fuge ${plain(layout.jointMm)} mm`, ...(counted ? [`${plan.full} ganze Platten, ${plan.cut} Zuschnitte, ohne Reserve`] : ['Stückzahl für diese Fläche nicht einzeln gezählt'])] : ['Plattenformat noch offen'] });
+      notes: layout && isStripLayout(contour, layout) ? [`Senkrechte Bahnen auf Stoß${counted ? `, ${plan.full + plan.cut} Stück` : ''}, ohne Zugabe für Beschnitt und Musteransatz`] : layout ? [`${layingPatternLabel(layout.pattern)}, Fuge ${plain(layout.jointMm)} mm`, ...(counted ? [`${plan.full} ganze Platten, ${plan.cut} Zuschnitte, ohne Reserve`] : ['Stückzahl für diese Fläche nicht einzeln gezählt'])] : ['Plattenformat noch offen'] });
   };
   for (const element of snapshot.elements) {
     if (element.phase !== 'planned') continue;

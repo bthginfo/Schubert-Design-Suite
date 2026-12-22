@@ -10,6 +10,6 @@ describe('neutral objects',()=>{
    for(const[value,wanted]of[[box.min.x,0],[box.min.y,0],[box.min.z,0],[box.max.x,w],[box.max.y,d],[box.max.z,h]])expect(value,shape.key).toBeCloseTo(wanted!,5);}
  });
  it('reads the kind of object from its name and leaves unknown things plain',()=>{
-  expect(detectObjectShape('Agape Vieques Badewanne').key).toBe('bathtub');expect(detectObjectShape('Wandmischer','Dornbracht').key).toBe('faucet');expect(detectObjectShape('Grablaterne Bronze').key).toBe('lantern');expect(detectObjectShape('Sonderteil 7').key).toBe('envelope');expect(detectObjectShape('Waschtischunterschrank').key).toBe('cabinet');
+  expect(detectObjectShape('Agape Vieques Badewanne').key).toBe('bathtub');expect(detectObjectShape('Wandmischer','Dornbracht').key).toBe('faucet');expect(detectObjectShape('Grablaterne Bronze').key).toBe('lantern');expect(detectObjectShape('Nimbus MODUL Q 36 · Deckenleuchte').key).toBe('ceiling_light');expect(detectObjectShape('Sonderteil 7').key).toBe('envelope');expect(detectObjectShape('Waschtischunterschrank').key).toBe('cabinet');
  });
 });

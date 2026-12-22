@@ -59,7 +59,7 @@ Produkte sind nach veröffentlichten Außenmaßen neutral nachgebildet und trage
 | Fotoregie | Wunsch in eigenen Worten; Claude wählt nur Licht und Kamera. Namen und Inschriften werden nicht übertragen, das Foto nur nach Ankreuzen | `stonemason.spec.ts`, `ai-tools-integration.ts` |
 | Produktsuche | Alltagswörter, Maße, Artikelnummern und Tippfehler. Fehlendes wird im selben Fenster angelegt | `stonemason.spec.ts`, `ux-flow-integration.ts` |
 | Steinsuche | Name, Gesteinsart, Herkunft, Farbe und Tippfehler. Eigene Steine mit Name, Gesteinsart und Farbe | `stonemason.spec.ts`, `stone-search.test.ts` |
-| Hersteller | 131 Produkte und 23 Plattenformate aus 24 von 39 Marken, siehe [Übersicht](../research/manufacturer-coverage-2026-12-22.md) | `ux-workflows.test.ts` |
+| Hersteller | 181 Produkte, 23 Plattenformate und 7 Wandbeläge in Bahnen von 35 der 40 Marken, siehe [Übersicht](../research/manufacturer-coverage-2026-12-22.md) | `ux-workflows.test.ts` |
 
 Die Fotoregie wurde nur gegen einen lokalen Ersatz für Claude geprüft. Wie gut Claude Wünsche tatsächlich trifft, ist nicht belegt.
 
@@ -83,3 +83,7 @@ Die Fotoregie wurde nur gegen einen lokalen Ersatz für Claude geprüft. Wie gut
 | `pnpm build`, `pnpm security:check` | bestanden |
 
 Übersprungen sind die Tests, die den echten Dokumentdienst mit Virenprüfung oder die Live-Suche bei Herstellern brauchen.
+
+### Nach der Ergänzung weiterer Marken
+
+Fliesen und Wandbeläge in Bahnen lassen sich direkt an der Wand wählen, Türen, Fenster und Nischen bleiben ausgespart. Deckenleuchten sitzen unter der Raumdecke und ersetzen im Bild die neutralen Lampen. Danach liefen Typprüfung, 788 Unit-Tests, 187 PostgreSQL-Prüfungen, Build und alle Browsertests erneut: 114 bestanden, 3 übersprungen. Maße aus Händlerquellen sind nicht mit den Herstellern abgeglichen.

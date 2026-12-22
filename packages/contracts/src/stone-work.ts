@@ -71,6 +71,7 @@ export const letteringFinishSchema=z.enum(keys(letteringFinishes));
 export type ObjectShape={key:string;label:string;group:'bath'|'kitchen'|'grave'|'other';sizeMm:[number,number,number];color:string;words:RegExp};
 /** Neutral shapes drawn exactly inside the stated outer dimensions. Not manufacturer models. */
 export const objectShapes:readonly ObjectShape[]=[
+ {key:'ceiling_light',label:'Deckenleuchte',group:'bath',sizeMm:[240,240,45],color:'#e9e9e6',words:/deckenleuchte|deckenlampe|aufbauleuchte|aufbaustrahler|ceiling (light|luminaire)/i},
  {key:'faucet_wall',label:'Armatur, Wandmodell',group:'bath',sizeMm:[200,190,80],color:'#c9cccd',words:/wandarmatur|wandauslauf|unterputz.?armatur/i},
  {key:'shower_head',label:'Kopfbrause',group:'bath',sizeMm:[400,400,60],color:'#c9cccd',words:/deckenbrause|regenpaneel|wandkopfbrause/i},
  {key:'towel_rail',label:'Handtuchstange',group:'bath',sizeMm:[600,75,50],color:'#c9cccd',words:/handtuch(stange|halter)|badetuch(stange|halter)/i},

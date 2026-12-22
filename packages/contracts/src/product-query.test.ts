@@ -15,4 +15,5 @@ describe('pasted sizes',()=>{
   expect(parseProductSize('60,5x46 cm')).toEqual({width:'605',depth:'460',height:null});expect(parseProductSize('Breite: 60 cm, Tiefe 46 cm, Höhe 15 cm')).toEqual({width:'600',depth:'460',height:'150'});
   expect(parseProductSize('B 600 mm H 150 mm T 460 mm')).toEqual({width:'600',depth:'460',height:'150'});expect(parseProductSize('Artikel 233560')).toBeNull();
  });
+ it('finds ceiling lights and grave lanterns under their everyday words',()=>{expect(parseProductQuery('Deckenleuchte',[]).terms.flatMap(term=>term.shapes)).toEqual(['ceiling_light']);expect(parseProductQuery('Lampe',[]).terms.flatMap(term=>term.shapes)).toContain('lantern');expect(parseProductQuery('Grablaterne',[]).terms.flatMap(term=>term.shapes)).toEqual(['lantern']);});
 });

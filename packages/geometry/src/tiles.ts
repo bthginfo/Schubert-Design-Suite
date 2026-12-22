@@ -1,5 +1,5 @@
 import type { Contour, DesignSnapshot, TileLayout } from '@schubert/contracts';
-import { polygonContour } from './contours.js';
+import { contourBounds, polygonContour } from './contours.js';
 import { mm } from './precision.js';
 import { rectangularRoomClearPoints } from './room-dimensions.js';
 import { applyMatrix, surfaceMatrix } from './transforms.js';
@@ -77,6 +77,11 @@ export function layTiles(contour: Contour, layout: TileLayout, options: { joints
     if (options.joints) for (let i = 0; i < 4; i++) plan.joints.push(...segmentInside(polygon, corners[i]!, corners[(i + 1) % 4]!));
   }
   return plan;
+}
+/** Wall covering in upright strips: seams touch and one strip reaches over the whole height. */
+export function isStripLayout(contour: Contour, layout: TileLayout): boolean {
+  if (layout.pattern !== 'grid' || Number(layout.jointMm) !== 0 || Number(layout.rotationDeg) !== 90) return false;
+  return Number(layout.lengthMm) >= Number(contourBounds(contour).height);
 }
 /** Area of the contour not covered by slabs, i.e. the joints (m²). */
 export const jointAreaM2 = (contour: Contour, plan: TilePlan) => Math.max(0, contourArea(contour) / 1e6 - plan.coveredM2);

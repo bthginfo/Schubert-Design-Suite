@@ -123,11 +123,11 @@
     if(!fitted){fitCamera(true);fitted=true;urgent=false;void gatherArrivals();}else untrack(applyCutaway);
     touch();
   }
-  /** Mirrors and radiators belong to their wall: when it turns see-through, their backs must not block the view. */
+  /** Coverings, mirrors and radiators belong to their wall: when it turns see-through, their backs must not block the view. */
   function hangOnWalls(){
     const half=planBox.getSize(new THREE.Vector3()).multiplyScalar(.5);
     for(const element of snapshot.elements){
-      if(element.kind!=='catalog_object'||!['mirror','radiator','radiator_panel','towel_rail'].includes(element.displayShape??detectObjectShape(element.label).key))continue;
+      if(!(element.kind==='surface'&&element.surfaceType==='wall')&&(element.kind!=='catalog_object'||!['mirror','radiator','radiator_panel','towel_rail'].includes(element.displayShape??detectObjectShape(element.label).key)))continue;
       const parts=root.children.filter(child=>child.userData.elementId===element.id&&(child as THREE.Mesh).material&&!Array.isArray((child as THREE.Mesh).material));if(!parts.length)continue;
       const box=new THREE.Box3();for(const part of parts)box.expandByObject(part);const extent=box.getSize(new THREE.Vector3()),offset=box.getCenter(new THREE.Vector3()).sub(sceneCenter),axis=extent.x<extent.z?'x':'z',other=axis==='x'?'z':'x';
       if(half[axis]-Math.abs(offset[axis])>.45)continue;offset[other]=0;offset.y=0;for(const part of parts){part.userData.center=sceneCenter.clone().add(offset);part.userData.faded=false;}

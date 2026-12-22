@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { DesignSnapshot } from '@schubert/contracts';
-import { createDesign, edgeSide, partsDxf, rectangleContour, workshopCsv, workshopList } from './index.js';
+import { createDesign, edgeSide, partsDxf, rectangleContour, isStripLayout, layTiles, workshopCsv, workshopList } from './index.js';
 
 const base = (id: string, label = id) => ({ id, label, parentId: null, phase: 'planned' as const, locked: false, sourceEvidenceVersionIds: [] });
 const measure = (valueMm: string | null) => ({ valueMm, semantic: 'design_target', reviewStatus: 'confirmed', isEstimated: false, origin: 'manual', evidenceVersionId: null, sourceMeasureIds: [], derivedByKernelVersion: null, measurementMethod: null, measuredBy: null, measuredAt: null, tolerancePlusMm: null, toleranceMinusMm: null, confirmedBy: null, confirmedAt: null });
@@ -34,4 +34,10 @@ it('names an edge by its place on the drawing', () => { const contour = rectangl
 it('draws parts one to one with true circles and separate layers', () => {
   const dxf = partsDxf(plan()), lines = dxf.split('\r\n'); expect(lines.slice(0, 2)).toEqual(['0', 'SECTION']); expect(lines.slice(-3)).toEqual(['0', 'EOF', '']);
   expect(dxf).toContain('0\r\nCIRCLE\r\n8\r\nBOHRUNG\r\n10\r\n200\r\n20\r\n-550\r\n30\r\n0\r\n40\r\n17.5'); expect(dxf).toContain('K\\U+00FCche'); expect(/[^\x00-\x7f]/.test(dxf)).toBe(false);
+});
+it('hangs wall coverings as touching strips over the whole height', () => {
+  const wall = rectangleContour('3000', '2500'), layout = { pattern: 'grid' as const, lengthMm: '2500', widthMm: '940', jointMm: '0', rotationDeg: '90' }, plan = layTiles(wall, layout);
+  expect(isStripLayout(wall, layout)).toBe(true); expect(plan.full + plan.cut).toBe(4); expect(plan.coveredM2).toBeCloseTo(7.5, 6);
+  expect(Math.min(...plan.tiles.flatMap(tile => tile.corners.map(point => point[0])))).toBeCloseTo(0, 6);
+  expect(isStripLayout(wall, { ...layout, jointMm: '3' })).toBe(false); expect(isStripLayout(wall, { ...layout, lengthMm: '1200' })).toBe(false);
 });
