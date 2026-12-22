@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import {modelLoader} from './model-loader.ts';
-import {contourPolygon,measureValue,roomContour} from '@schubert/geometry';
+import {contourPolygon,insetRing,measureValue,roomContour} from '@schubert/geometry';
 import type {DesignSnapshot} from '@schubert/contracts';
 import library from './library.json' with {type:'json'};
-import {insetRing,planMatrix,PLAN_TO_SCENE} from './build-plan.ts';
+import {planMatrix,PLAN_TO_SCENE} from './build-plan.ts';
 import type {StoneLibrary} from './stone-library.ts';
 
 /**

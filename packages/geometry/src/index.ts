@@ -27,3 +27,5 @@ export * from './room-resize.js';
 export * from './stone-solid.js';
 export * from './polygon-view.js';
 export * from './tiles.js';
+export * from './workshop.js';
+export * from './dxf.js';

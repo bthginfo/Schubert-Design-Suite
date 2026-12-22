@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {assumedFinish,detectObjectShape,resolveStoneLook,surfaceFinishSchema,type Contour,type DesignSnapshot,type SurfaceFinishKey,type TileLayout} from '@schubert/contracts';
-import {buildStoneSolid,contourBounds,contourPolygon,clipConvex,hasAssetUsage,hostMachining,layTiles,layerSlices,measureValue,miterCut,roomContour,stoneDepthSlices,surfaceMatrix,wallCoreMesh,wallLayerMeshes,worldPoint,type SolidMesh,type StoneSolid} from '@schubert/geometry';
+import {buildStoneSolid,contourBounds,contourPolygon,insetRing,clipConvex,hasAssetUsage,hostMachining,layTiles,layerSlices,measureValue,miterCut,roomContour,stoneDepthSlices,surfaceMatrix,wallCoreMesh,wallLayerMeshes,worldPoint,type SolidMesh,type StoneSolid} from '@schubert/geometry';
 import {clipSolid} from '../components/studio/clip-solid.ts';
 import {inscriptionPlane} from '../components/studio/lettering-3d.ts';
 import {isWallSurface} from '../components/studio/wall-visibility.ts';
@@ -36,14 +36,6 @@ function facesGeometry(mesh:{verticesMm:[string,string,string][];faces:number[][
  const geometry=new THREE.BufferGeometry(),p=mesh.verticesMm.map(v=>v.map(n=>Number(n)/1000)),out:number[]=[];
  for(const face of mesh.faces)for(let i=1;i+1<face.length;i++)out.push(...p[face[0]!]!,...p[face[i]!]!,...p[face[i+1]!]!);
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(out,3));geometry.computeVertexNormals();return boxCoordinates(geometry);
-}
-/** Parallel ring inside a border; null when the border would close the opening. */
-export function insetRing(points:[number,number][],distance:number):[number,number][]|null{
- let area=0;points.forEach((p,i)=>{const q=points[(i+1)%points.length]!;area+=p[0]*q[1]-q[0]*p[1];});const sign=area>0?1:-1,ring:[number,number][]=[];
- const edges=points.map((p,i)=>{const q=points[(i+1)%points.length]!,l=Math.hypot(q[0]-p[0],q[1]-p[1]);return{p,l,dx:(q[0]-p[0])/l,dy:(q[1]-p[1])/l};}).filter(e=>e.l>1e-6);
- for(let i=0;i<edges.length;i++){const a=edges[(i+edges.length-1)%edges.length]!,b=edges[i]!,nx=-(a.dy+b.dy)*sign,ny=(a.dx+b.dx)*sign,l=Math.hypot(nx,ny)||1,cos=Math.max(.2,(nx*-b.dy*sign+ny*b.dx*sign)/l);ring.push([b.p[0]+nx/l*distance/cos,b.p[1]+ny/l*distance/cos]);}
- for(let i=0;i<ring.length;i++){const a=ring[i]!,b=ring[(i+1)%ring.length]!,e=edges[i]!;if((b[0]-a[0])*e.dx+(b[1]-a[1])*e.dy<=0)return null;}
- return ring;
 }
 /** Slabs of a laying plan, cut at the contour. Every slab shows its own part of the stone. */
 function tileGeometry(contour:Contour,layout:TileLayout,topMm:number,seed:string){

@@ -5,7 +5,7 @@ import type {ActorContext} from '@schubert/contracts';
 import {getPool,one,rows,withTenant} from '@schubert/db';
 import {assertPermission,assertVersion,DomainError,requireRule} from '@schubert/domain';
 import {assertOrderScope,getRecord,hash,register} from './core.js';
-import {publicMaterials,publicSnapshot} from './planning-share-view.js';
+import {publicMaterials,publicSnapshot,materialIds} from './planning-share-view.js';
 
 const DAY=86_400_000;
 function sign(text:string){requireRule(process.env.BETTER_AUTH_SECRET,'AUTH_CONFIGURATION','Sicherer Linkschlüssel ist nicht eingerichtet.',503);return createHmac('sha256',process.env.BETTER_AUTH_SECRET).update(text).digest('base64url');}
@@ -59,7 +59,7 @@ export async function sharedPlan(token:string,cookie:string|undefined,correlatio
   const company=await one<any>(db,'SELECT company_name FROM legal_entities WHERE id=$1',[ctx.legalEntityId]),sender=company?.company_name??null;
   if(!unlocked(share,cookie))return{state:'locked' as const,company:sender};
   const revision=await one<any>(db,'SELECT snapshot,content_hash,revision_number,created_at FROM design_revisions WHERE id=$1',[share.revision_id]);if(!revision||revision.content_hash!==share.content_hash)return{state:'missing' as const};
-  const snapshot=publicSnapshot(revision.snapshot,share.show_dimensions),ids=[...new Set([...JSON.stringify(snapshot.elements).matchAll(/"materialSpecVersionId":"([0-9a-f-]{36})"/g)].map(match=>match[1]!))];
+  const snapshot=publicSnapshot(revision.snapshot,share.show_dimensions),ids=materialIds(snapshot);
   const materials=ids.length?publicMaterials(await rows<any>(db,'SELECT v.id,COALESCE(v.name,m.name) name,v.properties FROM material_spec_versions v JOIN material_specs m ON m.id=v.material_spec_id WHERE v.id=ANY($1::uuid[])',[ids])):[];
   if(count)await db.query('UPDATE design_shares SET opened_count=opened_count+1,last_opened_at=now() WHERE id=$1',[share.id]);
   return{state:'open' as const,company:sender,name:share.name,message:share.message,expiresAt:share.expires_at,revisionNumber:revision.revision_number,plannedAt:revision.created_at,showDimensions:share.show_dimensions,imageCount:share.image_version_ids.length,snapshot,materials};

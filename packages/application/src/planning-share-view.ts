@@ -43,3 +43,6 @@ export function publicSnapshot(source:DesignSnapshot,dimensions=false):DesignSna
 export function publicMaterials(records:any[]){
  return records.map(record=>({id:record.id,name:String(record.name??'Naturstein').replace(/\s*·\s*Katalogreferenz$/,''),properties:pick(record.properties??{},'sourceKey','family','color','colour','color_name','surfaceFinish','aliases')as Record<string,unknown>,...(record.properties?.appearance?.color?{appearance:{color:record.properties.appearance.color}}:{})})).map(({appearance,...record}:any)=>appearance?{...record,properties:{...record.properties,appearance}}:record);
 }
+
+/** Material versions named anywhere in a plan. */
+export const materialIds=(snapshot:unknown):string[]=>[...new Set([...JSON.stringify(snapshot).matchAll(/"materialSpecVersionId":"([0-9a-f-]{36})"/g)].map(match=>match[1]!))];

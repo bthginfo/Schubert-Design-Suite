@@ -1,7 +1,7 @@
 import {manufacturerDeliveries,manufacturerCatalogAdoptionCommand,registerManufacturerCatalogAdoption} from '@schubert/application';
 import {searchManufacturerProducts} from '#lib/server/manufacturer-lookup.ts';
 import {availableManufacturerCatalog,reconcileManufacturerCatalog,searchManufacturerCatalog,searchManufacturerCatalogOnline} from '#lib/server/manufacturer-catalog.ts';
-import {completeFirstSetup,databaseErrorAnswer,inputErrorDetails} from '@schubert/application';
+import {completeFirstSetup,materialIds,databaseErrorAnswer,inputErrorDetails} from '@schubert/application';
 import {assistantAttachmentStatus} from '@schubert/application';
 import {applyAIProposal,assistantProposalPlan} from '@schubert/application';
 import {feedbackReport,feedbackPacket,feedbackMarkdown,timeSyncFailure,assistantInputSchema,redactAssistantText,prepareAssistantContext,createAssistantReadTools,searchPlanningProducts,searchPlanningReference,searchManufacturerAssets} from '@schubert/application';
@@ -17,7 +17,7 @@ import {executeCommand,auditEvent,hash,getRecord,baseData,assertOrderScope,loadP
 import {readPrivate} from '@schubert/adapters';
 import {assistant,transcribe,type AssistantProgress} from '@schubert/ai';
 import {createPlanningPdf,reviewPlanningPdf,csvExport,type PlanningPdfMeta} from '@schubert/documents';
-import {validateDesign,renderTechnicalSvg,calculateBOM} from '@schubert/geometry';
+import {validateDesign,renderTechnicalSvg,calculateBOM,workshopList,workshopCsv,partsDxf} from '@schubert/geometry';
 import QRCode from 'qrcode';
 
 function context(e:any):ActorContext{requireRule(e.locals.context,'AUTH_REQUIRED','Bitte persönlich anmelden.',401);return e.locals.context;}
@@ -146,18 +146,23 @@ const design=path.match(/^designs\/([\w-]+)\/(validate|export)$/);
 if(design){
   assertPermission(ctx.permissions,'planning');
   const kind=e.url.searchParams.get('kind')??'pdf';
-  const needsPdfReferences=design[2]==='export'&&!['bom','svg','pdf-check'].includes(kind);
+  const needsPdfReferences=design[2]==='export'&&!['bom','svg','pdf-check','cutlist','dxf'].includes(kind);
+  let stoneData:Record<string,any>={};
   const {variant,project,rev,refs}=await withTenant(ctx,async db=>{
     const variant=await getRecord(db,'design_variants',design[1]);
     const project=await getRecord(db,'planning_projects',variant.planning_project_id);
     if(project.order_id)await assertOrderScope(db,ctx,project.order_id);
     const rev=await getRecord(db,'design_revisions',e.url.searchParams.get('revision_id')??variant.head_revision_id);
     requireRule(rev.variant_id===variant.id,'NOT_FOUND','Planrevision ist nicht verfügbar.',404);
+    if(kind==='cutlist')stoneData=Object.fromEntries((await rows<any>(db,'SELECT id,name,density_kg_m3,properties FROM material_spec_versions WHERE id::text=ANY($1)',[materialIds(rev.snapshot)])).map(row=>[row.id,row]));
     const refs=needsPdfReferences?await planningPdfReferences(db,ctx,rev.snapshot):{};
     return {variant,project,rev,refs};
   });
   if(design[2]==='validate')return success(validateDesign(rev.snapshot));
   if(kind==='bom')return new Response(JSON.stringify(calculateBOM(rev.snapshot),null,2),{headers:{'Content-Type':'application/json','Content-Disposition':'attachment; filename="Stueckliste.json"'}});
+  const fileName=(suffix:string)=>`attachment; filename*=UTF-8''${encodeURIComponent(`${String(project.name??'Planung').replace(/[\\/:*?"<>|\r\n]+/g,' ').trim().slice(0,80)} Stand ${rev.revision_number} ${suffix}`)}`;
+  if(kind==='cutlist')return new Response(workshopCsv(workshopList(rev.snapshot,stoneData)),{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':fileName('Werkliste.csv')}});
+  if(kind==='dxf'){requireRule(rev.snapshot.elements.some((element:any)=>element.kind==='stone_piece'&&element.phase==='planned'),'DXF_EMPTY','Diese Planung enthält noch kein Natursteinbauteil für eine DXF-Datei.');return new Response(partsDxf(rev.snapshot),{headers:{'Content-Type':'application/dxf','Content-Disposition':fileName('Bauteile.dxf')}});}
   if(kind==='svg'){
     const view=e.url.searchParams.get('view')??'top';
     return new Response(renderTechnicalSvg(rev.snapshot,view as any),{headers:{'Content-Type':'image/svg+xml','Content-Disposition':'attachment; filename="Plan.svg"'}});
