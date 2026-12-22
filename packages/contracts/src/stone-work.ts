@@ -93,7 +93,7 @@ export const objectShapes:readonly ObjectShape[]=[
  {key:'urinal',label:'Urinal',group:'bath',sizeMm:[350,350,600],color:'#f4f4f1',words:/urinal/i},
  {key:'wc_floor',label:'WC, bodenstehend',group:'bath',sizeMm:[360,540,400],color:'#f4f4f1',words:/stand.?(wc|klosett)|(wc|toilette).*(bodenstehend|freistehend)/i},
  {key:'bidet_floor',label:'Bidet, bodenstehend',group:'bath',sizeMm:[360,540,400],color:'#f4f4f1',words:/stand.?bidet|bidet.*(bodenstehend|freistehend)/i},
- {key:'wc',label:'WC, wandhängend',group:'bath',sizeMm:[370,540,360],color:'#f4f4f1',words:/\bwc\b|toilette|klosett|toilet/i},
+ {key:'wc',label:'Wand-WC',group:'bath',sizeMm:[370,540,360],color:'#f4f4f1',words:/\bwc\b|toilette|klosett|toilet/i},
  {key:'bidet',label:'Bidet, wandhängend',group:'bath',sizeMm:[370,540,300],color:'#f4f4f1',words:/bidet/i},
  {key:'washbasin_round',label:'Waschschale, rund',group:'bath',sizeMm:[420,420,140],color:'#f4f4f1',words:/waschschale|waschtischschale|rund\w* (aufsatz|wasch)becken|(aufsatz|wasch)becken.*rund/i},
  {key:'washbasin_box',label:'Waschtisch, rechteckig',group:'bath',sizeMm:[600,400,120],color:'#f4f4f1',words:/rechteckig\w* (aufsatz|wasch)becken|(aufsatz|wasch)becken.*rechteck/i},

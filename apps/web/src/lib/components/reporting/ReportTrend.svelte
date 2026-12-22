@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {scrollRegion} from '#lib/client/scroll-region.ts';
  import type {AppData} from '#lib/client/types.ts';
  import {sourceHref} from '#lib/client/source-links.ts';
   import {searchableSelect} from '#lib/client/searchable-select.ts';
@@ -26,7 +27,7 @@
       {#if values.length}
         <TrendPlot label={selected.label+' · '+(unit||'Währung offen')} points={group.map(row=>({label:monthLabel(row),value:reportNumber(row.value),href:monthHref(row)}))} format={value=>format(value,unit)}/>
       {:else}<div class="trend-empty"><Icon name="chart" size={28}/><div><h3>Noch keine bestätigten Werte</h3><p>Für „{selected.label}“ liegt im gewählten Zeitraum noch keine bestätigte Monatsreihe vor. Die zugehörigen Belege erreichen Sie über die Tabelle.</p></div></div>{/if}
-      <details class="trend-table"><summary>Werte als Tabelle lesen</summary><div class="table-scroll mt"><table class="data-table"><caption class="sr-only">{selected.label} im gewählten Zeitraum · {unit||'Währung offen'}</caption><thead><tr><th>Monat</th><th class="number">{selected.label}</th><th>Quelle</th></tr></thead><tbody>{#each group as row}<tr><th scope="row">{monthLabel(row)}</th><td class="number">{format(row.value,unit)}</td><td><a class="text-link" href={sourceHref(data,monthHref(row))}>Belege öffnen<Icon name="arrow" size={13}/></a></td></tr>{/each}</tbody></table></div></details>
+      <details class="trend-table"><summary>Werte als Tabelle lesen</summary><div class="table-scroll mt" use:scrollRegion={'Werte des Zeitraums'}><table class="data-table"><caption class="sr-only">{selected.label} im gewählten Zeitraum · {unit||'Währung offen'}</caption><thead><tr><th>Monat</th><th class="number">{selected.label}</th><th>Quelle</th></tr></thead><tbody>{#each group as row}<tr><th scope="row">{monthLabel(row)}</th><td class="number">{format(row.value,unit)}</td><td><a class="text-link" href={sourceHref(data,monthHref(row))}>Belege öffnen<Icon name="arrow" size={13}/></a></td></tr>{/each}</tbody></table></div></details>
     {/each}
   {:else}<div class="empty-state compact"><Icon name="chart" size={27}/><h3>Noch keine bestätigte Monatsreihe</h3><p>Für den gewählten Zeitraum liegen keine berechtigten Auswertungswerte vor. Das ist keine Aussage über Umsatz oder Leistung des Betriebs.</p></div>{/if}
 </div></section>

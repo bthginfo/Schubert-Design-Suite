@@ -581,7 +581,7 @@
       </div>
 
     </div>
-    <div class="tool-hint" class:with-actions={!!selected&&phoneLayout}>{#if selected&&phoneLayout}{@render selectionBar(true)}{/if}<button id="studio-help-toggle" class="studio-help-tool" popovertarget="studio-help-menu" aria-label="So geht's: Bedienhilfe öffnen"><Icon name="help" size={18}/><span>So geht’s</span></button></div>
+    <div class="tool-hint" class:with-actions={!!selected&&phoneLayout} class:in-3d={view==='3d'}>{#if selected&&phoneLayout}{@render selectionBar(true)}{/if}<button id="studio-help-toggle" class="studio-help-tool" popovertarget="studio-help-menu" aria-label="So geht's: Bedienhilfe öffnen"><Icon name="help" size={18}/><span>So geht’s</span></button></div>
   </div>
       <div class="canvas-bottom view-dock">    <div class="view-tools">
       <div class="view-toggle" aria-label="Ansicht wählen">{#each [['front','Front'],['side','Seite'],['top',snapshot.kind==='memorial'?'Draufsicht':'Grundriss'],['3d','3D']] as [key,name]}<button class:active={view===key} aria-pressed={view===key} onclick={()=>setView(key as any)}>{name}</button>{/each}</div>
@@ -872,7 +872,9 @@
 @media(max-width:760px) {
   .studio-title-row { padding:4px 8px }
   .studio-back, .header-history { display:none }
-  .studio-project-title { padding-left:4px }
+  .studio-project-title { flex-basis:96px; padding-left:4px }
+  /* Nothing to save: the state beside the name says so, and the name gets the room. */
+  .heading-actions .save-plan:disabled .save-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
   .studio-project-title p { gap:7px }
   .save-chip .chip-full { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
   .save-chip .chip-short { display:inline }
@@ -888,8 +890,9 @@
   .main-tools { gap:2px }
   .editor-toolbar .add-tool { gap:4px; padding-inline:8px 10px }
   .tool-hint.with-actions { flex:1 0 100% }
+  .tool-hint.in-3d { margin-left:auto }
   /* No room in the row: help floats in the free corner of the drawing. */
-  .tool-hint:not(.with-actions) .studio-help-tool { position:absolute; right:8px; bottom:114px; z-index:3; border:1px solid var(--line); background:var(--paper) }
+  .tool-hint:not(.with-actions,.in-3d) .studio-help-tool { position:absolute; right:8px; bottom:114px; z-index:3; border:1px solid var(--line); background:var(--paper) }
   .editor-toolbar button { min-height:44px; min-width:44px; padding:6px 9px }
   .tool-modes, .panel-tools { gap:0; margin-left:2px; padding-left:2px }
   .editor-toolbar .panel-tools button { flex-direction:column; gap:1px; padding:3px 4px; line-height:1.2 }

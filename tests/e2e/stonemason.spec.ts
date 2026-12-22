@@ -145,3 +145,12 @@ test('A plan opened on the phone leads to a readable quote without sideways scro
  await page.getByRole('button',{name:/^Projekt/}).first().click();await page.getByRole('button',{name:/^Angebot erstellen/}).first().click();await page.waitForURL(/\/quotes\?/,{timeout:30000});
  await expect(page.getByText(/^1 Position aus der Planung übernommen$/)).toBeVisible();await expect(page.locator('#line-description-0')).toHaveValue(/600 × 900 × 120 mm/);expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
 });
+test('The 3D view stays large on the phone and keeps every tool beside an open panel',async({page})=>{
+ test.setTimeout(150000);await page.setViewportSize({width:390,height:844});await login(page,'OFFICE');await newMemorial(page,'TEST Ansicht '+randomUUID().slice(0,6));
+ await page.getByRole('button',{name:'3D',exact:true}).first().click();const canvas=page.locator('.three-canvas'),row=page.locator('.three-actions');await expect(canvas.locator('canvas')).toBeVisible();
+ const clipped=()=>row.evaluate(node=>node.scrollWidth-node.clientWidth);
+ expect((await canvas.boundingBox())!.height).toBeGreaterThan(300);expect(await clipped()).toBeLessThanOrEqual(0);expect((await row.boundingBox())!.height).toBeLessThan(60);
+ await page.getByRole('button',{name:'Ansicht',exact:true}).click();await page.locator('#studio-camera-tools select').selectOption('studio');await audit(page);
+ await page.setViewportSize({width:1100,height:800});const panel=page.locator('#studio-properties-toggle');if(await panel.getAttribute('aria-expanded')!=='true')await panel.click();
+ await expect(page.getByRole('button',{name:'Foto erstellen'})).toBeInViewport({ratio:1});await expect(page.getByRole('button',{name:'3D-Datei',exact:true})).toBeInViewport({ratio:1});expect(await clipped()).toBeLessThanOrEqual(0);
+});

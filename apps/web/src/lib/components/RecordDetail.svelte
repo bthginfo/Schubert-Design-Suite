@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {scrollRegion} from '#lib/client/scroll-region.ts';
   import { untrack } from "svelte";
   import LeaveDecision from "./LeaveDecision.svelte";
   import { actionDoneText } from "#lib/client/action-done.ts";
@@ -663,7 +664,7 @@
   const relationTitle = (key: string) => isQuote ? ({orders:"Daraus entstandener Auftrag",customers:"Kunde"} as Record<string,string>)[key] || relationNames[key] || label(key) : relationNames[key] || label(key);
 </script>
 
-{#snippet relationTable(key: string, items: Row[])}<div class="table-scroll">
+{#snippet relationTable(key: string, items: Row[])}<div class="table-scroll" use:scrollRegion={relationTitle(key)}>
               <table class="data-table">
                 <thead
                   ><tr
@@ -868,7 +869,7 @@
           <span class="count">{lineRows.length} {lineRows.length === 1 ? "Position" : "Positionen"}</span>
         </header>
         {#if isOrder && protectedStand}<p class="scope-note"><Icon name="lock" size={14} /><span>Mit der Bestätigung verbindlich.{#if areaAllowed("change-orders") && permitted(data, "orders")}{" "}Mehr- oder Minderleistung als <a class="text-link" href={createHref("change-orders", downstreamContext)}>Nachtrag</a> erfassen.{/if}</span></p>{/if}
-        <div class="table-scroll line-cards">
+        <div class="table-scroll line-cards" use:scrollRegion={'Positionen'}>
           <table class="data-table">
             <thead
               ><tr

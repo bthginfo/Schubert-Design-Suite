@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {scrollRegion} from '#lib/client/scroll-region.ts';
   import { onMount } from 'svelte';
   import { refreshAll } from '$app/navigation';
   import { calculateLines } from '@schubert/domain';
@@ -117,7 +118,7 @@
           {#if item.entity_type === 'invoice' && item.payment_status === 'paid'}<Status value="paid" />{/if}</header>
         {#if item.accuracy_label}<p class="small muted">{item.accuracy_label}</p>{/if}
         {#each item.inscriptions || [] as inscription}<section class="action-preview mt"><p class="publication-context">Inschrift</p><p class="publication-body inscription">{inscription.text}</p></section>{/each}
-        {#if item.lines?.length}<div class="table-scroll mt portal-lines"><table class="data-table"><thead><tr><th>Leistung</th><th class="number">Menge</th><th class="number">Einzelpreis</th><th class="number">Betrag netto</th></tr></thead><tbody>{#each item.lines as line}<tr class:unselected={line.optional && !line.selected}>
+        {#if item.lines?.length}<div class="table-scroll mt portal-lines" use:scrollRegion={'Positionen'}><table class="data-table"><thead><tr><th>Leistung</th><th class="number">Menge</th><th class="number">Einzelpreis</th><th class="number">Betrag netto</th></tr></thead><tbody>{#each item.lines as line}<tr class:unselected={line.optional && !line.selected}>
           <td>{line.description}{#if line.optional}<p class="record-subtitle">{line.selected ? 'Option, im Preis enthalten' : 'Option, nicht im Preis enthalten'}</p>{/if}</td>
           <td class="number">{display(line.quantity, 'quantity')} {display(line.unit)}</td><td class="number unit-price">{display(line.unit_price, 'unit_price')}</td><td class="number">{display(line.net_amount, 'net_total')}</td>
         </tr>{/each}</tbody></table></div>{/if}

@@ -41,6 +41,7 @@
     e.kind==='room'&&(measureValue(snapshot,e.finishedFloorLevelMeasureId)===null||e.floorLayers.some(l=>measureValue(snapshot,l.thicknessMeasureId)===null))
   )).map(e=>e.label));
 </script>
+{#snippet sceneOptions()}<label class="three-surrounding"><span>Umgebung</span><select value={surrounding} onchange={event=>chosenSurrounding=event.currentTarget.value as Surrounding}>{#each surroundings as item}<option value={item.key}>{item.label}</option>{/each}</select></label>{#if surrounding!=='studio'}<label class="three-furnish" title="Bepflanzung und Dekoration gehören nicht zur Planung und erscheinen in keiner Liste."><input type="checkbox" bind:checked={furnish}/>Ausstattung</label>{/if}{/snippet}
 <div class="three-stage" class:viewer aria-label="Interaktive dreidimensionale Planvorschau">
   <div class="three-canvas"><svelte:boundary>
     <Canvas renderMode="on-demand" shadows={true} dpr={Math.min(globalThis.devicePixelRatio||1,2)}><Scene {materials} {snapshot} {showWalls} {resetKey} {assets} {glyphs} {cameraCommand} {onzoomchange} {onselect} {selectedIds} onletteringstate={reportLettering} {letteringRetryKey} {surrounding} {furnish} {slabPhoto} onscene={value=>{handle=value;onhandle(value);if(value&&viewer&&snapshot.kind==='room_plan')void enter(value);}}/></Canvas>
@@ -49,15 +50,16 @@
   </svelte:boundary>{@render children?.()}</div>
   <div class="three-footer">
   <div class="three-actions">
-    <button type="button" class="camera-toggle" aria-expanded={cameraOpen} aria-controls="studio-camera-tools" onclick={()=>toolsOpen=cameraOpen?'':'camera'}><Icon name="box" size={16}/>Kamera bewegen</button>
-    {#if inscriptions.length}<button type="button" onclick={()=>navigate('inscription')}>Schriftseite anzeigen</button>{/if}
-    {#if snapshot.kind==='room_plan'}<button type="button" onclick={()=>navigate(standing?'overview':'inside')}>{standing?'Ganzen Raum zeigen':'Im Raum stehen'}</button>{/if}
-<label class="three-surrounding"><span>Umgebung</span><select value={surrounding} onchange={event=>chosenSurrounding=event.currentTarget.value as Surrounding}>{#each surroundings as item}<option value={item.key}>{item.label}</option>{/each}</select></label>{#if surrounding!=='studio'}<label class="three-furnish" title="Bepflanzung und Dekoration gehören nicht zur Planung und erscheinen in keiner Liste."><input type="checkbox" bind:checked={furnish}/>Ausstattung</label>{/if}
-    <button type="button" class="three-save" onclick={()=>{captureNote='';photoOpen=true;}} disabled={!handle}><Icon name="camera" size={16}/>Foto erstellen</button>
+    <button type="button" class="camera-toggle" aria-expanded={cameraOpen} aria-controls="studio-camera-tools" onclick={()=>toolsOpen=cameraOpen?'':'camera'}><Icon name="box" size={16}/><span class="long">Kamera bewegen</span><span class="short">Ansicht</span></button>
+    {#if inscriptions.length}<button type="button" aria-label="Schriftseite anzeigen" onclick={()=>navigate('inscription')}>Schriftseite<span class="long">&nbsp;anzeigen</span></button>{/if}
+    {#if snapshot.kind==='room_plan'}<button type="button" aria-label={standing?'Ganzen Raum zeigen':'Im Raum stehen'} onclick={()=>navigate(standing?'overview':'inside')}>{standing?'Ganzen':'Im'}&nbsp;Raum<span class="long">&nbsp;{standing?'zeigen':'stehen'}</span></button>{/if}
+    <span class="scene-options in-row">{@render sceneOptions()}</span>
+    <button type="button" class="three-save" aria-label="Foto erstellen" onclick={()=>{captureNote='';photoOpen=true;}} disabled={!handle}><Icon name="camera" size={16}/>Foto<span class="long">&nbsp;erstellen</span></button>
     {#if !viewer}<button type="button" aria-expanded={toolsOpen==='export'} aria-controls="studio-model-files" onclick={()=>toolsOpen=toolsOpen==='export'?'':'export'} disabled={!handle}><Icon name="download" size={16}/>3D-Datei</button>{/if}
     {#if captureNote}<p class="three-caption" role="status">{captureNote}</p>{:else if !viewer}<p class="three-caption" title="Steinfarben sind Richtwerte, kein Foto der Platte. Produkte ohne freigegebenes Modell erscheinen als Hülle.">Entwurfsansicht: Steinfarben sind Richtwerte, Produkte ohne Modell erscheinen als Hülle.</p>{/if}
   </div>
   {#if cameraOpen}<div id="studio-camera-tools" class="camera-tools" role="group" aria-label="3D-Kamera ohne Ziehen bedienen">
+    <div class="scene-options in-panel">{@render sceneOptions()}</div>
     <div role="group" aria-label="Drehen"><span>Drehen</span><button aria-label="Kamera nach links drehen" onclick={()=>navigate('left')}><Icon name="rotate-ccw" size={17}/></button><button aria-label="Kamera nach rechts drehen" onclick={()=>navigate('right')}><Icon name="refresh" size={17}/></button><button aria-label="Kamera nach oben drehen" onclick={()=>navigate('up')}><Icon name="arrow-up" size={17}/></button><button aria-label="Kamera nach unten drehen" onclick={()=>navigate('down')}><Icon name="arrow-down" size={17}/></button></div>
     <div role="group" aria-label="Verschieben"><span>Verschieben</span><button aria-label="Kamera nach links verschieben" onclick={()=>navigate('pan_left')}><Icon name="back" size={17}/></button><button aria-label="Kamera nach rechts verschieben" onclick={()=>navigate('pan_right')}><Icon name="arrow" size={17}/></button><button aria-label="Kamera nach oben verschieben" onclick={()=>navigate('pan_up')}><Icon name="arrow-up" size={17}/></button><button aria-label="Kamera nach unten verschieben" onclick={()=>navigate('pan_down')}><Icon name="arrow-down" size={17}/></button></div>
     <div role="group" aria-label="Blickrichtung"><span>Blickrichtung</span><button onclick={()=>navigate('front')}>Vorn</button><button onclick={()=>navigate('side')}>Seitlich</button><button onclick={()=>navigate('top')}>Oben</button></div>
@@ -69,21 +71,25 @@
 {#if photoOpen&&handle}<PhotoDialog scene={handle} {name} onkeep={onkeepphoto} director={viewer?null:director} onclose={()=>photoOpen=false}/>{/if}
 <style>
   /* The physical scene stays neutral; the row of tools follows the personal theme. */
-  .three-stage { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; height: 100%; background: #eceeec; }
+  .three-stage { container-type: inline-size; display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; height: 100%; background: #eceeec; }
   .three-canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; }
   .three-footer { flex: none; max-height: 45%; overflow: auto; border-top: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 14px; overscroll-behavior: contain; }
   .three-actions { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 3px 10px; }
-  .three-actions button, .camera-tools button { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 7px; box-sizing: border-box; min-width: 38px; min-height: 38px; padding: 6px 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; line-height: 1.3; white-space: nowrap; cursor: pointer; }
+  .three-actions button, .camera-tools button { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 0; box-sizing: border-box; min-width: 38px; min-height: 38px; padding: 6px 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; line-height: 1.3; white-space: nowrap; cursor: pointer; }
+  .three-actions button > :global(svg) { margin-right: 7px; }
   .three-actions button[aria-expanded=true] { background: var(--accent-wash); color: var(--forest); }
   .three-actions button:hover, .camera-tools button:hover { background: var(--wash); }
   .three-actions button:focus-visible, .camera-tools button:focus-visible, .lettering-status button:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; }
   .three-caption { flex: 1; min-width: 0; margin: 0 6px 0 10px; overflow: hidden; color: var(--muted); font-size: 14px; line-height: 1.4; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
   .camera-tools { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 4px 14px 6px; border-top: 1px solid var(--line-soft, var(--line)); }
   .camera-tools > div { display: flex; align-items: center; gap: 2px; }
+  .camera-tools > .in-panel { display: none; }
   .camera-tools span { margin-right: 6px; color: var(--muted); }
   .camera-tools button { border: 1px solid var(--line); }
   .three-surrounding { display: inline-flex; align-items: center; flex: none; gap: 6px; padding-left: 10px; font-size: 14px; font-weight: 500; }
   .three-surrounding select { min-height: 34px; max-width: 190px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; }
+  .short { display: none; }
+  .scene-options { flex: none; } span.scene-options { display: inline-flex; align-items: center; }
   .three-furnish { display: inline-flex; align-items: center; flex: none; gap: 6px; min-height: 38px; padding: 0 8px; font-size: 14px; font-weight: 500; cursor: pointer; } .three-furnish input { width: 17px; height: 17px; accent-color: var(--forest); }
   .model-files { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: 8px; padding: 8px 14px 12px; border-top: 1px solid var(--line-soft, var(--line)); }
   .model-files button { display: grid; gap: 2px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.4; text-align: left; cursor: pointer; }
@@ -97,12 +103,18 @@
   .lettering-status.failed { border-color: var(--warning); background: var(--warning-wash); }
   .lettering-status button { min-height: 36px; padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--forest); font: inherit; font-weight: 600; cursor: pointer; }
   .lettering-status small { flex-basis: 100%; font-size: 14px; line-height: 1.5; }
-  @media (max-width: 760px) {
-    .viewer .three-surrounding, .viewer .three-furnish { display: none; }
-    .three-actions { padding: 2px 6px; flex-wrap: wrap; }
-    .three-surrounding select { min-height: 44px; max-width: 150px; } .three-surrounding span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .three-actions button, .camera-tools button { min-height: 44px; min-width: 44px; padding-inline: 8px; }
+  /* The row follows the width of the drawing, which shrinks beside an open panel: first shorter words, then the scene settings move into the panel. */
+  @container (max-width: 960px) {
+    .long { display: none; } .short { display: inline; }
+    .three-surrounding span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .three-caption:not([role=status]) { display: none; }
+  }
+  @container (max-width: 660px) { span.scene-options.in-row { display: none; } .camera-tools > .in-panel { display: flex; } }
+  @media (max-width: 760px) {
+    .viewer .scene-options { display: none !important; }
+    .three-actions { padding: 2px 6px; flex-wrap: wrap; }
+    .three-surrounding select { min-height: 44px; max-width: 150px; }
+    .three-actions button, .camera-tools button { min-height: 44px; min-width: 44px; padding-inline: 8px; }
     .camera-tools { flex-wrap: nowrap; gap: 16px; overflow-x: auto; padding: 4px 8px 6px; scroll-snap-type: x proximity; }
     .camera-tools > div { flex: none; scroll-snap-align: start; }
   }
