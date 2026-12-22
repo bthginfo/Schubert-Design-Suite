@@ -6,6 +6,7 @@ import {one,rows} from '@schubert/db';
 import {DomainError,assertVersion,assertPermission,dec,durationSeconds,laborCost,requireRule} from '@schubert/domain';
 import {register,getRecord,nextNumber,hash,assertOrderScope,type Runtime} from './core.js';
 import {assertLegalScope} from './catalog.js';
+import {affectedAssignments} from './leave-decision.js';
 async function ownEmployee(r:Runtime,requested?:string){const employeeId=requested??r.ctx.employeeId;requireRule(employeeId,'EMPLOYEE_REQUIRED','Benutzer zuerst einem Beschäftigten zuordnen.');if(employeeId!==r.ctx.employeeId)assertPermission(r.ctx.permissions,'hr');return getRecord(r.db,'employees',employeeId,true);}
 register('workforce.employee.create','hr',async r=>{
  const optional=(value:unknown)=>value===''||value===null?undefined:value;
@@ -111,9 +112,7 @@ register('workforce.leave.update','time',async r=>{
 register('workforce.leave.approve','time.approve',async r=>{
  const request=await getRecord(r.db,'leave_requests',r.command.id,true);assertVersion(request.version,r.command.expectedVersion);requireRule(request.status==='requested','LEAVE_STATE','Antrag ist bereits entschieden.');requireRule(request.employee_id!==r.ctx.employeeId,'SELF_APPROVAL','Eigene Anträge benötigen einen anderen Genehmiger.');await getRecord(r.db,'employees',request.employee_id,true);
  const overlap=await one(r.db,"SELECT id FROM leave_requests WHERE employee_id=$1 AND status='approved' AND starts_on<=$3::date AND ends_on>=$2::date AND id<>$4",[request.employee_id,request.starts_on,request.ends_on,request.id]);requireRule(!overlap,'LEAVE_OVERLAP','Für diesen Zeitraum liegt bereits eine bestätigte Abwesenheit vor.');
- const affected=await rows<any>(r.db,`SELECT d.title,d.starts_at,o.number FROM dispatch_assignments d LEFT JOIN orders o ON o.id=d.order_id
-   WHERE d.employee_id=$1 AND d.status NOT IN('cancelled','deleted') AND (d.starts_at AT TIME ZONE 'Europe/Berlin')::date<=$3::date
-   AND ((d.ends_at-interval '1 microsecond') AT TIME ZONE 'Europe/Berlin')::date>=$2::date ORDER BY d.starts_at,d.id`,[request.employee_id,request.starts_on,request.ends_on]);
+ const affected=await affectedAssignments(r.db,request);
  if(affected.length&&r.payload.confirm_affected_assignments!==true){
   const date=new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Berlin'}),shown=affected.slice(0,5).map(a=>`„${a.title||'Einsatz'}“${a.number?' ('+a.number+')':''} am ${date.format(new Date(a.starts_at))}`).join('; ');
   throw new DomainError('LEAVE_ASSIGNMENTS',`In diesem Zeitraum ist die Person bereits eingeplant: ${shown}${affected.length>5?` und ${affected.length-5} weitere`:''}. Einsätze umplanen oder ausdrücklich bestätigen, dass sie danach umgeplant werden.`,409,{confirm_affected_assignments:'Betroffene Einsätze zur Kenntnis nehmen und bestätigen.'});

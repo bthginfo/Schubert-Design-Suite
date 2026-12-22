@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LeaveDecision from "./LeaveDecision.svelte";
   import { actionDoneText } from "#lib/client/action-done.ts";
  import StockReservations from './StockReservations.svelte';
  import TaskContext from './TaskContext.svelte';
@@ -325,6 +326,8 @@
   const actionList = $derived(
     module.actions.filter(
       (a) =>
+        // Nobody approves their own absence.
+        !(module.slug === "leave" && data.summary?.leaveDecision?.own && a.name.endsWith(".approve")) &&
         (!(isOrder && ["Employee", "Workshop", "Dispatcher"].includes(data.context?.role ?? ""))) && (a.permission
           ? permitted(data, a.permission)
           : permitted(data, module.permission || "")) &&
@@ -811,6 +814,10 @@
         {record}
         acceptance
       />{/if}
+    {#if tab === "overview" && data.summary?.leaveDecision}<section class="panel" aria-labelledby="leave-decision-title">
+        <header class="panel-header"><h2 id="leave-decision-title">Für die Entscheidung</h2></header>
+        <div class="panel-body">{#if data.summary.leaveDecision.own}<p class="field-help mb">Das ist Ihr eigener Antrag. Genehmigen kann ihn nur eine andere berechtigte Person.</p>{/if}<LeaveDecision decision={data.summary.leaveDecision} employeeId={permitted(data, "hr") ? record.employee_id : undefined} linked={permitted(data, "dispatch")} /></div>
+      </section>{/if}
     {#if module.slug !== "deliveries" && ["overview", "services", "billing"].includes(tab) && lineRows.length}<section
         class="panel"
       >

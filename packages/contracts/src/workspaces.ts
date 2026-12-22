@@ -24,4 +24,6 @@ export const workspaces = {
     extra:['price-imports','sales-prices','stock-locations','goods-receipts','material-requirements','manufacturer-assets'],
   },
 } as const;
+/** Lists named after open items start with exactly those; the filter „Alle“ still shows settled ones. */
+export const areaHref=(slug:string)=>'/'+slug+(['receivables','payables'].includes(slug)?'?status=open':'');
 export type WorkspaceArea = keyof typeof workspaces;

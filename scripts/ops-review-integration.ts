@@ -105,6 +105,10 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
  await test('Leave and planned work are reconciled explicitly in both directions',async()=>{
   const worker=await person(),job=await order(),plan=(title:string,day:string)=>call(owner,'workforce.dispatch.create',{title,employee_id:worker.employeeId,order_id:job.id,starts_at:day+'T07:00:00Z',ends_at:day+'T15:00:00Z'});
   const draft=await plan('Synthetische Montage','2027-01-12'),leave=await call(worker,'workforce.leave.create',{kind:'unavailable',starts_on:'2027-01-11',ends_on:'2027-01-15',days:'5'});
+  // The approving person sees planned work and other absences before deciding; the requesting person does not get this overview.
+  const colleague=await person();await call(colleague,'workforce.leave.create',{kind:'unavailable',starts_on:'2027-01-14',ends_on:'2027-01-14',days:'1'});
+  const decision=(await page(owner,'leave/'+leave.id)).summary.leaveDecision;assert.deepEqual(decision.assignments.map((row:any)=>row.title),['Synthetische Montage']);assert.equal(decision.absences.length,1);assert.equal(decision.balance,null);
+  assert.equal((await page(worker,'leave/'+leave.id)).summary.leaveDecision,undefined);
   await assert.rejects(()=>call(owner,'workforce.leave.approve',{},leave),(error:any)=>error.code==='LEAVE_ASSIGNMENTS'&&error.message.includes('Synthetische Montage')&&!!error.fields.confirm_affected_assignments);
   assert.equal((await call(owner,'workforce.leave.approve',{confirm_affected_assignments:true},leave)).status,'approved');
   await assert.rejects(()=>call(owner,'workforce.dispatch.confirmed',{},draft),code('DISPATCH_ABSENCE'));

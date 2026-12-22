@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {areaHref} from '@schubert/contracts';
   import {tick} from 'svelte';
   import Icon from './Icon.svelte';
   let {items,active,label}:{items:{slug:string;label:string}[];active:string;label:string}=$props();
@@ -32,11 +33,11 @@
 <svelte:window onkeydown={(event)=>{if(expanded&&event.key==='Escape'){expanded=false;trigger?.focus();}}} onpointerdown={dismiss}/>
 <nav class="section-navigation" aria-label={`Bereiche in ${label}`} bind:this={root}>
   <div class="section-measure" aria-hidden="true" inert bind:this={links}>{#each items as item}<span>{item.label}</span>{/each}</div>
-  <div class="section-links" class:measuring={!measured.length}>{#each visible as item (item.slug)}<a href={`/${item.slug}`} aria-current={active===item.slug?'page':undefined} class:active={active===item.slug}>{item.label}</a>{/each}</div>
+  <div class="section-links" class:measuring={!measured.length}>{#each visible as item (item.slug)}<a href={areaHref(item.slug)} aria-current={active===item.slug?'page':undefined} class:active={active===item.slug}>{item.label}</a>{/each}</div>
   <button class="section-trigger" class:fits={items.length===visible.length&&measured.length>0} bind:this={trigger} aria-expanded={expanded} aria-controls="section-directory" onclick={toggle}><span class="trigger-label">Alle Bereiche</span><span class="trigger-current">{current?.label??label}</span><Icon name="down" size={16}/></button>
   {#if expanded}<div id="section-directory" class="section-directory" role="group" aria-label={`Alle Bereiche in ${label}`}>
     {#if items.length>8}<div class="directory-search"><Icon name="search" size={17}/><label class="sr-only" for="section-search">Bereich suchen</label><input id="section-search" type="search" placeholder="Bereich suchen" bind:value={search} bind:this={field}/></div>{/if}
-    <div class="directory-links">{#each filtered as item}<a href={`/${item.slug}`} aria-current={active===item.slug?'page':undefined} class:active={active===item.slug}>{item.label}{#if active===item.slug}<Icon name="check" size={16}/>{/if}</a>{/each}</div>
+    <div class="directory-links">{#each filtered as item}<a href={areaHref(item.slug)} aria-current={active===item.slug?'page':undefined} class:active={active===item.slug}>{item.label}{#if active===item.slug}<Icon name="check" size={16}/>{/if}</a>{/each}</div>
     {#if !filtered.length}<p class="directory-empty">Kein Bereich gefunden. Versuchen Sie einen anderen Suchbegriff.</p>{/if}
   </div>{/if}
 </nav>

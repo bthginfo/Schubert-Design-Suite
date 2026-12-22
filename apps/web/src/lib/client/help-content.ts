@@ -150,7 +150,7 @@ export const guides:HelpGuide[]=[
   'Freigeben oder mit einer konkreten Frage zurückgeben. Eigene Zeiten prüft immer eine andere Person.',
  ]},
  {id:'team',section:'time',permission:'hr',title:'Neue Mitarbeitende anlegen',intro:'Personalakte, Arbeitsmodell und Zugang.',href:'/team',action:'Team öffnen',words:'personal beschäftigte einstellen urlaubstage sollstunden',steps:[
-  'Beschäftigten mit Eintrittsdatum und Wochenstunden anlegen.',
+  'Mitarbeiter mit Eintrittsdatum und Wochenstunden anlegen.',
   'Arbeitsmodell mit Sollstunden je Wochentag sowie den Urlaubsanspruch hinterlegen und bestätigen.',
   'Den persönlichen Zugang richtet die Verwaltung unter „Zugänge & Rollen“ ein und verbindet ihn mit der Akte.',
  ]},
