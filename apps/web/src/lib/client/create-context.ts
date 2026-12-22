@@ -13,6 +13,9 @@ export function createContext(fields:Field[],lookups:Lookups,params:URLSearchPar
    const match=(lookups[field.reference??'']??[]).find(item=>item.id.toLowerCase()===proposed.toLowerCase());
    if(match)result[field.key]=match.id;
   }else if(field.type==='date'&&calendarDate(proposed))result[field.key]=proposed;
+  // A missing annual entitlement is opened from the leave request that needs it.
+  else if(field.type==='number'&&field.key==='year'&&/^20\d{2}$/.test(proposed))result[field.key]=proposed;
+  else if(field.type==='select'&&field.key==='kind'&&proposed==='annual'&&field.options?.some(option=>option.value==='annual'))result[field.key]=proposed;
   // Editable text comes from explicit in-app start values, never URL text.
   else if(Object.hasOwn(initialValues,field.key)&&['title','notes'].includes(field.key)&&['text','textarea'].includes(field.type)&&proposed.length<=20000)result[field.key]=proposed;
   // A payment that starts at an open document proposes its direction, amount and reference; all of them stay editable.
@@ -24,6 +27,9 @@ export function createContext(fields:Field[],lookups:Lookups,params:URLSearchPar
  }
  return result;
 }
+
+/** Way from a leave request to the entitlement it lacks; a waiting draft is opened from the list instead. */
+export function entitlementHref(employeeId:string,year:number,draft:boolean):string{return '/leave-entitlements?'+new URLSearchParams(draft?{employee_id:employeeId}:{create:'1',employee_id:employeeId,year:String(year),kind:'annual'});}
 
 /** Way from an open document to its payment. */
 export function paymentHref(kind:'receivable'|'payable',id:string):string{return '/payments?'+new URLSearchParams({create:'1',[kind+'_id']:id});}

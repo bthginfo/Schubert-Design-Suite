@@ -107,7 +107,7 @@ const help:Record<string,string>={
   active:'Deaktivieren erhält historische Referenzen. Bestehende Geschäftsdokumente werden nicht gelöscht.',
   weekly_hours:'Vertraglich bestätigte Wochenstunden. Das konkrete Soll pro Wochentag legen Sie zusätzlich unter Arbeitsmodelle fest.',
   holiday_region:'Die bestätigte Feiertagsregion muss mit dem passenden Feiertagskalender übereinstimmen.',
-  holiday_dates:'Alle tatsächlich geltenden Feiertage des gewählten Jahres angeben, ein Datum je Zeile, zum Beispiel 2026-12-25. Eine leere Liste bedeutet ausdrücklich keine hinterlegten Feiertage.',
+  holiday_dates:'Alle tatsächlich geltenden Feiertage des gewählten Jahres angeben, ein Datum je Zeile, zum Beispiel 25.12.2027. Eine leere Liste bedeutet ausdrücklich keine hinterlegten Feiertage.',
   mon:'Bestätigte Sollstunden am Montag. Bei einem arbeitsfreien Tag ausdrücklich 0 eintragen.',
   tue:'Bestätigte Sollstunden am Dienstag. Bei einem arbeitsfreien Tag ausdrücklich 0 eintragen.',
   wed:'Bestätigte Sollstunden am Mittwoch. Bei einem arbeitsfreien Tag ausdrücklich 0 eintragen.',
@@ -118,7 +118,7 @@ const help:Record<string,string>={
   hours:'Stunden als Dezimalzahl, zum Beispiel 1,5 für 1 Stunde 30 Minuten. Ein Minuszeichen bezeichnet eine Verringerung.'
 };
 /** The same key can mean different things; these labels need their own words. */
-const byLabel:Record<string,string>={'Zusätzlicher Text im Schreiben':'Steht so im Brief an den Kunden. Leer lassen, wenn nichts zu ergänzen ist.','Freigegebene Gebührenregel':'Nur nötig, wenn Sie eine Gebühr eintragen.'};
+const byLabel:Record<string,string>={'Tage · Korrekturen mit Vorzeichen':'Urlaubstage laut Arbeitsvertrag für dieses Jahr, zum Beispiel 28. Halbe Tage als 0,5.','Zusätzlicher Text im Schreiben':'Steht so im Brief an den Kunden. Leer lassen, wenn nichts zu ergänzen ist.','Freigegebene Gebührenregel':'Nur nötig, wenn Sie eine Gebühr eintragen.'};
 export function fieldHelp(field:Field){return byLabel[field.label]||help[field.key]||(field.type==='money'?'Betrag in der angegebenen Beleg- oder Kontowährung, zum Beispiel 125,50. Tragen Sie nur einen bestätigten Wert ein.':field.type==='number'?'Dezimalzahlen mit Komma sind möglich, zum Beispiel 1,5.':field.type==='reference'?'Einen bestehenden Eintrag auswählen, damit die Vorgänge richtig verknüpft bleiben.':'');}
 /**
  * Beside the input only what the label does not already say. The full explanation stays

@@ -7,6 +7,7 @@
   import { dec, money } from "@schubert/domain";
   import { refreshAll } from "$app/navigation";
   import {
+    permitted,
     command,
     display,
     recordName,
@@ -126,6 +127,8 @@
   let fieldErrors: Record<string, string> = $state({});
   let completed = $state(0);
   let results: Row[] = $state([]);
+  // The server refuses an approval without entitlement or working pattern, so nobody types a password for it first.
+  const leaveBlocked = $derived(action.name === "workforce.leave.approve" && records.length === 1 && !!data.summary?.leaveDecision?.balance && (!data.summary.leaveDecision.balance.enough || !!data.summary.leaveDecision.balance.obstacle));
   const goodsReceipt = $derived(action.name === "purchasing.goods.receive");
   const orderedGoods = $derived(goodsReceipt ? ((data.related?.lines || []) as Row[]).filter((line) => line.product_id && (line.line_type ?? "item") === "item" && (!line.optional || line.selected)) : []);
   const stockAction = $derived(/^inventory\.(stock\.(reserve|move)|cutting\.complete)$/.test(action.name));
@@ -414,6 +417,8 @@
                 <dd>{display(record.employee_id, "employee_id", data)}</dd>{/if}
               {#if record.kind && (record.starts_on || record.starts_at)}<dt>Art</dt>
                 <dd>{display(record.kind, "kind", data)}</dd>{/if}
+              {#if data.module?.hr && action.name.endsWith(".approve")}{#each data.module.fields.filter((field) => !["employee_id", "starts_on", "ends_on"].includes(field.key) && !["", null, undefined].includes(record[field.key])) as field}<dt>{field.label.split(" · ")[0]}</dt>
+                <dd>{field.options?.find((option) => option.value === record[field.key])?.label ?? (field.type === "number" ? (field.key === "year" ? record[field.key] : new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(Number(record[field.key]))) : display(record[field.key], field.type === "date" ? "date" : field.key))}</dd>{/each}{/if}
               {#if record.starts_on}<dt>Zeitraum</dt>
                 <dd>{display(record.starts_on, "date")}{record.ends_on && record.ends_on !== record.starts_on ? " – " + display(record.ends_on, "date") : ""}{record.days ? ` · ${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(Number(record.days))} Arbeitstage` : ""}</dd>{/if}
               {#if record.starts_at}<dt>Zeitraum</dt>
@@ -528,7 +533,7 @@
             Maschinen- und Transportleistungen zum Auftrag. Eine Gutschrift wird
             mit negativem Betrag verrechnet. Diese Zuordnung erzeugt keine
             zweite Zahlung.
-          </p>{/if}{#if action.name === "workforce.leave.approve" && records.length === 1 && data.summary?.leaveDecision}<div class="mb"><LeaveDecision decision={data.summary.leaveDecision} /></div>{/if}{#if action.name === "sales.order.cancel" && records.length === 1 && data.summary?.orderCancel}<OrderCancelFacts facts={data.summary.orderCancel} />{/if}{#if goodsReceipt}{#if orderedGoods.length}<ul class="goods-open" aria-label="Offene Mengen">{#each orderedGoods as line}<li><span>{line.description}</span><strong>{display(line.received_quantity ?? "0", "quantity")} von {display(line.quantity, "quantity")} {display(line.unit)} erhalten</strong></li>{/each}</ul>{:else}<div class="notice warning mb"><Icon name="alert" /><div><strong>Keine Position mit Lagerartikel</strong><p>Der Wareneingang bucht Lagerbestand und braucht dafür ein Produkt aus „Produkte & Leistungen“. Diese Bestellung enthält nur frei beschriebene Positionen. Ist die Lieferung da, beenden Sie die Bestellung mit „Bestellung abschließen“.</p></div></div>{/if}{/if}{#if action.name === "workforce.leave.cancel"}<p
+          </p>{/if}{#if action.name === "workforce.leave.approve" && records.length === 1 && data.summary?.leaveDecision}<div class="mb"><LeaveDecision decision={data.summary.leaveDecision} employeeId={permitted(data, "hr") ? records[0]!.employee_id : undefined} /></div>{/if}{#if action.name === "sales.order.cancel" && records.length === 1 && data.summary?.orderCancel}<OrderCancelFacts facts={data.summary.orderCancel} />{/if}{#if goodsReceipt}{#if orderedGoods.length}<ul class="goods-open" aria-label="Offene Mengen">{#each orderedGoods as line}<li><span>{line.description}</span><strong>{display(line.received_quantity ?? "0", "quantity")} von {display(line.quantity, "quantity")} {display(line.unit)} erhalten</strong></li>{/each}</ul>{:else}<div class="notice warning mb"><Icon name="alert" /><div><strong>Keine Position mit Lagerartikel</strong><p>Der Wareneingang bucht Lagerbestand und braucht dafür ein Produkt aus „Produkte & Leistungen“. Diese Bestellung enthält nur frei beschriebene Positionen. Ist die Lieferung da, beenden Sie die Bestellung mit „Bestellung abschließen“.</p></div></div>{/if}{/if}{#if action.name === "workforce.leave.cancel"}<p
             class="field-help mb"
           >
             Die bestätigte Abwesenheit erhält nachvollziehbare Gegenbuchungen.
@@ -597,7 +602,7 @@
                 ].includes(action.name)
                   ? 10
                   : 5}></textarea>
-            </div>{/if}{#if requiresReauth}<div class="field full">
+            </div>{/if}{#if requiresReauth && !leaveBlocked}<div class="field full">
               <label for="action-password"
                 >Eigenes Passwort zur Bestätigung *</label
               ><input
@@ -609,7 +614,7 @@
               />
             </div>{/if}
         </div>
-        {#if action.confirmation}<label class="check-field mt"
+        {#if action.confirmation && !leaveBlocked}<label class="check-field mt"
             ><input type="checkbox" bind:checked={confirmed} required /><span
               >{records.length === 1 ? "Ich habe den angezeigten Stand geprüft." : `Ich habe alle ${records.length} Einträge geprüft.`}</span
             ></label
@@ -621,7 +626,7 @@
         ><button
           class="btn primary"
           type="submit"
-          disabled={busy || (fetchOptions && !fetchedOptions) || !!(action.confirmation && !confirmed)}
+          disabled={busy || leaveBlocked || (fetchOptions && !fetchedOptions) || !!(action.confirmation && !confirmed)}
           >{busy ? "Wird ausgeführt …" : action.prefill ? "Speichern" : action.label}<Icon
             name={busy ? "refresh" : "arrow"}
             size={16}

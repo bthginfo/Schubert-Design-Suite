@@ -128,6 +128,8 @@ Starten Sie die Arbeit, wählen Sie den Auftrag und erfassen Sie Pausen sowie Au
 
 Die mobile Zeitansicht kann nach vorheriger Anmeldung Aufzeichnungen lokal speichern. Achten Sie auf den ausdrücklich angezeigten Speicher- und Übertragungsstand. Öffnen Sie die Anwendung wieder, wenn das Gerät online ist; bei abgelaufener Sitzung melden Sie sich erneut an. Schließen Sie offene Übertragungen vor einem Benutzerwechsel ab. Die Tagesabgabe und eine erforderliche Korrektur werden gesondert geprüft. Eine Auffälligkeit löscht keine tatsächlich geleistete Zeit.
 
+**Urlaub genehmigen.** Vor der Genehmigung zeigt das Fenster Resturlaub, geplante Einsätze und weitere Abwesenheiten. Fehlt etwas, steht es unter **Noch zu klären** mit einem Weg dorthin. Nötig sind einmalig ein bestätigter Beschäftigungszeitraum und ein Arbeitsmodell, je Jahr ein Urlaubsanspruch und ein Feiertagskalender. Im Feiertagskalender füllt **Gesetzliche Feiertage einsetzen** die Liste für Ihr Bundesland aus; örtliche und einmalige Feiertage ergänzen Sie selbst. Die Feiertagsregion muss im Kalender genauso heißen wie im Beschäftigungszeitraum.
+
 ## Lieferung, Abnahme und Rechnung
 
 Lieferscheine enthalten Mengen, Rücknahmen und Fehlmengen ohne Preise. Wählen Sie nach Möglichkeit die zugehörige Auftragsposition. Bestätigen Sie den Empfang mit Person, Erklärung und gegebenenfalls einer genauen Nachweisversion. Bei Abnahmen erfassen Sie Vorbehalte und tatsächliches Datum. Eine Gewährleistungsfrist erscheint nur auf Basis einer ausdrücklich bestätigten Regel.

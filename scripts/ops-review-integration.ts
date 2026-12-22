@@ -185,6 +185,10 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   const orderPage=await page(owner,'orders/'+withdrawn);assert(orderPage.related.portal_declarations.some((row:any)=>row.kind==='withdrawal'));assert(orderPage.related.messages.some((row:any)=>row.body==='Synthetische Frage'));assert(!orderPage.related.messages.some((row:any)=>row.body==='Nur intern'));
   await call(owner,'portal.publication.revoke',{},publication);assert.equal((await view()).records.length,0);await assert.rejects(()=>call(owner,'portal.publication.revoke',{},publication),code('PUBLICATION_SCOPE'));
  });
+ await test('No trigger reads a column its table does not have',async()=>{
+  const missing=await withTenant(owner,async db=>(await db.query(`SELECT DISTINCT c.relname,p.proname,lower(m[1]) field FROM pg_trigger g JOIN pg_class c ON c.oid=g.tgrelid JOIN pg_proc p ON p.oid=g.tgfoid,LATERAL regexp_matches(p.prosrc,'(?:NEW|OLD)\\.([a-z_]+)','gi') m
+   WHERE NOT g.tgisinternal AND NOT EXISTS(SELECT 1 FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attname=lower(m[1]) AND NOT a.attisdropped)`)).rows);assert.deepEqual(missing,[]);
+ });
  await test('Leave and planned work are reconciled explicitly in both directions',async()=>{
   const worker=await person(),job=await order(),plan=(title:string,day:string)=>call(owner,'workforce.dispatch.create',{title,employee_id:worker.employeeId,order_id:job.id,starts_at:day+'T07:00:00Z',ends_at:day+'T15:00:00Z'});
   const draft=await plan('Synthetische Montage','2027-01-12'),leave=await call(worker,'workforce.leave.create',{kind:'unavailable',starts_on:'2027-01-11',ends_on:'2027-01-15',days:'5'});
@@ -192,6 +196,20 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   const colleague=await person();await call(colleague,'workforce.leave.create',{kind:'unavailable',starts_on:'2027-01-14',ends_on:'2027-01-14',days:'1'});
   const decision=(await page(owner,'leave/'+leave.id)).summary.leaveDecision;assert.deepEqual(decision.assignments.map((row:any)=>row.title),['Synthetische Montage']);assert.equal(decision.absences.length,1);assert.equal(decision.balance,null);
   assert.equal((await page(worker,'leave/'+leave.id)).summary.leaveDecision,undefined);
+  // What still blocks a vacation is visible before anybody approves, in the same words the command would refuse with.
+  const holiday=await call(colleague,'workforce.leave.create',{kind:'vacation',starts_on:'2027-02-01',ends_on:'2027-02-02',days:'2'}),balance=async()=>(await page(owner,'leave/'+holiday.id)).summary.leaveDecision.balance;
+  assert.equal((await balance()).enough,false);const entitlement=await call(owner,'workforce.entitlement.create',{employee_id:colleague.employeeId,year:2027,days:'28',kind:'annual'});assert.equal((await balance()).draft,true);
+  await call(owner,'workforce.entitlement.approve',{reason:'Laut Vertrag geprüft'},entitlement);const blocked=await balance();assert.equal(blocked.enough,true);assert.match(blocked.obstacle.message,/01\.02\.2027/);assert(['employment-periods','work-schedules'].includes(blocked.obstacle.area));
+  await assert.rejects(()=>call(owner,'workforce.leave.approve',{},holiday),(error:any)=>error.message===blocked.obstacle.message);
+  const release=async(name:string,payload:Record<string,unknown>)=>call(owner,name+'.approve',{reason:'Laut Vertrag geprüft'},await call(owner,name+'.create',payload)),region='Synthetische Region '+randomUUID();
+  await release('workforce.employment',{employee_id:colleague.employeeId,starts_on:'2027-01-01',weekly_hours:'40',holiday_region:region});assert.equal((await balance()).obstacle.area,'work-schedules');
+  await release('workforce.schedule',{employee_id:colleague.employeeId,valid_from:'2027-01-01',mon:'8',tue:'8',wed:'8',thu:'8',fri:'8',sat:'0',sun:'0'});assert.equal((await balance()).obstacle.area,'work-calendars');
+  const calendar=await release('workforce.calendar',{name:'Synthetische Feiertage',region,year:2027,holiday_dates:'2027-01-01\n25.12.2027'});assert.deepEqual(calendar.holidays,['2027-01-01','2027-12-25']);
+  assert.equal((await balance()).obstacle,null);assert.equal((await call(owner,'workforce.leave.approve',{},holiday)).status,'approved');
+  // Opening balance and credit share the same protection: released once, then frozen.
+  const opening=await release('workforce.time_opening',{employee_id:colleague.employeeId,as_of:'2027-01-01',hours:'2.5',reason:'Übernommener Saldo'});assert.equal(opening.seconds,9000);
+  assert.equal((await release('workforce.time_adjustment',{employee_id:colleague.employeeId,effective_on:'2027-01-05',hours:'1',kind:'other',reason:'Synthetische Gutschrift'})).status,'approved');
+  for(const [table,row]of [['work_calendars',calendar],['time_account_openings',opening]] as const)await assert.rejects(()=>withTenant(owner,db=>db.query(`UPDATE ${table} SET notes='x' WHERE id=$1`,[row.id])),/hr_basis_frozen/);
   await assert.rejects(()=>call(owner,'workforce.leave.approve',{},leave),(error:any)=>error.code==='LEAVE_ASSIGNMENTS'&&error.message.includes('Synthetische Montage')&&!!error.fields.confirm_affected_assignments);
   assert.equal((await call(owner,'workforce.leave.approve',{confirm_affected_assignments:true},leave)).status,'approved');
   await assert.rejects(()=>call(owner,'workforce.dispatch.confirmed',{},draft),code('DISPATCH_ABSENCE'));

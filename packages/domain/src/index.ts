@@ -50,3 +50,4 @@ export function escapeCsv(value:unknown){let text=String(value??'');if(/^[\s]*[=
 export function htmlEscape(v:unknown){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));}
 
 export {invoicePolicySchema,invoicePolicyDecision} from './invoice-policy.js';
+export {germanState,statutoryHolidays} from './holidays.js';

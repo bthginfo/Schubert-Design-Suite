@@ -5,7 +5,7 @@ Geprüft wurden Code, Abläufe und Bedienung. Grundlage: lokaler Produktionsbau 
 ## Umfang
 
 - Alle erreichbaren Seiten für 11 Rollen in beiden Größen: keine Serverfehler, keine Skriptfehler, kein seitliches Überlaufen.
-- Durchgespielt: Kunde → Anfrage → Planung → Angebot → Annahme → Auftrag; Absage; Storno-Fenster; Zahlung lösen; Urlaub beantragen und zurückziehen; Einsatz absagen, während die Zeit läuft; Datenwechsel; Planung und Werkstatt ohne Kundenrechte.
+- Durchgespielt: Kunde → Anfrage → Planung → Angebot → Annahme → Auftrag; Absage; Storno-Fenster; Zahlung lösen; Urlaub beantragen, zurückziehen und genehmigen, mit allen Personalgrundlagen; Einsatz absagen, während die Zeit läuft; Wareneingang; Plan teilen und als Gast am Handy ansehen; Datenwechsel; Planung und Werkstatt ohne Kundenrechte.
 
 ## Funde und Änderungen
 
@@ -15,6 +15,9 @@ Geprüft wurden Code, Abläufe und Bedienung. Grundlage: lokaler Produktionsbau 
 | Hoch | Der Stand einer Anfrage blieb stehen, auch wenn das Angebot längst angenommen war. | In Planung, Angeboten und Gewonnen folgen der Arbeit. |
 | Hoch | Falsch zugeordnete Zahlungen und Rücklastschriften ließen sich nicht berichtigen. | Zuordnung lösen, Ein- und Ausgang verbinden (Migration 0052). |
 | Hoch | Angebote konnten nicht abgesagt, Aufträge nicht storniert werden. | Beides mit Grund; Termine, Reservierungen und Arbeitspakete folgen. |
+| Hoch | Feiertagskalender, Zeitkonto-Eröffnungen und Zeitkonto-Gutschriften ließen sich nicht bestätigen (Serverfehler). Ohne Kalender war kein bezahlter Urlaub genehmigbar. | Eigene Schutzfunktion in der Datenbank (Migration 0054). Eine Prüfung gleicht jetzt alle Trigger mit ihren Tabellen ab. |
+| Mittel | Was einer Urlaubsgenehmigung fehlt, erfuhr man erst nach dem Passwort und nur Stück für Stück. | Das Fenster nennt es vorher und führt hin. |
+| Mittel | Feiertage waren von Hand als JJJJ-MM-TT zu tippen; beim Bestätigen von Personalgrundlagen fehlten die Werte im Fenster. | „Gesetzliche Feiertage einsetzen“ je Bundesland, deutsches Datum, Werte sichtbar. |
 | Mittel | „Planung beginnen“ in der Anfrage änderte nur den Status. | Klar benannt; „Planung beginnen“ öffnet jetzt das Studio. |
 | Mittel | Name und Auftrag einer Planung waren nach dem Anlegen fest. | „Name & Zuordnung“ im Projektmenü. |
 | Mittel | Beim Lösen einer Zahlung fehlte, um welchen Beleg es geht. | Beleg und Betrag stehen im Fenster. |
@@ -25,17 +28,18 @@ Geprüft wurden Code, Abläufe und Bedienung. Grundlage: lokaler Produktionsbau 
 
 Fehlalarme: „null“ in der Auswertung ist das Zahlwort („Balken beginnen bei null“); Kennungen in Dateinamen stammen aus älteren Testdaten.
 
-## Prüfungen
+## Prüfungen auf dem Endstand
 
 | Prüfung | Ergebnis |
 | --- | --- |
 | `pnpm check` | 0 Fehler, 0 Warnungen |
-| `pnpm test` (Vitest) | 884 von 884 bestanden |
-| PostgreSQL-Integration | 207 von 207 bestanden |
-| Browsertests (Playwright, Chromium), vollständig | 125 bestanden, 2 fehlgeschlagen, 3 übersprungen |
-| Betroffene Browsertests nach der Korrektur wiederholt | 20 von 20 bestanden, darunter beide zuvor roten |
+| `pnpm test` (Vitest) | 890 von 890 bestanden |
+| PostgreSQL-Integration | 208 von 208 bestanden |
+| Browsertests (Playwright, Chromium), vollständig | 127 bestanden, 0 fehlgeschlagen, 3 übersprungen |
 | `pnpm build`, `pnpm security:check`, `pnpm requirements` | erfolgreich |
 
-Die zwei roten Tests: Der eine zeigte den Fehler in der Studio-Kopfzeile. Der andere wartete unter hoher Rechnerlast zu kurz auf das 3D-Bild; die Inschrift stand im Fehlerbild richtig. Nach der Korrektur lief nicht noch einmal der ganze Browserlauf, sondern die drei betroffenen Testdateien.
+Ein früherer Lauf hatte zwei rote Tests: die Studio-Kopfzeile (Fehler, behoben) und eine zu kurze Wartezeit auf das 3D-Bild unter hoher Rechnerlast (kein Fehler der Suite).
 
-Nicht geprüft: Safari und iPhone, echter Mailversand, echter Dokumentdienst, echte KI-Antworten in diesem Durchgang. Kauf mit Wareneingang, Urlaubsentscheidung durch die Personalstelle und das Kundenportal wurden diesmal nicht von Hand durchgespielt; dafür liefen die automatischen Tests.
+Nicht geprüft: Safari und iPhone, echter Mailversand, echter Dokumentdienst, echte KI-Antworten in diesem Durchgang. Übersprungen sind zwei Tests mit dem echten Dokumentdienst und einer mit Live-Abruf der Herstellerkataloge.
+
+Offen als Entscheidung: Die Rolle Werkstatt sieht das Lager, darf aber keinen Wareneingang zur Bestellung buchen; das machen bisher Büro, Finanzen und Geschäftsführung.

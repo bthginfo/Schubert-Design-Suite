@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {moduleBySlug} from '@schubert/contracts';
-import {createContext,createHref} from './create-context.ts';
+import {createContext,createHref,entitlementHref} from './create-context.ts';
 
 describe('Editable quote start values',()=>{
   const fields=moduleBySlug('quotes')!.fields;
@@ -27,5 +27,12 @@ describe('Editable quote start values',()=>{
       expect(params.get('order_id'),slug).toBe(customer);
       for(const key of params.keys())if(key!=='create')expect(target.fields.some(field=>field.key===key),slug+' '+key).toBe(true);
     }
+  });
+  it('opens a missing annual entitlement for the person and year of the leave request',()=>{
+    const fields=moduleBySlug('leave-entitlements')!.fields,lookups={employees:[{id:customer,name:'Test'}],team:[{id:customer,name:'Test'}]};
+    const params=new URL(entitlementHref(customer,2031,false),'https://test.invalid').searchParams;
+    expect(createContext(fields,lookups,params)).toEqual({employee_id:customer,year:'2031',kind:'annual'});
+    expect(createContext(fields,lookups,new URLSearchParams({year:'1e9',kind:'adjustment',days:'99'}))).toEqual({});
+    expect(entitlementHref(customer,2031,true)).toBe('/leave-entitlements?employee_id='+customer);
   });
 });

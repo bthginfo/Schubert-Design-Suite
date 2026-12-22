@@ -9,7 +9,7 @@
   import DraftReview from "./DraftReview.svelte";
   import DocumentTotals from "./DocumentTotals.svelte";
   import { assistantDraftModules } from "@schubert/contracts";
-  import { dec } from "@schubert/domain";
+  import { dec, statutoryHolidays } from "@schubert/domain";
   import { formSections } from "#lib/client/form-sections.ts";
   import { createContext } from "#lib/client/create-context.ts";
   import { focusTrap } from "#lib/client/focus-trap.ts";
@@ -644,6 +644,7 @@
     const count = weekdaysBetween(values.starts_on, values.ends_on);
     if (count !== null) values.days = count > 0 ? String(count) : "";
   });
+  const holidayProposal = $derived(data.module?.slug === "work-calendars" ? statutoryHolidays(values.region, Number(values.year)) : null);
   // Invoice from an order: copy title and positions from the order as an editable proposal.
   let orderPrefill: {
     number: string;
@@ -1160,6 +1161,7 @@
                   : undefined}
               />{/snippet}
             {#each fields as field (field.key)}{#if field.key==='customer_id'&&!record&&quickCustomerModules.has(data.module?.slug??'')&&permitted(data,'crm')}<div class="field-with-action">{@render control(field)}{#if !values.customer_id}<QuickCustomer oncreated={customer=>{addedChoices={...addedChoices,customers:[...(addedChoices.customers??[]),{id:customer.id,name:customer.name}]};values.customer_id=customer.id;}}/>{/if}</div>{:else}{@render control(field)}{/if}
+              {#if field.key==='holiday_dates'&&data.module?.slug==='work-calendars'}<div class="field full holiday-proposal"><button type="button" class="btn" disabled={!holidayProposal} onclick={()=>values.holiday_dates=holidayProposal!.map(day=>day.on.split('-').reverse().join('.')).join('\n')}><Icon name="calendar" size={16}/>Gesetzliche Feiertage einsetzen</button><p class="field-help">{holidayProposal?`${holidayProposal.length} Tage: ${holidayProposal.map(day=>day.name).join(', ')}. Örtliche und einmalige Feiertage selbst ergänzen, zum Beispiel Mariä Himmelfahrt in Bayern.`:'Dafür ein Bundesland als Feiertagsregion eintragen, zum Beispiel Rheinland-Pfalz, und das Jahr.'}</p></div>{/if}
               {#if field.key==='document_id'&&data.module?.slug==='supplier-invoices'&&permitted(data,'documents.upload')}<InlineOriginal onready={doc=>{addedChoices={...addedChoices,documents:[...(addedChoices.documents??[]),{id:doc.id,name:doc.name}]};values.document_id=doc.id;}}/>{/if}{/each}
           </div>{/snippet}
         {#snippet lineError(index:number,key:string)}{#if lineFieldError(index,key)}<span class="field-error" role="alert" id={`line-error-${index}-${key}`}>{lineFieldError(index,key)}</span>{/if}{/snippet}
@@ -1689,4 +1691,5 @@
       flex: 2 1 170px;
     }
   }
+  :global(#field-holiday_dates) { min-height: 90px; max-height: 340px; field-sizing: content; }
 </style>

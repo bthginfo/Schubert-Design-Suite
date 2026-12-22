@@ -188,7 +188,8 @@ export const guides:HelpGuide[]=[
  ]},
  {id:'team',section:'time',permission:'hr',title:'Neue Mitarbeitende anlegen',intro:'Personalakte, Arbeitsmodell und Zugang.',href:'/team',action:'Team öffnen',words:'personal beschäftigte einstellen urlaubstage sollstunden',steps:[
   'Mitarbeiter mit Eintrittsdatum und Wochenstunden anlegen.',
-  'Arbeitsmodell mit Sollstunden je Wochentag sowie den Urlaubsanspruch hinterlegen und bestätigen.',
+  'Beschäftigungszeitraum, Arbeitsmodell mit Sollstunden je Wochentag und Urlaubsanspruch hinterlegen und bestätigen.',
+  'Einmal im Jahr den Feiertagskalender anlegen. „Gesetzliche Feiertage einsetzen“ füllt ihn für Ihr Bundesland aus.',
   'Den persönlichen Zugang richtet die Verwaltung unter „Zugänge & Rollen“ ein und verbindet ihn mit der Akte.',
  ]},
 

@@ -6,7 +6,7 @@ import {one,rows} from '@schubert/db';
 import {DomainError,assertVersion,assertPermission,dec,durationSeconds,laborCost,requireRule} from '@schubert/domain';
 import {register,getRecord,nextNumber,hash,assertOrderScope,type Runtime} from './core.js';
 import {assertLegalScope} from './catalog.js';
-import {affectedAssignments} from './leave-decision.js';
+import {affectedAssignments,vacationBasis} from './leave-decision.js';
 async function ownEmployee(r:Runtime,requested?:string){const employeeId=requested??r.ctx.employeeId;requireRule(employeeId,'EMPLOYEE_REQUIRED','Benutzer zuerst einem Beschäftigten zuordnen.');if(employeeId!==r.ctx.employeeId)assertPermission(r.ctx.permissions,'hr');return getRecord(r.db,'employees',employeeId,true);}
 register('workforce.employee.create','hr',async r=>{
  const optional=(value:unknown)=>value===''||value===null?undefined:value;
@@ -119,12 +119,7 @@ register('workforce.leave.approve','time.approve',async r=>{
  }
  if(request.kind==='vacation'){
   const year=new Date(request.starts_on).getUTCFullYear();requireRule(year===new Date(request.ends_on).getUTCFullYear(),'LEAVE_YEAR','Jahreswechsel in getrennte Anträge aufteilen.');
-  const data=await one<any>(r.db,`SELECT
-   COALESCE((SELECT jsonb_agg(x) FROM(SELECT * FROM employment_periods WHERE employee_id=$1 AND status IN('active','approved') ORDER BY starts_on DESC)x),'[]'::jsonb) employment,
-   COALESCE((SELECT jsonb_agg(x) FROM(SELECT * FROM work_schedules WHERE employee_id=$1 AND status='approved' ORDER BY valid_from DESC)x),'[]'::jsonb) schedules,
-   COALESCE((SELECT jsonb_agg(x) FROM(SELECT region,year,holidays FROM work_calendars WHERE year=$2 AND status='approved')x),'[]'::jsonb) calendars,
-   (SELECT CASE WHEN count(*)>0 THEN sum(days) ELSE NULL END FROM leave_entitlements WHERE employee_id=$1 AND year=$2 AND status='approved') entitlement,
-   (SELECT COALESCE(sum(days),0) FROM leave_ledger WHERE employee_id=$1 AND year=$2) ledger`,[request.employee_id,year]);
+  const data=await vacationBasis(r.db,request.employee_id,year);
   if(data.entitlement===null){
    const draft=await one<any>(r.db,"SELECT count(*)::int drafts FROM leave_entitlements WHERE employee_id=$1 AND year=$2 AND status<>'approved'",[request.employee_id,year]);
    requireRule(false,'LEAVE_BALANCE',draft?.drafts>0?`Der Urlaubsanspruch ${year} ist noch nicht freigegeben. Unter Team & Dispo → Urlaubsansprüche den Anspruch freigeben und dann erneut genehmigen.`:`Für ${year} ist kein Urlaubsanspruch hinterlegt. Unter Team & Dispo → Urlaubsansprüche den Jahresanspruch anlegen und freigeben, dann erneut genehmigen.`);
