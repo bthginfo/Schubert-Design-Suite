@@ -78,6 +78,7 @@
 .assistant-trigger { position: fixed; top: calc((var(--topbar) - 40px) / 2); right: 18px; z-index: 50; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 15px 6px 12px; border-radius: var(--radius-control); background: var(--rail); color: var(--rail-ink); box-shadow: 0 0 0 1px light-dark(transparent, rgb(255 255 255 / .16)); font-size: 15px; font-weight: 600; }
 .assistant-trigger:hover { background: color-mix(in srgb, var(--rail) 86%, #fff); }
 .app-shell:has(dialog[open], .modal-backdrop, [role="dialog"][aria-modal="true"]) .assistant-trigger { visibility: hidden; pointer-events: none; }
+.app-shell:has(.tour-layer[data-station="assistant"][open]) .assistant-trigger { visibility: visible; }
 .app-shell:has(dialog[open], [role="dialog"][aria-modal="true"]:not(.sidebar)) .sidebar-feedback { visibility: hidden; pointer-events: none; }
 
 .mobile-nav, .mobile-only { display: none; }

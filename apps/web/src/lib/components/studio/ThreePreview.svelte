@@ -75,7 +75,7 @@
   .lettering-status button { min-height: 36px; padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--forest); font: inherit; font-weight: 600; cursor: pointer; }
   .lettering-status small { flex-basis: 100%; font-size: 14px; line-height: 1.5; }
   @media (max-width: 760px) {
-    .three-actions { padding: 2px 6px; overflow-x: auto; scrollbar-width: none; }
+    .three-actions { padding: 2px 6px; flex-wrap: wrap; }
     .three-actions button, .camera-tools button { min-height: 44px; min-width: 44px; padding-inline: 8px; }
     .three-caption:not([role=status]) { display: none; }
     .camera-tools { flex-wrap: nowrap; gap: 16px; overflow-x: auto; padding: 4px 8px 6px; scroll-snap-type: x proximity; }

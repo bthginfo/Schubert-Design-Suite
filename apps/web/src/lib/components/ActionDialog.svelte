@@ -325,7 +325,7 @@
               {#if record.status || record.legal_status}<dt>Status</dt>
                 <dd>
                   <Status value={record.status || record.legal_status} />
-                </dd>{/if}{#each ["gross_total", "total_gross", "gross_amount", "amount", "service_date", "due_date", "customer_id", "supplier_id", "order_id"].filter((key, position, keys) => record[key] !== undefined && record[key] !== null && record[key] !== "" && !(["total_gross", "gross_amount", "amount"].includes(key) && keys.slice(0, position).some((earlier) => isMoneyKey(earlier) && record[earlier] != null && record[earlier] !== ""))) as key}<dt>{previewLabels[key]}</dt>
+                </dd>{/if}{#each ["gross_total", "total_gross", "gross_amount", "amount", "service_date", "due_date", "customer_id", "supplier_id", "order_id"].filter((key, position, keys) => record[key] !== undefined && record[key] !== null && record[key] !== "" && !(["total_gross", "gross_amount", "amount"].includes(key) && keys.slice(0, position).some((earlier) => isMoneyKey(earlier) && record[earlier] != null && record[earlier] !== ""))) as key}<dt>{key === "due_date" && data.module?.slug === "orders" ? "Zieltermin" : previewLabels[key]}</dt>
                   <dd>
                     {isMoneyKey(key)
                       ? currencyAmount(

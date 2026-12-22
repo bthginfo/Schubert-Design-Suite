@@ -7,6 +7,8 @@ import { chooseSelect } from './select-choice.js';
 
 const evidence = 'work/liquid-glass-review';
 async function checkLayout(page: Page, selector: string) {
+  // Colours count once the opening animation has ended; half-transparent frames are not a state people read.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(item => item.effect?.getComputedTiming().iterations !== Infinity).map(item => item.finished.catch(() => null))));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
   const result = await new AxeBuilder({ page }).include(selector).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(result.violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([]);

@@ -15,7 +15,7 @@
         sessionStorage.getItem("schubert:practice:" + userId) ?? "null",
       );
       if (saved) {
-        if (["planning", "office"].includes(saved.role)) role = saved.role;
+        if (areas.some((item) => item.id === saved.role)) role = saved.role;
         notes =
           typeof saved.notes === "string" ? saved.notes.slice(0, 4000) : "";
         if (saved.results && typeof saved.results === "object")
@@ -23,12 +23,12 @@
             Object.entries(saved.results)
               .filter(
                 ([key, value]) =>
-                  /^(planning|office):[a-z]+$/.test(key) &&
+                  /^(planning|office|field|dispatch|finance):[a-z]+$/.test(key) &&
                   ["Ohne Hilfe", "Mit Hilfe", "Nicht geschafft"].includes(
                     value as string,
                   ),
               )
-              .slice(0, 6),
+              .slice(0, 15),
           ) as Record<string, string>;
       }
     } catch {}
@@ -43,50 +43,43 @@
         );
       } catch {}
   });
-  const tasks = $derived(
-    role === "planning"
-      ? [
-          {
-            id: "new",
-            title: "Ein neues Grabmal vorbereiten",
-            goal: "Legen Sie einen eigenen TEST-Entwurf an. Erfassen Sie einen Stein mit den von der Testleitung vorgegebenen Maßen und ergänzen Sie den vorgegebenen Wortlaut.",
-          },
-          {
-            id: "units",
-            title: "Einen Entwurf ändern und wiederfinden",
-            goal: "Ändern Sie die Anzeige auf cm, korrigieren Sie ein Maß und prüfen Sie die Inschrift in 3D. Öffnen Sie den gespeicherten Entwurf erneut.",
-          },
-          {
-            id: "ai",
-            title: "Eine offene Angabe mit der KI klären",
-            goal: "Lassen Sie sich beim aktuellen Arbeitsschritt helfen. Beantworten Sie eine Rückfrage, prüfen Sie den Vorschlag und nehmen Sie eine Änderung wieder zurück.",
-          },
-        ]
-      : [
-          {
-            id: "customer",
-            title: "Die nächste Aufgabe für einen Kunden finden",
-            goal: "Öffnen Sie den vorgegebenen TEST-Kunden. Finden Sie heraus, was als Nächstes zu tun ist, wer zuständig ist und welcher Termin gilt.",
-          },
-          {
-            id: "draft",
-            title: "Einen Vorgang im Kundenkontext vorbereiten",
-            goal: "Bereiten Sie eine Anfrage oder einen Angebotsentwurf für diesen Kunden vor. Prüfen Sie, ob die Zuordnung erhalten bleibt. Keine verbindliche Ausgabe oder Nachricht versenden.",
-          },
-          {
-            id: "find",
-            title: "Unterlagen und Planung wiederfinden",
-            goal: "Finden Sie die vorgegebene Planung und die zugehörige Unterlage des TEST-Kunden und kehren Sie zur Kundenübersicht zurück.",
-          },
-        ],
-  );
+  type PracticeTask = { id: string; title: string; goal: string };
+  const areas: { id: string; label: string; tasks: PracticeTask[] }[] = [
+    { id: "planning", label: "Steinmetz / Beratung", tasks: [
+      { id: "new", title: "Ein neues Grabmal vorbereiten", goal: "Legen Sie einen eigenen TEST-Entwurf an. Erfassen Sie einen Stein mit den von der Testleitung vorgegebenen Maßen und ergänzen Sie den vorgegebenen Wortlaut." },
+      { id: "units", title: "Einen Entwurf ändern und wiederfinden", goal: "Ändern Sie die Anzeige auf cm, korrigieren Sie ein Maß und prüfen Sie die Inschrift in 3D. Öffnen Sie den gespeicherten Entwurf erneut." },
+      { id: "ai", title: "Eine offene Angabe mit der KI klären", goal: "Lassen Sie sich beim aktuellen Arbeitsschritt helfen. Beantworten Sie eine Rückfrage, prüfen Sie den Vorschlag und nehmen Sie eine Änderung wieder zurück." },
+    ] },
+    { id: "office", label: "Büro", tasks: [
+      { id: "customer", title: "Die nächste Aufgabe für einen Kunden finden", goal: "Öffnen Sie den vorgegebenen TEST-Kunden. Finden Sie heraus, was als Nächstes zu tun ist, wer zuständig ist und welcher Termin gilt." },
+      { id: "draft", title: "Einen Vorgang im Kundenkontext vorbereiten", goal: "Bereiten Sie eine Anfrage oder einen Angebotsentwurf für diesen Kunden vor. Prüfen Sie, ob die Zuordnung erhalten bleibt. Keine verbindliche Ausgabe oder Nachricht versenden." },
+      { id: "find", title: "Unterlagen und Planung wiederfinden", goal: "Finden Sie die vorgegebene Planung und die zugehörige Unterlage des TEST-Kunden und kehren Sie zur Kundenübersicht zurück." },
+    ] },
+    { id: "field", label: "Werkstatt / Montage", tasks: [
+      { id: "today", title: "Den heutigen Einsatz finden", goal: "Finden Sie am Handy heraus, wohin Sie heute fahren, wann Sie dort sein sollen und wen Sie anrufen können." },
+      { id: "clock", title: "Die Arbeitszeit erfassen", goal: "Erfassen Sie Arbeit und Pause für den vorgegebenen TEST-Auftrag. Tragen Sie danach eine vergessene halbe Stunde von gestern nach." },
+      { id: "leave", title: "Einen freien Tag beantragen", goal: "Beantragen Sie den vorgegebenen Tag und finden Sie heraus, ob schon entschieden wurde." },
+    ] },
+    { id: "dispatch", label: "Disposition / Einkauf", tasks: [
+      { id: "plan", title: "Einen Einsatz einteilen", goal: "Teilen Sie die vorgegebene Person für den TEST-Auftrag ein. Finden Sie heraus, ob sie an diesem Tag schon verplant ist." },
+      { id: "order", title: "Eine Bestellung vorbereiten", goal: "Bereiten Sie die vorgegebene TEST-Bestellung vor. Woran erkennen Sie, ob der Lieferant sie schon bekommen hat?" },
+      { id: "stock", title: "Material im Lager finden", goal: "Finden Sie die vorgegebene TEST-Platte, ihren Lagerort und ob sie noch frei ist." },
+    ] },
+    { id: "finance", label: "Buchhaltung / Leitung", tasks: [
+      { id: "invoice", title: "Eine Rechnung vorbereiten", goal: "Bereiten Sie für den TEST-Auftrag eine Rechnung als Entwurf vor. Was fehlt noch bis zur Ausstellung? Nicht ausstellen." },
+      { id: "due", title: "Offene Beträge finden", goal: "Finden Sie heraus, welcher TEST-Kunde noch etwas zu zahlen hat und seit wann." },
+      { id: "numbers", title: "Eine Zahl einordnen", goal: "Öffnen Sie die Auswertung des laufenden Monats. Welche Angaben fehlen noch, bevor Sie sich auf die Zahlen verlassen können?" },
+    ] },
+  ];
+  const area = $derived(areas.find((item) => item.id === role) ?? areas[0]);
+  const tasks = $derived(area.tasks);
   const completed = $derived(
     tasks.filter((task) => results[role + ":" + task.id]).length,
   );
   function report() {
     const text =
       "Praxistest · " +
-      (role === "planning" ? "Steinmetz / Beratung" : "Büro") +
+      area.label +
       "\n" +
       tasks
         .map(
@@ -118,10 +111,7 @@
     </p>
     <label
       >Mein Arbeitsbereich<select use:searchableSelect={role} bind:value={role}
-        ><option value="planning">Steinmetz / Beratung</option><option
-          value="office">Büro</option
-        ></select
-      ></label
+        >{#each areas as item}<option value={item.id}>{item.label}</option>{/each}</select></label
     >
     <p>
       {completed} von {tasks.length} Aufgaben bewertet · ungefähr 20–30 Minuten
@@ -231,9 +221,6 @@
     margin-top: 12px;
   }
   @media (max-width: 760px) {
-    .practice-test {
-      padding: 18px;
-    }
     .result {
       display: flex;
     }

@@ -372,7 +372,11 @@ Seitenbezug und Planstand teilen sich eine begrenzte, bei Platzmangel scrollbar 
 
 Der Produktionsbuild erhält die native `light-dark()`-Funktion. Das persönliche Farbschema wird zur Laufzeit gesetzt; daraus abgeleitete Flächen, Verläufe und Schatten müssen auch nach vollständigem Neuladen korrekt bemalt sein. Ein transparenter Rahmen mit dunklen Texttokens auf dem hellen Dokumentgrund ist ein Darstellungsfehler.
 
-Die Einführung hebt reale Seitenbereiche mit Akzentkontur und abgedunkeltem Umfeld hervor. Schrittzahl, Erklärung und Zurück/Weiter bleiben an der Karte zusammen; die Karte richtet sich am sichtbaren Fenster aus. Die persönliche Darstellung bildet den letzten Schritt. Fehlerrückmeldungen erscheinen innerhalb der betroffenen Oberfläche und werden dort sichtbar fokussiert.
+Die Einführung bietet zu Beginn zwei Umfänge: **Das Wichtigste** mit den Stationen der eigenen Rolle und **Alle Bereiche**. Sie hebt reale Seitenbereiche mit Akzentkontur und abgedunkeltem Umfeld hervor; das Ziel liegt immer unterhalb der festen Kopfzeile. Schrittzahl, Erklärung und Zurück/Weiter bleiben an der Karte zusammen. Die Stationsauswahl ist ein ruhiger Textlink. Die persönliche Darstellung bildet den letzten Schritt. Fehlerrückmeldungen erscheinen innerhalb der betroffenen Oberfläche und werden dort sichtbar fokussiert.
+
+Der Hilfebereich beginnt mit der Suche. Darunter stehen die Anleitung zur zuletzt geöffneten Seite, die häufigsten Aufgaben der Rolle und danach alle Anleitungen und Fragen nach Themen. Jede Anleitung nennt eine Aufgabe, drei bis fünf Schritte mit den exakten Beschriftungen der Oberfläche und höchstens einen Hinweis. Ein Test prüft, dass jede zitierte Beschriftung existiert.
+
+Eine Prüfung zeigt alle offenen Angaben gemeinsam und gruppiert nach dem Ort, an dem sie eingetragen werden. Fehlt der Person dafür die Berechtigung, steht dort, wer weiterhilft.
 
 ### Kontext und nächste Schritte
 

@@ -26,8 +26,9 @@ export async function uxFlowIntegration(actor:(role:string)=>ActorContext,test:(
   const prior=await withTenant(owner,db=>one<any>(db,'SELECT * FROM user_onboarding WHERE actor_id=$1',[owner.actorId]));
   const saved=await call(owner,'account.onboarding.update',{status:'deferred',step:19,guideVersion:3},prior);
   assert.equal(saved.guide_version,3);assert.equal(saved.step,19);
-  const legacy=await call(owner,'account.onboarding.update',{status:'deferred',step:4,guideVersion:2},saved);assert.equal(legacy.guide_version,2);
-  await assert.rejects(()=>call(owner,'account.onboarding.update',{status:'deferred',step:21,guideVersion:3},legacy));
+  const longest=await call(owner,'account.onboarding.update',{status:'deferred',step:40,guideVersion:4},saved);assert.equal(longest.step,40,'the database accepts every station the command allows');
+  const legacy=await call(owner,'account.onboarding.update',{status:'deferred',step:4,guideVersion:2},longest);assert.equal(legacy.guide_version,2);
+  await assert.rejects(()=>call(owner,'account.onboarding.update',{status:'deferred',step:41,guideVersion:4},legacy));
  });
  await test('Photo-edit and chat previews retain document binding with separate image resolutions',async()=>{
   // Metadata-only routing fixture. No worker or external storage is invoked by this test.

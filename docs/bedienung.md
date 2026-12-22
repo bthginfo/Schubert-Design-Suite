@@ -2,7 +2,9 @@
 
 ## Der erste Einstieg
 
-Melden Sie sich mit Ihrem persönlichen Zugang an. Die Startseite zeigt Aufgaben und fehlende Grundlagen. Unter „Hilfe“ finden Sie Erklärungen zum aktuellen Bereich. Ein Feld mit Stern ist erforderlich; Beträge und Maße können Sie mit deutschem Dezimalkomma eingeben.
+Melden Sie sich mit Ihrem persönlichen Zugang an. Beim ersten Mal startet ein kurzer Rundgang. Sie wählen zwischen **Das Wichtigste**, passend zu Ihrer Rolle, und **Alle Bereiche**. Sie können ihn jederzeit schließen und unter **Hilfe & Einführung** fortsetzen oder neu starten.
+
+**Heute** zeigt Ihre Termine und Aufgaben. Das Fragezeichen oben öffnet die Anleitung zur aktuellen Seite. Im Hilfebereich stehen alle Anleitungen und häufigen Fragen nach Themen geordnet; die Suche versteht auch Alltagswörter wie „Mahnung“ oder „krank“. Ein Feld mit Stern ist erforderlich; Beträge und Maße können Sie mit deutschem Dezimalkomma eingeben.
 
 „Entwurf“ bedeutet bearbeitbar. „Bestätigt“, „veröffentlicht“ und „ausgestellt“ halten einen verbindlichen Stand fest. Vor einer solchen Aktion sehen Sie eine Vorschau und bestätigen die konkrete Wirkung. Meldet die Anwendung einen geänderten Stand, laden Sie die aktuelle Fassung und prüfen Sie Ihre Eingaben erneut.
 
@@ -10,10 +12,17 @@ Melden Sie sich mit Ihrem persönlichen Zugang an. Die Startseite zeigt Aufgaben
 
 1. Unter Kunden einen Kunden anlegen. Anschrift, Ansprechpartner und Notizen gehören in die Kundenakte.
 2. In der Akte eine Anfrage oder ein Angebot anlegen. Jede Position braucht Beschreibung, Menge, Einheit, Nettopreis und Steuerfall. Bei einem hinterlegten Artikel wählen Sie einen bestätigten Preisstand; fehlende Preise werden nicht geraten.
+   Nach dem Speichern öffnet sich das neue Angebot. Oben in der Akte steht immer der nächste Schritt.
 3. Optionen ausdrücklich auswählen oder abwählen. Die angezeigten Summen berücksichtigen den ausgewählten Umfang.
 4. Das Angebot prüfen, freigeben und veröffentlichen. Die veröffentlichte PDF und der angenommene Umfang bleiben unverändert erhalten.
 5. Eine Annahme nur mit benannter Person und konkreter Erklärung erfassen. Eine zweite Annahme erzeugt keinen zweiten Auftrag. Änderungen des angenommenen Umfangs gehören in einen Nachtrag.
 6. Direkt angelegte Aufträge benötigen ebenfalls vollständige Positionen. Ihre Bestätigung erzeugt eine eigene Auftragsbestätigung als PDF.
+
+## Aufträge steuern
+
+Über **Zuständigkeit & Termin** legen Sie fest, wer sich um einen Auftrag kümmert und wann er fertig sein soll. Die Bereiche **Planung**, **Leistungen**, **Termine & Team**, **Einkauf & Material**, **Abrechnung** und **Dokumente** enthalten die zugehörigen Einträge und legen neue mit dem richtigen Auftragsbezug an.
+
+Im Einsatz unter **Heute** stehen Ort, Termin, Kontakt und freigegebene Pläne. **Zur Stoppuhr** öffnet die Zeiterfassung mit diesem Auftrag; gestartet wird sie erst mit **Arbeit starten**.
 
 ## Planung und Ausführung
 
@@ -98,6 +107,6 @@ Im Kundenportal veröffentlichen Sie konkrete bestätigte Inhalte. Interne Notiz
 
 ## Einstellungen und Hilfe bei Problemen
 
-Der Superadmin verwaltet SMTP, austauschbare OpenAI-Verbindungen, Modelle und Kostenlimits. Ein neuer Schlüssel wird serverseitig verschlüsselt; bereits gestartete KI-Aufträge bleiben ihrer bisherigen Verbindung zugeordnet. Unklare Anbieteraufrufe reservieren das Budget bis zur begründeten Klärung.
+Der Superadmin verwaltet unter **Integrationen** den E-Mail-Versand, den Zugang zu Claude, einen optionalen Bild- und Sprachdienst sowie Kostengrenzen. Unter **Modell je Aufgabe** ist voreingestellt, welche Aufgaben Sonnet 5.6 und welche Opus 5.6 übernimmt; **Empfehlung wiederherstellen** setzt eigene Änderungen zurück. Opus 5.6 setzt beim Anbieter eine Aufbewahrung der Anfragen von 30 Tagen voraus. Ein neuer Schlüssel wird serverseitig verschlüsselt; bereits gestartete KI-Aufträge bleiben ihrer bisherigen Verbindung zugeordnet. Unklare Anbieteraufrufe reservieren das Budget bis zur begründeten Klärung.
 
 Prüfen Sie bei einem Fehler zuerst den angezeigten Verarbeitungsstand. Ein laufender PDF- oder Bildauftrag muss nicht neu erstellt werden. Bei unbekanntem E-Mail-Ausgang prüfen Sie die Message-ID beim Mailanbieter; dieselbe Nachricht wird nicht blind erneut gesendet. Die Systemübersicht zeigt fehlgeschlagene Aufträge und ihren sicheren Wiederholungsweg.

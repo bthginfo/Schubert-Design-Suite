@@ -28,7 +28,7 @@
     weekdaysBetween,
     type LineNumberKey,
   } from "#lib/client/number-input.ts";
-  import {
+  import {advancedInvoiceKeys,
     command,
     RequestError,
     permitted,
@@ -115,17 +115,6 @@
   );
   type EditorSection = ReturnType<typeof formSections>[number];
   const advancedInvoiceTitle = "Erweitert (Steuerberatung / E-Rechnung)";
-  const advancedInvoiceKeys = [
-    "currency",
-    "corrects_invoice_id",
-    "planned_transmission_date",
-    "recipient_regime",
-    "tax_category",
-    "tax_exemption_reason",
-    "rule_version_id",
-    "recipient_profile_version_id",
-    "settlement_rule_version_id",
-  ];
   /** Tax-advisor and e-invoice details stay in one closed disclosure unless the invoice type needs them. */
   function arrangeInvoiceSections(base: EditorSection[]): EditorSection[] {
     const kind = String(values.kind || "");

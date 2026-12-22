@@ -8,6 +8,7 @@
   import type { AppData, Action, Row, Field } from "#lib/client/types.ts";
   import { currencyAmount } from "#lib/client/finance.ts";
   import {
+    advancedInvoiceKeys,
     command,
     display,
     label,
@@ -29,6 +30,7 @@
   import InventoryCounter from "./InventoryCounter.svelte";
   import ImportReview from "./ImportReview.svelte";
   import FontReference from "./FontReference.svelte";
+  import InvoiceReadiness from "./InvoiceReadiness.svelte";
   import FinancialDetails from "./FinancialDetails.svelte";
   import FieldOrderView from "./FieldOrderView.svelte";
   import QuoteProgress from "./QuoteProgress.svelte";
@@ -62,8 +64,8 @@
     actionBusy = true;
     actionError = "";
     try {
-      await command(action.name, data.detail?.id, {}, data.detail?.version);
-      showSavedToast(actionDoneText(action));
+      const result = await command(action.name, data.detail?.id, {}, data.detail?.version);
+      showSavedToast(actionDoneText(action, result));
       await refreshAll().catch(() => {});
     } catch (e) {
       actionError =
@@ -78,6 +80,7 @@
   function actionDoneText(action: { name: string; label: string }, result?: Row) {
     const name = action.name;
     const created = result?.number && result.number !== record.number ? ` ${result.number} wurde angelegt.` : "";
+    if (name === "billing.invoice.validate") return result?.validation_report?.blocking?.length ? "Geprüft. Es fehlen noch Angaben." : "Geprüft. Alle Angaben sind vollständig.";
     if (/\.reject$/.test(name)) return "Abgelehnt. Die Begründung ist gespeichert.";
     if (/\.(approve|approved)$/.test(name)) return (/freigeb/i.test(action.label) ? "Freigegeben." : "Genehmigt.") + created;
     if (/\.(cancel|cancelled|void)$/.test(name)) return "Storniert. Der Grund ist im Verlauf gespeichert.";
@@ -323,7 +326,7 @@
   /** Empty fields shrink to one line, so what is known stands out and what is missing stays visible. */
   const isFilled = (field: Field) => !["", "—"].includes(String(display(record[field.key], field.key, data) ?? ""));
   const filledFields = $derived(visibleFields.filter(isFilled).toSorted((a, b) => Number(a.key === "currency") - Number(b.key === "currency")));
-  const emptyFields = $derived(visibleFields.filter((field) => !isFilled(field)));
+  const emptyFields = $derived(visibleFields.filter((field) => !isFilled(field) && !(module.slug === "invoices" && advancedInvoiceKeys.includes(field.key))));
   const actionList = $derived(
     module.actions.filter(
       (a) =>
@@ -693,21 +696,7 @@
         >{:else if areaCount(item.id)}<span class="count">{areaCount(item.id)}</span>{/if}</button
     >{/each}
 </nav>
-{#if tab === "overview" && isOrder && orderAreas.length}<details class="order-more">
-  <summary>Weitere Wege zu diesem Auftrag</summary>
-  <nav
-    class="record-context-actions inline-actions mb"
-    aria-label="Mit diesem Auftrag weiterarbeiten"
-  >
-    {#each orderAreas as area}<a
-        class="btn small"
-        href={orderAreaHref(area.slug)}
-        ><Icon name={area.icon} size={15} />{area.name}<Icon
-          name="arrow"
-          size={13}
-        /></a
-      >{/each}
-  </nav></details>{:else if tab === "overview" && contextActions.length && module.slug !== "inquiries"}<nav
+{#if tab === "overview" && !isOrder && contextActions.length && module.slug !== "inquiries"}<nav
     class="record-context-actions inline-actions mb"
     aria-label="Mit diesem Vorgang weiterarbeiten"
   >
@@ -744,6 +733,7 @@
     {#if tab==='overview'&&module.slug==='jobs'}<JobDiagnosis {record}/>{/if}
 
     {#if tab === "overview" && isQuote}<QuoteOutput {data} />{/if}
+    {#if tab === "overview" && module.slug === "invoices"}<InvoiceReadiness {data} {record} onedit={editable ? () => (editor = true) : undefined} />{/if}
     {#if tab === "overview"}<FinancialDetails {data} />{/if}
     {#if tab === "overview" && module.slug === "fonts"}<FontReference
         {data}
@@ -901,8 +891,7 @@
                 >Netto {currencyAmount(
                   record.net_total ?? record.total_net,
                   record.currency || data.settings?.currency || "EUR",
-                )} ·
-              </span><strong
+                )}{" · "}</span><strong
                 >{currencyAmount(
                   record.gross_total ?? record.total_gross,
                   record.currency || data.settings?.currency || "EUR",
@@ -1044,7 +1033,7 @@
             </div>{/each}{#if !statusKeys.length}<p class="small muted">
               Noch kein gesonderter Arbeitsstatus.
             </p>{/if}{#if record.due_date}<div>
-              <dt>Fälligkeit / Termin</dt>
+              <dt>{(module.fields || []).find((field) => field.key === "due_date")?.label ?? "Fällig am"}</dt>
               <dd>{display(record.due_date, "due_date")}</dd>
             </div>{/if}
         </dl>
@@ -1104,7 +1093,6 @@
 <style>
   .order-next { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.15rem 1.3rem; margin-bottom: 1.1rem; }
   .order-next > div { min-width: 0; }
-  .order-more { margin: 0 0 1rem; }
   .scope-note { display: flex; gap: 7px; align-items: baseline; padding: .8rem 1.2rem; color: var(--muted); font-size: 14px; }
   .status-rows { display: grid; margin: -8px 0; }
   .status-rows > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 9px 0; }
@@ -1116,7 +1104,6 @@
   .heading-line h1 { min-width: 0; }
   .empty-fields { margin-top: 20px; font-size: 14.5px; line-height: 1.6; }
   .empty-fields span { color: var(--ink); font-weight: 550; }
-  .order-more nav { padding: .15rem 0 .5rem; }
   .order-next-kicker { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; color: var(--muted); font-size: .85rem; }
   .order-next h2 { font-size: 1.2rem; margin: .3rem 0; overflow-wrap: anywhere; }
   .order-next p { color: var(--muted); overflow-wrap: anywhere; }

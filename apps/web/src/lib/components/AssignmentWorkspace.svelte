@@ -28,7 +28,8 @@
       </div>
       {#if assignment.canRecordTime}
         <div class="page-heading-actions">
-          <a class="btn primary" href={timeHref}><Icon name="clock" size={17}/>Zeit nachtragen</a>
+          <a class="btn primary" href={'/time?order=' + assignment.order_id}><Icon name="play" size={17}/>Zur Stoppuhr</a>
+          <a class="btn" href={timeHref}><Icon name="clock" size={17}/>Zeit nachtragen</a>
         </div>
       {/if}
     </div>
@@ -40,7 +41,7 @@
           <dd><time datetime={new Date(assignment.starts_at).toISOString()}>{stamp.format(new Date(assignment.starts_at))}</time>
             <span class="muted">bis {stamp.format(new Date(assignment.ends_at))}</span></dd>
         </div>
-        <div><dt><Icon name="map-pin" size={17}/>Einsatzort</dt>
+        <div><dt><Icon name="map" size={17}/>Einsatzort</dt>
           <dd>{address || 'Einsatzort offen'}
             {#if assignment.site_address && assignment.site_address !== address}<span class="muted">{assignment.site_address}</span>{/if}
             {#if locator && locator !== address}<span class="muted">{locator}</span>{/if}

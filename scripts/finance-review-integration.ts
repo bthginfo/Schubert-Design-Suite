@@ -103,6 +103,12 @@ export async function financeReviewIntegration(test:(label:string,run:()=>Promis
     await issue(invoice);
     const missing=await call('billing.invoice.validate',{},await draft('normal',customer,'100',{service_date:null}));
     assert.equal(missing.status,'draft');assert(missing.validation_report.blocking.includes('Leistungsdatum'));
+    const bare=await call('crm.customer.create',{name:'Synthetischer Kunde ohne Anschrift '+randomUUID().slice(0,8)});
+    let listed=await call('billing.invoice.validate',{},await draft('normal',bare,'100',{due_date:null}));
+    assert.equal(listed.status,'draft','missing customer data keeps the draft instead of refusing one detail at a time');
+    for(const item of ['Fällig am','Kunde: Kundentyp','Kunde: Straße','Kunde: Postleitzahl','Kunde: Ort'])assert(listed.validation_report.blocking.includes(item),item);
+    assert(!listed.validation_report.blocking.some((item:string)=>item.startsWith('Regel: ')),'an approved format rule is not reported as missing');
+    listed=await call('billing.invoice.update',{title:'Geänderter Entwurf'},listed);assert.equal(listed.validation_report,null,'a change clears the earlier check');
   });
 
   await test('Finance: optional quote positions need an explicit choice',async()=>{

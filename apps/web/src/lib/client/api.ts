@@ -77,6 +77,8 @@ export const label=fieldName;
 export const valueLabels=valueNames;
 /** Office wording for a stored media type; the exact type stays in the record. */
 export function fileKind(value:string){const known:Record<string,string>={'application/pdf':'PDF','text/csv':'CSV-Tabelle','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'Excel-Tabelle','application/xml':'XML','text/xml':'XML','application/zip':'ZIP-Ordner','application/x-zip-compressed':'ZIP-Ordner','text/plain':'Text','image/svg+xml':'Zeichnung (SVG)','application/dxf':'Zeichnung (DXF)','image/vnd.dxf':'Zeichnung (DXF)','model/gltf-binary':'3D-Modell','model/gltf+json':'3D-Modell'};return known[value]??(value.startsWith('image/')?'Bild':value.startsWith('audio/')?'Aufnahme':value);}
+/** Tax-advisor and e-invoice details: the form keeps them in a closed section, the record names them only once filled. */
+export const advancedInvoiceKeys=['currency','corrects_invoice_id','planned_transmission_date','recipient_regime','tax_category','tax_exemption_reason','rule_version_id','recipient_profile_version_id','settlement_rule_version_id'];
 export function display(value:any,key='',data?:{lookups?:Record<string,{id:string;name:string}[]>}):string{
   if(value===null||value===undefined||value==='')return '—';
   if(typeof value==='boolean')return value?'Ja':'Nein';

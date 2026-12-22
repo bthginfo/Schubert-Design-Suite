@@ -1,345 +1,269 @@
-export const guides = [
- {id:'review',permission:'time.approve',title:'Teamzeiten sachlich prüfen',intro:'Fremde Zeitabgaben und Korrekturanträge sind getrennt von Ihrer eigenen Erfassung.',href:'/time?tab=review',action:'Teamzeiten prüfen',steps:['Oben in der Arbeitszeit „Teamzeiten prüfen“ öffnen. Abgaben sind nach Beschäftigten und Zeitraum geordnet.','Tatsächliche Intervalle, Pausen, Tätigkeit und Anlass lesen. Bei Korrekturen bisherigen und beantragten Stand vergleichen.','Mit Begründung freigeben oder mit einer konkreten Rückfrage zurückgeben. Eigene Zeiten prüft eine andere berechtigte Person.']},
- {id:'system',permission:'system',title:'Verarbeitung und Dienste prüfen',intro:'Jobfehler vom betroffenen Dienst bis zum nächsten sicheren Schritt nachvollziehen.',href:'/settings?tab=system',action:'System & Dienste öffnen',steps:['Dienstübersicht öffnen. „Eingerichtet“ bedeutet konfiguriert; „Nicht verfügbar“ zeigt einen fehlenden Dienst, keine erfolgreiche Verarbeitung.','Unter Verarbeitung einen Job öffnen: Ursache, Versuche, Start, Ende und nächsten Versuch lesen.','Zuerst die Konfiguration durch den Superadmin klären. Bei ungewissem Anbieterergebnis den Beleg prüfen, bevor Sie eine möglicherweise kostenpflichtige Aktion erneut ausführen.']},
-
-  {
-    id: "feedback",
-    permission: "",
-    title: "Feedback im Testbetrieb geben",
-    intro:
-      "Melden Sie einen Fehler, eine unklare Bedienung oder eine Verbesserungsidee direkt auf der betroffenen Seite.",
-    href: "/help?from=feedback",
-    action: "Hilfe zum Testbetrieb",
-    steps: [
-      "Wenn der Superadmin die Funktion einschaltet, erscheint rechts unten „Feedback“. Auch mit Alt + Umschalt + F erreichbar.",
-      "Beschreiben Sie, was passiert ist und was Sie erwartet haben. Den begrenzten Aktionskontext können Sie vor dem Senden ansehen oder abwählen. Passwörter und vertrauliche Kundendaten gehören nicht in den Kommentar.",
-      "Nach dem Senden bestätigt eine FB-Nummer den Eingang. Nur der Superadmin kann Rückmeldungen unter Einstellungen → Rückmeldungen einsehen und einordnen. Beim Schließen bleibt Ihr Entwurf bis zum Neuladen in diesem Browserfenster erhalten.",
-    ],
-  },
-  {
-    id: "numbering",
-    permission: "admin",
-    title: "Nummernkreise beim Umstieg",
-    intro:
-      "Wählen Sie den Aufbau und die nächste freie Nummer aus Ihrem bisherigen System.",
-    href: "/settings?tab=numbering",
-    action: "Nummernkreise öffnen",
-    steps: [
-      "Rechnungen, Angebote oder einen anderen Nummernkreis auswählen. Die Vorschau zeigt die nächste Nummer, ohne sie zu verbrauchen.",
-      "Mit {NR}, {JJJJ}, {JJ} und {MM} den Aufbau festlegen. Bei einer letzten Nummer 347 im alten System ist die nächste freie Nummer 348.",
-      "Grundlage dokumentieren und mit Ihrem Passwort speichern. Bereits vergebene Nummern bleiben erhalten; ein jährlicher Neustart benötigt das Jahr im Aufbau.",
-    ],
-  },
-  {
-    id: "orientation",
-    permission: "",
-    title: "Sicher starten",
-    intro:
-      "Ihre Tagesübersicht bündelt anstehende Aufgaben, Termine und Aufträge.",
-    href: "/",
-    action: "Tagesübersicht öffnen",
-    steps: [
-      "Links wählen Sie einen Arbeitsbereich. Auf dem Handy erreichen Sie die Navigation über „Mehr“.",
-      "Büro und Einkauf beginnen mit den häufigen Aufgaben. Eine Kundenzeile öffnet die Kundenübersicht mit Kacheln für alle zugehörigen Vorgänge.",
-      "Pflichtfelder tragen ein Sternchen. Hinweise unter den Eingaben erklären Format und Bedeutung. Erst „Speichern“ übernimmt einen Entwurf.",
-    ],
-  },
-  {
-    id: "customer",
-    permission: "crm",
-    title: "Vom Kunden zur Anfrage",
-    intro:
-      "Beginnen Sie mit einer Person oder einem Unternehmen und halten Sie das Vorhaben getrennt fest.",
-    href: "/customers",
-    action: "Kunden öffnen",
-    steps: [
-      "„Kunde anlegen“ wählen. Name, Anschrift und vorhandene Kontaktdaten eintragen. Fehlende optionale Angaben können Sie später ergänzen.",
-      "In der Kundenübersicht „Anfrage anlegen“ wählen. Der Kunde wird übernommen; Sie beschreiben nur noch das Vorhaben und den nächsten Schritt.",
-      "Die Kacheln zeigen Aufträge, Anfragen, Angebote, Planungen, Unterlagen und Rechnungen. „Daten, Kommunikation & Verlauf“ öffnet die vollständige Akte. Prüfen Sie vor dem Anlegen, ob der Kunde bereits existiert.",
-    ],
-  },
-  {
-    id: "sales",
-    permission: "sales",
-    title: "Ein Angebot vorbereiten",
-    intro:
-      "Leistungen, Mengen und Preise bleiben bis zur Veröffentlichung bearbeitbar.",
-    href: "/quotes",
-    action: "Angebote öffnen",
-    steps: [
-      "„Angebot anlegen“ wählen und den Kunden zuordnen. Positionen mit Beschreibung, Menge, Einheit und Preis ergänzen.",
-      "Optionale Positionen ausdrücklich kennzeichnen. Netto, Steuer und Gesamtbetrag vor der Freigabe kontrollieren.",
-      "Prüfung, Freigabe, Veröffentlichung und Annahme sind getrennte Schritte. Nur die bestätigte Annahme erzeugt einen Auftrag.",
-    ],
-  },
-  {
-    id: "orders",
-    permission: "orders",
-    title: "Einen Auftrag begleiten",
-    intro:
-      "Die Auftragsakte verbindet Beratung, Planung, Werkstatt und Montage.",
-    href: "/orders",
-    action: "Aufträge öffnen",
-    steps: [
-      "Öffnen Sie den Auftrag und prüfen Sie Kundenbezug, Termin und Umfang.",
-      "Gliedern Sie die Arbeit in Arbeitspakete. Einsatzplanung, Dokumente und Planungsstände werden dem Auftrag zugeordnet.",
-      "Zusätzliche Leistungen als Nachtrag erfassen; den ursprünglichen Umfang nicht still überschreiben.",
-    ],
-  },
-  {
-    id: "memorial",
-    permission: "planning",
-    title: "Ein Grabmal gestalten",
-    intro:
-      "Maße, Material und Inschrift werden in einem nachvollziehbaren Planungsstand geführt.",
-    href: "/studio",
-    action: "Planungsstudio öffnen",
-    steps: [
-      "Planung öffnen oder neu anlegen und „Grabmal“ wählen. Grabstätte und bestätigte Maße zuordnen.",
-      "Über „Hinzufügen“ Stein, Sockel oder Inschrift anlegen. Unter der Zeichnung mm, cm oder m wählen. „Bauteile“ öffnet die Liste, „Eigenschaften“ (mobil „Details“) die Angaben zur Auswahl. Den Inschrifttext Zeichen für Zeichen prüfen.",
-      "Zwischen 2D und 3D wechseln. Vor Planexport und Freigabe die Prüfliste abarbeiten. Eine KI-Visualisierung ersetzt keine technische Zeichnung.",
-    ],
-  },
-  {
-    id: "room",
-    permission: "planning",
-    title: "Einen Grundriss planen",
-    intro: "Ein konsistenter Grundriss beginnt mit einem verlässlichen Aufmaß.",
-    href: "/studio",
-    action: "Grundriss im Studio öffnen",
-    steps: [
-      "Eine Raumplanung anlegen oder das vorbereitete Beispiel öffnen. Eine vorhandene Planquelle zuordnen und ihren Maßstab prüfen.",
-      "Über „Hinzufügen“ einen Raum und seine Öffnungen anlegen. Mit „Bearbeiten“ ein Bauteil wählen, unter „Eigenschaften“ (mobil „Details“) seine Angaben ändern. Unter der Zeichnung mm, cm oder m wählen. Türanschläge, Wandstärken und Höhen mit den tatsächlichen Maßen vergleichen.",
-      "In 2D die Raumaufteilung und Bemaßung prüfen, in 3D Material und räumliche Wirkung. Änderungen speichern und anschließend die Prüfliste öffnen.",
-    ],
-  },
-  {
-    id: "finance",
-    permission: "billing",
-    title: "Rechnungen nachvollziehbar vorbereiten",
-    intro: "Ein Entwurf ist noch keine ausgestellte Rechnung.",
-    href: "/invoices",
-    action: "Rechnungen öffnen",
-    steps: [
-      "Kunde, Auftrag, Rechnungsart und Leistungsdatum prüfen. Positionen und Steuerangaben vervollständigen.",
-      "Die Akte zeigt fehlende Voraussetzungen. Firmierung, Steuerprofil und Archivnachweis müssen betrieblich bestätigt sein.",
-      "Ausgestellte Belege bleiben unverändert. Korrekturen erfolgen über den vorgesehenen Berichtigungsweg. Testbelege tragen ausdrücklich „TEST“.",
-    ],
-  },
-  {
-    id: "purchasing",
-    permission: "purchasing",
-    title: "Einkauf und Lieferanten",
-    intro: "Bedarf, Bestellung und Wareneingang sind getrennte Vorgänge.",
-    href: "/purchase-orders",
-    action: "Bestellungen öffnen",
-    steps: [
-      "Lieferant und Bestellpositionen auswählen; Liefertermin und Auftragsbezug ergänzen.",
-      "Vor einer verbindlichen Bestellung Preise, Mengen und Empfänger prüfen. Ein gespeicherter Entwurf ist noch nicht versendet.",
-      "Lieferung und Rechnung anhand der Bestellung prüfen. Abweichungen dokumentieren, bevor Bestände oder Kosten bestätigt werden.",
-    ],
-  },
-  {
-    id: "inventory",
-    permission: "inventory",
-    title: "Material im Lager finden",
-    intro:
-      "Lagerort, Menge und Zustand machen Rohplatten und Reststücke nutzbar.",
-    href: "/stock",
-    action: "Lager öffnen",
-    steps: [
-      "Artikel oder Werkstück suchen und den Lagerort kontrollieren. Individuelle Platten und Reststücke behalten ihre eigene Kennung.",
-      "Reservierungen vor einer Entnahme prüfen und Bewegungen mit dem passenden Auftrag erfassen.",
-      "Bei einer Inventur tatsächlich gezählte Mengen eintragen. Differenzen erst nach Prüfung auflösen.",
-    ],
-  },
-  {
-    id: "team",
-    permission: "hr",
-    title: "Team und Zuständigkeiten einrichten",
-    intro:
-      "Persönliche Zugänge und Beschäftigtenakten haben unterschiedliche Aufgaben.",
-    href: "/team",
-    action: "Team öffnen",
-    steps: [
-      "Beschäftigtenakte mit Arbeitsmodell und Beginn anlegen. Beispielpersonal ist als Testdatensatz gekennzeichnet.",
-      "Unter „Zugänge & Rollen“ persönliche Konten zuordnen. Nur die für die Arbeit benötigten Rechte vergeben.",
-      "Abwesenheiten, Ansprüche und Kostensätze mit belegten betrieblichen Angaben hinterlegen.",
-    ],
-  },
-  {
-    id: "dispatch",
-    permission: "dispatch",
-    title: "Einsätze in der Disposition planen",
-    intro:
-      "Monat, Woche und Tag verbinden den Überblick mit konkreten Einsätzen.",
-    href: "/dispatch?mode=month",
-    action: "Disposition öffnen",
-    steps: [
-      "Monat, Woche oder Tag auswählen und bei Bedarf nach Mitarbeiter filtern. Mit den Pfeilen wechseln Sie den Zeitraum.",
-      "Einen Tag auswählen, um die Einsätze zu sehen. Ein Eintrag öffnet die Akte mit Auftrag, Mitarbeiter, Beginn, Ende und Einsatzort.",
-      "Neue Einsätze über „Einsatz anlegen“ vorbereiten. Überschneidungen, Abwesenheiten und benötigte Geräte prüfen, bevor Sie einen Einsatz bestätigen.",
-    ],
-  },
-  {
-    id: "time",
-    permission: "time",
-    title: "Arbeitszeit erfassen",
-    intro:
-      "Start, Pause, Wechsel und Feierabend begleiten den tatsächlichen Arbeitstag.",
-    href: "/time",
-    action: "Meine Zeit öffnen",
-    steps: [
-      "Den passenden Auftrag auswählen und die Arbeit starten. Bei einer Unterbrechung „Pause“ verwenden.",
-      "Beim Wechsel den nächsten Auftrag wählen; am Ende die Arbeit beenden. Nachträge brauchen tatsächliche Zeiten und einen Grund.",
-      "Offline erfasste Aktionen bleiben auf diesem Gerät und werden bei Verbindung synchronisiert. Vor dem Abmelden auf ungesendete Zeiten achten.",
-    ],
-  },
-  {
-    id: "documents",
-    permission: "documents",
-    title: "Unterlagen ablegen und wiederfinden",
-    intro:
-      "Dokumente werden dem richtigen Kunden, Auftrag oder Planungsstand zugeordnet.",
-    href: "/documents",
-    action: "Dokumente öffnen",
-    steps: [
-      "Datei auswählen, eine verständliche Bezeichnung vergeben und den Fachbezug auswählen.",
-      "Nach dem Upload die Dateiprüfung abwarten. Eine noch gesperrte Datei ist kein fehlgeschlagener Upload.",
-      "Über die Suche wiederfinden. Neue Fassungen als Versionen führen, statt wichtige Originale zu überschreiben.",
-    ],
-  },
-  {
-    id: "reports",
-    permission: "reports",
-    title: "Auswertungen richtig lesen",
-    intro:
-      "Zahlen sind nur mit Zeitraum, Datenstand und bestätigten Grundlagen aussagekräftig.",
-    href: "/reports",
-    action: "Auswertungen öffnen",
-    steps: [
-      "Zeitraum und Berechtigung prüfen. Fehlende Kostensätze oder unbestätigte Vorgänge erscheinen als Datenlücken.",
-      "Kennzahlen bis zu den zugrunde liegenden Aufträgen und Belegen verfolgen.",
-      "Im gekennzeichneten Testbetrieb enthalten die Auswertungen Beispieldaten. Daraus keine betrieblichen Entscheidungen ableiten.",
-    ],
-  },
-  {
-    id: "ai",
-    permission: "admin.integrations",
-    title: "KI-Verbrauch und Verbindungen",
-    intro: "Sie bestimmen Zugang, Modelle und Budget der Suite.",
-    href: "/settings?tab=usage",
-    action: "KI-Verbrauch öffnen",
-    steps: [
-      "Auf dem Dashboard „Verbrauch im Detail“ wählen und den Monat einstellen. Aufgabenarten und Modelle lassen sich direkt vergleichen.",
-      "Geschätzte Kosten beruhen auf dem gespeicherten Preisprofil. Offene Kosten sind keine Nullbeträge; die Anbieterabrechnung bleibt maßgeblich.",
-      "Unter „Integrationen“ verbinden Sie Claude (Anthropic) für Assistent und Planung, optional einen Bild- und Sprachdienst sowie den SMTP-Zugang. Ein Verbindungstest startet ausdrücklich einen kleinen kostenpflichtigen Aufruf.",
-    ],
-  },
+/**
+ * Guides and questions of the help area. Button and field names are quoted exactly as they
+ * appear on screen; tests/help-content.test.ts checks them against the interface.
+ */
+export type HelpSection='start'|'sales'|'orders'|'planning'|'office'|'stock'|'time'|'files'|'assistant'|'admin';
+export interface HelpGuide {id:string;section:HelpSection;permission:string;title:string;intro:string;href:string;action:string;steps:string[];tip?:string;/** Everyday words people search for that the text does not contain. */words?:string}
+export interface HelpFaq {section:HelpSection;permission?:string;q:string;a:string}
+export const helpSections:{id:HelpSection;label:string;icon:string}[]=[
+ {id:'start',label:'Erste Schritte',icon:'home'},
+ {id:'sales',label:'Kunden & Angebote',icon:'users'},
+ {id:'orders',label:'Aufträge & Einsätze',icon:'briefcase'},
+ {id:'planning',label:'Planungsstudio',icon:'pen'},
+ {id:'office',label:'Rechnungen & Zahlungen',icon:'file'},
+ {id:'stock',label:'Einkauf & Lager',icon:'box'},
+ {id:'time',label:'Team & Arbeitszeit',icon:'clock'},
+ {id:'files',label:'Dokumente & Auswertungen',icon:'file'},
+ {id:'assistant',label:'Assistent',icon:'spark'},
+ {id:'admin',label:'Verwaltung',icon:'settings'},
 ];
-export const faqs = [
- {permission:'time',q:'Wie kann ich meinen Tag prüfen und abgeben?',a:'Im Tagesverlauf den richtigen Tag wählen. „Tag prüfen & abgeben“ öffnet die Zusammenfassung mit Arbeitszeit, tatsächlichen Pausen und Zuordnungen. Erst „Tag verbindlich einreichen“ gibt diesen Stand zur Prüfung ab. Fehlende Angaben vorher korrigieren; nach der Abgabe kann die prüfende Person eine begründete Rückfrage zurückgeben.'},
- {permission:'time.approve',q:'Wie prüfe ich als Personalverwaltung fremde Zeiten und Korrekturen?',a:'Unter Arbeitszeit oben „Teamzeiten prüfen“ wählen. Tätigkeit und Anlass stehen im lesbaren Nachweis. Für Korrekturen werden bisheriger und beantragter Stand gezeigt. Eigene Abgaben genehmigt eine andere berechtigte Person. Fehlende Arbeitsmodelle oder Ansprüche anhand bestätigter Personalgrundlagen ergänzen.'},
+export const guides:HelpGuide[]=[
+ {id:'orientation',section:'start',permission:'',title:'Sich zurechtfinden',intro:'Wo Sie beginnen und wie Sie alles wiederfinden.',href:'/',action:'Heute öffnen',words:'start anfang navigation menü suche übersicht',steps:[
+  '„Heute“ zeigt Ihre Termine, Aufgaben und den nächsten Schritt. Die Arbeitsbereiche stehen links, am Handy unter „Mehr“.',
+  'Mit „Suchen“ finden Sie Kunden, Aufträge und Seiten. Auch Aufgaben wie „Angebot anlegen“ lassen sich dort eingeben.',
+  'Ein Klick auf eine Zeile öffnet die Akte. Oben links führt der Pfeil zurück zur Liste.',
+  'Das Fragezeichen oben erklärt die Seite, auf der Sie gerade sind.',
+ ],tip:'Felder mit Sternchen sind Pflicht. Alles andere können Sie später ergänzen.'},
+ {id:'states',section:'start',permission:'',title:'Entwurf oder verbindlich?',intro:'Woran Sie erkennen, ob ein Schritt noch änderbar ist.',href:'/',action:'Heute öffnen',words:'status speichern freigabe rückgängig ändern',steps:[
+  '„Speichern“ sichert einen Entwurf. Entwürfe können Sie jederzeit ändern.',
+  'Schritte wie „Version veröffentlichen“ oder „Rechnung ausstellen“ sind verbindlich. Vorher sehen Sie, was genau passiert, und bestätigen es.',
+  'Danach bleibt der Stand unverändert. Änderungen laufen über eine neue Version, einen Nachtrag oder eine Korrektur.',
+ ],tip:'Ist eine Schaltfläche gesperrt, steht der Grund daneben oder in der Akte unter dem nächsten Schritt.'},
+ {id:'feedback',section:'start',permission:'',title:'Feedback im Testbetrieb geben',intro:'Fehler, unklare Stellen und Ideen direkt melden.',href:'/account',action:'Mein Zugang öffnen',words:'fehler melden bug idee verbesserung',steps:[
+  'Im Testbetrieb „Feedback“ in der Navigation wählen oder Alt + Umschalt + F drücken.',
+  'Beschreiben Sie, was passiert ist und was Sie erwartet haben. Bitte keine Passwörter oder vertraulichen Kundendaten eintragen.',
+  'Vor dem Senden sehen Sie, welche Bedienschritte mitgeschickt werden, und können sie abwählen. Eine FB-Nummer bestätigt den Eingang.',
+ ]},
 
-  {
-    permission:"planning",q: "Wie bewege ich eine Inschrift direkt auf dem Stein?",
-    a: "Wählen Sie „Inschrift ergänzen“, geben Sie Text, Entwurfsschrift und Höhe ein. Der sichtbare Text lässt sich auf dem Stein ziehen. Im Eigenschaftenbereich finden Sie Zentrieren, Drehung sowie u und v für die genaue Lage. Pfeiltasten bewegen um 1 mm, Umschalt und Pfeiltaste um 10 mm. „Am Raster einrasten“ und „An Objekten fangen“ können Sie einzeln ausschalten; Alt setzt das Einrasten beim Ziehen kurz aus.",
-  },
-  {
-    permission:"planning",q: "Wie ändere ich Steinformen, einzelne Ecken oder Radien?",
-    a: "Wählen Sie das Bauteil und öffnen Sie „Geometrie & Ausschnitte“. „Grundform und Außenmaße ändern“ bietet 14 bearbeitbare Formen. Unter „Ecken runden und Radien einstellen“ wählen Sie eine einzelne Ecke oder einen Kreisbogen. Kantenprofile für die Bearbeitung der Steinkante werden separat zugeordnet. „Rückgängig“ nimmt eine Gestaltungsänderung zurück.",
-  },
-  {
-    permission:"planning",q: "Kann ich das Planungsstudio im Vollbild öffnen?",
-    a: "Ja. Im geöffneten Plan steht oben „Vollbild“. Dadurch haben Zeichnung und Eigenschaften mehr Platz. Mit „Vollbild beenden“ kehren Sie zurück. Unterstützt der Browser keinen Geräte-Vollbildmodus, vergrößert die App den Arbeitsbereich innerhalb des Fensters.",
-  },
-  {
-    permission:"planning",q: "Zeigt die Steinbibliothek das genaue Foto meiner Lieferplatte?",
-    a: "Sie enthält reale Handelsnamen und Quellenlinks. Die sichtbaren Strukturmuster dienen der Materialvorstellung. Das genaue Plattenbild, Maße, Oberfläche, Verfügbarkeit und Eignung prüfen Sie anhand des konkreten Lieferantenmusters. Eigene Materialstände können Sie ergänzen.",
-  },
-  {
-    q: "Was wird beim Feedback mitgesendet?",
-    a: "Ihr Name, die aktuelle Seite und Ihr Kommentar. Optional kommen bis zu 40 ausgewählte Bedienschritte aus den letzten 15 Minuten, Browsertyp, Fenstergröße und App-Version hinzu. Feldinhalte, Passwörter, Dateien und Bildschirmaufnahmen werden nicht automatisch erfasst. Der Verlauf bleibt bis zum bewussten Absenden im Arbeitsspeicher des Browserfensters; es gibt keine laufenden Protokoll-Uploads.",
-  },
-  {
-    q: "Wo finde ich den Feedback-Button?",
-    a: "Im Testbetrieb rechts unten auf internen Seiten, sofern der Superadmin ihn eingeschaltet hat. Mit Alt + Umschalt + F lässt er sich auch bei einem geöffneten Formular aufrufen. Kundenportale haben keinen Feedback-Button. Nach dem Abschalten bleiben bereits eingegangene Rückmeldungen für den Superadmin verfügbar.",
-  },
-  {
-    q: "Wie starte ich die Einführung erneut?",
-    a: "Über „Einführung neu starten“ in diesem Hilfebereich. Die Tour führt Sie mit Hervorhebungen und kurzen Erklärungen durch Ihre Seiten. Nach einer Pause bringt „Einführung fortsetzen“ Sie zur gespeicherten Station. Geschäftsdaten werden durch die Tour nicht verändert.",
-  },
-  {
-    q: "Kann ich die Einführung überspringen?",
-    a: "Ja. „Für später schließen“ oder die Escape-Taste pausiert die Tour. Mit „Hier selbst ausprobieren“ arbeiten Sie direkt auf der erklärten Seite weiter. Hier können Sie später fortsetzen oder neu beginnen.",
-  },
-  {
-    q: "Was bedeuten Sternchen und ausgegraute Schaltflächen?",
-    a: "Ein Sternchen kennzeichnet ein Pflichtfeld. Eine gesperrte Aktion benötigt beispielsweise weitere Angaben, eine Freigabe oder eine passende Rolle. Lesen Sie den Hinweis am Vorgang.",
-  },
-  {
-    q: "Warum sehe ich einen Bereich nicht?",
-    a: "Die sichtbaren Bereiche richten sich nach Ihrer persönlichen Rolle. Wenden Sie sich für zusätzliche Rechte an den Superadmin. Ein anderer Zugang sollte nicht geteilt werden.",
-  },
-  {
-    q: "Was passiert mit den Testdaten?",
-    a: "Die gekennzeichneten Beispiele dienen der Erprobung. Ihre Datensatzkennungen sind dokumentiert, damit sie vor dem Produktivstart gezielt entfernt werden können. Löschen Sie sie nicht einzeln, wenn andere Beispiele darauf verweisen.",
-  },
-  {
-    q: "Darf ich im Testbetrieb alles verbindlich abschließen?",
-    a: "Nutzen Sie zunächst Entwürfe, Planung und interne Prüfungen. Verbindliche Rechnungen, Lieferantenbestellungen und Versand an echte Empfänger gehören nicht zu den Beispielszenarien. Der Testbetrieb ist in der Anwendung sichtbar gekennzeichnet.",
-  },
-  {
-    q: "Speichert die Anwendung jede Eingabe automatisch?",
-    a: "Formulare werden über „Speichern“ übernommen. Beachten Sie im Planungsstudio den angezeigten Speicherstand. Wechseln Sie bei ungespeicherten Änderungen erst nach dem Speichern oder bewussten Verwerfen.",
-  },
-  {
-    q: "Kann die KI selbst Angebote oder Rechnungen freigeben?",
-    a: "Nein. Der Assistent kann Erklärungen und überprüfbare Vorschläge vorbereiten. Verbindliche Aktionen benötigen Ihre eigene Bestätigung und die passenden Rechte.",
-  },
-  {
-    q: "Warum fehlen Token- oder Kostenangaben?",
-    a: "Bei älteren oder unklar abgeschlossenen Aufrufen wurden nicht immer vollständige Verbrauchsdaten übermittelt. Solche Aufrufe bleiben als offen sichtbar. Es werden keine fehlenden Werte erfunden.",
-  },
-  {
-    q: "Sind 3D-Renderings und KI-Bilder dasselbe?",
-    a: "Die technische 3D-Ansicht folgt dem gespeicherten Plan. Generative KI-Bilder dienen der visuellen Vorstellung und können von den technischen Maßen abweichen. Nur Aufrufe an KI-Anbieter erscheinen im KI-Verbrauch.",
-  },
-  {
-    q: "Was tun, wenn Speichern fehlschlägt?",
-    a: "Die Meldung am Formular lesen und betroffene Felder prüfen. Bei einem Versionskonflikt den aktuellen Stand laden und die Änderung abgleichen. Bei einer Verbindungsstörung Eingaben erhalten und nach Wiederherstellung erneut versuchen.",
-  },
-  {
-    q: "Wo ändere ich Farben oder den Dunkelmodus?",
-    a: "Klicken Sie auf Ihren Namen in der Navigation und öffnen Sie „Mein Zugang“. Unter „Ihre Darstellung“ wählen Sie eine Akzentfarbe und Hell, Dunkel oder „Wie mein Gerät“. Speichern Sie Ihre Auswahl. Sie gilt nur für Ihren Zugang, auch auf anderen Geräten. Pläne, Materialien und PDFs behalten ihre fachlichen Farben.",
-  },
-  {
-    q: "Wie melde ich einen Fehler?",
-    a: "Notieren Sie Arbeitsbereich, gewünschte Aktion, tatsächliche Meldung und Zeitpunkt. Eine angezeigte Vorgangskennung hilft dem Superadmin bei der Suche. Keine Passwörter oder API-Schlüssel in Screenshots oder Nachrichten aufnehmen.",
-  },
+ {id:'customer',section:'sales',permission:'crm',title:'Kunden und Anfragen aufnehmen',intro:'Zuerst die Person oder Firma, dann das Vorhaben.',href:'/customers',action:'Kunden öffnen',words:'adresse kontakt telefon anlegen interessent',steps:[
+  'Unter „Kunden“ zuerst suchen, ob es den Kunden schon gibt.',
+  '„Kunde anlegen“ wählen. Name und eine Kontaktmöglichkeit genügen für den Anfang.',
+  'In der Kundenakte die Anfrage anlegen. Der Kunde ist dort schon eingetragen; Sie beschreiben nur das Vorhaben.',
+  'Die Kacheln der Kundenakte führen zu Anfragen, Angeboten, Aufträgen, Planungen, Unterlagen und Rechnungen dieses Kunden.',
+ ]},
+ {id:'sales',section:'sales',permission:'sales',title:'Ein Angebot schreiben',intro:'Vom ersten Entwurf bis zur Zusage des Kunden.',href:'/quotes',action:'Angebote öffnen',words:'preis kalkulation position angebot pdf senden annahme zusage',steps:[
+  '„Angebot anlegen“ wählen, Kunde und Titel eintragen und die Leistungen als Positionen erfassen. Nach dem Speichern öffnet sich das Angebot.',
+  'Zusatzleistungen als optional kennzeichnen. In der Summe zählen nur ausgewählte Positionen.',
+  'Oben in der Akte steht immer der nächste Schritt: prüfen, freigeben, Version veröffentlichen. Beim Veröffentlichen entsteht das PDF für den Kunden.',
+  'Sagt der Kunde zu, „Annahme dokumentieren“ wählen und eintragen, wer wann zugesagt hat. Der Auftrag wird dabei angelegt.',
+ ],tip:'Möchte der Kunde etwas ändern, „Zur Überarbeitung / neue Version“ wählen. Die alte Fassung bleibt erhalten.'},
+ {id:'change',section:'sales',permission:'sales',title:'Zusätzliche Leistungen als Nachtrag erfassen',intro:'Damit Mehrarbeit nachvollziehbar abgerechnet werden kann.',href:'/change-orders',action:'Nachträge öffnen',words:'mehrarbeit zusatz änderung',steps:[
+  'Im Auftrag oder unter „Nachträge“ einen Nachtrag anlegen und den Auftrag zuordnen.',
+  'Zusätzliche oder geänderte Leistungen als Positionen mit Preis erfassen.',
+  'Nach der Zusage des Kunden „Nachtrag beauftragen“ wählen. Der ursprüngliche Auftrag bleibt unverändert.',
+ ]},
+
+ {id:'orders',section:'orders',permission:'orders',title:'Einen Auftrag steuern',intro:'In der Auftragsakte kommt alles zu einem Vorhaben zusammen.',href:'/orders',action:'Aufträge öffnen',words:'baustelle termin zuständig arbeitspaket',steps:[
+  'Auftrag öffnen. Oben steht, was als Nächstes zu tun ist.',
+  'Über „Zuständigkeit & Termin“ festlegen, wer sich kümmert und bis wann der Auftrag fertig sein soll.',
+  'Unter „Planung“, „Leistungen“, „Termine & Team“, „Einkauf & Material“, „Abrechnung“ und „Dokumente“ finden Sie die zugehörigen Einträge und legen neue an.',
+  'Die Arbeit in Arbeitspakete aufteilen, zum Beispiel Aufmaß, Zuschnitt und Montage.',
+ ],tip:'Welche Bereiche Sie in der Akte sehen, hängt von Ihrer Rolle ab.'},
+ {id:'assignment',section:'orders',permission:'time',title:'Mein Einsatz vor Ort',intro:'Adresse, Pläne und Zeit für den heutigen Termin.',href:'/',action:'Heute öffnen',words:'baustelle montage navigation adresse handy',steps:[
+  'Unter „Heute“ den Einsatz antippen. Dort stehen Ort, Termin, Kundenkontakt und freigegebene Pläne.',
+  '„Zur Stoppuhr“ öffnet die Zeiterfassung mit dem passenden Auftrag. Dort „Arbeit starten“ antippen.',
+  'Nach der Arbeit eine kurze Rückmeldung erfassen: Was ist fertig, was fehlt noch?',
+ ]},
+ {id:'dispatch',section:'orders',permission:'dispatch',title:'Einsätze planen',intro:'Wer arbeitet wann an welchem Auftrag?',href:'/dispatch?mode=month',action:'Einsatzplanung öffnen',words:'kalender disposition einteilen team fahrzeug',steps:[
+  'Zwischen Tag, Woche und Monat wechseln und bei Bedarf nach Mitarbeiter filtern.',
+  'Auf den Tag klicken und „Einsatz für diesen Tag anlegen“ wählen, oder oben „Einsatz anlegen“.',
+  'Auftrag, Person und Zeitraum eintragen. Überschneidungen mit anderen Einsätzen, Urlaub oder Geräten werden beim Speichern gemeldet.',
+  '„Einsatz bestätigen“, wenn alles passt. Verschiebt sich der Termin, zuerst „Zur Umplanung öffnen“ wählen.',
+ ]},
+ {id:'handover',section:'orders',permission:'orders',title:'Lieferung, Abnahme und Mängel festhalten',intro:'Was beim Kunden übergeben wurde und was noch offen ist.',href:'/acceptances',action:'Abnahmen öffnen',words:'lieferschein unterschrift reklamation gewährleistung übergabe',steps:[
+  'Lieferschein mit den tatsächlich gelieferten Mengen anlegen und nach der Übergabe „Empfang dokumentieren“ wählen.',
+  'Bei der Abnahme eintragen, wer abgenommen hat, wann und mit welchen Vorbehalten.',
+  'Offene Punkte als Mangel erfassen und einer Person zuordnen. Nach der Behebung „Erledigung bestätigen“ wählen.',
+ ]},
+
+ {id:'memorial',section:'planning',permission:'planning',title:'Ein Grabmal gestalten',intro:'Vom Stein über die Inschrift bis zur Zeichnung.',href:'/studio',action:'Planungsstudio öffnen',words:'grabstein stele sockel inschrift schrift',steps:[
+  '„Grabmalstudio“ wählen, Kunde oder Auftrag zuordnen und die Planung beginnen: „Mit Maßen“ oder „Mit Plan / Foto“.',
+  'Schritt „Maße“: Stein und Sockel anlegen. Weitere Bauteile kommen über „Hinzufügen“ dazu.',
+  'Schritt „Inschrift“: Text eingeben und auf dem Stein verschieben. Namen und Daten Zeichen für Zeichen mit der Vorlage vergleichen.',
+  'Schritt „Prüfen“: die offenen Punkte abarbeiten. Schritt „Präsentieren“: Zeichnung, PDF oder Kundenbild ausgeben.',
+ ],tip:'Unter der Zeichnung stellen Sie mm, cm oder m ein. „So geht’s“ erklärt die Bedienung direkt im Studio.'},
+ {id:'room',section:'planning',permission:'planning',title:'Einen Grundriss planen',intro:'Raum, Öffnungen und Naturstein maßhaltig zeichnen.',href:'/studio',action:'Planungsstudio öffnen',words:'bad küche raum wand tür fenster fensterbank arbeitsplatte aufmaß',steps:[
+  '„Raum & Naturstein“ wählen und mit Maßen oder mit einem vorhandenen Plan beginnen. Bei einem Plan zuerst den Maßstab an einem bekannten Maß einstellen.',
+  'Raum anlegen und angeben, ob Ihre Maße Innenmaße oder Achsmaße sind. Türen und Fenster über „Hinzufügen“ ergänzen.',
+  'Arbeitsplatten, Fensterbänke oder Beläge hinzufügen. Zum Ändern das Bauteil anklicken; seine Angaben stehen unter „Eigenschaften“, am Handy unter „Details“.',
+  'In 3D prüfen, ob alles passt. Verdeckte Bauteile sehen Sie, wenn Sie dort die Wände ausschalten.',
+ ]},
+ {id:'versions',section:'planning',permission:'planning',title:'Varianten, Stände und Kundenbilder',intro:'Entwürfe vergleichen und dem Kunden zeigen.',href:'/studio',action:'Planungsstudio öffnen',words:'rendering foto bild revision version vergleichen',steps:[
+  'Für einen zweiten Vorschlag eine neue Variante anlegen. Der erste Entwurf bleibt unverändert.',
+  'Einen wichtigen Stand über „Projekt“ benennen, damit Sie ihn später wiederfinden.',
+  'Unter „Präsentieren“ ein fotorealistisches Bild erstellen. Vor dem Start sehen Sie die voraussichtlichen Kosten.',
+  'Wortlaut und Bauteile im Bild mit dem Plan vergleichen, bevor der Kunde es bekommt. Verbindlich ist die Zeichnung.',
+ ]},
+
+ {id:'finance',section:'office',permission:'billing',title:'Eine Rechnung schreiben',intro:'Aus dem Auftrag vorbereiten, prüfen und ausstellen.',href:'/invoices',action:'Rechnungen öffnen',words:'abschlag anzahlung schlussrechnung faktura ausstellen e-rechnung',steps:[
+  'Im Auftrag unter „Abrechnung“ oder mit „Rechnung anlegen“ beginnen. Kunde und Positionen werden aus dem Auftrag übernommen.',
+  'Rechnungsart und Leistungsdatum prüfen, dann „Entwurf prüfen“ wählen. Die Akte nennt, was noch fehlt.',
+  '„Rechnung ausstellen“ vergibt die Nummer und erzeugt den Beleg. Danach ist die Rechnung unveränderlich.',
+  'Fehler nach der Ausstellung über „Korrektur erstellen“ berichtigen.',
+ ],tip:'Die Ausstellung ist erst möglich, wenn Betriebsdaten, Steuerprofil und Archiv fachlich freigegeben sind.'},
+ {id:'payments',section:'office',permission:'finance',title:'Zahlungen zuordnen und erinnern',intro:'Eingänge verbuchen und offene Beträge im Blick behalten.',href:'/payments',action:'Zahlungen öffnen',words:'mahnung bank kontoauszug offene posten überweisung erinnerung',steps:[
+  'Zahlung mit Betrag und Buchungstag erfassen oder einen Kontoauszug unter „Kontoauszüge“ einlesen.',
+  '„Zahlung zuordnen“ wählen und auf eine oder mehrere offene Rechnungen verteilen.',
+  'Überfällige Rechnungen unter „Offene Forderungen“ prüfen. Eine Zahlungserinnerung bereiten Sie als Entwurf vor und geben sie bewusst frei.',
+ ]},
+ {id:'datev',section:'office',permission:'finance',title:'Belege an die Steuerkanzlei übergeben',intro:'Buchungsstapel mit Originalen für DATEV.',href:'/datev',action:'DATEV-Übergaben öffnen',words:'steuerberater export buchhaltung',steps:[
+  'Zuerst müssen Berater- und Mandantennummer sowie die Konten mit der Kanzlei abgestimmt und freigegeben sein.',
+  'Zeitraum anlegen, prüfen und „Geprüften Stapel mit Originalen erzeugen“ wählen.',
+  'Die Datei herunterladen und übergeben. Wenn die Kanzlei sie eingelesen hat, „Kanzlei-Import bestätigen“.',
+ ]},
+
+ {id:'purchasing',section:'stock',permission:'purchasing',title:'Material bestellen',intro:'Bestellung, Lieferzusage und Wareneingang.',href:'/purchase-orders',action:'Bestellungen öffnen',words:'lieferant einkauf wareneingang lieferung',steps:[
+  '„Bestellung anlegen“, Lieferant und Auftrag wählen, Artikel und Mengen eintragen.',
+  'Preise und Termin prüfen, dann „Bestellstand freigeben“. Damit ist noch nichts an den Lieferanten gesendet.',
+  'Sagt der Lieferant einen Termin zu, die Zusage mit ihrem Beleg bestätigen.',
+  'Bei Ankunft zählen und „Wareneingang buchen“. Fehlmengen bleiben offen.',
+ ]},
+ {id:'supplier-invoice',section:'stock',permission:'finance',title:'Eingangsrechnung prüfen',intro:'Rechnung mit Bestellung und Lieferung vergleichen.',href:'/supplier-invoices',action:'Rechnungseingang öffnen',words:'lieferantenrechnung bezahlen freigabe',steps:[
+  'Original hochladen, Lieferant und Belegnummer eintragen und die Bestellung zuordnen.',
+  'Menge, Preis und Artikel mit Bestellung und Wareneingang vergleichen.',
+  'Stimmt alles, „Sachlich und rechnerisch freigeben“. Abweichungen vorher begründen.',
+ ]},
+ {id:'inventory',section:'stock',permission:'inventory',title:'Material finden und entnehmen',intro:'Platten, Reststücke und Zubehör im Lager.',href:'/stock',action:'Lager öffnen',words:'bestand platte rest reservieren zuschnitt',steps:[
+  'Material suchen und Lagerort, Maße und freie Menge ansehen.',
+  'Für einen Auftrag „Material reservieren“, damit es niemand anderes verplant.',
+  'Beim Entnehmen „Bewegung buchen“, beim Sägen „Zuschnitt dokumentieren“. Ein brauchbares Reststück bekommt einen eigenen Eintrag.',
+ ]},
+ {id:'count',section:'stock',permission:'inventory',title:'Inventur zählen',intro:'Gezählte Mengen mit dem Bestand vergleichen.',href:'/inventory',action:'Inventur öffnen',words:'zählen differenz bestand',steps:[
+  'Inventur für einen Lagerort anlegen und „Sollbestand fixieren“ wählen.',
+  'Nur eintragen, was Sie wirklich gezählt haben. Nicht gezählt ist etwas anderes als null.',
+  'Abweichungen nachzählen, begründen und erst dann „Differenzen buchen und abschließen“.',
+ ]},
+
+ {id:'time',section:'time',permission:'time',title:'Arbeitszeit erfassen',intro:'Mitlaufen lassen oder später eintragen.',href:'/time',action:'Meine Arbeitszeit öffnen',words:'stoppuhr pause feierabend stunden nachtragen offline',steps:[
+  'Auftrag wählen und „Arbeit starten“. Dann „Pause“, „Wechseln“ und „Feierabend“ antippen, wenn es so weit ist.',
+  'Vergessen? „Zeit nachtragen“ und die tatsächlichen Zeiten eingeben.',
+  'Am Ende des Tages „Tag prüfen & abgeben“. Danach prüft eine andere Person die Zeiten.',
+ ],tip:'Das geht auch ohne Netz. Die Zeiten bleiben auf dem Gerät und werden übertragen, sobald Sie wieder online sind.'},
+ {id:'leave',section:'time',permission:'time',title:'Urlaub oder Abwesenheit eintragen',intro:'Antrag stellen und Entscheidung verfolgen.',href:'/leave',action:'Urlaub & Abwesenheit öffnen',words:'krank krankheit frei ferien antrag',steps:[
+  '„Abwesenheitsantrag anlegen“ wählen und Art, ersten und letzten Tag eintragen.',
+  'Speichern. Den Stand der Entscheidung sehen Sie in der Liste.',
+  'Hat sich etwas geändert, sprechen Sie die zuständige Person an; genehmigte Tage werden dort storniert.',
+ ]},
+ {id:'review',section:'time',permission:'time.approve',title:'Teamzeiten prüfen',intro:'Abgegebene Tage freigeben oder zurückfragen.',href:'/time?tab=review',action:'Teamzeiten prüfen',words:'genehmigen korrektur stunden freigeben',steps:[
+  'Unter Arbeitszeit „Teamzeiten prüfen“ öffnen. Dort stehen Abgaben und Korrekturanträge.',
+  'Zeiten, Pausen und Auftrag ansehen. Bei einer Korrektur stehen bisheriger und beantragter Stand nebeneinander.',
+  'Freigeben oder mit einer konkreten Frage zurückgeben. Eigene Zeiten prüft immer eine andere Person.',
+ ]},
+ {id:'team',section:'time',permission:'hr',title:'Neue Mitarbeitende anlegen',intro:'Personalakte, Arbeitsmodell und Zugang.',href:'/team',action:'Team öffnen',words:'personal beschäftigte einstellen urlaubstage sollstunden',steps:[
+  'Beschäftigten mit Eintrittsdatum und Wochenstunden anlegen.',
+  'Arbeitsmodell mit Sollstunden je Wochentag sowie den Urlaubsanspruch hinterlegen und bestätigen.',
+  'Den persönlichen Zugang richtet die Verwaltung unter „Zugänge & Rollen“ ein und verbindet ihn mit der Akte.',
+ ]},
+
+ {id:'documents',section:'files',permission:'documents',title:'Unterlagen ablegen und wiederfinden',intro:'Pläne, Fotos und Schreiben beim richtigen Vorgang.',href:'/documents',action:'Dokumente öffnen',words:'datei hochladen pdf foto scan upload',steps:[
+  'Am einfachsten direkt im Kunden oder Auftrag unter „Dokumente“ hochladen. Dann stimmt die Zuordnung.',
+  'Nach dem Hochladen wird die Datei auf Viren geprüft. Bis dahin ist sie gesperrt; das dauert meist nur kurz.',
+  'Mit der Suche nach Name oder Vorgang wiederfinden. Eine neue Fassung als Version ergänzen, statt die alte zu löschen.',
+ ]},
+ {id:'reports',section:'files',permission:'reports',title:'Auswertungen lesen',intro:'Zahlen einordnen, bevor Sie entscheiden.',href:'/reports',action:'Auswertungen öffnen',words:'umsatz gewinn kennzahlen bericht',steps:[
+  'Zeitraum wählen und „Auswerten“ antippen.',
+  'Auf „Daten & Grundlagen“ achten: Dort steht, was für ein vollständiges Bild noch fehlt.',
+  'Unter „Quellennachweis“ stehen die Aufträge und Belege hinter einer Zahl.',
+ ],tip:'Eine Lücke ist kein Nullwert. Fehlen zum Beispiel Kostensätze, wird kein Gewinn angezeigt.'},
+
+ {id:'assistant',section:'assistant',permission:'',title:'Den Assistenten um etwas bitten',intro:'Fragen, suchen und Entwürfe vorbereiten lassen.',href:'/',action:'Heute öffnen',words:'ki claude chat fragen sprechen diktieren künstliche intelligenz',steps:[
+  '„Assistent“ öffnen und in eigenen Worten schreiben oder „Sprechen“ antippen. Er kennt die Seite, die gerade offen ist.',
+  'Sagen Sie, was am Ende dastehen soll, und nennen Sie die Angaben dazu: „Angebot für Familie Berger: Stele 60 × 90 × 16 cm, Lieferung im März.“',
+  'Offene Fragen beantworten. Was der Assistent angenommen hat, steht unter der Antwort und lässt sich anpassen.',
+  'Den Vorschlag lesen und erst dann „Vorschlag übernehmen“. Vorher wird nichts gespeichert.',
+ ],tip:'Freigeben, versenden, buchen und bezahlen kann der Assistent nicht. Das bleibt bei Ihnen.'},
+ {id:'assistant-files',section:'assistant',permission:'documents',title:'Foto, Skizze oder PDF auswerten lassen',intro:'Angaben aus Unterlagen übernehmen, statt sie abzutippen.',href:'/documents',action:'Dokumente öffnen',words:'ki scan ablesen handschrift skizze',steps:[
+  'Im Assistenten „Foto / PDF“ wählen. Nach der Virenprüfung wird die Seite für die KI vorbereitet.',
+  'Dazu schreiben, was Sie brauchen, zum Beispiel: „Lies die Maße ab und bereite eine Planung vor.“',
+  'Abgelesene Namen, Daten und Maße mit dem Original vergleichen. Unleserliches fragt der Assistent nach.',
+ ]},
+ {id:'assistant-plan',section:'assistant',permission:'planning',title:'Im Studio mit dem Assistenten arbeiten',intro:'Entwürfe ändern, ohne Maße oder Wortlaut zu verlieren.',href:'/studio',action:'Planungsstudio öffnen',words:'ki entwurf ändern vorschlag studio',steps:[
+  'Im geöffneten Plan „KI für diesen Schritt“ wählen. Die Frage passt zum Arbeitsschritt und lässt sich vor dem Senden ändern.',
+  'Mit „Nur Auswahl bearbeiten“, „Maßwerte beibehalten“ und „Wortlaut beibehalten“ legen Sie fest, was unverändert bleiben muss.',
+  'Vorher und Vorschlag vergleichen und übernehmen. Mit „KI-Änderung rückgängig“ stellen Sie den alten Stand wieder her.',
+ ]},
+
+ {id:'company',section:'admin',permission:'admin',title:'Den Betrieb einrichten',intro:'Was vor der ersten echten Rechnung feststehen muss.',href:'/settings?tab=company',action:'Betriebsdaten öffnen',words:'firma adresse steuer einrichtung start freigabe',steps:[
+  'Unter „Betrieb“ und „Buchhaltung“ Firmierung, Anschrift und Steuerprofil eintragen.',
+  'Unter „Nummernkreise“ festlegen, mit welcher Nummer es weitergeht.',
+  'Unter „Fachliche Freigaben“ dokumentieren, wer die Angaben geprüft hat. Ohne diese Freigaben bleiben Rechnungen Entwürfe.',
+ ]},
+ {id:'users',section:'admin',permission:'admin',title:'Zugänge und Rollen vergeben',intro:'Jede Person arbeitet mit eigenem Zugang.',href:'/settings?tab=users',action:'Zugänge & Rollen öffnen',words:'benutzer passwort rechte konto berechtigung',steps:[
+  '„Persönlichen Zugang anlegen“: Name, E-Mail und Rolle eintragen.',
+  'Die Rolle bestimmt, welche Bereiche sichtbar sind. Über „Rolle prüfen“ ändern Sie sie später.',
+  'Verlässt jemand den Betrieb, dort „Zugang aktiv“ ausschalten. Die bisherigen Einträge bleiben erhalten.',
+ ]},
+ {id:'numbering',section:'admin',permission:'admin',title:'Nummernkreise beim Umstieg',intro:'Mit der nächsten freien Nummer aus dem bisherigen System weitermachen.',href:'/settings?tab=numbering',action:'Nummernkreise öffnen',words:'rechnungsnummer angebotsnummer startnummer',steps:[
+  'Belegart auswählen. Die Vorschau zeigt die nächste Nummer, ohne sie zu verbrauchen.',
+  'Den Aufbau mit {NR}, {JJJJ}, {JJ} und {MM} festlegen. War die letzte alte Nummer 347, ist die nächste freie 348.',
+  'Grund eintragen und mit Ihrem Passwort speichern. Bereits vergebene Nummern bleiben, wie sie sind.',
+ ]},
+ {id:'ai',section:'admin',permission:'admin.integrations',title:'KI-Verbrauch und Verbindungen',intro:'Zugang, Modelle und Kosten im Griff behalten.',href:'/settings?tab=usage',action:'KI-Verbrauch öffnen',words:'claude sonnet opus kosten budget modell api schlüssel smtp',steps:[
+  'Unter „Integrationen“ den Zugang zu Claude hinterlegen. Der Schlüssel wird verschlüsselt gespeichert und nicht mehr angezeigt.',
+  'Unter „Modell je Aufgabe“ ist voreingestellt, welche Aufgabe Sonnet 5.6 und welche Opus 5.6 übernimmt. „Empfehlung wiederherstellen“ setzt eigene Änderungen zurück.',
+  'Kostengrenzen festlegen. Ist die Grenze erreicht, startet keine weitere Anfrage.',
+  'Unter „KI-Verbrauch“ Kosten je Monat, Aufgabe und Modell vergleichen. Es sind Schätzungen; maßgeblich ist die Abrechnung des Anbieters.',
+ ],tip:'Der Verbindungstest ist ein kleiner kostenpflichtiger Aufruf und startet nur, wenn Sie ihn auslösen.'},
+ {id:'system',section:'admin',permission:'system',title:'Verarbeitung und Dienste prüfen',intro:'Wenn ein PDF, eine Prüfung oder ein Versand nicht fertig wird.',href:'/jobs',action:'Verarbeitung öffnen',words:'fehler job hängt dienst störung',steps:[
+  'Unter „Verarbeitung“ den betroffenen Vorgang öffnen. Dort stehen Ursache, Versuche und der nächste Zeitpunkt.',
+  'Fehlt ein Dienst oder eine Einstellung, zuerst das beheben.',
+  'Danach „Erneut ausführen“. Ist unklar, ob ein Versand oder KI-Aufruf schon angekommen ist, zuerst beim Anbieter nachsehen.',
+ ]},
 ];
-export function helpFor(permissions: string[]) {
-  return guides.filter(
-    (g) =>
-      !g.permission ||
-      permissions.includes(g.permission) ||
-      permissions.includes(g.permission + ".read"),
-  );
+export const faqs:HelpFaq[]=[
+ {section:'start',q:'Warum sehe ich einen Bereich nicht?',a:'Sie sehen, was zu Ihrer Rolle gehört. Brauchen Sie mehr, wenden Sie sich an die Verwaltung. Bitte keinen fremden Zugang mitbenutzen.'},
+ {section:'start',q:'Wird automatisch gespeichert?',a:'Formulare speichern Sie mit „Speichern“. Im Planungsstudio zeigt die Anzeige oben den Speicherstand. Beim Verlassen mit offenen Änderungen fragt die Anwendung nach.'},
+ {section:'start',q:'Was tun, wenn Speichern fehlschlägt?',a:'Lesen Sie die Meldung am Formular; das betroffene Feld ist markiert. Hat jemand den Eintrag zwischenzeitlich geändert, laden Sie den aktuellen Stand und tragen Ihre Änderung erneut ein. Ohne Verbindung das Fenster offen lassen und später noch einmal speichern.'},
+ {section:'start',q:'Wo ändere ich Farben oder den Dunkelmodus?',a:'Unter „Meine Einstellungen“ bei „Ihre Darstellung“. Wählen Sie Farbe und Hell, Dunkel oder „Wie mein Gerät“ und speichern Sie. Das gilt nur für Sie, auf allen Ihren Geräten.'},
+ {section:'start',q:'Wie starte ich die Einführung erneut?',a:'Oben auf dieser Seite mit „Einführung neu starten“. Haben Sie sie unterbrochen, geht es mit „Einführung fortsetzen“ an derselben Stelle weiter. An Ihren Daten ändert die Einführung nichts.'},
+ {section:'start',q:'Was passiert mit den Testdaten?',a:'Einträge mit „TEST“ im Namen sind Beispiele zum Ausprobieren und werden vor dem echten Start gezielt entfernt. Bitte nicht einzeln löschen, weil andere Beispiele darauf aufbauen.'},
+ {section:'start',q:'Darf ich im Testbetrieb alles ausprobieren?',a:'Entwürfe, Planungen und Prüfungen ja. Bitte keine echten Rechnungen ausstellen, keine echten Bestellungen auslösen und nichts an echte Empfänger senden.'},
+ {section:'start',q:'Was wird beim Feedback mitgesendet?',a:'Ihr Name, die Seite und Ihr Text. Wenn Sie es nicht abwählen, auch bis zu 40 Bedienschritte der letzten 15 Minuten, Browser, Fenstergröße und App-Version. Feldinhalte, Passwörter und Bildschirmfotos nicht.'},
+ {section:'sales',permission:'sales',q:'Kann ich ein veröffentlichtes Angebot noch ändern?',a:'Nicht dieselbe Fassung, denn der Kunde hat sie bereits. Mit „Zur Überarbeitung / neue Version“ beginnen Sie eine neue Version auf Grundlage der alten.'},
+ {section:'sales',permission:'sales',q:'Der Kunde hat telefonisch zugesagt. Wie halte ich das fest?',a:'Im Angebot „Annahme dokumentieren“ wählen und eintragen, wer wann was zugesagt hat. Liegt eine E-Mail oder Unterschrift vor, können Sie sie als Nachweis auswählen.'},
+ {section:'orders',permission:'orders',q:'Woher kommt ein Auftrag?',a:'Meist aus einem angenommenen Angebot; dann sind Kunde und Positionen schon eingetragen. Aufträge ohne Angebot können Sie auch direkt anlegen.'},
+ {section:'planning',permission:'planning',q:'Wie bewege ich eine Inschrift auf dem Stein?',a:'Den Text anklicken und ziehen. Pfeiltasten bewegen um 1 mm, mit Umschalt um 10 mm. Zentrieren, Drehen und genaue Lage finden Sie unter „Eigenschaften“. Halten Sie Alt gedrückt, wenn der Text beim Ziehen nicht einrasten soll.'},
+ {section:'planning',permission:'planning',q:'Wie ändere ich Steinform, Ecken oder Rundungen?',a:'Das Bauteil anklicken und „Form & Ausschnitte bearbeiten“ wählen. Dort stehen fertige Grundformen, einzelne Ecken und Radien. Mit „Rückgängig“ nehmen Sie einen Schritt zurück.'},
+ {section:'planning',permission:'planning',q:'Ich habe zu wenig Platz auf dem Bildschirm.',a:'Oben im Plan „Vollbild“ wählen. Die Bereiche „Bauteile“ und „Eigenschaften“ lassen sich einzeln ausblenden.'},
+ {section:'planning',permission:'planning',q:'Sieht der Stein genau so aus wie in der Bibliothek?',a:'Die Muster zeigen Farbe und Struktur ungefähr. Naturstein fällt immer anders aus. Für die Zusage an den Kunden zählt das Muster oder Foto der konkreten Platte.'},
+ {section:'planning',permission:'planning',q:'Was ist der Unterschied zwischen 3D-Ansicht und Kundenbild?',a:'Die 3D-Ansicht zeigt genau Ihren Plan. Das Kundenbild erzeugt eine KI; es wirkt echter, kann aber in Einzelheiten abweichen und kostet je Bild einen kleinen Betrag.'},
+ {section:'office',permission:'billing',q:'Warum kann ich eine Rechnung nicht ausstellen?',a:'In der Rechnung steht, was fehlt. Häufig sind Leistungsdatum oder Steuerfall offen, oder Betriebsdaten und Steuerprofil wurden noch nicht fachlich freigegeben. Die Freigaben erledigt die Verwaltung.'},
+ {section:'time',permission:'time',q:'Ich habe mich bei einer Zeit vertan.',a:'Vor der Abgabe ändern Sie den Eintrag im Tagesverlauf. Danach öffnen Sie die Sitzung und wählen „Korrektur beantragen“. Die ursprüngliche Aufzeichnung bleibt erhalten.'},
+ {section:'time',permission:'time',q:'Was passiert mit meinen Zeiten ohne Internet?',a:'Sie bleiben auf dem Gerät und werden übertragen, sobald Sie wieder online sind. Bleiben Sie bis dahin bei demselben Zugang und löschen Sie die Browserdaten nicht.'},
+ {section:'files',permission:'documents',q:'Warum kann ich meine Datei noch nicht öffnen?',a:'Neue Dateien werden zuerst auf Viren geprüft. Dauert es länger als einige Minuten, wählen Sie „Prüfstatus aktualisieren“ oder melden Sie es der Verwaltung.'},
+ {section:'assistant',q:'Kann der Assistent etwas verbindlich machen?',a:'Nein. Er bereitet vor. Freigaben, Versand, Buchungen und Zahlungen lösen nur Sie selbst aus, und nur mit den passenden Rechten.'},
+ {section:'assistant',q:'Wie bekomme ich bessere Antworten?',a:'Öffnen Sie zuerst den Kunden, Auftrag oder Plan, um den es geht. Nennen Sie Maße mit Einheit und schreiben Sie, was herauskommen soll. Für ein neues Thema ein neues Gespräch beginnen.'},
+ {section:'assistant',q:'Kann der Assistent sich irren?',a:'Ja. Prüfen Sie Namen, Daten, Maße und Preise immer selbst, besonders bei Inschriften. Der Assistent zeigt, was er angenommen hat und was noch offen ist.'},
+ {section:'assistant',q:'Der Assistent ist nicht verfügbar.',a:'Dann fehlt der Zugang, die Kostengrenze ist erreicht oder der Anbieter ist gerade nicht erreichbar. Die Meldung nennt den Grund. Alles andere in der Suite funktioniert ohne Assistent.'},
+ {section:'admin',permission:'admin.integrations',q:'Wann arbeitet Sonnet 5.6, wann Opus 5.6?',a:'Sonnet 5.6 beantwortet kurze Fragen und erledigt Büroaufgaben. Opus 5.6 liest Unterlagen, bearbeitet Pläne und prüft gründlich. Die Suite wählt das selbst; ändern können Sie es unter „Integrationen“.'},
+ {section:'admin',permission:'admin.integrations',q:'Warum fehlen manche Kosten im KI-Verbrauch?',a:'Bricht eine Anfrage ab, meldet der Anbieter nicht immer den Verbrauch. Solche Aufrufe stehen als offen in der Übersicht, damit keine falsche Null erscheint.'},
+];
+const allowed=(permissions:string[],permission?:string)=>!permission||permissions.includes(permission)||permissions.includes(permission+'.read');
+/** A TechAdmin has no business records; the general record guides would lead nowhere. */
+export function helpFor(permissions:string[]){return guides.filter(guide=>allowed(permissions,guide.permission));}
+export function faqsFor(permissions:string[]){return faqs.filter(faq=>allowed(permissions,faq.permission));}
+const topics:Record<string,string>={customers:'customer',inquiries:'customer',quotes:'sales','change-orders':'change',orders:'orders','work-packages':'orders',sites:'orders',assignment:'assignment',deliveries:'handover',acceptances:'handover',defects:'handover',dispatch:'dispatch',studio:'memorial',cemeteries:'memorial',graves:'memorial',fonts:'memorial',invoices:'finance',office:'finance',payments:'payments',receivables:'payments',dunning:'payments','bank-imports':'payments','bank-transactions':'payments',datev:'datev','accounting-periods':'datev',suppliers:'purchasing',purchasing:'purchasing','purchase-orders':'purchasing','material-requirements':'purchasing','supplier-invoices':'supplier-invoice',payables:'supplier-invoice',stock:'inventory','stock-locations':'inventory',inventory:'count',team:'team','employment-periods':'team','work-schedules':'team','leave-entitlements':'team',time:'time',leave:'leave',documents:'documents',imports:'documents',reports:'reports',jobs:'system',feedback:'feedback',test:'feedback'};
+const settingsTopics:Record<string,string>={system:'system',numbering:'numbering',users:'users',integrations:'ai',usage:'ai',feedback:'feedback'};
+/** The guide that explains the page a person came from. */
+export function helpTopic(from:string|null|undefined,tab:string|null|undefined,permissions:string[]){
+ if(!from)return undefined;
+ const wanted=from==='settings'?settingsTopics[tab??'']??'company':from==='time'&&tab==='review'?'review':topics[from];
+ return helpFor(permissions).find(guide=>guide.id===wanted);
 }
-export const appearanceStep = {
-  id: "appearance",
-  permission: "",
-  title: "Ihre persönliche Darstellung",
-  intro:
-    "Wählen Sie, womit Sie gern arbeiten. Diese Auswahl gilt nur für Ihren Zugang und lässt sich später jederzeit ändern.",
-  steps: [],
-  href: "/account#appearance",
-  action: "Meine Einstellungen öffnen",
+const fold=(value:string)=>value.toLocaleLowerCase('de-DE').replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue').replaceAll('ß','ss');
+/** Every word has to occur; umlauts may be typed as ae, oe, ue. */
+export function helpMatches(term:string,...texts:(string|undefined)[]){
+ const haystack=fold(texts.filter(Boolean).join(' '));
+ return fold(term).split(/\s+/).filter(Boolean).every(word=>haystack.includes(word));
+}
+const everyday:Record<string,string[]>={
+ Owner:['orders','sales','finance','reports'],SuperAdmin:['users','ai','orders','finance'],Office:['customer','sales','finance','documents'],
+ Finance:['finance','payments','supplier-invoice','reports'],Planner:['memorial','room','versions','orders'],Dispatcher:['dispatch','orders','review','time'],
+ Workshop:['assignment','time','inventory','leave'],Employee:['assignment','time','leave','documents'],HR:['team','review','leave','time'],
+ TaxAdvisor:['reports','documents','time'],TechAdmin:['system','orientation'],
 };
-export function onboardingSteps(permissions: string[]) {
-  const visible = helpFor(permissions);
-  return [
-    visible.find((g) => g.id === "orientation")!,
-    ...visible.filter((g) => g.id !== "orientation"),
-  ].concat(appearanceStep);
+/** The three or four tasks that fill most days in this role. */
+export function everydayGuides(role:string|undefined,permissions:string[]){
+ const visible=helpFor(permissions),wanted=everyday[role??'']??[];
+ return wanted.map(id=>visible.find(guide=>guide.id===id)).filter((guide):guide is HelpGuide=>!!guide);
 }
