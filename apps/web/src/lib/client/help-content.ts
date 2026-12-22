@@ -64,7 +64,7 @@ export const guides:HelpGuide[]=[
   'Über „Zuständigkeit & Termin“ festlegen, wer sich kümmert und bis wann der Auftrag fertig sein soll.',
   'Unter „Planung“, „Leistungen“, „Termine & Team“, „Einkauf & Material“, „Abrechnung“ und „Dokumente“ finden Sie die zugehörigen Einträge und legen neue an.',
   'Die Arbeit in Arbeitspakete aufteilen, zum Beispiel Aufmaß, Zuschnitt und Montage.',
- ],tip:'Welche Bereiche Sie in der Akte sehen, hängt von Ihrer Rolle ab.'},
+ ],tip:'„Aktueller Stand“ rechts in der Akte ergibt sich aus Planung, Bestellungen, Arbeitspaketen und Zahlungen. Sie müssen ihn nicht pflegen.'},
  {id:'assignment',section:'orders',permission:'time',title:'Mein Einsatz vor Ort',intro:'Adresse, Pläne und Zeit für den heutigen Termin.',href:'/',action:'Heute öffnen',words:'baustelle montage navigation adresse handy',steps:[
   'Unter „Heute“ den Einsatz antippen. Dort stehen Ort, Termin, Kundenkontakt und freigegebene Pläne.',
   '„Zur Stoppuhr“ öffnet die Zeiterfassung mit dem passenden Auftrag. Dort „Arbeit starten“ antippen.',
@@ -133,7 +133,7 @@ export const guides:HelpGuide[]=[
   'Material suchen und Lagerort, Maße und freie Menge ansehen.',
   'Für einen Auftrag „Material reservieren“, damit es niemand anderes verplant.',
   'Beim Entnehmen „Bewegung buchen“, beim Sägen „Zuschnitt dokumentieren“. Ein brauchbares Reststück bekommt einen eigenen Eintrag.',
- ]},
+ ],tip:'Kam die Platte ohne Preis an, trägt die Buchhaltung ihn mit „Istkosten nachtragen“ ein. Danach lässt sie sich zuschneiden.'},
  {id:'count',section:'stock',permission:'inventory',title:'Inventur zählen',intro:'Gezählte Mengen mit dem Bestand vergleichen.',href:'/inventory',action:'Inventur öffnen',words:'zählen differenz bestand',steps:[
   'Inventur für einen Lagerort anlegen und „Zählung starten“ wählen.',
   'Nur eintragen, was Sie wirklich gezählt haben. Nicht gezählt ist etwas anderes als null.',
@@ -234,6 +234,10 @@ export const faqs:HelpFaq[]=[
  {section:'planning',permission:'planning',q:'Sieht der Stein genau so aus wie in der Bibliothek?',a:'Die Muster zeigen Farbe und Struktur ungefähr. Naturstein fällt immer anders aus. Für die Zusage an den Kunden zählt das Muster oder Foto der konkreten Platte.'},
  {section:'planning',permission:'planning',q:'Was ist der Unterschied zwischen 3D-Ansicht und Kundenbild?',a:'Die 3D-Ansicht zeigt genau Ihren Plan. Das Kundenbild erzeugt eine KI; es wirkt echter, kann aber in Einzelheiten abweichen und kostet je Bild einen kleinen Betrag.'},
  {section:'office',permission:'billing',q:'Warum kann ich eine Rechnung nicht ausstellen?',a:'In der Rechnung steht, was fehlt. Häufig sind Leistungsdatum oder Steuerfall offen, oder Betriebsdaten und Steuerprofil wurden noch nicht fachlich freigegeben. Die Freigaben erledigt die Verwaltung.'},
+ {section:'office',permission:'billing',q:'Die Schlussrechnung war falsch. Was passiert mit den Anzahlungen?',a:'Nehmen Sie die Schlussrechnung mit „Korrektur erstellen“ vollständig zurück, werden die angerechneten Anzahlungen wieder frei. Die neue Schlussrechnung rechnet sie erneut an.'},
+ {section:'office',permission:'finance',q:'Der Kunde bezahlt nicht, weil er etwas beanstandet.',a:'In der offenen Forderung „Als strittig vermerken“ wählen und den Grund notieren. Solange sie strittig ist, wird keine Zahlungserinnerung dafür vorbereitet.'},
+ {section:'office',permission:'finance',q:'Kann ich mich auf die Vorschläge zum Kontoauszug verlassen?',a:'Sie sind eine Hilfe. Unter jedem Vorschlag steht, ob Betrag, Belegnummer und Name passen. Ein anderer Name ist oft harmlos, etwa wenn Angehörige zahlen. Prüfen Sie ihn trotzdem.'},
+ {section:'sales',permission:'portal.publish',q:'Ein Kunde hat widerrufen. Was nun?',a:'Es entsteht eine Aufgabe mit hoher Priorität, die zum betroffenen Auftrag führt. Dort steht unter „Notizen und Nachrichten“ der genaue Wortlaut. Der Auftrag wird nicht automatisch storniert; das entscheiden Sie nach der Prüfung.'},
  {section:'time',permission:'time',q:'Ich habe mich bei einer Zeit vertan.',a:'Vor der Abgabe ändern Sie den Eintrag im Tagesverlauf. Danach öffnen Sie die Sitzung und wählen „Korrektur beantragen“. Die ursprüngliche Aufzeichnung bleibt erhalten.'},
  {section:'time',permission:'time',q:'Was passiert mit meinen Zeiten ohne Internet?',a:'Sie bleiben auf dem Gerät und werden übertragen, sobald Sie wieder online sind. Bleiben Sie bis dahin bei demselben Zugang und löschen Sie die Browserdaten nicht.'},
  {section:'files',permission:'documents',q:'Warum kann ich meine Datei noch nicht öffnen?',a:'Neue Dateien werden zuerst auf Viren geprüft. Dauert es länger als einige Minuten, wählen Sie „Prüfstatus aktualisieren“ oder melden Sie es der Verwaltung.'},

@@ -244,6 +244,9 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   assert.equal((await call(worker,'projects.package.in_progress',{},work)).status,'in_progress');
   const task=await call(worker,'communication.task.create',{title:'Synthetische Aufgabe '+randomUUID(),assigned_to:owner.employeeId});
   assert((await page(worker,'tasks')).records.some((r:any)=>r.id===task.id));assert.equal((await page(worker,'tasks/'+task.id)).detail.id,task.id);assert(!(await page(stranger,'tasks')).records.some((r:any)=>r.id===task.id));
+  // The personnel department has no business with customer work; its own tasks stay.
+  const personnel=await person('HR'),own=await call(personnel,'communication.task.create',{title:'Synthetische Personalaufgabe '+randomUUID()}),listed=(await page(personnel,'tasks')).records.map((r:any)=>r.id);
+  assert(listed.includes(own.id));assert(!listed.includes(task.id));assert(!(await page(personnel,'')).related.tasks.some((r:any)=>r.id===task.id));
   await assert.rejects(()=>call(stranger,'communication.task.done',{},task),code('NOT_FOUND'));assert.equal((await call(owner,'communication.task.done',{},task)).status,'done');
  });
  const importBatch=async(count:number,tag:string)=>{const id=randomUUID();await withTenant(owner,async db=>{await insertMany(db,'import_batches',[{...baseData(owner),id,name:'Synthetischer Import '+tag,source_system:'csv',import_kind:'customers',status:'needs_review',mapping:{},validation_report:{}}]);await insertMany(db,'staging_records',Array.from({length:count},(_,i)=>({...baseData(owner),id:randomUUID(),batch_id:id,row_number:i+1,entity_type:'customers',legacy_id:tag+'-'+i,data:{name:'Synthetik '+tag+' '+i,number:tag+'-'+i},errors:[],status:'reviewed'})));});return record('import_batches',id);};

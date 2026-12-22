@@ -4,7 +4,7 @@ import CatalogReferenceBanner from './CatalogReferenceBanner.svelte';
   import {scrollRegion} from '#lib/client/scroll-region.ts';
   import {page} from '$app/state';import {goto,replaceState,afterNavigate} from '$app/navigation';import {onMount,untrack} from 'svelte';
   import {dispatchCreateContext} from '#lib/client/create-context.ts';
-  import {listColumns,activeStatusGroup,isActiveStatus} from '@schubert/contracts';
+  import {listColumns,activeStatusGroup,isActiveStatus} from '@schubert/contracts';import {ownTaskRoles} from '@schubert/domain';
   import type {AppData,Action,Row} from '#lib/client/types.ts';import {display,label,recordName,permitted} from '#lib/client/api.ts';import {currencyAmount} from '#lib/client/finance.ts';import Icon from './Icon.svelte';import Status from './Status.svelte';import RecordEditor from './RecordEditor.svelte';import ActionDialog from './ActionDialog.svelte';import UploadPanel from './UploadPanel.svelte';import DispatchCalendar from './DispatchCalendar.svelte';import WorkflowGuide from './WorkflowGuide.svelte';import CreditOffset from './CreditOffset.svelte';import ExportDialog from './ExportDialog.svelte';
   let {data}:{data:AppData}=$props();let query=$state('');let status=$state('');let selected:string[]=$state([]);let editor=$state(false);let editorInitial:Row=$state({});let activeAction:Action|null=$state(null);let savedViews:{name:string;q:string;status:string;filters?:Record<string,string>}[]=$state([]);let viewName=$state('');let viewError=$state('');let viewMessage=$state('');let exporting=$state(false);
   let filtersOpen=$state(false),selectionMode=$state(false);
@@ -35,7 +35,7 @@ import CatalogReferenceBanner from './CatalogReferenceBanner.svelte';
   function statusHref(value:string){const params=listParams();params.delete('status');if(value)params.set('status',value);return `/${module.slug}${params.size?'?'+params:''}`;}
   const showsArchive=$derived(module.slug==='documents'&&page.url.searchParams.get('archived')==='true');
   /** Everybody with office rights sees all tasks; this keeps the own ones one click away. */
-  const ownTasks=$derived(module.slug==='tasks'&&!!data.context?.employeeId&&!['Employee','Workshop','Dispatcher'].includes(data.context?.role??''));
+  const ownTasks=$derived(module.slug==='tasks'&&!!data.context?.employeeId&&!ownTaskRoles.includes(data.context?.role??''));
   const onlyMine=$derived(ownTasks&&page.url.searchParams.get('assigned_to')===data.context?.employeeId);
   function mineHref(){const params=listParams();if(onlyMine)params.delete('assigned_to');else params.set('assigned_to',data.context!.employeeId!);return `/${module.slug}${params.size?'?'+params:''}`;}
   function archiveHref(){const params=listParams();params.delete('status');if(showsArchive)params.delete('archived');else params.set('archived','true');return `/${module.slug}${params.size?'?'+params:''}`;}

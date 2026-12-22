@@ -31,6 +31,8 @@ export function slabAreaMm2(item:{unit?:unknown;quantity?:unknown;width_mm?:unkn
 export function proportionalCut(totalArea:string,totalCost:string,outputs:{area:string}[]){const area=outputs.reduce((s,o)=>s.add(o.area),new Decimal(0));requireRule(area.eq(totalArea),'CUT_BALANCE','Flächen von Fertigteilen, Resten und Verschnitt müssen die Eingangsfläche ergeben.');let assigned=new Decimal(0);return outputs.map((o,i)=>{const cost=i===outputs.length-1?dec(totalCost).minus(assigned):dec(totalCost).mul(o.area).div(totalArea).toDecimalPlaces(2);assigned=assigned.add(cost);return {...o,cost:money(cost)};});}
 export function durationSeconds(start:string|Date,end:string|Date){const duration=(new Date(end).getTime()-new Date(start).getTime())/1000;requireRule(Number.isFinite(duration)&&duration>=0,'TIME_INTERVAL','Ende muss nach Beginn liegen.');return Math.round(duration);}
 export function laborCost(seconds:number,rate:string){return money(dec(seconds).div(3600).mul(rate));}
+/** Roles that only see tasks assigned to them or created by them; HR has no business with customer work (specification 14, role HR). */
+export const ownTaskRoles:readonly string[]=['Employee','Workshop','Dispatcher','HR'];
 export const rolePermissions:Record<string,string[]>={
  Owner:['crm','sales','orders','billing','billing.invoice.issue','finance','purchasing','catalog','inventory','planning','dispatch','time','time.approve','documents','imports','tasks','reports','portal.publish','admin','audit','system','finance.bank.manage'],
  Office:['reports.read','crm','sales','orders','billing','purchasing','catalog','planning','documents','tasks','time','portal.publish'],

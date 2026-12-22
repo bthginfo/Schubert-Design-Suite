@@ -8,6 +8,10 @@ Melden Sie sich mit Ihrem persönlichen Zugang an. Beim ersten Mal startet ein k
 
 „Entwurf“ bedeutet bearbeitbar. „Bestätigt“, „veröffentlicht“ und „ausgestellt“ halten einen verbindlichen Stand fest. Vor einer solchen Aktion sehen Sie eine Vorschau und bestätigen die konkrete Wirkung. Meldet die Anwendung einen geänderten Stand, laden Sie die aktuelle Fassung und prüfen Sie Ihre Eingaben erneut.
 
+### Einen neuen Betrieb einrichten
+
+Auf einem vorbereiteten Server öffnen Sie die Adresse der Suite. Solange noch kein Zugang besteht, erscheint **Betrieb einrichten**. Den Einrichtungsschlüssel gibt Ihnen die Person, die den Server bereitgestellt hat; er gilt einmal. Danach zeigt **Heute** fünf Schritte bis zum ersten Auftrag: Betriebsdaten eintragen, Team einladen, ersten Kunden anlegen, erstes Angebot schreiben, planen. Sobald Aufträge oder Aufgaben da sind, zeigt die Seite wieder die normale Tagesübersicht.
+
 ## Vom Kunden zum Auftrag
 
 1. Unter Kunden einen Kunden anlegen. Anschrift, Ansprechpartner und Notizen gehören in die Kundenakte.
@@ -22,6 +26,8 @@ Melden Sie sich mit Ihrem persönlichen Zugang an. Beim ersten Mal startet ein k
 
 Über **Zuständigkeit & Termin** legen Sie fest, wer sich um einen Auftrag kümmert und wann er fertig sein soll. Die Bereiche **Planung**, **Leistungen**, **Termine & Team**, **Einkauf & Material**, **Abrechnung** und **Dokumente** enthalten die zugehörigen Einträge und legen neue mit dem richtigen Auftragsbezug an.
 
+Unter **Aktueller Stand** lesen Sie Zahlung, Planung, Beschaffung und Ausführung ab. Diese Angaben ergeben sich aus den Einträgen selbst: Ein bestätigter Einsatz zeigt „Eingeplant“, ein vollständiger Wareneingang „Eingegangen“, eine bezahlte Rechnung „Bezahlt“. Sie pflegen keinen zweiten Status. „Bisherige Rechnungen bezahlt“ heißt: Alle bisherigen Anzahlungen sind da, die Schlussrechnung fehlt noch.
+
 Im Einsatz unter **Heute** stehen Ort, Termin, Kontakt und freigegebene Pläne. **Zur Stoppuhr** öffnet die Zeiterfassung mit diesem Auftrag; gestartet wird sie erst mit **Arbeit starten**.
 
 ## Planung und Ausführung
@@ -30,9 +36,9 @@ Büro und Mitarbeiter können in beiden Studios Entwürfe anlegen und bearbeiten
 
 Im Raum- oder Grabmalstudio beginnen Sie mit einer Variante. Geben Sie Einheiten und Herkunft von Maßen an. Ein Wunschmaß ersetzt kein bestätigtes Aufmaß. Wählen Sie ein Element im Plan oder in der Objektliste; die Eigenschaften enthalten die passenden Zahlenfelder. Rückgängig und Wiederholen speichern nachvollziehbare neue Stände.
 
-Vier Schritte führen durch beide Studios: **Stein & Maße** beziehungsweise **Raum & Aufmaß**, danach **Inschrift & Details** beziehungsweise **Bauteile & Material**, anschließend **Prüfen** und **Präsentieren**. Sie können jederzeit zwischen den Schritten wechseln. Die Aktion neben dem Hinweis passt zum aktuellen Schritt. Bei einem leeren Plan bleibt die Zeichenfläche frei; nach dem ersten Bauteil erscheinen die passenden Eigenschaften.
+Vier Schritte führen durch beide Studios. Der dritte heißt immer **Prüfen**, der vierte **Präsentieren**. Sie können jederzeit zwischen den Schritten wechseln. Die Aktion neben dem Hinweis passt zum aktuellen Schritt. Bei einem leeren Plan bleibt die Zeichenfläche frei; nach dem ersten Bauteil erscheinen die passenden Eigenschaften.
 
-In der **3D-Raumansicht** schalten Sie die **Wände** direkt oben rechts im Bild auf **Ein** oder **Aus**. So werden auch verdeckte Bauteile sichtbar. Die Anzeige gilt für die aktuelle Ansicht; gespeicherte Geometrie, Mengen und Planungsunterlagen bleiben vollständig.
+In der **3D-Raumansicht** schalten Sie die **Wände** direkt oben rechts im Bild auf **Ein** oder **Aus**. So werden auch verdeckte Bauteile sichtbar. Türen und Fenster erscheinen als eigene Bauteile in ihrer Öffnung. Die Anzeige gilt für die aktuelle Ansicht; gespeicherte Geometrie, Mengen und Planungsunterlagen bleiben vollständig.
 
 Beim rechteckigen Raum sind **lichte Innenmaße** voreingestellt. Geben Sie dazu die tatsächliche Wandstärke ohne Belag ein. Alternativ können Sie ausdrücklich **Wandachsmaße** wählen. Die Zeichnung kennzeichnet Maße zwischen den Wandmitten mit „Achse“. Raumflächen und Bodenschichten in der Stückliste beziehen sich ebenfalls auf Wandachsen; eine konkrete Belagsmenge planen Sie als eigene Belagsfläche mit den bestätigten Innenmaßen. Am Stein stehen Außenmaße und Materialstärke im Vordergrund. Position, Drehung und Rohmaße öffnen Sie nur bei Bedarf.
 
@@ -83,6 +89,8 @@ Auch hier erscheinen Rückfragen und Annahmen getrennt. Antworten übernehmen Si
 
 Einkauf und Wareneingang dokumentieren bestellte und tatsächlich erhaltene Mengen getrennt. Reservieren Sie einen vorhandenen Bestand für einen Auftrag. Entnahmen und Zuschnitt sind Bestandsbewegungen; eine Eingangsrechnung bucht den Materialverbrauch nicht ein zweites Mal.
 
+Ein Wareneingang wird gezählt und gegen die Bestellung gebucht; die Bestellung zeigt, was noch fehlt. Beim **Zuschnitt** tragen Sie die entstandenen Teile und Reststücke ein. Die Fläche muss aufgehen, der Rest wird als Verschnitt erfasst. Kam eine Platte ohne Preis an, trägt die Buchhaltung ihn einmalig mit **Istkosten nachtragen** ein; vorher ist kein Zuschnitt möglich, weil die Kosten der Teile fehlen würden.
+
 ## Zeiten unterwegs
 
 Starten Sie die Arbeit, wählen Sie den Auftrag und erfassen Sie Pausen sowie Auftragswechsel zum tatsächlichen Zeitpunkt. Beim Beenden sehen Sie die Aufzeichnung. Fehlende Einträge können Sie mit echten Zeitgrenzen nachtragen; Pausen werden nicht erfunden.
@@ -97,6 +105,8 @@ Rechnungen beginnen als Entwurf. Wählen Sie Art, Leistungsdatum, Empfängerbere
 
 Prüfen Sie den Entwurf und warten Sie auf die unabhängige Formatprüfung. Erst danach ist die Ausstellung möglich. Die Anwendung erzeugt und prüft private Originaldateien. Zahlungen werden als tatsächliche Ein- oder Ausgänge erfasst und offenen Belegen zugeordnet. Eine Zahlung kann auf mehrere Belege verteilt werden. Eine Gutschrift wird ausdrücklich verrechnet oder zurückgezahlt. Schlussrechnungen unterscheiden echte Teilleistungen von tatsächlich vereinnahmten Anzahlungen.
 
+Nehmen Sie eine Schlussrechnung mit einer vollständigen Korrektur zurück, werden die darin angerechneten Anzahlungen wieder frei und die neue Schlussrechnung rechnet sie erneut an. Aus einem Kontoauszug übernommene Zahlungen behalten Betrag, Datum und Konto; Verwendungszweck und Notiz bleiben änderbar. Vorschläge zur Zuordnung nennen, ob Betrag, Belegnummer und Name passen. Eine beanstandete Forderung kennzeichnen Sie mit **Als strittig vermerken**; sie wird dann nicht gemahnt.
+
 DATEV benötigt bestätigte Kanzleidaten und Kontenzuordnungen. Unterschiedliche Steuergruppen sowie Anzahlungs- und Schlussrechnungsfälle haben eigene Zuordnungen. Laden Sie das ZIP mit Buchungsstapel und Originalbelegen herunter und bestätigen Sie den tatsächlichen Kanzleiimport anschließend in der Anwendung.
 
 ## Dokumente und Portal
@@ -104,6 +114,8 @@ DATEV benötigt bestätigte Kanzleidaten und Kontenzuordnungen. Unterschiedliche
 Dateien bleiben bis zur Virenprüfung in Quarantäne. Ordnen Sie sie der passenden Akte zu; Originalname und Originalbytes bleiben erhalten. Im Import prüfen Sie Originalpfade, konkrete Zuordnungen und Fehler. Eine Charge lässt sich erst abschließen, wenn alle Dateien geprüft übernommen oder begründet ausgeschlossen wurden.
 
 Im Kundenportal veröffentlichen Sie konkrete bestätigte Inhalte. Interne Notizen, Einkaufspreise und Personalangaben gehören nicht in eine Kundenfassung. Prüfen Sie Empfänger und Umfang vor einer Freigabe. Gestaltungszustimmung, Inschriftfreigabe und Vertragsannahme sind getrennte Vorgänge. Ein eingegebener Name macht einen gemeinsamen Linkzugang nicht zu einer persönlich verifizierten Identität.
+
+Nachrichten und Erklärungen des Kunden stehen in der Kundenakte und am betroffenen Auftrag unter **Notizen und Nachrichten**. Ein Änderungswunsch oder Widerruf erzeugt zusätzlich eine Aufgabe für die zuständige Person des Auftrags. Der Auftrag wird dabei nicht automatisch geändert oder storniert.
 
 ## Einstellungen und Hilfe bei Problemen
 

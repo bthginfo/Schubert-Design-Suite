@@ -3,7 +3,7 @@ import {
   type ActorContext, type AssistantPlanBinding, type AssistantRecordLink, type AssistantSuiteArea,
 } from "@schubert/contracts";
 import { ident, one, rows, type DbClient } from "@schubert/db";
-import { requireRule, rolePermissions } from "@schubert/domain";
+import { ownTaskRoles, requireRule, rolePermissions } from "@schubert/domain";
 import { compactContext } from "../../ai/src/model-routing.js";
 import { inspectPlanningSnapshot } from "../../ai/src/planning-facts.js";
 import { assistantDocumentPredicate } from "./document-access.js";
@@ -13,7 +13,7 @@ import { reportDetails } from "./report-data.js";
 
 const limit = 6;
 const orderScoped = new Set(["Employee", "Workshop"]);
-const ownTasks = new Set(["Employee", "Workshop", "Dispatcher"]);
+const ownTasks = new Set(ownTaskRoles);
 const financialRestricted = new Set(["Employee", "Workshop", "Dispatcher", "HR", "TechAdmin"]);
 const inactive = "('deleted','erased','archived','inactive')";
 const entity = (alias: string) => `(${alias}.legal_entity_id=$1 OR ${alias}.legal_entity_id IS NULL)`;
