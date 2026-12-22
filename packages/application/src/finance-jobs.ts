@@ -41,9 +41,11 @@ async function processFinanceJob(ctx:ActorContext,job:any,deps:Dependencies):Pro
  }
  if(job.job_type==='dunning.pdf'){
   const event=await withTenant(ctx,db=>getRecord(db,'dunning_events',p.eventId));if(event.document_id)return{documentId:event.document_id};const s=event.snapshot,eur=(v:string)=>new Intl.NumberFormat('de-DE',{style:'currency',currency:s.currency}).format(Number(v));
-  const terms=['Zu Rechnung '+s.invoice.number,'Offener Rechnungsbetrag: '+eur(s.open_amount),'Bestätigte Mahngebühr: '+eur(s.fee),'Bitte zahlen Sie bis '+new Intl.DateTimeFormat('de-DE').format(new Date(s.next_due_date))+'.','',s.reason,'','Sollte sich Ihre Zahlung mit dieser Erinnerung überschnitten haben, nehmen Sie bitte Kontakt mit uns auf.'].join('\n');
+  const day=(v:unknown)=>new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',dateStyle:'medium'}).format(new Date(String(v))),fee=dec(s.fee??'0').gt(0);
+  // Only what the customer needs to pay: amounts, both dates, the account and the text written for them.
+  const terms=[day(s.createdAt),'','Sehr geehrte Damen und Herren,','','unsere Rechnung '+s.invoice.number+(s.invoice.due_date?' war am '+day(s.invoice.due_date)+' fällig.':' ist noch offen.'),'','Offener Rechnungsbetrag: '+eur(s.open_amount),...(fee?['Mahngebühr: '+eur(s.fee),'Zu zahlen insgesamt: '+eur(money(dec(s.open_amount).add(s.fee)))]:[]),'Bitte zahlen Sie bis '+day(s.next_due_date)+'.',...(s.reason?['',s.reason]:[]),'','Haben Sie bereits gezahlt, betrachten Sie dieses Schreiben bitte als gegenstandslos.','','Mit freundlichen Grüßen',s.issuer?.name??'Schubert','','Verwendungszweck: '+s.invoice.number].join('\n');
   const pdf=await createBusinessPdf({quote:{number:s.invoice.number,title:s.invoice.title,terms,published_at:s.createdAt},issuer:s.issuer,customer:s.customer,lines:[],net_total:'0',tax_total:'0',gross_total:'0'},{kind:s.stage===1?'Zahlungserinnerung':'Mahnung · Stufe '+s.stage,omitTotals:true});
-  const doc=await deps.generatedDocument(ctx,pdf,'Zahlungserinnerung_'+event.id+'.pdf','application/pdf','dunning',event.case_id,'customer',job);
+  const doc=await deps.generatedDocument(ctx,pdf,(s.stage===1?'Zahlungserinnerung_':'Mahnung_'+s.stage+'_')+String(s.invoice.number??event.id).replace(/[^A-Za-z0-9_-]+/g,'-')+'.pdf','application/pdf','dunning',event.case_id,'customer',job);
   await withTenant(ctx,async db=>{await fence(db,job);await update(db,'dunning_events',event.id,{document_id:doc.id});const current=await getRecord(db,'dunning_cases',event.case_id,true);if(current.stage===event.stage&&!['closed','blocked'].includes(current.status))await update(db,'dunning_cases',current.id,{status:'ready',document_id:doc.id},current.version);});return{documentId:doc.id};
  }
  if(job.job_type==='datev.export'){

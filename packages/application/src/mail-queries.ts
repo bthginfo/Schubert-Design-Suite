@@ -3,7 +3,8 @@ import type {ActorContext} from '@schubert/contracts';
 import {documentReadPredicate} from './document-access.js';
 
 export async function mailRelatedIn(db:DbClient,ctx:ActorContext,slug:string,record:any){
- if(slug==='quotes')return quoteMailRelatedIn(db,ctx,record);
+ if(slug==='quotes')return ctx.permissions.includes('sales')&&record?.customer_id?ownPdfMailIn(db,ctx,{id:record.id,customer_id:record.customer_id,number:record.number},quotePdfs):{};
+ if(slug==='dunning')return ctx.permissions.includes('billing')&&record?.party_id?ownPdfMailIn(db,ctx,{id:record.id,customer_id:record.party_id,number:null},dunningPdfs):{};
  if(!ctx.permissions.some(permission=>['sales','billing'].includes(permission))||!['orders','customers','suppliers'].includes(slug))return{};
  const order=slug==='orders'?record.id:null,customer=slug==='customers'?record.id:slug==='orders'?record.customer_id:null,supplier=slug==='suppliers'?record.id:null;
  const outgoing=await rows<any>(db,`SELECT m.id,m.version,m.status,m.created_at,m.recipient,m.sender,m.reply_to,m.subject,m.body,m.content_hash,m.message_id,m.attachment_version_ids,m.attachment_snapshot,m.order_id,m.customer_id,m.supplier_id,m.parent_message_id,m.sent_at,m.last_error,m.dispatch_started_at,
@@ -23,11 +24,12 @@ export async function mailRelatedIn(db:DbClient,ctx:ActorContext,slug:string,rec
  return{outgoing_messages:outgoing,mail_attachments:attachments};
 }
 
-/** Customer mail for one quote: only this quote's generated customer PDFs as attachments, and the customer's mail that carries them or names the quote. */
-async function quoteMailRelatedIn(db:DbClient,ctx:ActorContext,quote:any){
- if(!ctx.permissions.includes('sales')||!quote?.customer_id)return{};
+const quotePdfs="d.entity_type='quote_version' AND d.entity_id IN(SELECT qv.id FROM quote_versions qv WHERE qv.quote_id=$1) AND j.job_type='quote.pdf'";
+const dunningPdfs="d.entity_type='dunning' AND d.entity_id=$1 AND j.job_type='dunning.pdf'";
+/** Customer mail for one quote or reminder: only its own generated customer PDFs as attachments, and the customer's mail that carries them or names the document. */
+async function ownPdfMailIn(db:DbClient,ctx:ActorContext,quote:{id:string;customer_id:string;number:string|null},scope:string){
  const pdfs=`SELECT d.id FROM documents d JOIN document_versions v ON v.id=d.current_version_id JOIN job_runs j ON j.id=d.source_job_id
- WHERE d.entity_type='quote_version' AND d.entity_id IN(SELECT qv.id FROM quote_versions qv WHERE qv.quote_id=$1) AND j.job_type='quote.pdf'
+ WHERE ${scope}
  AND d.status='available' AND v.status='available' AND d.visibility='customer' AND d.size_bytes<=10485760 AND ${documentReadPredicate(ctx,'d')}`;
  const attachments=await rows<any>(db,`SELECT d.id,d.name,d.current_version_id,d.visibility,v.revision,v.content_hash,'/api/v1/documents/'||d.id||'/download?version='||v.id download_url
  FROM documents d JOIN document_versions v ON v.id=d.current_version_id WHERE d.id IN(${pdfs}) ORDER BY d.created_at DESC LIMIT 20`,[quote.id]);

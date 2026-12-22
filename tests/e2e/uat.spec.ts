@@ -7,6 +7,8 @@ import { PDFDocument } from 'pdf-lib';
 import {planningDraftOperations} from '@schubert/ai';
 import { mkdir,writeFile } from 'node:fs/promises';
 
+// Offline work depends on the real service worker.
+test.use({serviceWorkers:'allow'});
 const unique='UAT '+new Date().toISOString().slice(0,10)+' '+randomUUID().slice(0,8);
 async function navigate(page:Page,path:string){await page.goto(path);await page.waitForLoadState('networkidle');}
 

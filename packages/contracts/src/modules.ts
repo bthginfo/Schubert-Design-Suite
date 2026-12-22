@@ -5,7 +5,7 @@ import {financeModules} from './finance-modules.js';
 ﻿import {additionalModules} from './library-modules.js';
 import {importSourceOptions,importKindOptions} from './import-format.js';
 export type Field = { key: string; label: string; type: 'text'|'email'|'tel'|'date'|'datetime-local'|'number'|'textarea'|'select'|'checkbox'|'money'|'reference'; required?: boolean; options?: {value:string;label:string}[]; reference?:string; internal?:boolean };
-export type Action = {name:string;label:string;requiresReason?:boolean;confirmation?:boolean;statuses?:string[];targetStatus?:string;permission?:string;fields?:Field[];/** Start from the stored values; an emptied field is cleared. */prefill?:boolean};
+export type Action = {name:string;label:string;requiresReason?:boolean;confirmation?:boolean;statuses?:string[];targetStatus?:string;permission?:string;fields?:Field[];/** Start from the stored values; an emptied field is cleared. */prefill?:boolean;/** Values the chosen step already decides; their fields are not asked again. */preset?:Record<string,unknown>};
 export type ModuleDefinition = {slug:string;table:string;label:string;singular:string;description:string;commandPrefix:string;permission:string;fields:Field[];columns:string[];actions:Action[];readOnly?:boolean;financial?:boolean;hr?:boolean;states?:string[]};
 const f=(key:string,label:string,type:Field['type']='text',required=false):Field=>({key,label,type,required});
 const ref=(key:string,label:string,reference:string,required=false):Field=>({...f(key,label,'reference',required),reference});

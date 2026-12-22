@@ -282,6 +282,7 @@
       (["bank-imports", "datev", "purchase-orders"].includes(module.slug) &&
         record.status !== "draft") ||
       (module.slug === "leave" && record.status !== "requested") ||
+      (module.slug === "dunning" && !["draft", "ready"].includes(record.status)) ||
       [record.legal_status, record.status].some((status) =>
         [
           "issued",
@@ -317,7 +318,7 @@
     ].filter((k) => module.slug !== "audit" && record[k] && !(k === "legal_status" && record.legal_status === record.status)),
   );
   const visibleFields = $derived(
-    (module.fields || []).filter((f) => !f.key.includes("status")).toSorted((a,b)=>{
+    (module.fields || []).filter((f) => !f.key.includes("status") && !(module.slug === "dunning" && (["receivable_id", "next_due_date"].includes(f.key) || (["fee", "rule_version_id"].includes(f.key) && !Number(record.fee))))).toSorted((a,b)=>{
       const priority=['completion_criteria','notes','description','due_date','order_id','name','title','kind','assigned_to'];
       return ['Employee','Workshop'].includes(data.context?.role??'')?(priority.includes(a.key)?priority.indexOf(a.key):99)-(priority.includes(b.key)?priority.indexOf(b.key):99):0;
     }),
@@ -326,9 +327,19 @@
   const isFilled = (field: Field) => !["", "—"].includes(String(display(record[field.key], field.key, data) ?? ""));
   const filledFields = $derived(visibleFields.filter(isFilled).toSorted((a, b) => Number(a.key === "currency") - Number(b.key === "currency")));
   const emptyFields = $derived(visibleFields.filter((field) => !isFilled(field) && !(module.slug === "invoices" && advancedInvoiceKeys.includes(field.key))));
+  /** On one record a switch is named after what it does next, so nobody has to interpret a checkbox. */
+  function named(a: Action): Action {
+    if (a.name === "finance.dunning.case.block") return { ...a, label: record.blocked ? "Mahnsperre aufheben" : "Mahnverfahren sperren", preset: { blocked: !record.blocked } };
+    if (a.name === "finance.receivable.dispute") return { ...a, label: record.disputed ? "Strittigkeit aufheben" : "Als strittig vermerken", preset: { disputed: !record.disputed } };
+    if (a.name === "finance.dunning.case.advance") return { ...a, ...(Number(record.stage) ? { label: "Nächste Mahnung erstellen", fields: [{ key: "next_due_date", label: "Neue Zahlungsfrist", type: "date" as const, required: true }] } : { label: "Schreiben erstellen" }) };
+    return a;
+  }
+  const deadlineRunning = $derived(module.slug === "dunning" && Number(record.stage) > 0 && String(record.next_due_date ?? "").slice(0, 10) >= new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }));
   const actionList = $derived(
-    module.actions.filter(
+    module.actions.map(named).filter(
       (a) =>
+        // The deadline of the last letter comes first.
+        !(deadlineRunning && a.name === "finance.dunning.case.advance") &&
         // Nobody approves their own absence.
         !(module.slug === "leave" && data.summary?.leaveDecision?.own && a.name.endsWith(".approve")) &&
         (!(isOrder && ["Employee", "Workshop", "Dispatcher"].includes(data.context?.role ?? ""))) && (a.permission
@@ -612,8 +623,15 @@
       return paymentHref(module.slug === "receivables" ? "receivable" : "payable", record.id);
     return undefined;
   });
+  /** An overdue invoice can be reminded; a running reminder is opened instead of starting a second one. */
+  const reminderStep = $derived.by(() => {
+    const state = data.summary?.reminderState;
+    if (module.slug !== "receivables" || !state) return undefined;
+    if (state.case_id) return { href: "/dunning/" + state.case_id, label: "Zahlungserinnerung öffnen" };
+    return state.overdue ? { href: "/dunning?" + new URLSearchParams({ create: "1", receivable_id: record.id }), label: "Zahlungserinnerung vorbereiten" } : undefined;
+  });
   /** Corrections and holds are exceptions. They never look like the expected next step. */
-  const exceptional = new Set(["billing.invoice.correct", "finance.receivable.dispute", "workforce.dispatch.draft"]);
+  const exceptional = new Set(["billing.invoice.correct", "finance.receivable.dispute", "finance.dunning.case.block", "finance.dunning.case.close", "workforce.dispatch.draft"]);
   /** An approved purchase order waits for its goods; without any stocked product it can only be closed after delivery. */
   const goodsLines = $derived(module.slug === "purchase-orders" ? lineRows.filter((line: Row) => line.product_id) : []);
   const purchaseStep = $derived(module.slug === "purchase-orders" ? actionList.find(action => action.name === (goodsLines.length ? "purchasing.goods.receive" : "purchasing.order.close")) : undefined);
@@ -1060,9 +1078,10 @@
         </dl>
       </div>
     </section>{/if}
-    {#if secondaryActions.length}<section class="panel">
+    {#if secondaryActions.length || reminderStep}<section class="panel">
         <header class="panel-header"><h2>Weitere Schritte</h2></header>
         <div class="panel-body stack action-menu" style="gap:10px">
+          {#if reminderStep}<a class="btn" href={reminderStep.href}>{reminderStep.label}<Icon name="arrow" size={15} /></a>{/if}
           {#each secondaryActions as action}<button
               class="btn"
               disabled={actionBusy || actionBlocked(action)}

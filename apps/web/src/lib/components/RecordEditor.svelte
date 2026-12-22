@@ -689,7 +689,7 @@
     return net === null ? "–" : currencyAmount(net, values.currency || record?.currency || "EUR");
   }
   const quickCustomerModules = new Set(["inquiries", "quotes", "orders"]);
-  const continuedRecords = new Set(["customers", "suppliers", "inquiries", "quotes", "orders", "work-packages", "change-orders", "deliveries", "acceptances", "defects", "invoices", "supplier-invoices", "payments", "purchase-orders", "inventory"]);
+  const continuedRecords = new Set(["customers", "suppliers", "inquiries", "quotes", "orders", "work-packages", "change-orders", "deliveries", "acceptances", "defects", "invoices", "supplier-invoices", "payments", "purchase-orders", "inventory", "dunning"]);
   beforeNavigate((navigation) => {
     if (
       leaving ||

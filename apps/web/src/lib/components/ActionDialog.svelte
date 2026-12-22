@@ -58,6 +58,12 @@
   // Corrections start from the stored values of one record; several records only take what is typed.
   const prefilled = $derived(!!action.prefill && records.length === 1);
   let prefillDone = false;
+  let presetDone = false;
+  $effect.pre(() => {
+    if (presetDone) return;
+    presetDone = true;
+    Object.assign(payload, action.preset);
+  });
   $effect.pre(() => {
     if (!prefilled || prefillDone) return;
     prefillDone = true;
@@ -136,6 +142,7 @@
     actionFields
       .filter(
         (field) =>
+          !(action.preset && field.key in action.preset) &&
           !(field.key === "reason" && action.requiresReason) &&
           !(field.key === "confirm_affected_assignments" && records.length === 1 && data.summary?.leaveDecision && !data.summary.leaveDecision.assignments.length) &&
           !(field.key === "purchase_order_line_id" && action.name === "purchasing.goods.receive" && orderedGoods.length < 2) &&
@@ -331,7 +338,12 @@
             class="action-preview"
           >
             <h3>{recordName(record, { lookups: data.lookups, module: data.module })}</h3>
-            <dl>
+            <dl>{#if action.name === "finance.dunning.case.advance" && data.summary?.reminder}{@const bill = data.summary.reminder}
+              <dt>An</dt><dd>{bill.party_name}</dd>
+              <dt>Offen</dt><dd>{currencyAmount(bill.open_amount, bill.currency)}, fällig seit {display(bill.due_date, "date")}</dd>
+              {#if Number(record.fee)}<dt>Mahngebühr</dt><dd>{currencyAmount(record.fee, bill.currency)}</dd>{/if}
+              {#if !Number(record.stage)}<dt>Zahlbar bis</dt><dd>{display(record.next_due_date, "date")}</dd>{/if}
+              {#if record.reason}<dt>Zusatztext</dt><dd>{record.reason}</dd>{/if}{/if}
               {#if record.employee_id}<dt>Person</dt>
                 <dd>{display(record.employee_id, "employee_id", data)}</dd>{/if}
               {#if record.kind && (record.starts_on || record.starts_at)}<dt>Art</dt>

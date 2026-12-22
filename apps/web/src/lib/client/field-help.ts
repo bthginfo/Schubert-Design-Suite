@@ -86,9 +86,9 @@ const help:Record<string,string>={
   party_id:'Den tatsächlichen Geschäftspartner auswählen. Gleiche Beträge allein belegen noch keine passende Zuordnung.',
   target_kind:'Eine Zahlung kann auf einen offenen Beleg gebucht oder zunächst ohne Belegzuordnung erfasst werden.',
   target_id:'Den passenden offenen Beleg anhand von Geschäftspartner, Währung, Betrag und Verwendungszweck prüfen.',
-  receivable_id:'Die tatsächlich offene Kundenforderung auswählen. Strittige oder gesperrte Vorgänge müssen zuerst geklärt werden.',
-  next_due_date:'Die konkret vorgesehene neue Zahlungsfrist. Sie erscheint auf dem bestätigten Erinnerungsstand.',
-  fee:'Nur eine fachlich bestätigte, für diesen Vorgang zulässige Gebühr eintragen. Ein unbekannter Wert bleibt leer.',
+  receivable_id:'Die überfällige Rechnung. Strittige Rechnungen werden nicht gemahnt.',
+  next_due_date:'Dieses Datum steht im Schreiben.',
+  fee:'Leer lassen, wenn keine Gebühr verlangt wird.',
   datev_advisor:'Die von der zuständigen Kanzlei bestätigte Beraternummer.',
   datev_client:'Die zu diesem Betrieb gehörende, von der Kanzlei bestätigte Mandantennummer.',
   datev_account_length:'Die bestätigte Anzahl der Stellen im verwendeten Kontenrahmen.',
@@ -117,7 +117,9 @@ const help:Record<string,string>={
   sun:'Bestätigte Sollstunden am Sonntag. Bei einem arbeitsfreien Tag ausdrücklich 0 eintragen.',
   hours:'Stunden als Dezimalzahl, zum Beispiel 1,5 für 1 Stunde 30 Minuten. Ein Minuszeichen bezeichnet eine Verringerung.'
 };
-export function fieldHelp(field:Field){return help[field.key]||(field.type==='money'?'Betrag in der angegebenen Beleg- oder Kontowährung, zum Beispiel 125,50. Tragen Sie nur einen bestätigten Wert ein.':field.type==='number'?'Dezimalzahlen mit Komma sind möglich, zum Beispiel 1,5.':field.type==='reference'?'Einen bestehenden Eintrag auswählen, damit die Vorgänge richtig verknüpft bleiben.':'');}
+/** The same key can mean different things; these labels need their own words. */
+const byLabel:Record<string,string>={'Zusätzlicher Text im Schreiben':'Steht so im Brief an den Kunden. Leer lassen, wenn nichts zu ergänzen ist.','Freigegebene Gebührenregel':'Nur nötig, wenn Sie eine Gebühr eintragen.'};
+export function fieldHelp(field:Field){return byLabel[field.label]||help[field.key]||(field.type==='money'?'Betrag in der angegebenen Beleg- oder Kontowährung, zum Beispiel 125,50. Tragen Sie nur einen bestätigten Wert ein.':field.type==='number'?'Dezimalzahlen mit Komma sind möglich, zum Beispiel 1,5.':field.type==='reference'?'Einen bestehenden Eintrag auswählen, damit die Vorgänge richtig verknüpft bleiben.':'');}
 /**
  * Beside the input only what the label does not already say. The full explanation stays
  * available on the help page and in the assistant.
@@ -157,6 +159,7 @@ const titleExamples:Record<string,string>={
   Leistungsumfang:'Zum Beispiel „Montage Arbeitsplatte“.',
 };
 export function inlineHelp(field:Field){
+  if(byLabel[field.label])return byLabel[field.label];
   if(field.key==='title')return titleExamples[field.label]??'';
   if(field.key in beside)return beside[field.key];
   if(help[field.key])return help[field.key];

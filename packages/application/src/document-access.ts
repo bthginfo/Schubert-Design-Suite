@@ -52,6 +52,7 @@ export async function assertCustomerDocument(db:DbClient,doc:any,customerId:stri
   OR ($1 IN('quote_version','quote_versions') AND EXISTS(SELECT 1 FROM quote_versions v JOIN quotes q ON q.id=v.quote_id WHERE v.id=$2 AND q.customer_id=$3))
   OR ($1 IN('deliveries','acceptances') AND EXISTS(SELECT 1 FROM orders o WHERE o.customer_id=$3 AND(o.id=(SELECT order_id FROM delivery_notes WHERE id=$2 AND $1='deliveries') OR o.id=(SELECT order_id FROM acceptance_reports WHERE id=$2 AND $1='acceptances'))))
   OR ($1 IN('invoice','invoices') AND EXISTS(SELECT 1 FROM invoices WHERE id=$2 AND customer_id=$3))
+  OR ($1='dunning' AND EXISTS(SELECT 1 FROM dunning_cases c JOIN receivables r ON r.id=c.receivable_id WHERE c.id=$2 AND r.party_id=$3))
   OR ($1 IN('design_revision','design_revisions') AND EXISTS(SELECT 1 FROM design_revisions r JOIN design_variants v ON v.id=r.variant_id JOIN planning_projects p ON p.id=v.planning_project_id JOIN orders o ON o.id=p.order_id WHERE r.id=$2 AND o.customer_id=$3))
   OR EXISTS(SELECT 1 FROM document_links WHERE document_id=$4 AND entity_type IN('customer','customers') AND entity_id=$3)`,[normalizeDocumentType(doc.entity_type)??'',doc.entity_id??null,customerId,doc.id]);
  requireRule(owner,'DOCUMENT_CUSTOMER_SCOPE','Die Kundenfassung gehört nicht zu diesem Kunden.',404);

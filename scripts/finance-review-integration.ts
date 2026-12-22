@@ -171,7 +171,20 @@ export async function financeReviewIntegration(test:(label:string,run:()=>Promis
     const dispute=async(disputed:boolean)=>{await call('finance.receivable.dispute',{disputed,reason:'Interner Einwand'},await receivable(invoice));dunning=await record('dunning_cases',dunning.id);};
     await dispute(true);assert.deepEqual([dunning.blocked,dunning.reason],[true,'Offene Rechnung']);await dispute(false);assert.equal(dunning.blocked,false);
     dunning=await call('finance.dunning.case.block',{blocked:true,reason:'Stundung vereinbart'},dunning);await dispute(false);assert.deepEqual([dunning.status,dunning.blocked,dunning.reason],['blocked',true,'Offene Rechnung']);
-    await call('finance.dunning.case.close',{reason:'Kunde zahlt morgen'},dunning);assert.equal((await call('finance.dunning.case.create',input)).status,'draft');
+    await assert.rejects(()=>call('finance.dunning.case.update',{next_due_date:day(20)},dunning),refused('DUNNING_STATE'));
+    dunning=await call('finance.dunning.case.block',{blocked:false,reason:'Stundung beendet'},dunning);
+    const other=await receivable(await issue(await draft('normal',customer,'50')));
+    await assert.rejects(()=>call('finance.dunning.case.update',{receivable_id:other.id},dunning),refused('DUNNING_RECEIVABLE'));
+    await assert.rejects(()=>call('finance.dunning.case.update',{fee:'5'},dunning),refused('DUNNING_FEE_RULE'));
+    dunning=await call('finance.dunning.case.update',{next_due_date:day(20),reason:''},dunning);assert.equal(dunning.reason,null);
+    // A letter sets a deadline; the next one waits for it.
+    await query("UPDATE receivables SET due_date=$1 WHERE id=$2 RETURNING id",[day(-20),item.id]);
+    dunning=await call('finance.dunning.case.advance',{},dunning);await query("UPDATE dunning_cases SET status='ready' WHERE id=$1 RETURNING id",[dunning.id]);
+    await assert.rejects(()=>call('finance.dunning.case.advance',{next_due_date:day(30)},dunning),refused('DUNNING_RUNNING'));
+    await query("UPDATE dunning_events SET snapshot=jsonb_set(snapshot,'{next_due_date}',to_jsonb($1::text)) WHERE case_id=$2 RETURNING id",[day(-1),dunning.id]);
+    dunning=await call('finance.dunning.case.advance',{next_due_date:day(10)},dunning);assert.deepEqual([dunning.stage,dunning.snapshot.next_due_date],[2,day(10)]);
+    await query("UPDATE dunning_cases SET status='ready' WHERE id=$1 RETURNING id",[dunning.id]);
+    dunning=await call('finance.dunning.case.close',{reason:'Kunde zahlt morgen'},dunning);assert.deepEqual([dunning.reason,dunning.notes],[null,'Kunde zahlt morgen']);assert.equal((await call('finance.dunning.case.create',input)).status,'draft');
   });
 
   await test('Finance: supplier totals must match stored lines and credits give invoiced quantities back',async()=>{
