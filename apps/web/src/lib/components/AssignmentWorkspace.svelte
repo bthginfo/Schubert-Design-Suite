@@ -39,6 +39,8 @@
       {/if}
     </div>
 
+    {#if assignment.status === 'draft'}<div class="notice info"><Icon name="calendar" size={17}/><p>Dieser Einsatz ist noch nicht bestätigt. Termin und Ort können sich ändern.</p></div>{/if}
+
     <section class="panel assignment-panel" aria-labelledby="assignment-facts-title">
       <header class="panel-header"><h2 id="assignment-facts-title">Vor Ort</h2></header>
       <dl class="assignment-facts">

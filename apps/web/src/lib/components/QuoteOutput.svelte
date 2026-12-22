@@ -62,7 +62,7 @@
           <Icon name="alert" size={16} />
           <div>
             <strong>Das Angebots-PDF ist nicht verfügbar.</strong>
-            <p class="small">Die Erstellung oder Ablage im privaten Dateispeicher ist fehlgeschlagen. Die veröffentlichte Version bleibt unverändert.{#if permitted(data, "system")} <a class="text-link" href={`/jobs/${output.job?.id}`}>Verarbeitung prüfen und erneut ausführen</a>{:else} Bitte die technische Administration informieren; dort kann die Verarbeitung erneut gestartet werden.{/if}</p>
+            <p class="small">Die Erstellung oder Ablage im privaten Dateispeicher ist fehlgeschlagen. Die veröffentlichte Version bleibt unverändert.{#if permitted(data, "system")}{' '}<a class="text-link" href={`/jobs/${output.job?.id}`}>Verarbeitung prüfen und erneut ausführen</a>{:else} Bitte die technische Administration informieren; dort kann die Verarbeitung erneut gestartet werden.{/if}</p>
           </div>
         </div>
       {:else}

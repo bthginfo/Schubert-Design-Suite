@@ -623,6 +623,7 @@
     href: string;
     count: number;
     changes: Row[];
+    billed: Row[];
   } | null = $state(null);
   let orderPrefillBusy = $state(false);
   let orderPrefillError = $state("");
@@ -635,7 +636,7 @@
       // Billing reads the agreed positions through the invoice workspace, also without access to the order page.
       const result = await preloadData(`/invoices?source=order&order_id=${encodeURIComponent(orderId)}`);
       const page = result.type === "loaded" ? result.data : null;
-      const orderSource = page?.summary?.orderSource as { order: Row; lines: Row[]; changes?: Row[] } | undefined;
+      const orderSource = page?.summary?.orderSource as { order: Row; lines: Row[]; changes?: Row[]; billed?: Row[] } | undefined;
       const order = orderSource?.order ?? null;
       if (!page || !order || order.id !== orderId)
         throw new Error("Auftrag nicht lesbar");
@@ -677,6 +678,7 @@
         href: "/orders/" + order.id,
         count: lines.length,
         changes: orderSource?.changes ?? [],
+        billed: orderSource?.billed ?? [],
       };
       if (untouched) {
         lastSavedInput = cloneInputs(payload());
@@ -1091,6 +1093,7 @@
           </div>{/if}
         {#if !record&&data.module?.slug==='quotes'&&data.summary?.createSource}<div class="notice info"><Icon name="file"/><div><strong>Aus Anfrage übernommen</strong><p class="field-help"><a class="text-link" href={data.summary.createSource.href}>{data.summary.createSource.number?data.summary.createSource.number+' · ':''}{data.summary.createSource.title}</a></p><p class="field-help">Titel, Kunde und Kundenwunsch sind vorbelegt und bearbeitbar. Ergänzen Sie die tatsächlichen Leistungen und Preise.</p>{#if data.summary.createSource.truncated}<p class="field-help">Die lange Beschreibung ist im Entwurf gekürzt. Den vollständigen Text finden Sie in der verknüpften Anfrage.</p>{/if}</div></div>{/if}
         {#if !record&&data.module?.slug==='invoices'&&(orderPrefill||orderPrefillBusy||orderPrefillError)}<div class="notice" class:info={!orderPrefillError} class:warning={!!orderPrefillError} role="status"><Icon name={orderPrefillError?'alert':'file'}/><div>{#if orderPrefillBusy}<strong>Positionen aus dem Auftrag werden geladen …</strong>{:else if orderPrefillError}<strong>Positionen nicht übernommen</strong><p class="field-help">{orderPrefillError}</p>{:else if orderPrefill}<strong>{orderPrefill.count?`Positionen aus Auftrag ${orderPrefill.number} übernommen – bitte prüfen`:`Auftrag ${orderPrefill.number} enthält noch keine Positionen`}</strong><p class="field-help"><a class="text-link" href={orderPrefill.href} target="_blank" rel="noreferrer">Auftrag {orderPrefill.number} öffnen</a></p><p class="field-help">{orderPrefill.count?`Titel und ${orderPrefill.count} Position${orderPrefill.count===1?'':'en'} sind vorbelegt und bearbeitbar. Für Anzahlungs-, Abschlags- oder Teilrechnungen Mengen und Preise anpassen.`:'Bitte die abzurechnenden Leistungen unter Positionen erfassen.'}</p>{#if orderPrefill.changes.some(change=>change.line_count)}<p class="field-help">Darin enthalten: beauftragte Nachträge {orderPrefill.changes.filter(change=>change.line_count).map(change=>change.number||change.title||'ohne Nummer').join(', ')}.</p>{/if}{#if orderPrefill.changes.some(change=>!change.line_count)}<p class="field-help"><strong>Ohne eigene Positionen, bitte selbst ergänzen:</strong> {orderPrefill.changes.filter(change=>!change.line_count).map(change=>`${change.number||change.title||'Nachtrag'} (${currencyAmount(change.amount_net,values.currency||'EUR')} netto)`).join(', ')}.</p>{/if}{/if}</div></div>{/if}
+        {#if !record&&data.module?.slug==='invoices'&&orderPrefill?.billed.length}<div class="notice warning" role="status"><Icon name="alert"/><div><strong>Zu diesem Auftrag gibt es bereits {orderPrefill.billed.length===1?'eine Rechnung':`${orderPrefill.billed.length} Rechnungen`}</strong><p class="field-help">{#each orderPrefill.billed as item,index}{index?', ':''}<a class="text-link" href={'/invoices/'+item.id} target="_blank" rel="noreferrer">{item.number||'Entwurf'} · {display(item.kind,'kind')} · {currencyAmount(item.gross_total,item.currency||'EUR')}</a>{/each}</p><p class="field-help">Bitte nur Leistungen aufnehmen, die dort noch nicht berechnet sind. Anzahlungen und Abschläge rechnet eine Schlussrechnung an.</p></div></div>{/if}
         {#snippet sectionFields(
           fields: import("#lib/client/types.ts").Field[],
         )}<div class="field-grid">

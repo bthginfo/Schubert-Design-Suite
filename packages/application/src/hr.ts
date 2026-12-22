@@ -21,7 +21,7 @@ export async function timeAccountBalance(db:DbClient,ctx:ActorContext){
  if(!ctx.employeeId)return {timeBalance:null,timeBalanceMessage:'Zuerst einen persönlichen Beschäftigtenstamm zuordnen.'};
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Berlin'}).format(new Date()),asOf=date(Date.parse(today)-86400000);
  const opening=await one<any>(db,"SELECT * FROM time_account_openings WHERE employee_id=$1 AND status='approved' AND as_of<=$2::date ORDER BY as_of DESC LIMIT 1",[ctx.employeeId,asOf]);
- if(!opening)return {timeBalance:null,timeBalanceMessage:'Bestätigter Anfangssaldo fehlt. HR kann eine Zeitkonto-Eröffnung hinterlegen.'};
+ if(!opening)return {timeBalance:null,timeBalanceMessage:'Für Ihr Zeitkonto ist noch kein Anfangsstand hinterlegt. Bitte bei der Personalabteilung melden.'};
  const from=date(opening.as_of),n=(Date.parse(asOf)-Date.parse(from))/86400000+1;requireRule(n<=3660,'TIME_ACCOUNT_RANGE','Für mehr als zehn Jahre eine abgeglichene neue Eröffnung verwenden.');
  const data=await one<any>(db,`SELECT
  (SELECT COALESCE(jsonb_agg(x),'[]'::jsonb) FROM(SELECT * FROM employment_periods WHERE employee_id=$1 AND status IN('active','approved') ORDER BY starts_on DESC)x) employment,

@@ -27,5 +27,11 @@ export async function orderInvoiceContext(db:DbClient,ctx:ActorContext,url:URL){
     `SELECT l.position,l.description,l.quantity::text,l.unit,l.unit_price::text,l.tax_rate::text,l.discount_percent::text,l.line_type,l.optional,l.selected,l.product_id,l.tax_category,l.tax_exemption_reason
      FROM change_order_lines l JOIN change_orders c ON c.id=l.parent_id WHERE c.order_id=$1 AND c.status='accepted' ORDER BY c.accepted_at NULLS FIRST,c.created_at,c.id,l.position`,[order.id]):[];
   const scope:Record<string,unknown>[]=[...lines,...changeLines].map((line,index)=>({...line,position:index+1}));
-  return {order,lines:scope,changes};
+  // Drafts count as well: two people may prepare the same invoice. A fully cancelled invoice bills nothing any more.
+  const billed=await rows<{id:string;number:string|null;kind:string;status:string;gross_total:string;currency:string}>(db,
+    `SELECT i.id,i.number,i.kind,i.status,COALESCE(i.gross_total,0)::text gross_total,i.currency FROM invoices i
+     WHERE i.order_id=$1 AND i.legal_entity_id=$2 AND i.kind NOT IN('correction','credit') AND i.status NOT IN('deleted','cancelled')
+      AND (i.issued_at IS NULL OR i.gross_total>(SELECT COALESCE(sum(abs(x.gross_total)),0) FROM invoices x WHERE x.corrects_invoice_id=i.id AND x.issued_at IS NOT NULL))
+     ORDER BY i.created_at,i.id`,[order.id,ctx.legalEntityId]);
+  return {order,lines:scope,changes,billed};
 }

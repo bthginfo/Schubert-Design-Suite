@@ -674,7 +674,11 @@ dialog::backdrop { background: rgb(16 22 20 / .5); }
 .upload-zone input[type=file] { width: 100%; margin-top: 10px; padding: 18px; border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, var(--line)); border-radius: var(--radius-control); background: var(--input-surface); color: var(--muted); font-size: 15px; cursor: pointer; }
 .upload-zone input[type=file]:hover { border-color: var(--forest); background: var(--accent-wash); }
 input[type=file]::file-selector-button { min-height: 40px; margin-right: 14px; padding: 8px 16px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); font: 600 15px/1.3 inherit; font-family: inherit; cursor: pointer; }
-.panel-header .btn { flex: none; white-space: nowrap; }
+.panel-header .btn, .integration-row > .btn { flex: none; white-space: nowrap; }
+@media (max-width: 1000px) {
+  .panel-header { flex-wrap: wrap; }
+  .panel-header > div:first-child { flex: 1 1 220px; }
+}
 .data-table td.date { white-space: nowrap; }
 @media (max-width: 760px) {
   .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -684,3 +688,4 @@ input[type=file]::file-selector-button { min-height: 40px; margin-right: 14px; p
   .tabs { margin-bottom: 16px; }
   .tab { padding-inline: 12px; }
 }
+.agenda-status { margin-top: 6px; }

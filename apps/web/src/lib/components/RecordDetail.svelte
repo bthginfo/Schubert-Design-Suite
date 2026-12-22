@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import LeaveDecision from "./LeaveDecision.svelte";
   import { actionDoneText } from "#lib/client/action-done.ts";
  import StockReservations from './StockReservations.svelte';
@@ -123,7 +124,8 @@
   $effect(() => {
     if (record.id + wantedTab !== shownRecordId) {
       shownRecordId = record.id + wantedTab;
-      tab = wantedTab;
+      // An outdated address may name a tab this role or record does not have.
+      tab = untrack(() => tabs).some((item) => item.id === wantedTab) ? wantedTab : "overview";
       editor = false;
       activeAction = null;
       actionError = "";
@@ -595,6 +597,11 @@
         owner: current.assigned_name || owner, label: plans.length === 1 ? "Plan öffnen" : "Auftragsplanung öffnen", href: planHref };
     }
     if (assignment && (!current || !assignment.work_package_id || assignment.work_package_id === current.id)) {
+      if (assignment.status === "draft") {
+        const canDispatch = permitted(data, "dispatch");
+        return { title: canDispatch ? "Einsatz bestätigen" : "Einsatz noch nicht bestätigt", detail: assignment.title + " · " + display(assignment.starts_at, "starts_at") + (canDispatch ? "" : " · Termin kann sich noch ändern"),
+          owner: assignment.employee_name, label: "Einsatz öffnen", href: (canDispatch ? "/dispatch/" : "/assignments/") + assignment.id };
+      }
       return { title: "Einsatz vorbereiten", detail: assignment.title + " · " + display(assignment.starts_at, "starts_at"),
         owner: assignment.employee_name, label: "Einsatz öffnen", href: "/assignments/" + assignment.id };
     }
@@ -751,7 +758,7 @@
         ><Icon name="plus" size={15} />{action.label}</a
       >{/each}
   </nav>{/if}
-{#if tab==='linked'&&['customers','suppliers'].includes(module.slug)&&(!areaAllowed('orders')||!areaAllowed('quotes'))}<div class="notice info"><div>Hier erscheinen nur Vorgänge Ihrer freigegebenen Fachbereiche. Für weitere Angebots- oder Auftragsakten benötigen Sie entsprechende Leserechte.{#if permitted(data,'reports')||permitted(data,'reports.read')} <a class="text-link" href="/reports">Berechtigte Finanznachweise in der Auswertung prüfen</a>{/if}</div></div>{/if}
+{#if tab==='linked'&&['customers','suppliers'].includes(module.slug)&&(!areaAllowed('orders')||!areaAllowed('quotes'))}<div class="notice info"><div>Hier erscheinen nur Vorgänge Ihrer freigegebenen Fachbereiche. Für weitere Angebots- oder Auftragsakten benötigen Sie entsprechende Leserechte.{#if permitted(data,'reports')||permitted(data,'reports.read')}{' '}<a class="text-link" href="/reports">Berechtigte Finanznachweise in der Auswertung prüfen</a>{/if}</div></div>{/if}
 <div class="detail-grid" id={isOrder ? "order-details" : undefined}>
   <div class="main-column stack">
     {#if selectedOrderArea}<section class="panel">

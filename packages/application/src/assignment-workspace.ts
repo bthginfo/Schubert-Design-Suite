@@ -101,7 +101,7 @@ export async function orderHandoff(db: DbClient, ctx: ActorContext, orderId: str
   if (!plan && !dispatch && !ctx.employeeId) return null;
   return one<{
     plans: { id: string; name: string }[];
-    assignment: { id: string; title: string; employee_name: string; starts_at: string; work_package_id: string | null } | null;
+    assignment: { id: string; title: string; employee_name: string; starts_at: string; status: string; work_package_id: string | null } | null;
     owner_name: string | null;
   }>(db, `
     SELECT COALESCE((SELECT jsonb_agg(p) FROM (
@@ -110,12 +110,12 @@ export async function orderHandoff(db: DbClient, ctx: ActorContext, orderId: str
       ORDER BY updated_at DESC, id LIMIT 2
     ) p), '[]'::jsonb) plans,
     (SELECT to_jsonb(d) FROM (
-      SELECT a.id, a.title, a.starts_at, a.work_package_id, e.name employee_name
+      SELECT a.id, a.title, a.starts_at, a.status, a.work_package_id, e.name employee_name
       FROM dispatch_assignments a JOIN employees e ON e.id = a.employee_id
       WHERE a.order_id = $1 AND a.legal_entity_id = $2
-        AND a.status = 'confirmed' AND a.ends_at > now()
+        AND a.status IN ('confirmed', 'draft') AND a.ends_at > now()
         AND ($4::boolean OR a.employee_id = $5)
-      ORDER BY a.starts_at, a.id LIMIT 1
+      ORDER BY a.status = 'confirmed' DESC, a.starts_at, a.id LIMIT 1
     ) d) assignment,
     (SELECT e.name FROM orders o JOIN employees e ON e.id = o.assigned_to
       WHERE o.id = $1 AND o.legal_entity_id = $2) owner_name

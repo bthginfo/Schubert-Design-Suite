@@ -132,6 +132,11 @@ export async function financeReviewIntegration(test:(label:string,run:()=>Promis
     const proposal=(await page('invoices','source=order&order_id='+order.id)).summary.orderSource;
     assert.deepEqual(proposal.lines.map((item:any)=>[item.position,Number(item.unit_price)]),[[1,1000],[2,200]]);assert(!('cost_unit' in proposal.lines[1]));
     assert.deepEqual(proposal.changes.map((item:any)=>[item.number,item.line_count]),[[early.number,1]]);
+    // What was already billed for the order is named, so nobody bills it twice; a full cancellation frees it again.
+    const billed=async()=>(await page('invoices','source=order&order_id='+order.id)).summary.orderSource.billed.map((item:any)=>[item.kind,item.status]);
+    assert.deepEqual(await billed(),[]);const first=await draft('normal',customer,'1000',{order_id:order.id});assert.deepEqual(await billed(),[['normal','draft']]);
+    const issued=await issue(first);assert.equal((await billed()).length,1);
+    await cancelInvoice(issued);assert.deepEqual(await billed(),[]);
     const confirmed=async(id:string)=>(await withTenant(ctx,db=>reportDetails(db,ctx,new URL('https://test.invalid/reports')))).order_costs.find((row:any)=>row.id===id)?.ordered_net;
     assert.equal(Number(await confirmed(order.id)),1200);
     // Data from before this rule: the change was accepted first and is already part of the confirmed budget.

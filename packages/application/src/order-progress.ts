@@ -48,7 +48,7 @@ export async function orderProgress(db:DbClient,ctx:ActorContext,ids:string[]):P
  CROSS JOIN LATERAL(SELECT count(*)::int packages,count(*) FILTER(WHERE w.status='done')::int packages_done,count(*) FILTER(WHERE w.status='in_progress')::int packages_running,
   count(*) FILTER(WHERE w.status<>'done' AND w.kind='rework')::int rework,count(*) FILTER(WHERE w.status<>'done' AND w.kind='survey')::int survey_open,count(*) FILTER(WHERE w.kind IN('survey','planning'))::int planning_work
   FROM work_packages w WHERE w.order_id=o.id AND w.status NOT IN('cancelled','deleted'))work
- CROSS JOIN LATERAL(SELECT count(*)::int claims,count(*) FILTER(WHERE c.open_amount<>0 AND c.transferred_to_id IS NULL)::int claims_open,count(*) FILTER(WHERE c.open_amount<>c.original_amount AND(c.transferred_to_id IS NULL OR EXISTS(SELECT 1 FROM payment_allocations a WHERE a.receivable_id=c.id)))::int claims_touched,count(*) FILTER(WHERE c.disputed)::int claims_disputed,
+ CROSS JOIN LATERAL(SELECT count(*)::int claims,count(*) FILTER(WHERE c.open_amount<>0 AND c.transferred_to_id IS NULL)::int claims_open,count(*) FILTER(WHERE c.open_amount<>c.original_amount AND(c.transferred_to_id IS NULL OR EXISTS(SELECT 1 FROM payment_allocations a WHERE a.receivable_id=c.id)))::int claims_touched,count(*) FILTER(WHERE c.disputed AND c.open_amount<>0 AND c.transferred_to_id IS NULL)::int claims_disputed,
   count(*) FILTER(WHERE i.kind IN('normal','final') AND i.gross_total>(SELECT COALESCE(sum(abs(x.gross_total)),0) FROM invoices x WHERE x.corrects_invoice_id=i.id AND x.issued_at IS NOT NULL))::int settled
   FROM receivables c JOIN invoices i ON i.id=c.invoice_id WHERE i.order_id=o.id)claim
  WHERE o.id=ANY($1::uuid[]) AND o.legal_entity_id=$2`,[ids,ctx.legalEntityId]);

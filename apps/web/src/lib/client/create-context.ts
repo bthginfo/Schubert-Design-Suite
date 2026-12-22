@@ -1,4 +1,4 @@
-import {calendarDate} from '@schubert/contracts';
+import {calendarDate,moduleBySlug} from '@schubert/contracts';
 import type {Field,Row} from './types';
 
 type Lookups=Record<string,{id:string;name:string}[]>;
@@ -33,9 +33,11 @@ export function dispatchCreateContext(day:string,employeeId?:string):Row{
  return {starts_at:day+'T08:00',ends_at:day+'T09:00',...(employeeId?{employee_id:employeeId}:{})};
 }
 
+/** Carries only relations the target knows: a list refuses a filter it cannot apply instead of showing everything. */
 export function createHref(slug:string,context:Record<string,unknown>):string{
- const params=new URLSearchParams({create:'1'});
+ const params=new URLSearchParams({create:'1'}),known=moduleBySlug(slug)?.fields;
  for(const key of ['customer_id','order_id','supplier_id','site_id','grave_plot_id','purchase_order_id',...(slug==='quotes'?['inquiry_id']:[])]){
+  if(key!=='inquiry_id'&&known&&!known.some(field=>field.key===key))continue;
   const value=context[key];if(typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))params.set(key,value);
  }
  return '/'+slug+'?'+params;

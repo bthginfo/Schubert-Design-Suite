@@ -37,6 +37,6 @@
 .settings-layout .settings-tabs .tab::after{display:none}
 .settings-layout .settings-tabs .tab.active{color:var(--forest);background:var(--accent-wash);box-shadow:none;font-weight:600}.settings-layout .settings-tabs .tab:hover:not(.active){background:var(--wash);color:var(--ink)}
 .settings-content{min-width:0}.settings-layout.account-layout{display:block}.account-layout .settings-tabs,.account-layout .settings-selector{display:none!important}
-@media(max-width:1250px){.settings-content :global(.settings-grid){grid-template-columns:1fr}}@media(max-width:1000px){.settings-layout{grid-template-columns:172px minmax(0,1fr);gap:18px}}
-@media(max-width:760px){.settings-layout{display:block}.settings-selector{display:flex;margin-bottom:18px}.settings-layout .settings-tabs{display:none}.settings-selector select{width:100%;min-height:48px}}
+@media(max-width:1250px){.settings-content :global(.settings-grid){grid-template-columns:1fr}}
+@media(max-width:1000px){.settings-layout{display:block}.settings-selector{display:flex;margin-bottom:18px}.settings-layout .settings-tabs{display:none}.settings-selector select{width:100%;min-height:48px}}
 </style>

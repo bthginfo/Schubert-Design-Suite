@@ -20,4 +20,12 @@ describe('Editable quote start values',()=>{
     expect(new URL(createHref('orders',context),'https://test.invalid').searchParams.has('inquiry_id')).toBe(false);
     expect(new URL(createHref('quotes',{inquiry_id:'not-an-id'}),'https://test.invalid').searchParams.has('inquiry_id')).toBe(false);
   });
+  it('opens every follow-up of an order with relations its list can filter by',()=>{
+    const context={customer_id:customer,order_id:customer,site_id:customer};
+    for(const slug of ['dispatch','work-packages','change-orders','purchase-orders','invoices','deliveries','acceptances','defects','tasks']){
+      const target=moduleBySlug(slug)!,params=new URL(createHref(slug,context),'https://test.invalid').searchParams;
+      expect(params.get('order_id'),slug).toBe(customer);
+      for(const key of params.keys())if(key!=='create')expect(target.fields.some(field=>field.key===key),slug+' '+key).toBe(true);
+    }
+  });
 });
