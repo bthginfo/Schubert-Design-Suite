@@ -18,6 +18,8 @@ export const documentDate=(value:unknown)=>{const date=new Date(String(value??''
 const isItem=(entry:Record<string,any>)=>!entry.line_type||entry.line_type==='item';
 
 /** Business letter with the address field and reference block of DIN 5008, so it fits a window envelope. */
+/** A measure such as „600 × 950 × 140 mm“ stays on one line; all other text breaks at its spaces. */
+const unbroken=/\d[\d.,]*(?:\s×\s\d[\d.,]*)*(?:\s(?:mm|cm|m²|m³|m|kg|%|€)(?![\p{L}\d]))?\S*|\S+/gu;
 export async function createBusinessPdf(s:BusinessSnapshot,options:BusinessPdfOptions={}){
  const pdf=await PDFDocument.create();pdf.registerFontkit(fontkit);
  const embed=(source:readonly string[])=>Promise.all(source.map(value=>pdf.embedFont(Buffer.from(value,'base64'),{subset:true})));
@@ -31,7 +33,7 @@ export async function createBusinessPdf(s:BusinessSnapshot,options:BusinessPdfOp
  const measure=(text:string,size:number,bold=false)=>runs(text,bold).reduce((sum,run)=>sum+run.font.widthOfTextAtSize(run.text,size),0);
  const wrap=(text:string,size:number,width:number,bold=false)=>text.split('\n').flatMap(paragraph=>{
   const rows:string[]=[];let row='';
-  for(const word of paragraph.split(/\s+/)){
+  for(const word of paragraph.match(unbroken)??['']){
    if(row&&measure(row+' '+word,size,bold)>width){rows.push(row);row='';}
    if(measure(word,size,bold)<=width){row+=(row?' ':'')+word;continue;}
    if(row){rows.push(row);row='';}

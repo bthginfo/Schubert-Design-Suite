@@ -39,5 +39,9 @@ describe('business letters',()=>{
   const value=snapshot([line(1)]);expect(Buffer.from(await createBusinessPdf(value)).equals(Buffer.from(await createBusinessPdf(value)))).toBe(true);
   await expect(createBusinessPdf(snapshot([line(1,{description:'漢'})]))).rejects.toMatchObject({code:'PDF_FONT_CHARACTER'});
  });
+ it('keeps a measure together with its unit',async()=>{
+  const [text]=await pageTexts(await createBusinessPdf(snapshot([line(1,{description:'Grabstein, Star Galaxy, 600 × 950 × 140 mm\nKanten rechts, Bogen, links: Bossiert 14 mm'}),line(2,{description:'Lieferung am 3. März, 12-teilig, 20 Meter Weg'})])));
+  expect(text).toMatch(/600 × 950 × 140 mm\|/);expect(text).toMatch(/14 mm\|/);expect(text.replace(/\|/g,' ')).toContain('Lieferung am 3. März, 12-teilig, 20 Meter Weg');
+ });
  it('writes calendar days in German order',()=>expect(documentDate('2026-02-03')).toBe('03.02.2026'));
 });
