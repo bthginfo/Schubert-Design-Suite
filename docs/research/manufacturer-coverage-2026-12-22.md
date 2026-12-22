@@ -28,7 +28,7 @@ K8 ist dabei unter Vorbehalt mitgezählt.
 | Terma | 10 Produkte | Datenblätter des Herstellers von 2018 bis 2021, bei einem Händler hinterlegt |
 | Agape | 9 Produkte | Datenblätter sind für automatischen Abruf gesperrt |
 | antoniolupi | 7 Produkte | Seite nennt Maße nicht in lesbarer Form |
-| K8 | 6 Produkte | Als „K8 Radiatori“ angelegt, Preisliste 2019 bei einem Händler. **Zu bestätigen:** ob der im Showroom genannte Name K8 diesen Hersteller meint |
+| K8 | 6 Produkte | Als „K8 Radiatori“ angelegt, Preisliste 2019 bei einem Händler. **Sehr wahrscheinlich richtig, nicht bestätigt:** siehe [Nachforschung](#k8-und-nero-auf-der-bisherigen-internetseite) |
 | Hansgrohe / AXOR | 5 Produkte | Quellen: Katalog Asien 2024 und Anleitung 2021. Verfügbarkeit in Deutschland offen |
 | Zazzeri | 5 Produkte | Weitere Maße stehen nur in CAD-Dateien |
 | Bette, KEUCO | je 3 Produkte | Angaben von Händlerseiten |
@@ -54,8 +54,17 @@ Diese drei Hersteller erlauben eine gewerbliche Weiterverwendung ihrer Seiteninh
 | Aparici, Living Ceramics | Nutzungsbedingungen untersagen die Übernahme in andere Sammlungen |
 | Luiz | Heimtextilien, einschränkende Nutzungsbedingungen |
 | 14oraitaliana | Seite nicht erreichbar, Konto beim Anbieter gesperrt. Händlerseiten nennen keine Maße oder lassen keinen automatischen Abruf zu |
-| Nero | Vermutlich Nero Ceramica. Deren Seite meldet eine Schadsoftware-Warnung, Händlerseiten sind nicht mehr abrufbar. Hersteller bitte bestätigen |
+| Nero | Auf der bisherigen Internetseite steht wahrscheinlich ein falsches Logo, siehe [Nachforschung](#k8-und-nero-auf-der-bisherigen-internetseite). Denkbar bleibt Nero Ceramica; deren Seite meldet eine Schadsoftware-Warnung |
 
 Die Seiten von Bette, KEUCO, Nimbus, Terma und VOLA lassen keinen automatischen Abruf zu. Sperren wurden nicht umgangen; die Angaben stammen aus Datenblättern und Seiten im Fachhandel. Das Studio zeigt dort „Angabe aus Händlerquelle“. Vor einem Angebot sind sie mit dem Hersteller abzugleichen.
 
 Diese Produkte lassen sich im Planungsstudio über **Eigenes Produkt anlegen** mit Name und Maßen ergänzen. Vollständige Sortimente und Originalmodelle brauchen Dateien und eine schriftliche Freigabe des Herstellers.
+
+## K8 und Nero auf der bisherigen Internetseite
+
+Geprüft am 22.12.2026 auf schubertdesign.de, öffentliche Seiten.
+
+- **K8:** Die Seite [Showroom](https://schubertdesign.de/showroom) nennt „AGAPE, ANTONIO LUPI, TUBES, K8 und viele mehr“. Auf der Markenseite fehlt K8. Die Fotos zeigen gestaltete Handtuchheizkörper. K8 Radiatori stellt genau solche Heizkörper her. Der Bezug ist damit sehr wahrscheinlich, aber nur mittelbar belegt. Die angelegten Produkte bleiben unter „K8 Radiatori“.
+- **Nero:** Die Seite [Marken](https://schubertdesign.de/marken) zeigt eine Bilddatei `1200px-Nero_logo.svg.png`. Name und Schriftzug sprechen für das Logo des Softwareherstellers Nero, nicht für eine Bad- oder Fliesenmarke. Vermutlich wurde beim Bau der Seite das falsche Logo eingesetzt. Das Logo verweist auf keine Herstellerseite, und im Text kommt Nero nicht vor. Es bleibt deshalb ohne Produkte.
+
+Wer den Showroom eingerichtet hat, kann beides in einem Satz klären. Bis dahin bleiben beide Einträge im Anbieterverzeichnis als ungeklärt gekennzeichnet.

@@ -1,0 +1,110 @@
+import { objectShape, type DesignElement, type DesignOperation, type DesignSnapshot, type Measure } from '@schubert/contracts';
+import { rectangleContour } from './contours.js';
+import { measureValue } from './model.js';
+import { mm, targetMeasure } from './precision.js';
+import { rectangularRoomClearPoints } from './room-dimensions.js';
+import { openingPlanGap } from './openings.js';
+import { projectDesign } from './views.js';
+
+/**
+ * Ready-made bathroom arrangements from neutral shapes. The search only knows the plan: walls, doors,
+ * windows and what already stands there. Supply lines, falls and regulations stay a matter of planning.
+ */
+export type BathSetKey = 'guest' | 'shower' | 'tub' | 'family';
+export type BathSet = { key: BathSetKey; label: string; hint: string; groups: GroupKey[] };
+type GroupKey = 'shower' | 'tub' | 'wash' | 'wash_small' | 'wash_double' | 'wc' | 'radiator';
+export const bathSets: BathSet[] = [
+  { key: 'guest', label: 'Gäste-WC', hint: 'Kleiner Waschtisch mit Spiegel und WC', groups: ['wash_small', 'wc'] },
+  { key: 'shower', label: 'Duschbad', hint: 'Offene Dusche, Waschplatz, WC und Handtuchheizkörper', groups: ['shower', 'wash', 'wc', 'radiator'] },
+  { key: 'tub', label: 'Wannenbad', hint: 'Badewanne, Waschplatz, WC und Handtuchheizkörper', groups: ['tub', 'wash', 'wc', 'radiator'] },
+  { key: 'family', label: 'Familienbad', hint: 'Dusche und Wanne, Doppelwaschtisch, WC und Handtuchheizkörper', groups: ['shower', 'tub', 'wash_double', 'wc', 'radiator'] },
+];
+/** Free floor kept in front of every piece; a usual starting value, not a certified movement area. */
+export const BATH_FRONT_MM = 600;
+
+/** Local position: x along the wall seen from inside, y from the wall into the room, z above the floor. */
+type Piece = { shape: string; x: number; y: number; z: number; w: number; d: number; h: number; label?: string; across?: boolean };
+type Variant = { w: number; d: number; side: number; front: number; tall: boolean; corner: boolean; pieces: Piece[] };
+const washplace = (w: number, d: number, basin: string): Variant => ({ w, d, side: 50, front: BATH_FRONT_MM, tall: true, corner: false, pieces: [
+  { shape: 'cabinet', label: 'Waschtischunterschrank', x: 0, y: 0, z: 290, w, d: d - 20, h: 420 }, { shape: basin, x: 0, y: 0, z: 710, w, d, h: 140 },
+  ...(basin === 'washbasin_double' ? [w * .27, w * .73] : [w / 2]).map((center): Piece => ({ shape: 'faucet', label: 'Waschtischarmatur', x: center - 25, y: 15, z: 850, w: 50, d: Math.min(170, d * .45), h: 170 })),
+  { shape: 'mirror', x: 0, y: 0, z: 1150, w, d: 25, h: 800 }] });
+const variants: Record<GroupKey, Variant[]> = {
+  wash: [washplace(800, 480, 'washbasin'), washplace(650, 480, 'washbasin'), washplace(600, 460, 'washbasin')],
+  wash_double: [washplace(1300, 480, 'washbasin_double'), washplace(1200, 480, 'washbasin_double'), washplace(800, 480, 'washbasin')],
+  wash_small: [washplace(500, 360, 'washbasin'), washplace(450, 320, 'washbasin'), washplace(400, 250, 'washbasin')],
+  wc: [200, 200, 150].map(side => ({ w: 370, d: 540, side, front: BATH_FRONT_MM, tall: false, corner: false, pieces: [{ shape: 'wc', x: 0, y: 0, z: 60, w: 370, d: 540, h: 360 }] })),
+  radiator: [[600, 1500], [500, 1500], [500, 1200]].map(([w, h]) => ({ w: w!, d: 90, side: 50, front: 300, tall: true, corner: false, pieces: [{ shape: 'radiator', x: 0, y: 0, z: 350, w: w!, d: 90, h: h! }] })),
+  shower: [[1200, 900], [1000, 900], [900, 800]].map(([w, d]) => ({ w: w!, d: d!, side: 0, front: BATH_FRONT_MM, tall: true, corner: true, pieces: [
+    { shape: 'shower_tray', x: 0, y: 0, z: 0, w: w!, d: d!, h: 30 }, { shape: 'rain_shower', x: w! / 2 - 150, y: 0, z: 1000, w: 300, d: 460, h: 1100 }, { shape: 'shower_screen', x: w! - 10, y: 0, z: 30, w: 10, d: d!, h: 2000, across: true }] })),
+  tub: [[1800, 800], [1700, 750], [1600, 700]].map(([w, d]) => ({ w: w!, d: d!, side: 0, front: BATH_FRONT_MM, tall: false, corner: true, pieces: [
+    { shape: 'bathtub_rect', x: 0, y: 0, z: 0, w: w!, d: d!, h: 570 }, { shape: 'faucet_wall', label: 'Wannenarmatur', x: w! / 2 - 100, y: 0, z: 700, w: 200, d: 190, h: 80 }] })),
+};
+const names: Record<GroupKey, string> = { shower: 'Dusche', tub: 'Badewanne', wash: 'Waschplatz', wash_small: 'Waschplatz', wash_double: 'Waschplatz', wc: 'WC', radiator: 'Handtuchheizkörper' };
+
+type Box = { x0: number; y0: number; x1: number; y1: number };
+type Wall = { x: number; y: number; ux: number; uy: number; long: number };
+type Spot = { group: GroupKey; variant: Variant; wall: Wall; start: number; mirrored: boolean; body: Box; zone: Box; front: Box };
+const hits = (a: Box, b: Box) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1;
+const within = (a: Box, b: Box) => a.x0 >= b.x0 - 1 && a.y0 >= b.y0 - 1 && a.x1 <= b.x1 + 1 && a.y1 <= b.y1 + 1;
+const span = (points: { x: number; y: number }[]): Box => ({ x0: Math.min(...points.map(p => p.x)), y0: Math.min(...points.map(p => p.y)), x1: Math.max(...points.map(p => p.x)), y1: Math.max(...points.map(p => p.y)) });
+const at = (wall: Wall, along: number, away: number) => ({ x: wall.x + wall.ux * along - wall.uy * away, y: wall.y + wall.uy * along + wall.ux * away });
+const area = (wall: Wall, from: number, to: number, near: number, far: number) => span([at(wall, from, near), at(wall, to, far)]);
+const angle = (degrees: number) => { const value = Number(degrees.toFixed(6)); return Object.is(value, -0) ? '0' : String(value); };
+
+export type BathLayout = { operations: DesignOperation[]; ids: string[]; pieces: number; notes: string[] };
+/** Rooms with four right-angled walls and known thicknesses; other shapes are furnished piece by piece. */
+export const furnishableRooms = (snapshot: DesignSnapshot) => snapshot.elements.filter(item => item.kind === 'room' && !!rectangularRoomClearPoints(snapshot, item.id));
+
+export function buildBathLayout(snapshot: DesignSnapshot, input: { set: BathSetKey; id: string; roomId: string }): BathLayout {
+  const set = bathSets.find(item => item.key === input.set), points = rectangularRoomClearPoints(snapshot, input.roomId);
+  if (!set) throw new Error('Diese Einrichtung ist unbekannt.');
+  if (!points) throw new Error('Die Einrichtung braucht einen rechteckigen Raum mit bekannten Wandstärken. In anderen Räumen die Ausstattung einzeln setzen.');
+  const corners = points.map(point => ({ x: Number(point.xMm), y: Number(point.yMm) })), floor = Number(points[0]!.zMm), inner = span(corners);
+  const walls = corners.map((from, i): Wall => { const to = corners[(i + 1) % 4]!, long = Math.hypot(to.x - from.x, to.y - from.y); return { x: from.x, y: from.y, ux: (to.x - from.x) / long, uy: (to.y - from.y) / long, long }; });
+  if (walls.some(wall => Math.abs(wall.ux) > .001 && Math.abs(wall.uy) > .001)) throw new Error('Der Raum steht schräg im Plan. Bitte die Ausstattung einzeln setzen.');
+  const doors: Box[] = [], windows: Box[] = [], taken: Box[] = [];
+  for (const opening of snapshot.elements) {
+    if (opening.kind !== 'opening' || opening.phase === 'demolition') continue;
+    const gap = openingPlanGap(snapshot, opening); if (!gap) continue;
+    const box = span(gap.outer.map(edge => ({ x: Number(edge.from.xMm), y: Number(edge.from.yMm) }))), width = Number(measureValue(snapshot, opening.widthMeasureId)), lying = box.x1 - box.x0 >= box.y1 - box.y0;
+    const reach = opening.openingType === 'window' ? 200 : Math.max(width, 700), grown = lying ? { ...box, y0: box.y0 - reach, y1: box.y1 + reach } : { ...box, x0: box.x0 - reach, x1: box.x1 + reach };
+    (opening.openingType === 'window' ? windows : doors).push(grown);
+  }
+  const standing = new Set(snapshot.elements.filter(item => (item.kind === 'stone_piece' && item.purpose !== 'floor' && item.purpose !== 'wall') || item.kind === 'catalog_object').filter(item => item.phase !== 'demolition').map(item => item.id)), found = new Map<string, { x: number; y: number }[]>();
+  for (const shape of projectDesign(snapshot, 'top').shapes) if (standing.has(shape.elementId)) found.set(shape.elementId, [...found.get(shape.elementId) ?? [], ...shape.points.map(p => ({ x: Number(p.xMm), y: Number(p.yMm) }))]);
+  for (const all of found.values()) if (all.length) taken.push(span(all));
+
+  const spots = (group: GroupKey, variant: Variant): Spot[] => walls.flatMap(wall => {
+    const last = wall.long - variant.w; if (last < -.5) return [];
+    const starts = variant.corner ? [0, last] : [last / 2, variant.side, last - variant.side, ...Array.from({ length: Math.floor(last / 100) }, (_, i) => (i + 1) * 100)];
+    return [...new Set(starts.map(value => Math.round(value)))].filter(start => start >= 0 && start <= last + 1).flatMap(start => {
+      const spot: Spot = { group, variant, wall, start, mirrored: variant.corner && start > last / 2, body: area(wall, start, start + variant.w, 0, variant.d), zone: area(wall, Math.max(0, start - variant.side), Math.min(wall.long, start + variant.w + variant.side), 0, variant.d), front: area(wall, start, start + variant.w, variant.d, variant.d + variant.front) };
+      return start - variant.side < -1 && !variant.corner || start + variant.w + variant.side > wall.long + 1 && !variant.corner || !within(spot.front, inner) || [...doors, ...taken].some(box => hits(box, spot.body)) || taken.some(box => hits(box, spot.front)) || variant.tall && windows.some(box => hits(box, spot.body)) ? [] : [spot];
+    });
+  });
+  const fits = (a: Spot, b: Spot) => !hits(a.zone, b.body) && !hits(a.body, b.zone) && !hits(a.body, b.front) && !hits(a.front, b.body);
+  let chosen: Spot[] | null = null;
+  for (let level = 0; level < 3 && !chosen; level++) {
+    const options = set.groups.map(group => spots(group, variants[group][level]!)); let steps = 0;
+    const search = (index: number, placed: Spot[]): Spot[] | null => { if (index === options.length) return placed; for (const spot of options[index]!) { if (++steps > 60000) return null; if (placed.every(other => fits(other, spot))) { const done = search(index + 1, [...placed, spot]); if (done) return done; } } return null; };
+    chosen = search(0, []);
+  }
+  if (!chosen) throw new Error(`Für „${set.label}“ ist neben Türen${taken.length ? ', vorhandener Ausstattung' : ''} und Bewegungsflächen zu wenig Platz. Eine kleinere Einrichtung wählen oder einzeln planen.`);
+
+  const parent = snapshot.frames[0]!.id, base = { phase: 'planned' as const, locked: false, sourceEvidenceVersionIds: [] as string[] }, operations: DesignOperation[] = [], ids: string[] = []; let pieces = 0;
+  chosen.forEach((spot, index) => {
+    const { variant, wall } = spot, grouped = variant.pieces.length > 1, id = `${input.id}:${index}`, turned = Math.atan2(-wall.uy, -wall.ux) * 180 / Math.PI;
+    // Back edge on the wall, front edge towards the room: local x runs against the wall direction, local y to the wall.
+    const corner = at(wall, spot.start + variant.w, variant.d), origin = { xMm: mm(corner.x), yMm: mm(corner.y), zMm: mm(floor) };
+    if (grouped) { const group: DesignElement = { ...base, id, parentId: parent, label: names[spot.group], kind: 'group', transform: { position: origin, rotationDeg: { x: '0', y: '0', z: angle(turned) } } }; operations.push({ type: 'add_element', element: group }); }
+    variant.pieces.forEach((piece, number) => {
+      const along = spot.mirrored ? variant.w - piece.x - piece.w : piece.x, x = variant.w - along - piece.w, y = variant.d - piece.y - piece.d, elementId = grouped ? `${id}:${number}` : id, heightId = `${elementId}:height`, measurements: Record<string, Measure> = { [heightId]: targetMeasure(mm(piece.h)) };
+      const local = piece.across ? { x: x + piece.w, y, turn: 90 } : { x, y, turn: 0 };
+      operations.push({ type: 'add_element', measurements, element: { ...base, id: elementId, parentId: grouped ? id : parent, label: piece.label ?? objectShape(piece.shape)!.label, kind: 'catalog_object', transform: grouped ? { position: { xMm: mm(local.x), yMm: mm(local.y), zMm: mm(piece.z) }, rotationDeg: { x: '0', y: '0', z: angle(local.turn) } } : { position: { ...origin, zMm: mm(floor + piece.z) }, rotationDeg: { x: '0', y: '0', z: angle(turned) } }, productVariantVersionId: 'unassigned:envelope', assetVersionId: null, accuracy: 'approximate', displayShape: piece.shape as never, footprint: piece.across ? rectangleContour(mm(piece.d), mm(piece.w)) : rectangleContour(mm(piece.w), mm(piece.d)), heightMeasureId: heightId, connectionElementIds: [], clearanceElementIds: [] } });
+      pieces++;
+    });
+    ids.push(id);
+  });
+  return { operations, ids, pieces, notes: [`Vor jedem Teil bleiben mindestens ${BATH_FRONT_MM / 10} cm frei, vor dem Heizkörper 30 cm.`, 'Anschlüsse, Gefälle und Vorwände sind nicht berücksichtigt.'] };
+}

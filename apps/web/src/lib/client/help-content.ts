@@ -47,6 +47,11 @@ export const guides:HelpGuide[]=[
   'Oben in der Akte steht immer der nächste Schritt: prüfen, freigeben, Version veröffentlichen. Beim Veröffentlichen entsteht das PDF für den Kunden.',
   'Sagt der Kunde zu, „Annahme dokumentieren“ wählen und eintragen, wer wann zugesagt hat. Der Auftrag wird dabei angelegt.',
  ],tip:'Möchte der Kunde etwas ändern, „Zur Überarbeitung / neue Version“ wählen. Die alte Fassung bleibt erhalten.'},
+ {id:'plan-quote',section:'sales',permission:'sales',title:'Aus einer Planung ein Angebot machen',intro:'Maße, Material und Mengen übernehmen statt abtippen.',href:'/studio',action:'Planungsstudio öffnen',words:'planung studio stückliste übernehmen positionen kalkulation angebot preis',steps:[
+  'Die Planung öffnen und unter „Projekt“ den Eintrag „Angebot erstellen“ wählen. Offene Änderungen werden dabei gespeichert.',
+  'Steine, Beläge, Inschriften und Produkte stehen als Positionen bereit. Bestätigte Verkaufspreise sind eingetragen, alle anderen Preise ergänzen Sie.',
+  'Lieferung und Montage hinzufügen, bei Belägen den Verschnitt berücksichtigen und speichern.',
+ ],tip:'Der Kunde ist schon eingetragen, wenn zur Planung ein Auftrag, ein Objekt oder eine Grabstätte gehört.'},
  {id:'portal',section:'sales',permission:'portal.publish',title:'Dem Kunden etwas im Portal zeigen',intro:'Angebote, Rechnungen und Unterlagen teilen, Fragen beantworten.',href:'/customers',action:'Kunden öffnen',words:'kundenportal zugang teilen freigeben nachricht passwort link widerruf',steps:[
   'In der Kundenakte unter „Kundenportal“ einen „Portalzugang anlegen“. Link und Passwort auf zwei verschiedenen Wegen weitergeben.',
   'Das Angebot oder die Unterlage öffnen und „Für Kunden sichtbar machen“ wählen. Der Kunde sieht nur, was Sie so geteilt haben.',
@@ -88,9 +93,10 @@ export const guides:HelpGuide[]=[
   'Schritt „Inschrift“: Text eingeben und auf dem Stein verschieben. Namen und Daten Zeichen für Zeichen mit der Vorlage vergleichen.',
   'Schritt „Prüfen“: die offenen Punkte abarbeiten. Schritt „Präsentieren“: Zeichnung, PDF oder Kundenbild ausgeben.',
  ],tip:'Unter der Zeichnung stellen Sie mm, cm oder m ein. „So geht’s“ erklärt die Bedienung direkt im Studio.'},
- {id:'room',section:'planning',permission:'planning',title:'Einen Grundriss planen',intro:'Raum, Öffnungen und Naturstein maßhaltig zeichnen.',href:'/studio',action:'Planungsstudio öffnen',words:'bad küche raum wand tür fenster fensterbank arbeitsplatte aufmaß',steps:[
+ {id:'room',section:'planning',permission:'planning',title:'Einen Grundriss planen',intro:'Raum, Öffnungen und Naturstein maßhaltig zeichnen.',href:'/studio',action:'Planungsstudio öffnen',words:'bad küche raum wand tür fenster fensterbank arbeitsplatte aufmaß einrichten dusche wanne wc waschtisch',steps:[
   '„Raum & Naturstein“ wählen und mit Maßen oder mit einem vorhandenen Plan beginnen. Bei einem Plan zuerst den Maßstab an einem bekannten Maß einstellen.',
   'Raum anlegen und angeben, ob Ihre Maße Innenmaße oder Achsmaße sind. Türen und Fenster über „Hinzufügen“ ergänzen.',
+  'Mit „Bad einrichten“ setzen Sie Waschplatz, WC, Dusche oder Wanne auf einmal in den Raum. Danach lässt sich jedes Teil verschieben oder durch ein Herstellerprodukt ersetzen.',
   'Arbeitsplatten, Fensterbänke oder Beläge hinzufügen. Zum Ändern das Bauteil anklicken; seine Angaben stehen unter „Eigenschaften“, am Handy unter „Details“.',
   'In 3D prüfen, ob alles passt. Verdeckte Bauteile sehen Sie, wenn Sie dort die Wände ausschalten.',
  ]},

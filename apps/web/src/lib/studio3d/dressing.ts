@@ -53,7 +53,7 @@ function instanced(geometry:THREE.BufferGeometry,material:THREE.Material,placeme
 const place=(x:number,y:number,z:number,turn:number,scale:number,tilt=0,stretch=1)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt,turn,0,'YXZ')),new THREE.Vector3(scale,scale*stretch,scale));
 function flatShape(points:Point[]){const shape=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z))),geometry=new THREE.ShapeGeometry(shape);geometry.rotateX(-Math.PI/2);const p=geometry.getAttribute('position'),uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=p.getX(i);uv[i*2+1]=-p.getZ(i);}geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));return geometry;}
 export type DressingContext={snapshot:DesignSnapshot;root:THREE.Group;library:StoneLibrary;box:THREE.Box3;facing:number;ground:number;small:boolean};
-export type Dressing={group:THREE.Group;lamps:THREE.Vector3[];ready:Promise<void>;dispose:()=>void};
+export type Dressing={group:THREE.Group;lamps:THREE.Vector3[];/** Planned wall lights: a soft glow around the shade beside the lamps overhead. */glows?:THREE.Vector3[];ready:Promise<void>;dispose:()=>void};
 
 /** Beds: the area inside every grave border, in scene metres. */
 function beds(snapshot:DesignSnapshot){
@@ -124,7 +124,8 @@ export function dressRoom(context:DressingContext):Dressing{
  const owned:{dispose():void}[]=[],lamps:THREE.Vector3[]=[];
  // Planned ceiling lights give the light; only a room without any gets neutral recessed lamps.
  for(const e of snapshot.elements){if(e.kind!=='catalog_object'||e.phase==='demolition'||(e.displayShape??detectObjectShape(e.label).key)!=='ceiling_light')continue;const b=new THREE.Box3();for(const child of root.children)if(child.userData.elementId===e.id)b.expandByObject(child);if(b.isEmpty()||lamps.length>8)continue;const at=b.getCenter(new THREE.Vector3());lamps.push(at.setY(b.min.y-.004));}
- const planned=lamps.length>0;
+ const planned=lamps.length>0,glows:THREE.Vector3[]=[],middle=nodes.reduce((sum,n)=>[sum[0]+n[0]/nodes.length,sum[1]+n[1]/nodes.length] as Point,[0,0] as Point);
+ for(const e of snapshot.elements){if(e.kind!=='catalog_object'||e.phase==='demolition'||glows.length>5||(e.displayShape??detectObjectShape(e.label).key)!=='wall_light')continue;const b=new THREE.Box3();for(const child of root.children)if(child.userData.elementId===e.id)b.expandByObject(child);if(b.isEmpty())continue;const at=b.getCenter(new THREE.Vector3()),into=new THREE.Vector3(middle[0]-at.x,0,middle[1]-at.z).normalize();glows.push(at.addScaledVector(into,.12));}
  for(const e of snapshot.elements){if(e.kind!=='room'||e.phase==='demolition')continue;const contour=roomContour(snapshot,e.id);if(!contour)continue;const heights=e.boundary.map(b=>snapshot.elements.find(w=>w.id===b.wallId)).map(w=>w?.kind==='wall'?Number(measureValue(snapshot,w.heightMeasureId)??0):0),height=Math.min(...heights.filter(h=>h>0));if(!Number.isFinite(height))continue;
   const outline=contourPolygon(contour)[0];if(!outline)continue;const geometry=flatShape((outline.outer as Point[]).map(([x,y])=>[x/1000,-y/1000])),material=new THREE.MeshStandardMaterial({color:0xf6f4ef,roughness:.95,side:THREE.BackSide}),ceiling=new THREE.Mesh(geometry,material);ceiling.position.y=height/1000-.002;ceiling.userData.ceiling=true;owned.push(geometry,material);group.add(ceiling);
   if(planned)continue;
@@ -137,6 +138,6 @@ export function dressRoom(context:DressingContext):Dressing{
   let best:{x:number;z:number;gap:number}|null=null;for(const[x0,z0]of nodes){const x=x0+Math.sign(cx-x0)*.42,z=z0+Math.sign(cz-z0)*.42,gap=Math.min(9,...taken.map(b=>Math.hypot(Math.max(b.min.x-x,0,x-b.max.x),Math.max(b.min.z-z,0,z-b.max.z))));if(!best||gap>best.gap)best={x,z,gap};}
   if(!best||best.gap<.34)return;const variants=await loadPlants('potted');if(!live)return;const plant=new THREE.Group();for(const part of variants[0]!){const mesh=new THREE.Mesh(part.geometry,part.material);mesh.castShadow=mesh.receiveShadow=true;plant.add(mesh);}plant.position.set(best.x,Math.max(ground,0)+floorTop(root,best.x,best.z),best.z);plant.scale.setScalar(1.15);plant.rotation.y=1.1;plant.userData.dressing=true;group.add(plant);
  })().catch(()=>{/* Optional decoration only. */});
- return{group,lamps,ready,dispose(){live=false;for(const item of owned)item.dispose();group.clear();}};
+ return{group,lamps,glows,ready,dispose(){live=false;for(const item of owned)item.dispose();group.clear();}};
 }
 function floorTop(root:THREE.Group,x:number,z:number){const hit=new THREE.Raycaster(new THREE.Vector3(x,1.2,z),new THREE.Vector3(0,-1,0)).intersectObjects(root.children.filter(c=>!c.userData.wall),true)[0];return hit?Math.max(0,hit.point.y):0;}

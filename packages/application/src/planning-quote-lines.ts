@@ -1,0 +1,57 @@
+import {objectShape,type DesignSnapshot} from '@schubert/contracts';
+import {dec} from '@schubert/domain';
+import {workshopList,type WorkshopMaterial} from '@schubert/geometry';
+
+export type QuoteProduct={product_id:string;name:string;manufacturer:string|null;article:string|null;width:string|null;depth:string|null;height:string|null};
+export type QuotePrice={id:string;product_id:string;amount:string;basis_quantity:string;min_quantity:string;currency:string;unit:string;tax_rate:string};
+export type QuoteLine={description:string;quantity:string;unit:'piece'|'m2';product_id?:string;price_version_id?:string;unit_price?:string;tax_rate?:string};
+
+const mm=(value:string|null)=>value===null?null:dec(value).toDecimalPlaces(1).toFixed().replace('.',',');
+const size=(values:(string|null)[])=>{const known=values.map(mm).filter(value=>value!==null);return known.length>1?known.join(' × ')+' mm':'';};
+/** Workshop remarks on open work, reserve and cut plates do not belong into an offer. */
+const forCustomer=(notes:string[])=>notes.filter(note=>!/offen|noch festlegen|ganze Platten/.test(note)).map(note=>note.replace(/, (\d+ Stück, )?ohne Zugabe.*$/,'')).join('. ');
+/** Equal edges are named once: "Kanten umlaufend: Gefast 3 mm". */
+function edges(list:{side:string;profile:string}[]){
+ const sides=new Map<string,string[]>();for(const edge of list)sides.set(edge.profile,[...sides.get(edge.profile)??[],edge.side]);
+ return [...sides].map(([profile,named])=>`Kanten ${['unten','rechts','oben','links'].every(side=>named.includes(side))?'umlaufend':named.join(', ')}: ${profile}`).join('\n');
+}
+const sentence=(...parts:(string|null|undefined)[])=>parts.filter(Boolean).join(', ');
+/** The stage of a confirmed price list that fits the quantity. Two equal candidates stay an explicit choice of the person. */
+export function clearPrice(prices:readonly QuotePrice[],productId:string,quantity:string,unit:string,currency:string){
+ const fitting=prices.filter(price=>price.product_id===productId&&price.unit===unit&&price.currency===currency&&dec(price.min_quantity).lte(quantity)&&dec(price.basis_quantity).gt(0)),stage=fitting.reduce<ReturnType<typeof dec>|null>((best,price)=>!best||dec(price.min_quantity).gt(best)?dec(price.min_quantity):best,null),best=stage?fitting.filter(price=>dec(price.min_quantity).eq(stage)):[];
+ return best.length===1?best[0]!:null;
+}
+/**
+ * Positions of a quote as the plan describes them: every stone, covering, inscription and product with its dimensions.
+ * Quantities are the planned ones without waste; a price appears only when exactly one confirmed price fits.
+ */
+export function quoteLinesFromPlan(snapshot:DesignSnapshot,materials:Record<string,WorkshopMaterial>,products:Record<string,QuoteProduct>,prices:readonly QuotePrice[],currency:string):QuoteLine[]{
+ const lines:QuoteLine[]=[];
+ const stones=new Map<string,QuoteLine>();
+ for(const row of workshopList(snapshot,materials).rows){
+  const covering=row.use==='Belag',border=row.use==='Grabeinfassung',material=row.material??'Material noch offen',what=row.label===row.use||covering?row.label:`${row.use} „${row.label}“`;
+  const facts=covering?[forCustomer(row.notes),'Fläche laut Plan, ohne Verschnitt']:[row.finishes.join(', '),edges(row.edges),row.machining.length?'Bearbeitung: '+row.machining.join('; '):'',border?forCustomer(row.notes):''];
+  const dimensions=covering?(row.thicknessMm?`Stärke ${mm(row.thicknessMm)} mm`:''):size([row.lengthMm,row.widthMm,row.thicknessMm]),description=[sentence(what,material,dimensions),...facts.filter(Boolean)].join('\n');
+  if(covering){if(dec(row.areaM2).gt(0))lines.push({description,quantity:row.areaM2,unit:'m2'});continue;}
+  // Equal stones, such as the steps of a staircase, become one position.
+  const plain=description.replace(/\s\d+(?=[“,])/,''),known=stones.get(plain);if(known){known.quantity=dec(known.quantity).plus(1).toFixed();known.description=plain;}else{const line:QuoteLine={description,quantity:'1',unit:'piece'};stones.set(plain,line);lines.push(line);}
+ }
+ for(const element of snapshot.elements)if(element.kind==='inscription'&&element.phase==='planned'&&element.exactText.trim()){
+  const letters=Array.from(element.exactText).filter(char=>!/\s/.test(char)).length;
+  lines.push({description:[`Inschrift, ${letters} Zeichen ohne Leerzeichen`,element.exactText.trim()].join('\n'),quantity:'1',unit:'piece'});
+ }
+ const objects=new Map<string,{line:QuoteLine;count:number}>();
+ for(const element of snapshot.elements){
+  if(element.kind!=='catalog_object'||element.phase!=='planned')continue;
+  const product=element.productVariantVersionId?products[element.productVariantVersionId]:undefined,key=product?element.productVariantVersionId!:element.label+'|'+(element.displayShape??''),known=objects.get(key);if(known){known.count++;continue;}
+  const name=product?[...new Set(product.name.split(' · ').map(part=>part.trim()))].join(' · '):element.label;
+  const description=product?[product.manufacturer&&!name.toLowerCase().startsWith(product.manufacturer.toLowerCase())?product.manufacturer+' '+name:name,sentence(product.article&&!name.includes(product.article)?'Artikel '+product.article:null,size([product.width,product.depth,product.height]))].filter(Boolean).join('\n'):[element.label,sentence(element.displayShape&&objectShape(element.displayShape)?.label!==element.label?objectShape(element.displayShape)?.label:null,'Produkt noch offen')].join('\n');
+  objects.set(key,{count:1,line:{description,quantity:'1',unit:'piece',...(product?{product_id:product.product_id}:{})}});
+ }
+ for(const {line,count} of objects.values()){
+  line.quantity=String(count);const price=line.product_id?clearPrice(prices,line.product_id,line.quantity,line.unit,currency):null;
+  if(price){line.price_version_id=price.id;line.unit_price=dec(price.amount).div(price.basis_quantity).toDecimalPlaces(6).toFixed();line.tax_rate=dec(price.tax_rate).toFixed();}
+  lines.push(line);
+ }
+ return lines;
+}

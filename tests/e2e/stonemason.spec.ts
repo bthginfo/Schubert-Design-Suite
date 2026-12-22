@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {login} from './login.js';
+import {chooseSelect} from './select-choice.js';
 
 /** The working day of a stonemason in the studio: build it, finish it, read the list, hand out every file. */
 async function newMemorial(page:Page,name:string){
@@ -121,4 +122,26 @@ test('A wall takes a covering in strips, and a ceiling light hangs below the cei
  const light=elements().find(item=>item.displayShape==='ceiling_light'),cover=elements().find(item=>item.kind==='surface');expect(Number(light.transform.position.zMm)).toBeGreaterThan(2000);expect(cover.transform.rotationDeg.x).toBe('90');expect(cover.surfaceType).toBe('wall');
  // The covering is known again from the wall it lies on.
  await page.locator('#studio-elements-panel').getByRole('button',{name:/Wand 1/}).first().click();await expect(page.locator('.covering').getByRole('button',{name:/Wall&decò WET System öffnen/})).toBeVisible();
+});
+test('A bathroom is furnished in one step and its plan becomes a saved quote',async({page})=>{
+ test.setTimeout(240000);await login(page,'OFFICE');const name='TEST Bad Angebot '+randomUUID().slice(0,6);
+ await page.goto('/studio');await page.getByRole('button',{name:/Raum & Naturstein/}).click();await page.getByRole('textbox',{name:'Projektname',exact:true}).fill(name);await page.getByRole('button',{name:'Planung beginnen',exact:true}).click();
+ const dialog=page.getByRole('dialog');for(const [field,value]of[['Lichte Raumbreite (mm)','3400'],['Lichte Raumtiefe (mm)','2600'],['Raumhöhe (mm)','2550'],['Wandstärke ohne Belag (mm)','120']] as const)await dialog.getByRole('textbox',{name:field,exact:true}).fill(value);
+ await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();await expect(dialog).toBeHidden();
+ await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Bad einrichten/}).click();
+ await expect(page.getByRole('heading',{name:'Bad einrichten'})).toBeVisible();await expect(dialog.locator('li svg')).toHaveCount(4);await audit(page);await dialog.getByRole('button',{name:/^Duschbad/}).click();await expect(dialog).toBeHidden();
+ await expect(page.locator('.plan-shape.kind-catalog_object[tabindex="0"]').first()).toBeVisible();
+ // The quote takes the saved state, so the open changes are stored first.
+ await page.getByRole('button',{name:/^Projekt/}).first().click();await page.getByRole('button',{name:/^Angebot erstellen/}).first().click();await page.waitForURL(/\/quotes\?/,{timeout:30000});
+ await expect(page.getByText(/^9 Positionen aus der Planung übernommen$/)).toBeVisible();await expect(page.getByLabel('Titel *')).toHaveValue(name);const lines=page.locator('.line-item');await expect(lines).toHaveCount(9);
+ await expect(page.locator('#line-description-0')).toHaveValue(/Duschwanne/);await expect(page.locator('#line-price-0')).toHaveValue('');await audit(page);
+ for(let i=0;i<9;i++)await page.locator('#line-price-'+i).fill('100');
+ await chooseSelect(page,page.getByLabel('Kunde *'),{index:1});await page.getByRole('button',{name:'Speichern',exact:true}).click();await page.waitForURL(/\/quotes\/[0-9a-f-]{36}/,{timeout:30000});
+ await expect(page.getByText(/1\.071,00\s€ brutto/).first()).toBeVisible();await expect(page.getByText(/Duschwanne/).first()).toBeVisible();
+ await page.getByRole('link',{name:'Planung öffnen'}).click();await page.waitForURL(/\/studio\/[0-9a-f-]{36}\?variant=/);
+});
+test('A plan opened on the phone leads to a readable quote without sideways scrolling',async({page})=>{
+ test.setTimeout(150000);await page.setViewportSize({width:390,height:844});await login(page,'OFFICE');await newMemorial(page,'TEST Angebot mobil '+randomUUID().slice(0,6));
+ await page.getByRole('button',{name:/^Projekt/}).first().click();await page.getByRole('button',{name:/^Angebot erstellen/}).first().click();await page.waitForURL(/\/quotes\?/,{timeout:30000});
+ await expect(page.getByText(/^1 Position aus der Planung übernommen$/)).toBeVisible();await expect(page.locator('#line-description-0')).toHaveValue(/600 × 900 × 120 mm/);expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
 });

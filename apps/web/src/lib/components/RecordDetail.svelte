@@ -24,6 +24,7 @@
   } from "#lib/client/api.ts";
   import DriveImportPanel from "./DriveImportPanel.svelte";
   import CutoverPanel from "./CutoverPanel.svelte";
+  import { noteParts } from "#lib/client/note-links.ts";
   import Icon from "./Icon.svelte";
   import Status from "./Status.svelte";
   import { showSavedToast } from "#lib/client/saved-toast.ts";
@@ -824,7 +825,7 @@
                         name="arrow"
                         size={13}
                       /></a
-                    >{:else}{field.type === "money"
+                    >{:else if field.type === "textarea"}{#each noteParts(display(record[field.key], field.key, data)) as part}{#if part.href}<a class="text-link" href={part.href}>{part.text}<Icon name="arrow" size={13} /></a>{:else}{part.text}{/if}{/each}{:else}{field.type === "money"
                       ? currencyAmount(
                           record[field.key],
                           record.currency || "EUR",

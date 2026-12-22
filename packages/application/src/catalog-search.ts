@@ -6,18 +6,19 @@ import{D,parseMillimetres}from'@schubert/geometry';
 import{PUBLIC_CATALOG_VERSION}from'./catalog-public-data.js';
 import{findPublicProducts,occursInPublicProducts,publicNames}from'./catalog-public-search.js';
 const dimension=z.string().trim().max(32).transform(raw=>{const value=parseMillimetres(raw);requireRule(value!==null&&new D(value).gte(0),'CATALOG_FILTER_SIZE','Einen eindeutigen nichtnegativen Größenfilter in mm eingeben.');return value!;});
-export const planningProductSearchSchema=z.strictObject({q:z.string().trim().max(150).default(''),/** How many hits the list shows; more on request. */show:z.number().int().min(30).max(300).default(30),include_id:z.uuid().optional(),manufacturer_id:z.uuid().optional(),shape:objectShapeSchema.optional(),product_kind:z.enum(['merchandise','raw_material','stone_piece','service','subcontract','machine','transport','flat_rate']).optional(),surface_finish:z.string().trim().max(150).optional(),installation_type:z.string().trim().max(150).optional(),min_width_mm:dimension.optional(),max_width_mm:dimension.optional(),min_depth_mm:dimension.optional(),max_depth_mm:dimension.optional(),min_height_mm:dimension.optional(),max_height_mm:dimension.optional(),availability:z.enum(['all','available','limited','unavailable','unknown']).default('all')});
+export const planningProductSearchSchema=z.strictObject({q:z.string().trim().max(150).default(''),/** Products the company's latest plans already use, most recent first. */recent:z.literal(true).optional(),/** How many hits the list shows; more on request. */show:z.number().int().min(30).max(300).default(30),include_id:z.uuid().optional(),manufacturer_id:z.uuid().optional(),shape:objectShapeSchema.optional(),product_kind:z.enum(['merchandise','raw_material','stone_piece','service','subcontract','machine','transport','flat_rate']).optional(),surface_finish:z.string().trim().max(150).optional(),installation_type:z.string().trim().max(150).optional(),min_width_mm:dimension.optional(),max_width_mm:dimension.optional(),min_depth_mm:dimension.optional(),max_depth_mm:dimension.optional(),min_height_mm:dimension.optional(),max_height_mm:dimension.optional(),availability:z.enum(['all','available','limited','unavailable','unknown']).default('all')});
 function permitted(ctx:ActorContext){requireRule(canSearchPlanningProducts(ctx.permissions),'FORBIDDEN','Die Produktbibliothek ist für diesen Zugang nicht freigegeben.',403);}
 function like(value:string){return'%'+value.replace(/[\\%_]/g,'\\$&')+'%';}
 async function productQuery(db:DbClient,q:string){if(!q.trim())return parseProductQuery('');const makers=await rows<{name:string}>(db,"SELECT name FROM manufacturers WHERE status NOT IN('deleted','inactive') ORDER BY name LIMIT 400");return parseProductQuery(q,[...publicNames,...makers.map(maker=>maker.name)],occursInPublicProducts);}
 /** Exported separately for a real PostgreSQL fixture test, without a mocked query. */
-export async function planningProductsInTransaction(db:DbClient,input:z.infer<typeof planningProductSearchSchema>,limit=30,known?:ProductQuery){
+export async function planningProductsInTransaction(db:DbClient,input:z.infer<typeof planningProductSearchSchema>,limit=30,known?:ProductQuery,only?:string[]){
  requireRule(Number.isInteger(limit)&&limit>=1&&limit<=300,'CATALOG_RESULT_LIMIT','Die Ergebnisgrenze der Produktabfrage prüfen.');
  const params:unknown[]=[input.include_id??null],conditions:string[]=[];const bind=(value:unknown)=>{params.push(value);return'$'+params.length;};
  const query=known??await productQuery(db,input.q),words=normalizedSql("concat_ws(' ',p.name,p.sku,p.description,m.name,v.name,v.manufacturer_sku,v.gtin,v.color,v.installation_type)");
  // The typed text as it stands always counts, so an article number is found whatever characters it contains.
  const terms=query.terms.map(term=>'('+[...term.text.map(word=>`${words} LIKE ${bind(like(word))}`),...(term.shapes.length?[`v.validation_report->>'displayShape'=ANY(${bind(term.shapes)}::text[])`]:[]),...term.sizesMm.flatMap(size=>['width','depth','height'].map(axis=>`abs(v.${axis}_mm-${bind(size)}::numeric)<=${SIZE_TOLERANCE_MM}`))].join(' OR ')+')');
  conditions.push(terms.length?`(concat_ws(' ',p.name,p.sku,v.name,v.manufacturer_sku,v.gtin) ILIKE ${bind(like(input.q))} OR (${terms.join(' AND ')}))`:'true');
+ if(only)conditions.push(`v.id=ANY(${bind(only)}::uuid[])`);
  if(input.shape)conditions.push(`v.validation_report->>'displayShape'=${bind(input.shape)}`);
  if(input.manufacturer_id)conditions.push('p.manufacturer_id='+bind(input.manufacturer_id)+'::uuid');
  if(input.product_kind)conditions.push('p.kind='+bind(input.product_kind));
@@ -34,6 +35,12 @@ export async function planningProductsInTransaction(db:DbClient,input:z.infer<ty
  LEFT JOIN blob_objects bytes ON bytes.id=source.blob_object_id AND bytes.status='available' AND bytes.scan_status='clean' AND bytes.content_hash=source.content_hash
  WHERE ((v.status='approved' AND v.approved_at IS NOT NULL) OR (v.status='source_reference' AND v.validation_report->>'kind' IN('manufacturer_public_reference','own_product_entry') AND v.content_hash IS NOT NULL)) AND(v.id=$1::uuid OR(pv.active_version_id=v.id AND p.active IS DISTINCT FROM false AND p.status NOT IN('deleted','inactive','archived') AND ${conditions.join(' AND ')})) ORDER BY(v.id=$1::uuid) DESC NULLS LAST,p.name,v.name,v.id LIMIT ${limit}`,params);
 }
+/** Only the latest state of the most recently changed plans counts; replaced or withdrawn products drop out. */
+async function recentProducts(db:DbClient,input:z.infer<typeof planningProductSearchSchema>){
+ const ids=(await rows<{id:string}>(db,`SELECT e->>'productVariantVersionId' id FROM(SELECT head_revision_id,updated_at FROM design_variants WHERE head_revision_id IS NOT NULL AND status<>'deleted' ORDER BY updated_at DESC LIMIT 40)v JOIN design_revisions r ON r.id=v.head_revision_id CROSS JOIN LATERAL jsonb_array_elements(r.snapshot->'elements')e
+  WHERE e->>'kind'='catalog_object' AND e->>'productVariantVersionId' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' GROUP BY 1 ORDER BY max(v.updated_at) DESC,1 LIMIT 12`)).map(row=>row.id);
+ return ids.length?(await planningProductsInTransaction(db,input,30,undefined,ids)).sort((a:any,b:any)=>ids.indexOf(a.id)-ids.indexOf(b.id)):[];
+}
 /** Verified built-in references the company has not stored yet. Choosing one stores it. */
 async function builtInProducts(db:DbClient,input:z.infer<typeof planningProductSearchSchema>,query:ProductQuery,limit:number){
  if(!['all','unknown'].includes(input.availability)||input.product_kind&&input.product_kind!=='merchandise'||input.surface_finish)return{items:[],total:0,refine:[]};
@@ -44,7 +51,8 @@ async function builtInProducts(db:DbClient,input:z.infer<typeof planningProductS
 }
 export async function searchPlanningProducts(ctx:ActorContext,payload:unknown){
  permitted(ctx);const input=planningProductSearchSchema.parse(payload);
- return withTenant(ctx,async db=>{const query=await productQuery(db,input.q),items=await planningProductsInTransaction(db,input,input.show,query),builtIn=await builtInProducts(db,input,query,input.show-items.length);
+ return withTenant(ctx,async db=>{if(input.recent){const items=await recentProducts(db,input);return{items,builtIn:[],refine:[],total:items.length,corrected:null,shapes:[],possiblyMore:false,availabilityMeaning:''};}
+  const query=await productQuery(db,input.q),items=await planningProductsInTransaction(db,input,input.show,query),builtIn=await builtInProducts(db,input,query,input.show-items.length);
   const total=items.length+builtIn.total,more=items.length===input.show||total>input.show;
   return{items,builtIn:builtIn.items,refine:builtIn.refine,total:items.length===input.show?null:total,corrected:query.corrected,shapes:[...new Set(query.terms.flatMap(term=>term.shapes))].map(key=>({key,label:productShapeLabel(key)})),possiblyMore:more,availabilityMeaning:'Befristete schriftliche Auskunft zur konkreten Variante; keine Reservierung oder Liefergarantie.'};});
 }

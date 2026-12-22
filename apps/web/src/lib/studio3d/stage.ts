@@ -39,6 +39,8 @@ export const plainMood:Mood={light:'day',side:'left',brightness:0};
 /** Polished dark stone mirrors whatever is behind the viewer. A strongly green garden would tint it, so reflections are calmed. */
 function neutralise(data:Float32Array){for(let i=0;i+3<data.length;i+=4){const grey=data[i]!*.2126+data[i+1]!*.7152+data[i+2]!*.0722;for(let c=0;c<3;c++)data[i+c]=data[i+c]!*.35+grey*.65+.14;}}
 const LAMP_LIGHT=10;
+/** A wall light accents its surroundings; the room stays lit from above. */
+const GLOW_LIGHT=1.6;
 const cache=new Map<Surrounding,Promise<THREE.DataTexture>>();
 /** Daylight pictures contain the bare sun. It is limited here because the sun is its own light in the scene. */
 export function loadLight(key:Surrounding):Promise<THREE.DataTexture>{
@@ -62,14 +64,14 @@ function contactShade(width:number,depth:number,edge:number){
 }
 /** Light, backdrop and ground around the plan. The plan itself is never changed by it. */
 export class Stage{
- readonly group=new THREE.Group();readonly sun=new THREE.DirectionalLight();private readonly fill=new THREE.HemisphereLight(0xffffff,0xc9c6bd,1);private readonly sky=new THREE.DirectionalLight();private readonly sunHome=new THREE.Vector3();private skyPower=1;private readonly lamps=new THREE.Group();private readonly lamp=new THREE.SpotLight(0xffecd2,0,0,.98,1,2);private lampPlaces:THREE.Vector3[]=[];private reach=1;
+ readonly group=new THREE.Group();readonly sun=new THREE.DirectionalLight();private readonly fill=new THREE.HemisphereLight(0xffffff,0xc9c6bd,1);private readonly sky=new THREE.DirectionalLight();private readonly sunHome=new THREE.Vector3();private skyPower=1;private readonly lamps=new THREE.Group();private readonly lamp=new THREE.SpotLight(0xffecd2,0,0,.98,1,2);private lampPlaces:THREE.Vector3[]=[];private readonly glows=new THREE.Group();private reach=1;
  private readonly pmrem:THREE.PMREMGenerator;private readonly fallback:THREE.Texture;private readonly backdrop=gradient([[0,'#f3f5f4'],[.55,'#e9ebe9'],[1,'#d9dcd9']],false);private environment:THREE.Texture|null=null;private picture:THREE.Texture|null=null;private sequence=0;private box=new THREE.Box3();private facing=0;private memorial=false;private room=false;
  private dressing:Dressing|null=null;private plan:{snapshot:DesignSnapshot;root:THREE.Group}|null=null;private groundLevel=0;private furnish=true;readonly small=matchMedia('(max-width: 760px)').matches;
  /** Planting and surroundings around the plan. They are never part of it. */
  dress(plan:{snapshot:DesignSnapshot;root:THREE.Group}|null,furnish:boolean){this.plan=plan;this.furnish=furnish;this.redress();}
  get dressed(){return this.dressing?.group??null;}
  get dressingReady(){return this.dressing?.ready??Promise.resolve();}
- private hang(places:THREE.Vector3[]){this.lampPlaces=places;for(const child of[...this.lamps.children])this.lamps.remove(child);const power=LAMP_LIGHT*this.tone.lamps/Math.max(1,places.length)**.5;for(const place of places){const lamp=new THREE.SpotLight(0xffecd2,power,0,.98,1,2);lamp.position.copy(place);lamp.target.position.copy(place).y-=1;this.lamps.add(lamp,lamp.target);}this.lamp.intensity=power*places.length;}
+ private hang(places:THREE.Vector3[]){this.lampPlaces=places;for(const child of[...this.lamps.children])this.lamps.remove(child);const power=LAMP_LIGHT*this.tone.lamps/Math.max(1,places.length)**.5;for(const place of places){const lamp=new THREE.SpotLight(0xffecd2,power,0,.98,1,2);lamp.position.copy(place);lamp.target.position.copy(place).y-=1;this.lamps.add(lamp,lamp.target);}this.lamp.intensity=power*places.length;for(const child of[...this.glows.children])this.glows.remove(child);for(const place of this.dressing?.glows??[]){const glow=new THREE.PointLight(0xffe2bd,GLOW_LIGHT*this.tone.lamps,3.2,2);glow.position.copy(place);this.glows.add(glow);}}
  private redress(){this.dressing?.dispose();if(this.dressing)this.scene.remove(this.dressing.group);this.dressing=null;this.hang([]);if(!this.furnish||!this.plan||this.box.isEmpty()||this.current==='studio')return;
   const context={...this.plan,library:this.stones(),box:this.box,facing:this.facing,ground:this.groundLevel,small:this.small};this.dressing=this.memorial&&this.current==='garden'?dressMemorial(context):this.current==='interior'&&!this.memorial?dressRoom(context):null;if(this.dressing){this.hang(this.dressing.lamps);this.scene.add(this.dressing.group);void this.dressing.ready.then(()=>this.onchange());}}
  private mood:Mood=plainMood;
@@ -81,7 +83,7 @@ export class Stage{
  current:Surrounding='studio';settled:Promise<void>=Promise.resolve();
  constructor(private readonly renderer:THREE.WebGLRenderer,private readonly scene:THREE.Scene,private readonly stones:()=>StoneLibrary,private readonly onchange:()=>void){
   this.pmrem=new THREE.PMREMGenerator(renderer);this.fallback=this.pmrem.fromScene(new RoomEnvironment(),.035).texture;
-  this.sun.castShadow=true;this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.0004;this.sun.shadow.radius=6;scene.environment=this.fallback;scene.background=this.backdrop;this.sky.castShadow=true;this.sky.shadow.mapSize.set(1024,1024);this.sky.shadow.bias=-.0006;this.sky.shadow.radius=2;this.sky.visible=false;this.lamp.castShadow=true;this.lamp.visible=false;this.lamp.shadow.mapSize.set(1024,1024);this.lamp.shadow.bias=-.0015;this.lamp.shadow.normalBias=.006;this.lamp.shadow.radius=3;scene.add(this.lamps,this.lamp,this.lamp.target,this.group,this.sun,this.sun.target,this.fill,this.sky,this.sky.target);
+  this.sun.castShadow=true;this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.0004;this.sun.shadow.radius=6;scene.environment=this.fallback;scene.background=this.backdrop;this.sky.castShadow=true;this.sky.shadow.mapSize.set(1024,1024);this.sky.shadow.bias=-.0006;this.sky.shadow.radius=2;this.sky.visible=false;this.lamp.castShadow=true;this.lamp.visible=false;this.lamp.shadow.mapSize.set(1024,1024);this.lamp.shadow.bias=-.0015;this.lamp.shadow.normalBias=.006;this.lamp.shadow.radius=3;scene.add(this.lamps,this.glows,this.lamp,this.lamp.target,this.group,this.sun,this.sun.target,this.fill,this.sky,this.sky.target);
  }
  /** `facing` is the horizontal direction the front of a memorial looks to; light comes from its left. */
  place(box:THREE.Box3,front:THREE.Vector3|null,room=false){this.room=room;this.box.copy(box);this.memorial=!!front;this.facing=front?Math.atan2(front.x,front.z):0;this.arrange();}
@@ -136,5 +138,5 @@ export class Stage{
    const flame=new THREE.Mesh(new THREE.SphereGeometry(Math.min(size.x,size.z)*.13,16,12).scale(1,1.7,1),new THREE.MeshBasicMaterial({color:new THREE.Color(3.4*strength,1.7*strength,.55*strength)})),light=new THREE.PointLight(0xffa04a,.55*strength,2.2,2);flame.position.copy(place);light.position.copy(place).y=box.max.y+size.y*.12;this.group.add(flame,light);
   }
  }
- dispose(){this.sequence++;for(const child of[...this.group.children])disposeObject(child,this.stones());this.dressing?.dispose();this.lamp.shadow.map?.dispose();this.scene.remove(this.lamps,this.lamp,this.lamp.target,this.group,this.sun,this.sun.target,this.fill,this.sky,this.sky.target);this.scene.background=null;this.scene.environment=null;this.backdrop.dispose();this.environment?.dispose();this.fallback.dispose();this.pmrem.dispose();this.sun.shadow.map?.dispose();this.sky.shadow.map?.dispose();}
+ dispose(){this.sequence++;for(const child of[...this.group.children])disposeObject(child,this.stones());this.dressing?.dispose();this.lamp.shadow.map?.dispose();this.scene.remove(this.lamps,this.glows,this.lamp,this.lamp.target,this.group,this.sun,this.sun.target,this.fill,this.sky,this.sky.target);this.scene.background=null;this.scene.environment=null;this.backdrop.dispose();this.environment?.dispose();this.fallback.dispose();this.pmrem.dispose();this.sun.shadow.map?.dispose();this.sky.shadow.map?.dispose();}
 }

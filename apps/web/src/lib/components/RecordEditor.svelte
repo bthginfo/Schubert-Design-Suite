@@ -572,6 +572,21 @@
           initialValues,
         ),
       );
+      const plan = data.module?.slug === "quotes" && data.summary?.createSource?.kind === "planning" ? (data.summary.createSource.lines as Row[]) : [];
+      lines = plan.map((line) => ({
+        client_key: crypto.randomUUID(),
+        description: line.description,
+        quantity: decimalInput(line.quantity),
+        unit: line.unit,
+        unit_price: line.unit_price ? decimalInput(line.unit_price) : "",
+        tax_rate: line.tax_rate ? decimalInput(line.tax_rate) : defaultTaxRate,
+        discount_percent: "0",
+        line_type: "item",
+        optional: false,
+        selected: true,
+        ...(line.product_id ? { product_id: line.product_id } : {}),
+        ...(line.price_version_id ? { price_version_id: line.price_version_id } : {}),
+      }));
       // Editable proposals for a new record; nothing is saved without "Speichern".
       if (data.module?.slug === "quotes" && has("valid_until") && !values.valid_until)
         values.valid_until = berlinDate(30);
@@ -1091,7 +1106,7 @@
             <Icon name="alert" />
             <div>{error}</div>
           </div>{/if}
-        {#if !record&&data.module?.slug==='quotes'&&data.summary?.createSource}<div class="notice info"><Icon name="file"/><div><strong>Aus Anfrage übernommen</strong><p class="field-help"><a class="text-link" href={data.summary.createSource.href}>{data.summary.createSource.number?data.summary.createSource.number+' · ':''}{data.summary.createSource.title}</a></p><p class="field-help">Titel, Kunde und Kundenwunsch sind vorbelegt und bearbeitbar. Ergänzen Sie die tatsächlichen Leistungen und Preise.</p>{#if data.summary.createSource.truncated}<p class="field-help">Die lange Beschreibung ist im Entwurf gekürzt. Den vollständigen Text finden Sie in der verknüpften Anfrage.</p>{/if}</div></div>{/if}
+        {#if !record&&data.module?.slug==='quotes'&&data.summary?.createSource?.kind==='planning'}{@const plan=data.summary.createSource}<div class="notice info"><Icon name="file"/><div><strong>{plan.lines.length?`${plan.lines.length} ${plan.lines.length===1?'Position':'Positionen'} aus der Planung übernommen`:'Die Planung enthält noch keine Leistungen'}</strong><p class="field-help"><a class="text-link" href={plan.href} target="_blank" rel="noreferrer">{plan.title}, {plan.state}</a></p><p class="field-help">{plan.lines.length?`Mengen und Maße stammen aus dem gespeicherten Plan, ohne Verschnitt. ${plan.priced?`${plan.priced===1?'Ein Preis stammt':plan.priced+' Preise stammen'} aus Ihrem Preisverzeichnis. `:''}${plan.priced<plan.lines.length?'Ergänzen Sie die offenen Preise sowie Lieferung und Montage.':'Ergänzen Sie Lieferung und Montage.'}`:'Erfassen Sie die Leistungen selbst oder ergänzen Sie zuerst den Plan.'}</p></div></div>{:else if !record&&data.module?.slug==='quotes'&&data.summary?.createSource}<div class="notice info"><Icon name="file"/><div><strong>Aus Anfrage übernommen</strong><p class="field-help"><a class="text-link" href={data.summary.createSource.href}>{data.summary.createSource.number?data.summary.createSource.number+' · ':''}{data.summary.createSource.title}</a></p><p class="field-help">Titel, Kunde und Kundenwunsch sind vorbelegt und bearbeitbar. Ergänzen Sie die tatsächlichen Leistungen und Preise.</p>{#if data.summary.createSource.truncated}<p class="field-help">Die lange Beschreibung ist im Entwurf gekürzt. Den vollständigen Text finden Sie in der verknüpften Anfrage.</p>{/if}</div></div>{/if}
         {#if !record&&data.module?.slug==='invoices'&&(orderPrefill||orderPrefillBusy||orderPrefillError)}<div class="notice" class:info={!orderPrefillError} class:warning={!!orderPrefillError} role="status"><Icon name={orderPrefillError?'alert':'file'}/><div>{#if orderPrefillBusy}<strong>Positionen aus dem Auftrag werden geladen …</strong>{:else if orderPrefillError}<strong>Positionen nicht übernommen</strong><p class="field-help">{orderPrefillError}</p>{:else if orderPrefill}<strong>{orderPrefill.count?`Positionen aus Auftrag ${orderPrefill.number} übernommen – bitte prüfen`:`Auftrag ${orderPrefill.number} enthält noch keine Positionen`}</strong><p class="field-help"><a class="text-link" href={orderPrefill.href} target="_blank" rel="noreferrer">Auftrag {orderPrefill.number} öffnen</a></p><p class="field-help">{orderPrefill.count?`Titel und ${orderPrefill.count} Position${orderPrefill.count===1?'':'en'} sind vorbelegt und bearbeitbar. Für Anzahlungs-, Abschlags- oder Teilrechnungen Mengen und Preise anpassen.`:'Bitte die abzurechnenden Leistungen unter Positionen erfassen.'}</p>{#if orderPrefill.changes.some(change=>change.line_count)}<p class="field-help">Darin enthalten: beauftragte Nachträge {orderPrefill.changes.filter(change=>change.line_count).map(change=>change.number||change.title||'ohne Nummer').join(', ')}.</p>{/if}{#if orderPrefill.changes.some(change=>!change.line_count)}<p class="field-help"><strong>Ohne eigene Positionen, bitte selbst ergänzen:</strong> {orderPrefill.changes.filter(change=>!change.line_count).map(change=>`${change.number||change.title||'Nachtrag'} (${currencyAmount(change.amount_net,values.currency||'EUR')} netto)`).join(', ')}.</p>{/if}{/if}</div></div>{/if}
         {#if !record&&data.module?.slug==='invoices'&&orderPrefill?.billed.length}<div class="notice warning" role="status"><Icon name="alert"/><div><strong>Zu diesem Auftrag gibt es bereits {orderPrefill.billed.length===1?'eine Rechnung':`${orderPrefill.billed.length} Rechnungen`}</strong><p class="field-help">{#each orderPrefill.billed as item,index}{index?', ':''}<a class="text-link" href={'/invoices/'+item.id} target="_blank" rel="noreferrer">{item.number||'Entwurf'} · {display(item.kind,'kind')} · {currencyAmount(item.gross_total,item.currency||'EUR')}</a>{/each}</p><p class="field-help">Bitte nur Leistungen aufnehmen, die dort noch nicht berechnet sind. Anzahlungen und Abschläge rechnet eine Schlussrechnung an.</p></div></div>{/if}
         {#snippet sectionFields(
@@ -1231,7 +1246,7 @@
                           aria-describedby={lineFieldError(index,'description')?`line-error-${index}-description`:undefined}
                           bind:value={line.description}
                           required
-                          style="min-height:70px"></textarea>{@render lineError(index,'description')}
+                          style="min-height:70px;field-sizing:content"></textarea>{@render lineError(index,'description')}
                       </div>
                       <div class="field line-type">
                         <label for={`line-type-${index}`}>Positionsart</label
