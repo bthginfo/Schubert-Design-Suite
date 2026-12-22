@@ -36,7 +36,7 @@ try{
 const datasetName='Schubert · Testbetrieb 2026-10 · v1';
 let preview:any;
 try{
- if(process.argv.includes('--stones')){console.log(JSON.stringify(await executeCommand(ctx,{name:'catalog.stones.import',idempotencyKey:'stone-catalog-2026-10-19-v1',payload:{}})));}
+ if(process.argv.includes('--stones')){console.log(JSON.stringify(await executeCommand(ctx,{name:'catalog.stones.import',idempotencyKey:'stone-catalog-2026-12-22-v2',payload:{}})));}
  else if(process.argv.includes('--expand')){await expandDemoData(ctx,{dryRun,production});}
  else{
  const prior=await withTenant(ctx,db=>one<any>(db,'SELECT * FROM demo_datasets WHERE name=$1',[datasetName]));

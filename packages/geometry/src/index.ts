@@ -24,3 +24,6 @@ export * from './room-dimensions.js';
 export * from './length-units.js';
 export {assistantGuardrailIssues} from './assistant-guardrails.js';
 export * from './room-resize.js';
+export * from './stone-solid.js';
+export * from './polygon-view.js';
+export * from './tiles.js';

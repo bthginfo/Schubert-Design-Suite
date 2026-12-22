@@ -13,6 +13,8 @@ export * from './list-columns.js';
 export * from './status-groups.js';
 export * from './import-format.js';
 export * from './planning.js';
+export * from './stone-work.js';
+export * from './stone-looks.js';
 export * from './countries.js';
 export * from './feedback.js';
 export * from './appearance.js';

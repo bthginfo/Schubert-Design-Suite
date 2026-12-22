@@ -4,6 +4,7 @@ import { IDENTITY_TRANSFORM, worldPoint,worldMatrix,multiplyMatrix,inverseRigidM
 import { validateDesign, introducedConflicts, restoredConflictKey } from './validation.js';
 import { contourBounds,contourEdges } from './contours.js';
 import{miterCut}from'./machining.js';
+import{keptEdgeProfiles}from'./stone-solid.js';
 import{selectionMoveOperations}from'./selection.js';
 
 export function createDesign(kind: DesignSnapshot['kind'], ids: Partial<Pick<DesignSnapshot, 'planningProjectId' | 'variantId' | 'revisionId'>> & { rootFrameId?: string } = {}): DesignSnapshot {
@@ -314,8 +315,8 @@ export function applyOperations(input: DesignSnapshot, operations: DesignOperati
       case 'set_inscription_originals':
         if(element!.kind!=='inscription')throw new Error('Originalzeichen gehören zu einer Inschrift.');
         element!.glyphPlacements=operation.glyphPlacements;element!.renderingBasis='verified_contours';element!.sourceEvidenceVersionIds.push(operation.evidenceVersionId);break;
-      case 'set_inscription_layout': case 'set_stone_spec': case 'set_wall': case 'set_opening': case 'set_surface_spec':case 'set_machining_spec': {
-        const expected = { set_inscription_layout: 'inscription', set_stone_spec: 'stone_piece', set_wall: 'wall', set_opening: 'opening', set_surface_spec: 'surface',set_machining_spec:'machining' }[operation.type];
+      case 'set_inscription_layout': case 'set_stone_spec': case 'set_wall': case 'set_opening': case 'set_surface_spec':case 'set_machining_spec':case 'set_object_display': {
+        const expected = { set_inscription_layout: 'inscription', set_stone_spec: 'stone_piece', set_wall: 'wall', set_opening: 'opening', set_surface_spec: 'surface',set_machining_spec:'machining',set_object_display:'catalog_object' }[operation.type];
         if (element!.kind !== expected) throw new Error('Operation passt nicht zum Elementtyp.');
         const { type: _type, elementId: _id, ...changes } = operation; Object.assign(element!, changes); break;
       }
@@ -325,7 +326,7 @@ export function applyOperations(input: DesignSnapshot, operations: DesignOperati
       case 'set_contour':
         if(element!.kind==='machining'&&element!.machiningType==='miter')throw new Error('Gehrung über Kantenbezug und Winkel ändern; ihre abgeleitete Kontur ist nicht unabhängig verformbar.');
         if(operation.contour.importProvenance?.sourceDocumentVersionId)element!.sourceEvidenceVersionIds=[...new Set([...element!.sourceEvidenceVersionIds,operation.contour.importProvenance.sourceDocumentVersionId])];
-        if(element!.kind==='stone_piece'){if(JSON.stringify(contourEdges(element!.finishedContour))!==JSON.stringify(contourEdges(operation.contour)))element!.edgeTreatments=[];element!.finishedContour=operation.contour;}
+        if(element!.kind==='stone_piece'){if(JSON.stringify(contourEdges(element!.finishedContour))!==JSON.stringify(contourEdges(operation.contour))){element!.edgeTreatments=[];if(element!.edgeProfiles?.length)element!.edgeProfiles=keptEdgeProfiles(element!.finishedContour,operation.contour,element!.edgeProfiles);}element!.finishedContour=operation.contour;}
         else if(element!.kind==='surface'||element!.kind==='machining'||element!.kind==='clearance'||element!.kind==='grave_border')element!.contour=operation.contour;
         else throw new Error('Katalogobjekte werden nicht verzerrt. Für dieses Element ist keine freie Konturbearbeitung zulässig.');
         if(element!.kind==='stone_piece')for(const dim of snapshot.elements)if(dim.kind==='dimension'&&dim.mode==='driving'&&dim.refs.some(r=>r.elementId===element!.id)){

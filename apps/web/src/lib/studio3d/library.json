@@ -1,0 +1,493 @@
+{
+ "version": "2026-12-22.1",
+ "structures": [
+  {
+   "id": "granite-fine",
+   "path": "/planning-materials/structure/granite-fine.webp",
+   "tileMm": 520,
+   "source": "https://ambientcg.com/a/Granite002A",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "583a08cebfb416122b5cc882fc2d3694b2b9dec6e43fbaa6094811450a0a1a7b",
+   "bytes": 793920
+  },
+  {
+   "id": "granite-medium",
+   "path": "/planning-materials/structure/granite-medium.webp",
+   "tileMm": 560,
+   "source": "https://ambientcg.com/a/Granite001A",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "7ad0fd656ba8596571d1d5090f27498e2f581b7e7458dd85b17b1869051ad55e",
+   "bytes": 911756
+  },
+  {
+   "id": "granite-cloud",
+   "path": "/planning-materials/structure/granite-cloud.webp",
+   "tileMm": 700,
+   "source": "https://ambientcg.com/a/Granite003A",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "9ea737fd07dc6ced5db3aa7db88bd5d095009fe2a1b07fff7c5a5b094002d61c",
+   "bytes": 924388
+  },
+  {
+   "id": "granite-dense",
+   "path": "/planning-materials/structure/granite-dense.webp",
+   "tileMm": 520,
+   "source": "https://ambientcg.com/a/Granite005A",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "69ef27097565158fe8d527e38b3ae251f3ff8d5d940df63776499af9ca6efbb2",
+   "bytes": 1014122
+  },
+  {
+   "id": "granite-blotch",
+   "path": "/planning-materials/structure/granite-blotch.webp",
+   "tileMm": 760,
+   "source": "https://ambientcg.com/a/Granite007A",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "ad6ed0b5175704d1c92958855d55273707f87b5ac6fb5d6f55aa9cc2266585b5",
+   "bytes": 712068
+  },
+  {
+   "id": "marble-soft",
+   "path": "/planning-materials/structure/marble-soft.webp",
+   "tileMm": 1500,
+   "source": "https://ambientcg.com/a/Marble001",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "7fa4591d06ba86f5e78384063be3795fa990616f3b130f2ee7efb7ade9ded9d4",
+   "bytes": 633324
+  },
+  {
+   "id": "marble-vein",
+   "path": "/planning-materials/structure/marble-vein.webp",
+   "tileMm": 1700,
+   "source": "https://ambientcg.com/a/Marble012",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "8e0e1064e2671a995cd0223b9bb45691e0fbe4126ee25bfbceb0ea69a073eed0",
+   "bytes": 1003972
+  },
+  {
+   "id": "marble-net",
+   "path": "/planning-materials/structure/marble-net.webp",
+   "tileMm": 1300,
+   "source": "https://ambientcg.com/a/Marble016",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "204b215d19d9f72da592399df4872b971d0369ff12c1505b39b4f3d7dcdf0027",
+   "bytes": 836560
+  },
+  {
+   "id": "marble-thread",
+   "path": "/planning-materials/structure/marble-thread.webp",
+   "tileMm": 1300,
+   "source": "https://ambientcg.com/a/Marble020",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "eff60eb308591191fd5381cc8174eef73e776b175cf969095f1d717514cdea05",
+   "bytes": 839346
+  },
+  {
+   "id": "marble-patch",
+   "path": "/planning-materials/structure/marble-patch.webp",
+   "tileMm": 1500,
+   "source": "https://ambientcg.com/a/Marble014",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "c637a8750441c937c17ba6d5c52fb13db463a3e3ead317cf947eeab13dc42b0a",
+   "bytes": 1038828
+  },
+  {
+   "id": "marble-breccia",
+   "path": "/planning-materials/structure/marble-breccia.webp",
+   "tileMm": 1300,
+   "source": "https://ambientcg.com/a/Marble006",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "63f08b5b04cb62a0d847b5be6f40bafa9d40bc8f972cb204889b2ae77bcc87a4",
+   "bytes": 972086
+  },
+  {
+   "id": "marble-quiet",
+   "path": "/planning-materials/structure/marble-quiet.webp",
+   "tileMm": 1500,
+   "source": "https://ambientcg.com/a/Marble024",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "e956e2ad7581590351e5956255ca2b51561b2a6f72fb9d4a5bf8711e362a56c5",
+   "bytes": 868630
+  },
+  {
+   "id": "stone-pore",
+   "path": "/planning-materials/structure/stone-pore.webp",
+   "tileMm": 1100,
+   "source": "https://ambientcg.com/a/Marble026",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "1478f3ddd83b6a90d42b28392f53502f94a0f2f69f17507dc6e329966ac8b5cc",
+   "bytes": 929448
+  },
+  {
+   "id": "travertine-soft",
+   "path": "/planning-materials/structure/travertine-soft.webp",
+   "tileMm": 1200,
+   "source": "https://ambientcg.com/a/Travertine009",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "5ae1a754dcca05a78ec694a2bc9b88c3d4263620d28ededf947f7d835541c94b",
+   "bytes": 738348
+  },
+  {
+   "id": "travertine-band",
+   "path": "/planning-materials/structure/travertine-band.webp",
+   "tileMm": 1200,
+   "source": "https://ambientcg.com/a/Travertine004",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "663454224f65144ebed1a53bf11faaaa49dce803bf46546e31e40dbdacef7828",
+   "bytes": 655106
+  },
+  {
+   "id": "travertine-fine",
+   "path": "/planning-materials/structure/travertine-fine.webp",
+   "tileMm": 1100,
+   "source": "https://ambientcg.com/a/Travertine007",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "63bc9806dc714e09357787426678248b259529ede967a374acea0e1e1ded9aac",
+   "bytes": 637476
+  },
+  {
+   "id": "onyx-wave",
+   "path": "/planning-materials/structure/onyx-wave.webp",
+   "tileMm": 1500,
+   "source": "https://ambientcg.com/a/Onyx001",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "356fdb9f091bdb2d8801e1e30fffeb6f2146a0b44408e5d70ca368505a0b85d0",
+   "bytes": 457442
+  },
+  {
+   "id": "onyx-swirl",
+   "path": "/planning-materials/structure/onyx-swirl.webp",
+   "tileMm": 1400,
+   "source": "https://ambientcg.com/a/Onyx009",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "aebfe80add86f71476206f96f0e21f24d399efa7da175c4572529cbc4bb4b02e",
+   "bytes": 507918
+  },
+  {
+   "id": "onyx-fine",
+   "path": "/planning-materials/structure/onyx-fine.webp",
+   "tileMm": 1400,
+   "source": "https://ambientcg.com/a/Onyx012",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "1df08c88e145b78e62748f17026df52b3ef425b4dc5ca9726c134f274970406a",
+   "bytes": 770138
+  },
+  {
+   "id": "feldspar",
+   "path": "/planning-materials/structure/feldspar.webp",
+   "tileMm": 620,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "054243e33abbc3bfad7f6dc1b3d44a045b0abb696a9d8c240c067e6ac0b0a5a6",
+   "bytes": 339136
+  },
+  {
+   "id": "ovoid",
+   "path": "/planning-materials/structure/ovoid.webp",
+   "tileMm": 900,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "cb8184d1d615097671a87b90654e22870c1b44174a8ec403678f9640e250338c",
+   "bytes": 433300
+  },
+  {
+   "id": "porphyry",
+   "path": "/planning-materials/structure/porphyry.webp",
+   "tileMm": 700,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "08fd5aeffde662d2d2e4ef90148d78ab60b324cd30d89ea7d27f0930c02c7b8d",
+   "bytes": 530026
+  },
+  {
+   "id": "galaxy",
+   "path": "/planning-materials/structure/galaxy.webp",
+   "tileMm": 560,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "2f1d4b0333105d9fa87cc6dc6f0ca6d247d785964129da9aa244c12a7dab3790",
+   "bytes": 383158
+  },
+  {
+   "id": "gabbro",
+   "path": "/planning-materials/structure/gabbro.webp",
+   "tileMm": 460,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "cb09ef4f633abc8eff987cd2af24fd814ae3f5c5c3a9c65e9ef995e7498e31dd",
+   "bytes": 867584
+  },
+  {
+   "id": "migmatite",
+   "path": "/planning-materials/structure/migmatite.webp",
+   "tileMm": 1500,
+   "source": "https://ambientcg.com/a/Granite002A",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "sha256": "22da95e893ff2d6b430c15091886fab240e6302aa72c51ab73f57ea624df2acb",
+   "bytes": 551540
+  },
+  {
+   "id": "gneiss",
+   "path": "/planning-materials/structure/gneiss.webp",
+   "tileMm": 900,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "5e09c56b54c378250277ecfd5f4f41638d839fded053341fc215ee324e19393c",
+   "bytes": 534264
+  },
+  {
+   "id": "sandstone",
+   "path": "/planning-materials/structure/sandstone.webp",
+   "tileMm": 700,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "71c37e166a4cb06c5d697ab0167aa249f0d79f47862a71d5cb0b7e4be0a55dd0",
+   "bytes": 913440
+  },
+  {
+   "id": "sandstone-band",
+   "path": "/planning-materials/structure/sandstone-band.webp",
+   "tileMm": 1100,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "71f6214a9557adcce75135ccaac6239cd6f36c7d66b1bc05745a342cc958d7cb",
+   "bytes": 543906
+  },
+  {
+   "id": "limestone",
+   "path": "/planning-materials/structure/limestone.webp",
+   "tileMm": 900,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "35e3209e29d23043d00afc100a43eb549a5577b51cc38c3da064fada8474895e",
+   "bytes": 532004
+  },
+  {
+   "id": "limestone-shell",
+   "path": "/planning-materials/structure/limestone-shell.webp",
+   "tileMm": 700,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "c2828bc5c6ced3fe3eed9e92b5eb343da4f0695cfb16238ff4ea36bcda76dfbf",
+   "bytes": 591808
+  },
+  {
+   "id": "quartzite",
+   "path": "/planning-materials/structure/quartzite.webp",
+   "tileMm": 1600,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "56bc8b08177de686235a0b1bc03405631af3d2c59a39e0bbe4a93c4490f8bdd6",
+   "bytes": 233046
+  },
+  {
+   "id": "pegmatite",
+   "path": "/planning-materials/structure/pegmatite.webp",
+   "tileMm": 1800,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "1fba05b35cfb1cd69431b54c72ae2d7deaf15d65e6dff3ad27a885a5c37c68f7",
+   "bytes": 238118
+  },
+  {
+   "id": "slate",
+   "path": "/planning-materials/structure/slate.webp",
+   "tileMm": 800,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "66a53acb33eb181c24c67a0a08979f5a66a7201a5c6add82b203cd0daceebed3",
+   "bytes": 590966
+  }
+ ],
+ "reliefs": [
+  {
+   "id": "flamed",
+   "path": "/planning-materials/relief/flamed.webp",
+   "tileMm": 260,
+   "depthMm": 1.5,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "ffbbc52255d7c5165813c21c936ef7c3f617d8683604c580ef005aff1e501096",
+   "bytes": 333858
+  },
+  {
+   "id": "bush-hammered",
+   "path": "/planning-materials/relief/bush-hammered.webp",
+   "tileMm": 220,
+   "depthMm": 1.6,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "936ce73978fa7cf2507c6e49ef724f937bda61dfc98c7684b47d6471991ee928",
+   "bytes": 258478
+  },
+  {
+   "id": "sandblasted",
+   "path": "/planning-materials/relief/sandblasted.webp",
+   "tileMm": 180,
+   "depthMm": 0.55,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "112eac1f1ab7eeac4d40e35c5eeb357aae2089a0dc043d16b1d4fc3f6b3850bb",
+   "bytes": 477662
+  },
+  {
+   "id": "chiselled",
+   "path": "/planning-materials/relief/chiselled.webp",
+   "tileMm": 300,
+   "depthMm": 2.2,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "0db3a817debdb2d3c7d971e05ab3d5f7bd76fb7846c2ccecb18928a4f95bb30e",
+   "bytes": 189558
+  },
+  {
+   "id": "pointed",
+   "path": "/planning-materials/relief/pointed.webp",
+   "tileMm": 420,
+   "depthMm": 4.5,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "354b00853c28d8b1f4c2c4629b6df1571270d6a8fadd3dbaa8c67291f86cdba3",
+   "bytes": 187606
+  },
+  {
+   "id": "cleft",
+   "path": "/planning-materials/relief/cleft.webp",
+   "tileMm": 520,
+   "depthMm": 4.5,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "f79c234fff9647dd21f03d088f9d15bdefce268ffe29776a6f696f47434c6755",
+   "bytes": 217580
+  },
+  {
+   "id": "rock-face",
+   "path": "/planning-materials/relief/rock-face.webp",
+   "tileMm": 460,
+   "depthMm": 13,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "dca9cf31a0040b89ca1b27913192c0677719c424440ce7ea17287440c0b6dd5b",
+   "bytes": 213302
+  },
+  {
+   "id": "leathered",
+   "path": "/planning-materials/relief/leathered.webp",
+   "tileMm": 240,
+   "depthMm": 0.8,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "1199c4e1cc8845cbf5d8fa2064ce4217b210c653e6db07f968e986a1db475930",
+   "bytes": 98496
+  },
+  {
+   "id": "sawn",
+   "path": "/planning-materials/relief/sawn.webp",
+   "tileMm": 420,
+   "depthMm": 0.25,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "894230fc8ac4a82fc9f97b38ee8f483f4614485fc22e10f9ef6b24cfe48c27bf",
+   "bytes": 76880
+  },
+  {
+   "id": "honed",
+   "path": "/planning-materials/relief/honed.webp",
+   "tileMm": 120,
+   "depthMm": 0.05,
+   "source": "scripts/assets/build_stone_structures.py",
+   "license": "own-work",
+   "sha256": "6bc20dbdbae23a55e7e1d0f6540d90774b3dbb15bef030a74bcae5d59d79c3d6",
+   "bytes": 145580
+  }
+ ],
+ "grounds": [
+  {
+   "id": "lawn",
+   "tileMm": 1800,
+   "source": "https://ambientcg.com/a/Grass004",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "files": {
+    "color": {
+     "path": "/planning-materials/ground/lawn-color.webp",
+     "sha256": "59041770c176cf783a6cdda9a1ef57736075ec479266a207f75c005081d9c8a1",
+     "bytes": 275142
+    },
+    "normal": {
+     "path": "/planning-materials/ground/lawn-normal.webp",
+     "sha256": "94738111ab57c31f174161f088474cc65c46d6eec4b41a739335191bcbdf416d",
+     "bytes": 342800
+    }
+   }
+  },
+  {
+   "id": "gravel",
+   "tileMm": 1400,
+   "source": "https://ambientcg.com/a/Gravel023",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://docs.ambientcg.com/license/",
+   "files": {
+    "color": {
+     "path": "/planning-materials/ground/gravel-color.webp",
+     "sha256": "ff05054837efb262a2ccfe0b19c54edbd34448726de36eb760577408cd5af1d5",
+     "bytes": 129276
+    },
+    "normal": {
+     "path": "/planning-materials/ground/gravel-normal.webp",
+     "sha256": "937da443c551fc403120e66f405d793efcc52d858a51e70d259af6cab0f4f04b",
+     "bytes": 325866
+    }
+   }
+  }
+ ],
+ "lights": [
+  {
+   "id": "studio",
+   "path": "/planning-materials/light/studio.hdr",
+   "source": "https://polyhaven.com/a/studio_small_09",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://polyhaven.com/license",
+   "sha256": "e7cfda5f4e98e623db12b8bfd0184e048488e4855d9c83e2751fb44a32e80c45",
+   "bytes": 1615248
+  },
+  {
+   "id": "garden",
+   "path": "/planning-materials/light/garden.hdr",
+   "source": "https://polyhaven.com/a/symmetrical_garden_02",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://polyhaven.com/license",
+   "sha256": "da663ab988f41e9403014b4f5435c1712246c0d12ce1489a7d5c6a971bbd2915",
+   "bytes": 1681170
+  },
+  {
+   "id": "interior",
+   "path": "/planning-materials/light/interior.hdr",
+   "source": "https://polyhaven.com/a/modern_bathroom",
+   "license": "CC0-1.0",
+   "licenseUrl": "https://polyhaven.com/license",
+   "sha256": "29b358b2cfa594022254e8fedeec545179575808939fa05c19b9aac5a0d044d6",
+   "bytes": 1623200
+  }
+ ]
+}

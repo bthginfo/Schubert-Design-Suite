@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { edgeProfileKeySchema, layingPatternSchema, letteringFinishSchema, objectShapeSchema, surfaceFinishSchema } from './stone-work.js';
 export const inscriptionPreviewDefaults={fontKey:'notoserif',color:'#c6a56d'} as const;
 
 /** Canonical revision contract. Millimetres are decimal strings, never binary floats. */
@@ -31,8 +32,12 @@ const base = {
 };
 export const materialLayerSchema = z.strictObject({
   id: idSchema, materialSpecVersionId: idSchema, productVariantVersionId: idSchema.nullable(),
-  thicknessMeasureId: idSchema, side: z.enum(['left', 'right', 'top', 'bottom'])
+  thicknessMeasureId: idSchema, side: z.enum(['left', 'right', 'top', 'bottom']), surfaceFinish: surfaceFinishSchema.nullable().optional()
 });
+/** Slab format and pattern of a paved or tiled face. Dimensions are the visible slab, the joint is added. */
+export const tileLayoutSchema = z.strictObject({ pattern: layingPatternSchema, lengthMm: mmSchema, widthMm: mmSchema, jointMm: mmSchema,
+  rotationDeg: decimalAngleSchema, offsetXMm: mmSchema.optional(), offsetYMm: mmSchema.optional(), jointColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() });
+export const edgeProfileSchema = z.strictObject({ edgeIndex: z.number().int().nonnegative(), profile: edgeProfileKeySchema, sizeMm: mmSchema, bothSides: z.boolean().optional() });
 export const nodeElementSchema = z.strictObject({ ...base, kind: z.literal('node'), point: point3Schema });
 export const wallElementSchema = z.strictObject({ ...base, kind: z.literal('wall'), startNodeId: idSchema, endNodeId: idSchema,
   heightMeasureId: idSchema, coreThicknessMeasureId: idSchema, layers: z.array(materialLayerSchema).max(100),joinStyle:z.enum(['miter','legacy_overlap']).optional() });
@@ -42,18 +47,20 @@ export const openingElementSchema = z.strictObject({ ...base, kind: z.literal('o
   hingeSide: z.enum(['left','right']).nullable(), openingDirection: z.enum(['inward','outward','sliding','none']),recessDepthMeasureId:idSchema.nullable().optional(),recessSide:z.enum(['left','right']).optional() });
 export const roomElementSchema = z.strictObject({ ...base, kind: z.literal('room'), roomId: idSchema, floorId: idSchema,
   boundary: z.array(z.strictObject({ wallId: idSchema, side: z.enum(['left','right']) })).max(1000),
-  floorLayers: z.array(materialLayerSchema).max(100), finishedFloorLevelMeasureId: idSchema });
+  floorLayers: z.array(materialLayerSchema).max(100), finishedFloorLevelMeasureId: idSchema, tileLayout: tileLayoutSchema.nullable().optional() });
 export const stonePieceElementSchema = z.strictObject({ ...base, kind: z.literal('stone_piece'), transform: transformSchema,
   purpose: z.enum(['floor','wall','sill','step','countertop','memorial','base','other']), finishedContour: contourSchema,
   thicknessMeasureId: idSchema, materialSpecVersionId: idSchema, stockItemId: idSchema.nullable(), grainDirectionDeg: decimalAngleSchema.nullable(),
   edgeTreatments: z.array(z.strictObject({ edgeIndex: z.number().int().nonnegative(), treatmentVersionId: idSchema })).max(10000),
-  machiningFeatureIds: z.array(idSchema).max(1000),finishSpecVersionId:idSchema.nullable().optional(),roughWidthMeasureId:idSchema.nullable().optional(),roughHeightMeasureId:idSchema.nullable().optional(),roughThicknessMeasureId:idSchema.nullable().optional() });
+  machiningFeatureIds: z.array(idSchema).max(1000),finishSpecVersionId:idSchema.nullable().optional(),roughWidthMeasureId:idSchema.nullable().optional(),roughHeightMeasureId:idSchema.nullable().optional(),roughThicknessMeasureId:idSchema.nullable().optional(),
+  surfaceFinish:surfaceFinishSchema.nullable().optional(),sideFinish:surfaceFinishSchema.nullable().optional(),backFinish:surfaceFinishSchema.nullable().optional(),edgeProfiles:z.array(edgeProfileSchema).max(10000).optional() });
 export const catalogElementSchema = z.strictObject({ ...base, kind: z.literal('catalog_object'), transform: transformSchema,
   productVariantVersionId: idSchema, assetVersionId: idSchema.nullable(), accuracy: z.enum(['verified_original','verified_envelope','approximate']),
-  footprint: contourSchema, heightMeasureId: idSchema.optional(), connectionElementIds: z.array(idSchema).max(1000), clearanceElementIds: z.array(idSchema).max(1000) });
+  footprint: contourSchema, heightMeasureId: idSchema.optional(), connectionElementIds: z.array(idSchema).max(1000), clearanceElementIds: z.array(idSchema).max(1000),
+  displayShape: objectShapeSchema.nullable().optional(), displayColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional() });
 const previewFontSchema=z.enum(['notoserif','cinzel','lora','cormorantgaramond','greatvibes','montserrat']);
 export const inscriptionElementSchema = z.strictObject({ ...base, kind: z.literal('inscription'), surfaceElementId: idSchema,
-  previewFontKey:previewFontSchema.optional(),previewColor:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  previewFontKey:previewFontSchema.optional(),previewColor:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),previewFinish:letteringFinishSchema.optional(),
   originUV: z.strictObject({ uMm: mmSchema, vMm: mmSchema }), rotationDeg: decimalAngleSchema, exactText: z.string().max(30000),
   fontVariantVersionId: idSchema, referenceAssetVersionIds: z.array(idSchema).max(1000),
   renderingBasis: z.enum(['shop_image_reference','verified_contours','verified_3d']), requestedHeightMeasureId: idSchema,
@@ -66,7 +73,7 @@ export const groupElementSchema = z.strictObject({ ...base, kind: z.literal('gro
 export const surfaceElementSchema = z.strictObject({ ...base, kind: z.literal('surface'), transform: transformSchema,
   surfaceType: z.enum(['floor','wall','ceiling','shower','inscription']), contour: contourSchema, layers: z.array(materialLayerSchema).max(100),
   substrateVersionId: idSchema.nullable(), layingDirectionDeg: decimalAngleSchema.nullable(), jointWidthMeasureId: idSchema.nullable(),
-  movementJointElementIds: z.array(idSchema).max(1000),ruleVersionId:idSchema.nullable().optional() });
+  movementJointElementIds: z.array(idSchema).max(1000),ruleVersionId:idSchema.nullable().optional(), tileLayout: tileLayoutSchema.nullable().optional() });
 export const machiningElementSchema = z.strictObject({ ...base, kind: z.literal('machining'), hostElementId: idSchema,
   machiningType: z.enum(['cutout','borehole','groove','drip_edge','miter']), contour: contourSchema,
   depthMeasureId: idSchema.nullable(), minimumWebMeasureId: idSchema.nullable(), confirmedFasteningAssetVersionId: idSchema.nullable(),
@@ -136,12 +143,13 @@ export const designOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('confirm_survey_measurement'), measureId: idSchema, confirmedBy: idSchema, confirmedAt: z.iso.datetime({ offset: true }) }),
   z.strictObject({ type: z.literal('replace_product_variant'), elementId: idSchema, productVariantVersionId: idSchema,
     assetVersionId: idSchema.nullable(), accuracy: catalogElementSchema.shape.accuracy, footprint: contourSchema }),
+  z.strictObject({ type: z.literal('set_object_display'), elementId: idSchema, displayShape: objectShapeSchema.nullable().optional(), displayColor: catalogElementSchema.shape.displayColor }),
   z.strictObject({ type: z.literal('set_inscription_text'), elementId: idSchema, exactText: z.string().max(30000) }),
   z.strictObject({ type: z.literal('plan_inscription_revision'), elementId: idSchema }),
   z.strictObject({ type: z.literal('correct_existing_inscription'), elementId: idSchema, exactText: z.string().max(30000), reason: z.string().min(10).max(2000), evidenceVersionId: idSchema }),
   z.strictObject({ type: z.literal('set_inscription_originals'), elementId:idSchema, glyphPlacements:inscriptionElementSchema.shape.glyphPlacements, evidenceVersionId:idSchema }),
   z.strictObject({ type: z.literal('set_inscription_layout'), elementId: idSchema,
-    previewFontKey:previewFontSchema.optional(),previewColor:inscriptionElementSchema.shape.previewColor,
+    previewFontKey:previewFontSchema.optional(),previewColor:inscriptionElementSchema.shape.previewColor,previewFinish:letteringFinishSchema.optional(),
     originUV: inscriptionElementSchema.shape.originUV.optional(), rotationDeg: decimalAngleSchema.optional(), alignment: inscriptionElementSchema.shape.alignment.optional(),
     fontVariantVersionId: idSchema.optional(), referenceAssetVersionIds: z.array(idSchema).optional(), renderingBasis: inscriptionElementSchema.shape.renderingBasis.optional(),
     requestedHeightMeasureId: idSchema.optional(), requestedLowercaseHeightMeasureId: idSchema.nullable().optional(), requestedMaxWidthMeasureId: idSchema.nullable().optional(),
@@ -149,16 +157,16 @@ export const designOperationSchema = z.discriminatedUnion('type', [
     materialArticleReference: inscriptionElementSchema.shape.materialArticleReference.optional(), finishSpecVersionId: idSchema.nullable().optional(), glyphPlacements: inscriptionElementSchema.shape.glyphPlacements.optional() }),
   z.strictObject({ type: z.literal('set_stone_spec'), elementId: idSchema, finishedContour: contourSchema.optional(), thicknessMeasureId: idSchema.optional(),
     materialSpecVersionId: idSchema.optional(), stockItemId: idSchema.nullable().optional(), grainDirectionDeg: decimalAngleSchema.nullable().optional(),
-    edgeTreatments: stonePieceElementSchema.shape.edgeTreatments.optional(), machiningFeatureIds: z.array(idSchema).optional(),purpose:stonePieceElementSchema.shape.purpose.optional(),finishSpecVersionId:idSchema.nullable().optional(),roughWidthMeasureId:idSchema.nullable().optional(),roughHeightMeasureId:idSchema.nullable().optional(),roughThicknessMeasureId:idSchema.nullable().optional() }),
+    edgeTreatments: stonePieceElementSchema.shape.edgeTreatments.optional(), machiningFeatureIds: z.array(idSchema).optional(),purpose:stonePieceElementSchema.shape.purpose.optional(),surfaceFinish:surfaceFinishSchema.nullable().optional(),sideFinish:surfaceFinishSchema.nullable().optional(),backFinish:surfaceFinishSchema.nullable().optional(),edgeProfiles:stonePieceElementSchema.shape.edgeProfiles,finishSpecVersionId:idSchema.nullable().optional(),roughWidthMeasureId:idSchema.nullable().optional(),roughHeightMeasureId:idSchema.nullable().optional(),roughThicknessMeasureId:idSchema.nullable().optional() }),
   z.strictObject({ type: z.literal('set_wall'), elementId: idSchema, startNodeId:idSchema.optional(),endNodeId:idSchema.optional(),heightMeasureId: idSchema.optional(), coreThicknessMeasureId: idSchema.optional(), layers: z.array(materialLayerSchema).optional(),joinStyle:wallElementSchema.shape.joinStyle }),
   z.strictObject({ type: z.literal('set_opening'), elementId: idSchema,wallId:idSchema.optional(), openingType: openingElementSchema.shape.openingType.optional(), hingeSide: openingElementSchema.shape.hingeSide.optional(), openingDirection: openingElementSchema.shape.openingDirection.optional(),recessDepthMeasureId:idSchema.nullable().optional(),recessSide:openingElementSchema.shape.recessSide }),
-  z.strictObject({ type: z.literal('set_surface_spec'), elementId: idSchema, layers: z.array(materialLayerSchema).optional(), substrateVersionId: idSchema.nullable().optional(), layingDirectionDeg: decimalAngleSchema.nullable().optional(), jointWidthMeasureId: idSchema.nullable().optional(),surfaceType:surfaceElementSchema.shape.surfaceType.optional(),movementJointElementIds:z.array(idSchema).max(1000).optional(),ruleVersionId:idSchema.nullable().optional() }),
+  z.strictObject({ type: z.literal('set_surface_spec'), elementId: idSchema, layers: z.array(materialLayerSchema).optional(), substrateVersionId: idSchema.nullable().optional(), layingDirectionDeg: decimalAngleSchema.nullable().optional(), jointWidthMeasureId: idSchema.nullable().optional(),surfaceType:surfaceElementSchema.shape.surfaceType.optional(),movementJointElementIds:z.array(idSchema).max(1000).optional(),ruleVersionId:idSchema.nullable().optional(),tileLayout:tileLayoutSchema.nullable().optional() }),
   z.strictObject({type:z.literal('set_machining_spec'),elementId:idSchema,machiningType:machiningElementSchema.shape.machiningType.optional(),depthMeasureId:idSchema.nullable().optional(),minimumWebMeasureId:idSchema.nullable().optional(),confirmedFasteningAssetVersionId:idSchema.nullable().optional(),face:machiningElementSchema.shape.face,miter:machiningElementSchema.shape.miter}),
   z.strictObject({ type: z.literal('set_contour'), elementId: idSchema, contour: contourSchema }),
   z.strictObject({type:z.literal('confirm_contour_import'),elementId:idSchema,evidenceVersionId:idSchema,acceptedErrorMm:mmSchema,statement:z.string().min(10).max(10000),confirmedBy:idSchema.optional(),confirmedAt:z.iso.datetime({offset:true}).optional()}),
   z.strictObject({ type: z.literal('set_technical_note'), elementId: idSchema, text: z.string().max(10000), category: noteElementSchema.shape.category, ruleVersionId: idSchema.nullable() }),
   z.strictObject({ type: z.literal('set_connection_spec'), elementId: idSchema, connectionType: connectionElementSchema.shape.connectionType, specificationVersionId: idSchema.nullable(), hostElementId: idSchema.nullable() }),
-  z.strictObject({ type: z.literal('set_room_spec'), elementId: idSchema, roomId: idSchema.optional(), floorId: idSchema.optional(), floorLayers: z.array(materialLayerSchema).optional(),boundary:roomElementSchema.shape.boundary.optional() }),
+  z.strictObject({ type: z.literal('set_room_spec'), elementId: idSchema, roomId: idSchema.optional(), floorId: idSchema.optional(), floorLayers: z.array(materialLayerSchema).optional(),boundary:roomElementSchema.shape.boundary.optional(),tileLayout:tileLayoutSchema.nullable().optional() }),
   z.strictObject({ type: z.literal('set_grave_border_spec'), elementId: idSchema, materialSpecVersionId: idSchema }),
   z.strictObject({ type: z.literal('set_clearance_spec'), elementId: idSchema, hostElementId: idSchema.nullable(), ruleVersionId: idSchema.nullable() }),
   z.strictObject({ type: z.literal('set_slope_spec'), elementId: idSchema, hostElementId:idSchema.optional(), start: point3Schema.optional(), end: point3Schema.optional(), ruleVersionId: idSchema.nullable().optional() }),
@@ -181,5 +189,8 @@ export type DesignSnapshot = z.infer<typeof designSnapshotSchema>;
 export type DesignOperation = z.infer<typeof designOperationSchema>;
 export type InscriptionElement = z.infer<typeof inscriptionElementSchema>;
 export type StonePieceElement = z.infer<typeof stonePieceElementSchema>;
+export type TileLayout = z.infer<typeof tileLayoutSchema>;
+export type EdgeProfileUse = z.infer<typeof edgeProfileSchema>;
+export type CatalogElement = z.infer<typeof catalogElementSchema>;
 export type WallElement = z.infer<typeof wallElementSchema>;
 export type OpeningElement = z.infer<typeof openingElementSchema>;
