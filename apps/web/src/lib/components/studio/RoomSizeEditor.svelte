@@ -46,7 +46,7 @@
     {:else}<p class="note">Innenmaße und Bodenfläche stehen hier, sobald alle Wände eine Stärke haben und den Raum schließen.</p>{/if}
   {/if}
   {#if heightId}<MeasurementField {snapshot} measureId={heightId} label="Raumhöhe" {actorId} {canConfirm} {evidence} {disabled} {onchange}/>{/if}
-  {#if size&&covering}<p class="note">Belagsflächen und freistehende Bauteile behalten ihre Größe und Lage.</p>{/if}
+  {#if size&&covering}<p class="note">Eigene Bodenflächen und freistehende Bauteile behalten ihre Größe und Lage.</p>{/if}
 </div>
 
 <style>

@@ -20,6 +20,15 @@ describe('quote positions from a plan',()=>{
   expect(lantern).toMatchObject({quantity:'2',unit_price:'250.5',tax_rate:'19',price_version_id:id(90)});expect(lantern.description).toBe('Strassacker LAT74 · Laterne · LAT74\nArtikel 40418, 100 × 110 × 185,5 mm');
   expect(lines.find(line=>line.description.startsWith('Vase'))).toMatchObject({quantity:'1'});expect(lines.find(line=>line.description.startsWith('Vase'))!.description).toContain('Produkt noch offen');expect(lines).toHaveLength(3);
  });
+ it('keeps stones of another material or size apart and joins only equal ones',()=>{
+  const plan=memorial(),stone=plan.elements.find(element=>element.kind==='stone_piece') as any,lines=(list:{label:string;material:string;thickness?:string}[],names:Record<string,string>)=>{
+   const measurements:any={...plan.measurements},elements=list.map((item,at)=>{const key='t'+at;measurements[key]={...plan.measurements[stone.thicknessMeasureId]!,valueMm:item.thickness??'120'};return{...stone,id:id(80+at),label:item.label,materialSpecVersionId:item.material,thicknessMeasureId:key};});
+   return quoteLinesFromPlan({...plan,measurements,elements} as any,Object.fromEntries(Object.entries(names).map(([key,name])=>[key,{name}])) as any,{},[],'EUR').map(line=>[line.quantity,line.description.split('\n')[0]]);
+  },names={[id(61)]:'Granit G 654',[id(62)]:'Granit G 603'};
+  expect(lines([{label:'Stele',material:id(61)},{label:'Stele',material:id(62)}],names)).toEqual([['1',expect.stringContaining('Granit G 654')],['1',expect.stringContaining('Granit G 603')]]);
+  expect(lines([{label:'Stele',material:id(61),thickness:'20.5'},{label:'Stele',material:id(61),thickness:'30.5'}],names)).toHaveLength(2);
+  expect(lines([{label:'Stufe 1',material:id(61)},{label:'Stufe 2',material:id(61)}],names)).toEqual([['2',expect.stringMatching(/Stufe[“,].*Granit G 654/)]]);
+ });
  it('names equal edges once',()=>{
   const plan=memorial(),snapshot={...plan,elements:plan.elements.map((element:any)=>element.kind==='stone_piece'?{...element,surfaceFinish:'polished',edgeProfiles:[0,1,2,3].map(edgeIndex=>({edgeIndex,profile:'chamfer',sizeMm:'3',bothSides:false}))}:element)} as any;
   expect(quoteLinesFromPlan(snapshot,{},{},[],'EUR')[0]!.description.split('\n')).toEqual(expect.arrayContaining(['Kanten umlaufend: Gefast 3 mm']));

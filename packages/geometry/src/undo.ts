@@ -24,7 +24,11 @@ export function inverseOperations(before:DesignSnapshot,operations:DesignOperati
     switch(op.type){
       case'add_element':case'add_opening':inverse=[{type:'remove_element',elementId:op.element.id,cascade:true}];break;
       case'set_plan_calibration':inverse=e?.kind==='plan_reference'?[{type:'set_plan_calibration',elementId:e.id,calibration:e.calibration,opacity:e.opacity}]:null;break;
-      case'duplicate_element':inverse=[{type:'remove_element',elementId:op.newId,cascade:true}];break;
+      case'duplicate_element':{
+        // A copied room or wall brings walls and nodes of its own; every one of them goes again.
+        const next=applyOperations(current,[op],{validate:false}),added=next.elements.filter(item=>!current.elements.some(known=>known.id===item.id)).map(item=>item.id);let left=next;inverse=[];
+        for(const id of[op.newId,...added]){if(!left.elements.some(item=>item.id===id))continue;const removal:DesignOperation={type:'remove_element',elementId:id,cascade:true};left=applyOperations(left,[removal],{validate:false});inverse.push(removal);}break;
+      }
       case'move_element':inverse=[{...op,delta:{xMm:mm(new D(op.delta.xMm).negated()),yMm:mm(new D(op.delta.yMm).negated()),zMm:mm(new D(op.delta.zMm).negated())}}];break;
       case'move_selection':inverse=[{...op,deltaWorld:{xMm:mm(new D(op.deltaWorld.xMm).negated()),yMm:mm(new D(op.deltaWorld.yMm).negated()),zMm:mm(new D(op.deltaWorld.zMm).negated())}}];break;
       case'set_element_position':if(e&&('transform'in e||'point'in e))inverse=[{...op,position:'transform'in e?e.transform.position:e.point}];else inverse=null;break;

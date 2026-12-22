@@ -81,11 +81,17 @@ export function slopeFace(snapshot: DesignSnapshot, roomId: string, wallId: stri
   const contours = face.polygons.map(polygon => { const points = polygon.map(([px, py]) => ({ xMm: mm(-(px - x) * ux - (py - y) * uy), yMm: mm(Math.max(0, plane.nx * px + plane.ny * py - plane.offset) * stretch) })), turn = points.reduce((sum, a, i) => { const b = points[(i + 1) % points.length]!; return sum + Number(a.xMm) * Number(b.yMm) - Number(b.xMm) * Number(a.yMm); }, 0); return polygonContour(turn < 0 ? points.reverse() : points); });
   return { transform: { position: { xMm: mm(x), yMm: mm(y), zMm: mm(Number(edge.from.zMm) + plane.base) }, rotationDeg: { x: decimalString(180 - plane.pitchDeg, 8), y: '0', z: decimalString(Math.atan2(-uy, -ux) * 180 / Math.PI, 8) } }, contours, openingIds: [], unresolvedOpenings: [] };
 }
+/** Whether a covering with the same direction really shares area with the face; a neighbour in the same row does not. */
+function overlapsFace(face: WallFace, surface: { transform: Transform; contour: Contour }): boolean {
+  const p = face.transform.position, q = surface.transform.position, tilt = Number(face.transform.rotationDeg.x) * Math.PI / 180, turn = Number(face.transform.rotationDeg.z) * Math.PI / 180;
+  const dx = Number(q.xMm) - Number(p.xMm), dy = Number(q.yMm) - Number(p.yMm), dz = Number(q.zMm) - Number(p.zMm), u = dx * Math.cos(turn) + dy * Math.sin(turn), v = (-dx * Math.sin(turn) + dy * Math.cos(turn)) * Math.cos(tilt) + dz * Math.sin(tilt), own = contourBounds(surface.contour);
+  return face.contours.some(contour => { const b = contourBounds(contour); return Math.min(Number(b.maxX), Number(own.maxX) + u) - Math.max(Number(b.minX), Number(own.minX) + u) > 5 && Math.min(Number(b.maxY), Number(own.maxY) + v) - Math.max(Number(b.minY), Number(own.minY) + v) > 5; });
+}
 /** Coverings that already lie on this slope, wherever they start on it. */
 export function surfacesOnSlope(snapshot: DesignSnapshot, face: WallFace) {
   const p = face.transform.position, r = face.transform.rotationDeg, tilt = Number(r.x) * Math.PI / 180, turn = Number(r.z) * Math.PI / 180, n = [Math.sin(tilt) * Math.sin(turn), -Math.sin(tilt) * Math.cos(turn), Math.cos(tilt)] as const;
   return snapshot.elements.filter(e => e.kind === 'surface' && e.surfaceType === 'ceiling' && e.phase !== 'demolition' && Math.abs(Number(e.transform.rotationDeg.x) - Number(r.x)) < .05 && Math.abs(Math.sin((Number(e.transform.rotationDeg.z) - Number(r.z)) * Math.PI / 360)) < .001
-    && Math.abs((Number(e.transform.position.xMm) - Number(p.xMm)) * n[0] + (Number(e.transform.position.yMm) - Number(p.yMm)) * n[1] + (Number(e.transform.position.zMm) - Number(p.zMm)) * n[2]) < 60);
+    && Math.abs((Number(e.transform.position.xMm) - Number(p.xMm)) * n[0] + (Number(e.transform.position.yMm) - Number(p.yMm)) * n[1] + (Number(e.transform.position.zMm) - Number(p.zMm)) * n[2]) < 60 && overlapsFace(face, e));
 }
 /** Wall covering surfaces that already lie on this face. */
 export function surfacesOnFace(snapshot: DesignSnapshot, face: WallFace) {
@@ -93,6 +99,6 @@ export function surfacesOnFace(snapshot: DesignSnapshot, face: WallFace) {
   return snapshot.elements.filter(e => {
     if (e.kind !== 'surface' || e.phase === 'demolition' || !near(e.transform.rotationDeg.x, '90', .01) || Math.abs(Math.sin((Number(e.transform.rotationDeg.z) * Math.PI / 180 - turn) / 2)) > .001) return false;
     // Distance from the wall face; coverings may start anywhere along it.
-    return Math.abs((Number(e.transform.position.xMm) - Number(p.xMm)) * Math.sin(turn) - (Number(e.transform.position.yMm) - Number(p.yMm)) * Math.cos(turn)) < 60 && Number(contourBounds(e.contour).width) > 0;
+    return Math.abs((Number(e.transform.position.xMm) - Number(p.xMm)) * Math.sin(turn) - (Number(e.transform.position.yMm) - Number(p.yMm)) * Math.cos(turn)) < 60 && overlapsFace(face, e);
   });
 }

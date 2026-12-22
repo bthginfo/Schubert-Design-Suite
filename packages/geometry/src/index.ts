@@ -33,5 +33,6 @@ export * from './assemblies.js';
 export * from './bath-layout.js';
 export * from './slab.js';
 export * from './wall-face.js';
+export * from './covering-follow.js';
 export * from './plan-dimensions.js';
 export * from './ceiling.js';

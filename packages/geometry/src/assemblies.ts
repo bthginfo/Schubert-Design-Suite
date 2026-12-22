@@ -1,4 +1,5 @@
 import type { Contour, DesignElement, DesignOperation, DesignSnapshot, EdgeProfileUse, Measure, StonePieceElement } from '@schubert/contracts';
+import { roomFloorLevel } from './ceiling.js';
 import { polygonContour, rectangleContour } from './contours.js';
 import { mm, targetMeasure } from './precision.js';
 import { memorialContour } from './presets.js';
@@ -60,7 +61,7 @@ export function assemblyPlace(snapshot: DesignSnapshot, size: { width: number; d
       for (const start of [(long - size.width) / 2, 0, long - size.width]) {
         // Back edge on the wall, front edge towards the room.
         const ox = Number(from.xMm) + ux * (start + size.width) - uy * size.depth, oy = Number(from.yMm) + uy * (start + size.width) + ux * size.depth, xs = [ox, ox - ux * size.width, ox + uy * size.depth, ox - ux * size.width + uy * size.depth], ys = [oy, oy - uy * size.width, oy - ux * size.depth, oy - uy * size.width - ux * size.depth], area = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
-        if (insideOutline(outline, [0, 1, 3, 2].map(k => ({ x: xs[k]!, y: ys[k]! }))) && !blocked.some(box => hits(box, area))) return { position: { xMm: mm(ox), yMm: mm(oy), zMm: mm(from.zMm) }, rotationDeg: angle(Math.atan2(-uy, -ux) * 180 / Math.PI), beside: false };
+        if (insideOutline(outline, [0, 1, 3, 2].map(k => ({ x: xs[k]!, y: ys[k]! }))) && !blocked.some(box => hits(box, area))) return { position: { xMm: mm(ox), yMm: mm(oy), zMm: mm(Number(from.zMm) + (room.kind === 'room' ? roomFloorLevel(snapshot, room) : 0)) }, rotationDeg: angle(Math.atan2(-uy, -ux) * 180 / Math.PI), beside: false };
       }
     }
   }

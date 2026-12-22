@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import type {CeilingSlope,DesignOperation,DesignSnapshot} from '@schubert/contracts';
-import {applyOperations,areaBelow,buildBathLayout,calculateBOM,ceilingFaces,ceilingGuideLabel,ceilingGuides,ceilingHeightAt,clipByPlane,contourAreaMm2,floorAreaWithHeight,inverseOperations,layTiles,lShapedRoomAxisPoints,projectDesign,rectangularRoomAxisPoints,resizeRoomOperations,projectDimensions,slopeFace,slopeWalls,surfacesOnSlope,surfaceMatrix,applyMatrix,targetMeasure,validateDesign,wallCoreMesh,wallFace,wallMeshVolumeMm3,wallTopLine} from './index.js';
+import {applyOperations,areaBelow,buildBathLayout,calculateBOM,ceilingFaces,ceilingGuideLabel,ceilingGuides,ceilingHeightAt,clipByPlane,contourAreaMm2,floorAreaWithHeight,followingCoverings,inverseOperations,layTiles,lShapedRoomAxisPoints,polygonContour,projectDesign,rectangularRoomAxisPoints,resizeRoomOperations,projectDimensions,slopeFace,slopeWalls,surfacesOnFace,surfacesOnSlope,surfaceMatrix,applyMatrix,targetMeasure,validateDesign,wallCoreMesh,wallFace,wallMeshVolumeMm3,wallTopLine} from './index.js';
 import {roomFrom} from './room-outline.test.js';
 
 const origin={xMm:'0',yMm:'0',zMm:'0'};
@@ -104,5 +104,33 @@ describe('sloped ceilings',()=>{
     expect(projectDesign(plan,'top').shapes.find(shape=>shape.elementId==='cover')).toMatchObject({closed:false});
     const names=projectDimensions(attic([0,'1000','45']),'side').filter(d=>d.elementId===roomId(s)).map(d=>[d.label.split(' · ')[1],Number(d.valueMm)]);expect(names).toEqual([['Kniestock',1000],['Volle Höhe ab',1500]]);
     expect(ceilingGuides(attic([0,'1000','45'])).map(ceilingGuideLabel)).toEqual(['Höhe 2,00 m','Volle Höhe 2,50 m']);
+  });
+  const cover=(id:string,face:{transform:any;contours:any[]},surfaceType:'wall'|'ceiling'):DesignOperation=>({type:'add_element',element:{id,parentId:null,label:id,phase:'planned',locked:false,sourceEvidenceVersionIds:[],kind:'surface',surfaceType,transform:face.transform,contour:face.contours[0],layers:[],substrateVersionId:null,layingDirectionDeg:null,jointWidthMeasureId:null,movementJointElementIds:[]}} as any);
+  const areaOf=(s:DesignSnapshot,id:string)=>{const e=s.elements.find(item=>item.id===id);return e?.kind==='surface'?Number(contourAreaMm2(e.contour))/1e6:null;};
+  it('lets coverings that fill a slope or wall follow the room, and leaves hand-cut ones alone',()=>{
+    const s=attic([0,'1000','45']),gable=wallFace(s,wallId(s,1),'left')!,tiled=applyOperations(s,[cover('slope',slopeFace(s,roomId(s),wallId(s,0))!,'ceiling'),cover('gable',gable,'wall')]),change=(ops:DesignOperation[])=>applyOperations(tiled,[...ops,...followingCoverings(tiled,ops)]);
+    const steeper=change([set(tiled,[0,'1000','50'])]);expect(areaOf(steeper,'slope')).toBeCloseTo(ceilingFaces(steeper,roomId(s))[0]!.areaM2,3);expect(areaOf(steeper,'gable')).toBeCloseTo(Number(contourAreaMm2(wallFace(steeper,wallId(s,1),'left')!.contours[0]!))/1e6,3);expect(surfacesOnSlope(steeper,slopeFace(steeper,roomId(s),wallId(s,0))!)).toHaveLength(1);
+    const wider=change(resizeRoomOperations(tiled,roomId(s),'width','5000'));expect(areaOf(wider,'slope')).toBeCloseTo(5*1.5*Math.SQRT2,3);expect(surfacesOnFace(wider,wallFace(wider,wallId(s,1),'left')!).map(e=>e.id)).toEqual(['gable']);
+    const flat=change([set(tiled)]);expect(areaOf(flat,'slope')).toBeNull();expect(areaOf(flat,'gable')).toBeCloseTo(7.5,3);
+    const ops:DesignOperation[]=[set(tiled,[0,'1000','50'])],all=[...ops,...followingCoverings(tiled,ops)];expect(applyOperations(applyOperations(tiled,all),inverseOperations(tiled,all)!).elements).toEqual(tiled.elements);
+    const half=applyOperations(tiled,[{type:'set_contour',elementId:'slope',contour:polygonContour([['0','0'],['2000','0'],['2000','1000'],['0','1000']].map(([xMm,yMm])=>({xMm:xMm!,yMm:yMm!})))}]);expect(followingCoverings(half,[set(half,[0,'1000','50'])]).some(op=>'elementId'in op&&op.elementId==='slope')).toBe(false);
+  });
+  it('treats a covering beside a wall side as its neighbour',()=>{
+    const s=applyOperations(plain(),[{type:'split_wall',elementId:wallId(plain(),0),newNodeId:'mid',newWallId:'second',distanceMm:'2000'}]),first=wallId(s,0),tiled=applyOperations(s,[cover('first',wallFace(s,first,'left')!,'wall')]);
+    expect(surfacesOnFace(tiled,wallFace(tiled,first,'left')!)).toHaveLength(1);expect(surfacesOnFace(tiled,wallFace(tiled,'second','left')!)).toHaveLength(0);
+  });
+  it('takes the ceiling from the highest wall, cuts a partition and lets an old door go',()=>{
+    const s=plain(),low=structuredClone(s);low.measurements.low=targetMeasure('1000');const wall=low.elements.find(e=>e.id===wallId(low,0));if(wall?.kind==='wall')wall.heightMeasureId='low';
+    const knee=applyOperations(low,[set(low,[0,'1000','45'])]);expect(ceilingHeightAt(knee,roomId(knee))!(2000,2500)).toBe(2500);expect(floorAreaWithHeight(knee,roomId(knee),2000)).toBeCloseTo(8,3);expect(()=>applyOperations(low,[set(low,[0,'2500','45'])])).toThrow(/Raumhöhe/);
+    const a=attic([0,'1000','45']),host=a.elements.find(e=>e.kind==='wall')!,node=(id:string,y:string)=>({...structuredClone(a.elements.find(e=>e.kind==='node')!),id,point:{xMm:'2000',yMm:y,zMm:'0'}}) as any;
+    a.elements.push(node('p0','-50'),node('p1','1500'),{...structuredClone(host),id:'partition',startNodeId:'p0',endNodeId:'p1'} as any);expect(wallTopLine(a,'partition')!.at(550)).toBeCloseTo(1500);expect(watertight(wallCoreMesh(a,'partition')!)).toBe(0);
+  });
+  it('undoes the copy of a whole room without leftovers and repeats it',()=>{
+    const s=attic([0,'1000','45']),op:DesignOperation={type:'duplicate_element',elementId:roomId(s),newId:'copy',offset:{xMm:'5000',yMm:'0',zMm:'0'}},copied=applyOperations(s,[op]),back=applyOperations(copied,inverseOperations(s,[op])!);
+    expect(back.elements).toEqual(s.elements);expect(applyOperations(back,[op]).elements).toHaveLength(copied.elements.length);
+  });
+  it('places a bathroom on the finished floor',()=>{
+    const s=roomFrom(rectangularRoomAxisPoints('4000','3000','100',origin,'clear')),room=s.elements.find(e=>e.id===roomId(s));if(room?.kind==='room')s.measurements[room.finishedFloorLevelMeasureId]=targetMeasure('120');
+    const plan=applyOperations(s,buildBathLayout(s,{set:'shower',id:'bath',roomId:roomId(s)}).operations);for(const e of plan.elements)if(e.id.startsWith('bath')&&'transform'in e&&!plan.elements.some(p=>p.id===e.parentId))expect(Number(e.transform.position.zMm)).toBeGreaterThanOrEqual(120);
   });
 });

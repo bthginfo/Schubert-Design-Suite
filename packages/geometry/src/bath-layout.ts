@@ -2,7 +2,7 @@ import { objectShape, type DesignElement, type DesignOperation, type DesignSnaps
 import { rectangleContour } from './contours.js';
 import { measureValue } from './model.js';
 import { mm, targetMeasure } from './precision.js';
-import { slopeClearance } from './ceiling.js';
+import { roomFloorLevel, slopeClearance } from './ceiling.js';
 import { insideOutline, roomClearEdges } from './room-dimensions.js';
 import { openingPlanGap } from './openings.js';
 import { projectDesign } from './views.js';
@@ -68,7 +68,7 @@ export function buildBathLayout(snapshot: DesignSnapshot, input: { set: BathSetK
   const flat = edges.map(({ from, to }) => ({ from: { x: Number(from.xMm), y: Number(from.yMm) }, to: { x: Number(to.xMm), y: Number(to.yMm) } })), size = (edge: typeof flat[number]) => Math.hypot(edge.to.x - edge.from.x, edge.to.y - edge.from.y), main = flat.reduce((best, edge) => size(edge) > size(best) + .5 ? edge : best);
   const heading = Math.atan2(main.to.y - main.from.y, main.to.x - main.from.x), quarter = Math.PI / 2, skew = heading - Math.round(heading / quarter) * quarter, turn = Math.abs(skew) < 1e-5 ? 0 : skew, cos = Math.cos(turn), sin = Math.sin(turn);
   const local = (p: { x: number; y: number }) => ({ x: p.x * cos + p.y * sin, y: p.y * cos - p.x * sin }), world = (p: { x: number; y: number }) => ({ x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos });
-  const sides = flat.map(edge => ({ from: local(edge.from), to: local(edge.to) })), outline = sides.flatMap(edge => [edge.from, edge.to]), floor = Number(edges[0]!.from.zMm);
+  const sides = flat.map(edge => ({ from: local(edge.from), to: local(edge.to) })), outline = sides.flatMap(edge => [edge.from, edge.to]), floor = Number(edges[0]!.from.zMm) + snapshot.elements.reduce((level, item) => item.kind === 'room' && item.id === input.roomId ? roomFloorLevel(snapshot, item) : level, 0);
   const direction = (edge: typeof sides[number]) => { const long = Math.hypot(edge.to.x - edge.from.x, edge.to.y - edge.from.y); return { ux: (edge.to.x - edge.from.x) / long, uy: (edge.to.y - edge.from.y) / long, long }; };
   const inwards = (index: number) => { const a = direction(sides[(index + sides.length - 1) % sides.length]!), b = direction(sides[index]!); return a.ux * b.uy - a.uy * b.ux > .001; };
   const walls = sides.flatMap((edge, i): Wall[] => { const { ux, uy, long } = direction(edge); return Math.abs(ux) > .001 && Math.abs(uy) > .001 ? [] : [{ ...edge.from, ux: Math.round(ux), uy: Math.round(uy), long, openStart: !inwards(i), openEnd: !inwards((i + 1) % sides.length) }]; });

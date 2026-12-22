@@ -1,4 +1,4 @@
-import {ceilingPlanes,roomFloorLevel,slopeClearance,wallTopLine} from './ceiling.js';
+import {ceilingPlanes,flatCeilingHeight,roomFloorLevel,slopeClearance,wallTopLine} from './ceiling.js';
 import {roomClearEdges} from './room-dimensions.js';
 import { designSnapshotSchema, type DesignSnapshot, type DesignOperation, type DesignElement, type Point2, type Point3, type Contour } from '@schubert/contracts';
 import { D, GEOMETRY_ENGINE_VERSION, distance, mm } from './precision.js';
@@ -213,7 +213,7 @@ export function validateDesign(input: DesignSnapshot, options: { forRelease?: bo
         }
         if (height !== null && sill !== null && wallHeight !== null && new D(height).plus(sill).gt(wallHeight)) blocking.push(`„${element.label}“: Öffnung reicht über die Wandhöhe.`);
         const slope=wallTopLine(snapshot,wall.id);
-        if(slope&&offset!==null&&width!==null&&height!==null&&sill!==null){const from=Number(offset),to=from+Number(width),free=Math.min(...[from,to,...slope.breaks.filter(s=>s>from&&s<to)].map(slope.at)),top=Number(height)+Number(sill);if(top>free+.5)blocking.push(`„${element.label}“ reicht ${millimetres(Math.ceil(top-free))} mm in die Dachschräge. Kniestock erhöhen oder die Öffnung niedriger planen.`);}
+        if(slope&&element.phase!=='demolition'&&offset!==null&&width!==null&&height!==null&&sill!==null){const from=Number(offset),to=from+Number(width),free=Math.min(...[from,to,...slope.breaks.filter(s=>s>from&&s<to)].map(slope.at)),top=Number(height)+Number(sill);if(top>free+.5)blocking.push(`„${element.label}“ reicht ${millimetres(Math.ceil(top-free))} mm in die Dachschräge. Kniestock erhöhen oder die Öffnung niedriger planen.`);}
         if(element.openingType==='recess'&&element.recessDepthMeasureId){const depth=measureValue(snapshot,element.recessDepthMeasureId),core=measureValue(snapshot,wall.coreThicknessMeasureId);if(depth!==null&&core!==null&&new D(depth).gte(core))blocking.push(`„${element.label}“: Nische durchtrennt den gesamten Wandkern; als Durchgang planen oder die Tiefe korrigieren.`);}
       }
     }
@@ -231,9 +231,9 @@ export function validateDesign(input: DesignSnapshot, options: { forRelease?: bo
         if(new Set(slopes.map(s=>s.wallId)).size!==slopes.length)blocking.push(`„${element.label}“: an jeder Wand kann nur eine Dachschräge beginnen.`);
         const edges=roomClearEdges(snapshot,element.id);if(!edges)issue(`„${element.label}“: Die Dachschräge braucht einen geschlossenen Raum mit bekannten Wandstärken und wird bis dahin nicht berechnet.`);
         for(const slope of slopes){
-          const wall=elements.get(slope.wallId),height=wall?.kind==='wall'?measureValue(snapshot,wall.heightMeasureId):null;
+          const wall=elements.get(slope.wallId),height=flatCeilingHeight(snapshot,element);
           if(!element.boundary.some(b=>b.wallId===slope.wallId)){blocking.push(`„${element.label}“: Die Wand der Dachschräge gehört nicht zu diesem Raum.`);continue;}
-          if(height!==null&&Number(slope.kneeHeightMm)+roomFloorLevel(snapshot,element)>=Number(height))blocking.push(`„${element.label}“: Der Kniestock an „${wall!.label}“ muss niedriger sein als die Wandhöhe von ${millimetres(Number(height))} mm.`);
+          if(height!==null&&Number(slope.kneeHeightMm)+roomFloorLevel(snapshot,element)>=Number(height))blocking.push(`„${element.label}“: Der Kniestock an „${wall!.label}“ muss niedriger sein als die Raumhöhe von ${millimetres(Number(height))} mm.`);
           // A roof rises from an outer edge of the room, never from a wall with floor on both sides of its line.
           const plane=ceilingPlanes(snapshot,element.id).find(p=>p.wallId===slope.wallId);if(plane&&edges!.some(e=>[e.from,e.to].some(p=>plane.nx*Number(p.xMm)+plane.ny*Number(p.yMm)-plane.offset<-1)))blocking.push(`„${element.label}“: An „${wall!.label}“ kann keine Dachschräge beginnen, weil der Raum über die Flucht dieser Wand hinausreicht. Eine Außenkante des Raums wählen.`);
         }

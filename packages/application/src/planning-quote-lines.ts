@@ -50,12 +50,12 @@ export function quoteLinesFromPlan(snapshot:DesignSnapshot,materials:Record<stri
  const lines:QuoteLine[]=[],layers=new Map<string,number>();
  const stones=new Map<string,QuoteLine>();
  for(const row of workshopList(snapshot,materials).rows){
-  const covering=row.use==='Belag',border=row.use==='Grabeinfassung',material=row.material??'Material noch offen',what=row.label===row.use||covering?row.label:`${row.use} „${row.label}“`;
+  const covering=row.use==='Belag',border=row.use==='Grabeinfassung',material=row.material??'Material noch offen',what=(label:string)=>label===row.use||covering?label:`${row.use} „${label}“`;
   const facts=covering?[forCustomer(row.notes),wastePercent?`Fläche laut Plan ${plainNumber(row.areaM2)} m², zuzüglich ${plainNumber(wastePercent)} % Verschnitt`:'Fläche laut Plan, ohne Verschnitt']:[row.finishes.join(', '),edges(row.edges),row.machining.length?'Bearbeitung: '+row.machining.join('; '):'',border?forCustomer(row.notes):''];
-  const dimensions=covering?(row.thicknessMm?`Stärke ${mm(row.thicknessMm)} mm`:''):size([row.lengthMm,row.widthMm,row.thicknessMm]),description=[sentence(what,material,dimensions),...facts.filter(Boolean)].join('\n');
+  const dimensions=covering?(row.thicknessMm?`Stärke ${mm(row.thicknessMm)} mm`:''):size([row.lengthMm,row.widthMm,row.thicknessMm]),text=(label:string)=>[sentence(what(label),material,dimensions),...facts.filter(Boolean)].join('\n'),description=text(row.label);
   if(covering){const layer=layers.get(row.elementId)??0;layers.set(row.elementId,layer+1);if(dec(row.areaM2).gt(0))lines.push({key:`${row.elementId}:${layer}`,description,quantity:wastePercent?dec(row.areaM2).times(dec(wastePercent).div(100).plus(1)).toDecimalPlaces(3).toFixed():row.areaM2,unit:'m2',plannedM2:row.areaM2});continue;}
-  // Equal stones, such as the steps of a staircase, become one position.
-  const plain=description.replace(/\s\d+(?=[“,])/,''),known=stones.get(plain);if(known){known.quantity=dec(known.quantity).plus(1).toFixed();known.description=plain;}else{const line:QuoteLine={key:row.elementId,description,quantity:'1',unit:'piece',countsAsPart:true};stones.set(plain,line);lines.push(line);}
+  // Equal stones, such as the steps of a staircase, become one position; only their running number is left out.
+  const plain=text(row.label.replace(/\s\d+$/,'')),known=stones.get(plain);if(known){known.quantity=dec(known.quantity).plus(1).toFixed();known.description=plain;}else{const line:QuoteLine={key:row.elementId,description,quantity:'1',unit:'piece',countsAsPart:true};stones.set(plain,line);lines.push(line);}
  }
  for(const element of snapshot.elements)if(element.kind==='inscription'&&element.phase==='planned'&&element.exactText.trim()){
   const letters=Array.from(element.exactText).filter(char=>!/\s/.test(char)).length;

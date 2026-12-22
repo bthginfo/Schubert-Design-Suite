@@ -29,10 +29,10 @@ export function ceilingPlanes(snapshot:DesignSnapshot,roomId:string):CeilingPlan
   });
 }
 const planeAt=(plane:CeilingPlane,x:number,y:number)=>plane.base+plane.rise*Math.max(0,plane.nx*x+plane.ny*y-plane.offset);
-/** Lowest wall height around the room, the level of its flat ceiling. */
+/** The level of the flat ceiling: the highest wall around the room. A lower one is a parapet or a real knee wall. */
 export function flatCeilingHeight(snapshot:DesignSnapshot,room:Room):number|null{
   const heights=room.boundary.map(b=>snapshot.elements.find(e=>e.id===b.wallId)).map(w=>w?.kind==='wall'?Number(measureValue(snapshot,w.heightMeasureId)??0):0).filter(h=>h>0);
-  return heights.length?Math.min(...heights):null;
+  return heights.length?Math.max(...heights):null;
 }
 /** Clear height above the wall base at one plan point; null without known wall heights. */
 export function ceilingHeightAt(snapshot:DesignSnapshot,roomId:string):((x:number,y:number)=>number)|null{
@@ -60,7 +60,7 @@ export function ceilingPolyline(line:CeilingLine,from:number,to:number):XY[]{
 }
 /**
  * Upper edge of a wall along its axis, measured from the start node. Null for an ordinary wall with a level top.
- * A wall between two rooms reaches up to the higher of both ceilings.
+ * A wall between two rooms reaches up to the higher of both ceilings; a partition inside a room follows its slope.
  */
 export function wallTopLine(snapshot:DesignSnapshot,wallId:string):CeilingLine|null{
   if(!snapshot.elements.some(hasCeilingSlopes))return null;
@@ -73,6 +73,10 @@ export function wallTopLine(snapshot:DesignSnapshot,wallId:string):CeilingLine|n
     const a=worldPoint(snapshot,wall.startNodeId),b=worldPoint(snapshot,wall.endNodeId),dx=Number(b.xMm)-Number(a.xMm),dy=Number(b.yMm)-Number(a.yMm),length=Math.hypot(dx,dy);if(!length)return null;
     const ux=dx/length,uy=dy/length,k=part.side==='left'?core/2:-core/2;
     lines.push(ceilingAlong(planes,height,Number(a.xMm)-uy*k,Number(a.yMm)+ux*k,ux,uy));
+  }
+  if(!lines.length){
+    const a=worldPoint(snapshot,wall.startNodeId),b=worldPoint(snapshot,wall.endNodeId),x=Number(a.xMm),y=Number(a.yMm),dx=Number(b.xMm)-x,dy=Number(b.yMm)-y,length=Math.hypot(dx,dy);if(!length)return null;
+    const host=snapshot.elements.find(room=>hasCeilingSlopes(room)&&slopeClearance(snapshot,room.id)?.at(x+dx/2,y+dy/2)!=null);if(host)lines.push(ceilingAlong(ceilingPlanes(snapshot,host.id),height,x,y,dx/length,dy/length));
   }
   if(!lines.length)return null;if(lines.length===1)return lines[0]!;
   const breaks=lines.flatMap(line=>line.breaks).sort((a,b)=>a-b),at=(s:number)=>Math.max(...lines.map(line=>line.at(s)));
