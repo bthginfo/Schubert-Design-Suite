@@ -9,9 +9,9 @@ const offered=(body,name)=>body.tool_choice?.type!=='none'&&(body.tools??[]).som
 
 function suiteOutput(body){
   const user=userPayload(body);
-  const match=/^TEST Suite (Kunde|Rechnung|Angebot|Plan) (.+)$/.exec(user.message);
+  const match=/^TEST Suite (Kunde|Rechnung|Angebot|Plan|Kurzform) (.+)$/.exec(user.message);
   if(!match)return null;
-  const [, intent, query]=match,area={Kunde:'customers',Rechnung:'orders',Angebot:'customers',Plan:'studio'}[intent];
+  const [, intent, query]=match,area={Kunde:'customers',Rechnung:'orders',Angebot:'customers',Plan:'studio',Kurzform:'studio'}[intent];
   if(offered(body,'find_suite_records'))return [toolUse('find_suite_records',{area,query,details:true,status:null,from:null,to:null},'toolu_synthetic_suite_record')];
   const evidence=results(body)[0].result;
   const record=evidence.items.find(row=>row.id===query);
@@ -23,6 +23,10 @@ function suiteOutput(body){
   if(record&&intent==='Plan'){
     const plan=evidence.planningTarget,element=evidence.planningContext.snapshot.elements.find(element=>element.kind==='stone_piece');
     command('planning.design.change',{base_revision_id:plan.revisionId,operations:[{type:'rename_element',elementId:element.id,label:'Im Suite-Chat benannt'}]},plan.variantId,plan.baseVersion);
+  }
+  if(record&&intent==='Kurzform'){
+    const plan=evidence.planningTarget,element=evidence.planningContext.snapshot.elements.find(element=>element.kind==='stone_piece');
+    command('planning.design.change',{base_revision_id:plan.revisionId,operations:[{type:'add_assembly',assembly:'stairs',label:'Gartentreppe'},{type:'set_edges',elementId:element.id,profile:'half_round',sides:['top']},{type:'add_object',shape:'lantern'}]},plan.variantId,plan.baseVersion);
   }
   return [answer({text:record?(intent==='Kunde'?'Gefunden: '+record.name+' · '+record.email:'Der Entwurf ist zur Prüfung vorbereitet.'):'Kein Treffer.',commands})];
 }

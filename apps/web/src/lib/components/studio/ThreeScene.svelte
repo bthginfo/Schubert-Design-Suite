@@ -5,7 +5,7 @@
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
   import {Reflector} from 'three/addons/objects/Reflector.js';
   import {modelLoader} from '#lib/studio3d/model-loader.ts';
-  import type { DesignSnapshot } from '@schubert/contracts';
+  import {detectObjectShape,type DesignSnapshot} from '@schubert/contracts';
   import { hasAssetUsage } from '@schubert/geometry';
   import {buildPlan,disposeObject as disposeWith,planMatrix,PLAN_TO_SCENE} from '#lib/studio3d/build-plan.ts';
   import {StoneLibrary,type SlabPhoto} from '#lib/studio3d/stone-library.ts';
@@ -45,12 +45,12 @@
     const indoors=planBox.containsPoint(camera.position);const view=camera.position.clone().sub(controls.target),steep=Math.abs(view.y)/Math.max(.00001,view.length())>.94;view.y=0;
     const flat=view.lengthSq()<1e-8||steep||indoors;if(!flat)view.normalize();
     for(const child of root.children){
-      const center=child.userData.center as THREE.Vector3|undefined;if(!child.userData.wall||!center)continue;
+      const center=child.userData.center as THREE.Vector3|undefined;if(!center)continue;
       const outward=center.clone().sub(sceneCenter);outward.y=0;const faded=!flat&&outward.lengthSq()>1e-6&&outward.normalize().dot(view)>.3;
       if(child.userData.faded===faded)continue;child.userData.faded=faded;
       // Stone materials are shared by many bodies, so a faded wall gets its own see-through copy.
       const object=child as THREE.Mesh,solid=(child.userData.solid??object.material) as THREE.Material;
-      if(faded){child.userData.solid=solid;const pale=solid.clone();pale.transparent=true;pale.opacity=Math.min(solid.opacity,.1);pale.depthWrite=false;child.userData.pale=pale;object.material=pale;object.castShadow=false;}
+      if(faded){child.userData.solid=solid;const pale=solid.clone();pale.transparent=true;pale.opacity=Math.min(solid.opacity,.035);pale.depthWrite=false;child.userData.pale=pale;object.material=pale;object.castShadow=false;}
       else{(child.userData.pale as THREE.Material|undefined)?.dispose();child.userData.pale=undefined;object.material=solid;object.castShadow=!child.userData.ghost;}
     }
   }
@@ -94,10 +94,21 @@
     for(const e of snapshot.elements)if(e.kind==='catalog_object'&&e.assetVersionId&&e.phase!=='demolition')void loadOriginal(e,root.children.filter(child=>child.userData.elementId===e.id),sequence);
     const bounds=new THREE.Box3().setFromObject(root);planBox.copy(bounds);if(!bounds.isEmpty())bounds.getCenter(sceneCenter);placeMirrors();
     for(const child of root.children){const object=child as THREE.Mesh;if(!child.userData.wall||!object.geometry)continue;object.geometry.computeBoundingBox();child.userData.center=object.geometry.boundingBox!.getCenter(new THREE.Vector3());child.userData.faded=false;}
+    hangOnWalls();
     untrack(applyWallVisibility);untrack(applySelection);
     updateStage();
     if(!fitted){fitCamera(true);fitted=true;}else untrack(applyCutaway);
     touch();
+  }
+  /** Mirrors and radiators belong to their wall: when it turns see-through, their backs must not block the view. */
+  function hangOnWalls(){
+    const half=planBox.getSize(new THREE.Vector3()).multiplyScalar(.5);
+    for(const element of snapshot.elements){
+      if(element.kind!=='catalog_object'||!['mirror','radiator'].includes(element.displayShape??detectObjectShape(element.label).key))continue;
+      const parts=root.children.filter(child=>child.userData.elementId===element.id&&(child as THREE.Mesh).material&&!Array.isArray((child as THREE.Mesh).material));if(!parts.length)continue;
+      const box=new THREE.Box3();for(const part of parts)box.expandByObject(part);const extent=box.getSize(new THREE.Vector3()),offset=box.getCenter(new THREE.Vector3()).sub(sceneCenter),axis=extent.x<extent.z?'x':'z',other=axis==='x'?'z':'x';
+      if(half[axis]-Math.abs(offset[axis])>.45)continue;offset[other]=0;offset.y=0;for(const part of parts){part.userData.center=sceneCenter.clone().add(offset);part.userData.faded=false;}
+    }
   }
   /** Mirrors show the planned room itself. */
   const mirrors=new THREE.Group();
@@ -133,7 +144,7 @@
     const box=new THREE.Box3().setFromObject(root);if(box.isEmpty()||!controls)return;
     const direction=resetDirection?(snapshot.kind==='memorial'?inscriptionViewDirection(snapshot):new THREE.Vector3(.62,1.05,.9)):camera.position.clone().sub(controls.target);
     camera.aspect=Math.max(1,size.current.width)/Math.max(1,size.current.height);
-    fitPerspectiveBounds(camera,box,direction);const fit=balancePerspective(camera,box);fittedDistance=fit.distance;controls.target.copy(fit.target);
+    fitPerspectiveBounds(camera,box,direction);const fit=balancePerspective(camera,box,snapshot.kind==='memorial'?undefined:1.05);fittedDistance=fit.distance;controls.target.copy(fit.target);
     controls.minDistance=fittedDistance*.05;controls.maxDistance=fittedDistance*20;controls.update();cameraChanged();
   }
   $effect(()=>{const {width,height}=$size;if(mounted&&width>0&&height>0&&fitted)fitCamera();});
@@ -145,7 +156,7 @@
   function updateStage(){
     if(!stage)return;const box=new THREE.Box3().setFromObject(root);
     const front=snapshot.kind==='memorial'?inscriptionViewDirection(snapshot):null;if(front)front.y=0;
-    stage.place(box,front&&front.lengthSq()>.01?front.normalize():null);stage.dress({snapshot,root},untrack(()=>furnish));
+    stage.place(box,front&&front.lengthSq()>.01?front.normalize():null,snapshot.kind!=='memorial'&&snapshot.elements.some(e=>e.kind==='room'&&e.phase!=='demolition'));stage.dress({snapshot,root},untrack(()=>furnish));
   }
   $effect(()=>{const wanted=furnish;if(mounted&&stage)untrack(()=>{stage!.dress({snapshot,root},wanted);touch();});});
   const chosenSurrounding=$derived(surrounding??defaultSurrounding(snapshot.kind));

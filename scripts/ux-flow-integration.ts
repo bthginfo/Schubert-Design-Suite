@@ -4,6 +4,7 @@ import {withTenant,rows,one,insert,insertMany} from '@schubert/db';
 import {executeCommand,loadPage,invalidateReads,baseData,prepareAssistantContext,assistantInputSchema,applyAIProposal,register} from '@schubert/application';
 import {searchPlanningProducts} from '../packages/application/src/catalog-search.js';
 import {validatePlanningReferences} from '../packages/application/src/planning.js';
+import {PUBLIC_CATALOG_VERSION,publicProducts} from '../packages/application/src/catalog-public-data.js';
 import {STONE_CATALOG_VERSION,stoneCatalog} from '../packages/application/src/stone-catalog-data.js';
 import {rectangleContour} from '@schubert/geometry';
 import type {ActorContext} from '@schubert/contracts';
@@ -81,7 +82,10 @@ export async function uxFlowIntegration(actor:(role:string)=>ActorContext,test:(
   }
  });
  await test('Public manufacturer catalog imports once, retains provenance, plans a real size and blocks technical release',async()=>{
-  const imported=await call(owner,'catalog.reference.import');assert([0,28].includes(imported.added));const repeated=await call(owner,'catalog.reference.import');assert.equal(repeated.added,0);
+  const imported=await call(owner,'catalog.reference.import');assert(imported.added>=0&&imported.added<=publicProducts.length);
+  // Whatever an earlier import left behind, every sourced product is stored exactly once afterwards.
+  const stored=await withTenant(owner,db=>rows<any>(db,"SELECT validation_report->>'publicSourceKey' key FROM product_variant_versions WHERE status='source_reference' AND validation_report->>'catalogVersion'=$1",[PUBLIC_CATALOG_VERSION]));assert.deepEqual(stored.map(row=>row.key).sort(),publicProducts.map(item=>PUBLIC_CATALOG_VERSION+':'+item.key).sort());
+  const repeated=await call(owner,'catalog.reference.import');assert.equal(repeated.added,0);
   await assert.rejects(()=>call(employee,'catalog.reference.import'),(error:any)=>error.code==='FORBIDDEN');
   const search=await searchPlanningProducts(owner,{q:'253009'});assert.equal(search.items.length,1);const product=search.items[0] as any;assert.equal(Number(product.width_mm),370);assert.equal(Number(product.depth_mm),480);assert.equal(product.height_mm,null);assert.equal(product.status,'source_reference');assert.equal(product.approved_at,null);assert.equal(product.availability_status,'unknown');assert(product.source_url.startsWith('https://pro.duravit.de/'));
   await assert.rejects(()=>withTenant(owner,db=>db.query('UPDATE product_variant_versions SET width_mm=999 WHERE id=$1',[product.id])),/public_product_reference_immutable/);

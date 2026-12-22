@@ -126,3 +126,32 @@ test("The same conversation follows navigation and previews a remote plan before
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   await expect(fab).toBeInViewport();
 });
+
+test("Short forms from the assistant become real stones, an edge and a neutral lantern after confirmation", async ({ page }) => {
+  const plan = await command(page, "planning.project.create", { name: "TEST Kurzformen", kind: "memorial" });
+  const saved = await command(page, "planning.design.change", { base_revision_id: plan.revision.id,
+    operations: planningDraftOperations({ snapshot: plan.revision.snapshot }, { kind: "memorial_slab", label: "Musterstein", widthMm: "800", heightMm: "1200", thicknessMm: "160" }),
+  }, plan.variant);
+  await page.goto("/studio/" + plan.project.id + "?variant=" + saved.variant.id);
+  await expect(page.locator(".studio-workspace")).toBeVisible();
+  await page.getByRole("button", { name: "Assistent", exact: true }).click();
+  const panel = page.locator("#assistant-drawer");
+  await panel.getByRole("button", { name: /^Chat(?: · \d+)?$/ }).click();
+  const body = await chat(page, "TEST Suite Kurzform " + saved.variant.id);
+  expect(body.proposal).toBeTruthy();
+  const proposal = panel.locator(".assistant-proposal").last();
+  const preview = proposal.getByRole("button", { name: "Planvorschau laden" });
+  if (await preview.isVisible()) await preview.click();
+  await expect(proposal.getByText("Gartentreppe", { exact: false }).first()).toBeVisible();
+  const audit = await new AxeBuilder({ page }).include("#assistant-drawer").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(audit.violations).toEqual([]);
+  await page.screenshot({ path: "work/suite-assistant-shorthand.png", animations: "disabled" });
+  await proposal.getByRole("button", { name: "Vorschlag übernehmen" }).click();
+  await expect(proposal.getByRole("button", { name: "Vorschlag übernehmen" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Assistent schließen" }).click();
+  await page.goto("/studio/" + plan.project.id + "?variant=" + saved.variant.id);
+  await page.locator("#studio-elements-toggle").click();
+  const outline = page.locator("#studio-elements-panel");
+  await expect(outline.getByRole("button", { name: /^Gartentreppe/ }).first()).toBeVisible();
+  await expect(outline.getByRole("button", { name: /^Grablaterne/ }).first()).toBeVisible();
+});
