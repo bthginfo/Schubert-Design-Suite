@@ -223,10 +223,12 @@
       ? `/studio?order=${record.id}`
       : `/${slug}?order_id=${record.id}`;
   }
-  const contextActions = $derived(
+  const actionHref = (action: { slug: string; href?: string }) => action.href ?? createHref(action.slug, downstreamContext);
+  const contextActions = $derived<{ slug: string; label: string; permission: string; href?: string }[]>(
     (module.slug === "customers"
       ? [
           { slug: "inquiries", label: "Anfrage anlegen", permission: "crm" },
+          { slug: "studio", label: "Planung beginnen", permission: "planning", href: "/studio?customer_id=" + record.id },
           { slug: "quotes", label: "Angebot anlegen", permission: "sales" },
           { slug: "orders", label: "Auftrag anlegen", permission: "orders" },
         ]
@@ -251,8 +253,9 @@
                 permission: "finance",
               },
             ]
-          : module.slug === "inquiries" && record.customer_id
+          : module.slug === "inquiries" && record.customer_id && !["won", "lost"].includes(record.status)
             ? [
+                { slug: "studio", label: "Planung beginnen", permission: "planning", href: "/studio?inquiry_id=" + record.id },
                 {
                   slug: "quotes",
                   label: "Angebot aus Anfrage anlegen",
@@ -262,7 +265,7 @@
             : []
     ).filter(
       (action) =>
-        areaAllowed(action.slug) && permitted(data, action.permission),
+        (action.slug === "studio" || areaAllowed(action.slug)) && permitted(data, action.permission),
     ),
   );
   const tabs = $derived(
@@ -712,7 +715,7 @@
     {#if module.slug === "dispatch" && tab === "overview"}<a class="btn" href={"/assignments/" + record.id}><Icon name="eye" size={16}/>Einsatzansicht öffnen</a>{/if}
     {#if editable}<button class="btn" onclick={() => (editor = true)}
         ><Icon name="edit" size={15} />Bearbeiten</button
-      >{/if}{#if organize}<button class="btn" disabled={actionBusy} onclick={() => organize && perform(organize)}><Icon name="user" size={15} />{organize.label}</button>{/if}{#if module.slug === "inquiries"}{#each contextActions as action}<a class="btn" href={createHref(action.slug, downstreamContext)}><Icon name="plus" size={15} />{action.label}</a>{/each}{/if}{#if paymentStart}<a class="btn primary" href={paymentStart}>Zahlung erfassen<Icon name="arrow" size={16}/></a>{:else if primaryAction}<button
+      >{/if}{#if organize}<button class="btn" disabled={actionBusy} onclick={() => organize && perform(organize)}><Icon name="user" size={15} />{organize.label}</button>{/if}{#if module.slug === "inquiries"}{#each contextActions as action}<a class="btn" href={actionHref(action)}><Icon name="plus" size={15} />{action.label}</a>{/each}{/if}{#if paymentStart}<a class="btn primary" href={paymentStart}>Zahlung erfassen<Icon name="arrow" size={16}/></a>{:else if primaryAction}<button
         class="btn primary"
         disabled={actionBusy || actionBlocked(primaryAction)}
         title={blockedReason(primaryAction) || undefined}
@@ -732,7 +735,7 @@
 {#if protectedStand && !isQuote && !isOrder}<div class="notice info">
     <Icon name="lock" />
     <div>
-      {#if module.slug === "dispatch" && record.status === "confirmed"}Dieser Einsatz ist bestätigt. Zum Ändern „Zur Umplanung öffnen“ wählen, zum Absagen „Einsatz stornieren“.{:else if module.slug === "bank-imports" && record.status === "processing"}{data.summary?.importStuck ? "Das Einlesen wurde unterbrochen. „Erneut einlesen“ startet es neu; dabei wird nichts doppelt gebucht." : "Der Auszug wird gerade eingelesen."}{:else if module.slug === "payments"}{record.status === "allocated" ? "Die Zahlung ist vollständig zugeordnet. Verwendungszweck und Notiz lassen sich noch ändern." : "Ein Teil der Zahlung ist zugeordnet. Den Rest ordnen Sie mit „Zahlung zuordnen“ zu."}{:else if module.slug === "purchase-orders"}{goodsLines.length ? "Die Bestellung ist freigegeben. Artikel, Mengen und Preise bleiben unverändert, Lieferungen buchen Sie als Wareneingang." : "Die Bestellung ist freigegeben und bleibt unverändert. Ihre Positionen sind keine Lagerartikel: Nach der Lieferung „Bestellung abschließen“."}{:else if actionList.length}Dieser Stand ist geschützt. Zum Ändern gibt es „{actionList[0].label}“.{:else if module.slug === "leave"}Über diesen Antrag ist entschieden. Für einen anderen Zeitraum stellen Sie einen neuen Antrag.{:else}Dieser Stand ist abgeschlossen und bleibt unverändert.{/if}
+      {#if module.slug === "dispatch" && record.status === "confirmed"}Dieser Einsatz ist bestätigt. Zum Ändern „Zur Umplanung öffnen“ wählen, zum Absagen „Einsatz stornieren“.{:else if module.slug === "bank-imports" && record.status === "processing"}{data.summary?.importStuck ? "Das Einlesen wurde unterbrochen. „Erneut einlesen“ startet es neu; dabei wird nichts doppelt gebucht." : "Der Auszug wird gerade eingelesen."}{:else if module.slug === "payments"}{record.status === "allocated" ? "Die Zahlung ist vollständig zugeordnet. Verwendungszweck und Notiz lassen sich noch ändern." : "Ein Teil der Zahlung ist zugeordnet. Den Rest ordnen Sie mit „Zahlung zuordnen“ zu."}{:else if module.slug === "purchase-orders"}{goodsLines.length ? "Die Bestellung ist freigegeben. Artikel, Mengen und Preise bleiben unverändert, Lieferungen buchen Sie als Wareneingang." : "Die Bestellung ist freigegeben und bleibt unverändert. Ihre Positionen sind keine Lagerartikel: Nach der Lieferung „Bestellung abschließen“."}{:else if actionList.length}Dieser Stand ist geschützt. Zum Ändern gibt es „{actionList[0].label}“.{:else if module.slug === "leave" && record.status === "cancelled"}Dieser Antrag gilt nicht mehr. Für einen anderen Zeitraum stellen Sie einen neuen Antrag.{:else if module.slug === "leave"}Über diesen Antrag ist entschieden. Für einen anderen Zeitraum stellen Sie einen neuen Antrag.{:else}Dieser Stand ist abgeschlossen und bleibt unverändert.{/if}
     </div>
   </div>{/if}
 {#if isOrder && record.status === "cancelled"}<div class="notice info"><Icon name="lock" /><div>Dieser Auftrag ist storniert{record.cancelled_at ? ` (${display(record.cancelled_at, "date")})` : ""}.{#if record.cancellation_reason}{" "}Grund: {record.cancellation_reason}{/if}</div></div>{/if}
@@ -770,7 +773,7 @@
   >
     {#each contextActions as action}<a
         class="btn small"
-        href={createHref(action.slug, downstreamContext)}
+        href={actionHref(action)}
         ><Icon name="plus" size={15} />{action.label}</a
       >{/each}
   </nav>{/if}

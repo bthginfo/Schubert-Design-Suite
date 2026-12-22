@@ -1,9 +1,11 @@
 /** Static SQL fragments; callers supply placeholders and an allowlisted alias only. */
 export function customerPlanningScope(alias:string, customer:string, entity:string) {
-  return `(EXISTS(SELECT 1 FROM orders co WHERE co.id=${alias}.order_id AND co.customer_id=${customer} AND co.legal_entity_id=${entity})
+  return `(${alias}.customer_id=${customer} OR EXISTS(SELECT 1 FROM orders co WHERE co.id=${alias}.order_id AND co.customer_id=${customer} AND co.legal_entity_id=${entity})
     OR EXISTS(SELECT 1 FROM sites cs WHERE cs.id=${alias}.site_id AND cs.customer_id=${customer} AND cs.legal_entity_id=${entity})
     OR EXISTS(SELECT 1 FROM grave_plots cg WHERE cg.id=${alias}.grave_plot_id AND cg.customer_id=${customer} AND cg.legal_entity_id=${entity}))`;
 }
+/** The customer of a plan: from its order, its object or grave, otherwise the one it was started for. */
+export const planningCustomerId=(alias:string)=>`COALESCE((SELECT o.customer_id FROM orders o WHERE o.id=${alias}.order_id),(SELECT s.customer_id FROM sites s WHERE s.id=${alias}.site_id),(SELECT g.customer_id FROM grave_plots g WHERE g.id=${alias}.grave_plot_id),${alias}.customer_id)`;
 export function customerDocumentScope(alias:string, customer:string, entity:string) {
   const related = `((${alias}.entity_type IN('customer','customers','party','parties') AND ${alias}.entity_id=${customer})
     OR (${alias}.entity_type IN('order','orders','sales.order') AND EXISTS(SELECT 1 FROM orders co WHERE co.id=${alias}.entity_id AND co.customer_id=${customer} AND co.legal_entity_id=${entity}))

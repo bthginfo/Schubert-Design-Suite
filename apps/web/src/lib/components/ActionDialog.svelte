@@ -402,7 +402,9 @@
             class="action-preview"
           >
             <h3>{recordName(record, { lookups: data.lookups, module: data.module })}</h3>
-            <dl>{#if action.name === "finance.dunning.case.advance" && data.summary?.reminder}{@const bill = data.summary.reminder}
+            <dl>{#if action.name === "billing.payment.allocation.reverse"}{@const use = data.summary?.paymentUses?.allocations?.find((item: Row) => item.id === action.preset?.allocation_id)}
+              {#if use}<dt>{data.module?.slug === "payments" ? "Zugeordneter Beleg" : "Zugeordnete Zahlung"}</dt><dd>{(data.module?.slug === "payments" ? use.document_number : use.payment_number) || "Ohne Nummer"}</dd>
+              <dt>Wird wieder offen</dt><dd>{currencyAmount(use.amount, record.currency || data.settings?.currency || "EUR")}</dd>{/if}{/if}{#if action.name === "finance.dunning.case.advance" && data.summary?.reminder}{@const bill = data.summary.reminder}
               <dt>An</dt><dd>{bill.party_name}</dd>
               <dt>Offen</dt><dd>{currencyAmount(bill.open_amount, bill.currency)}, fällig seit {display(bill.due_date, "date")}</dd>
               {#if Number(record.fee)}<dt>Mahngebühr</dt><dd>{currencyAmount(record.fee, bill.currency)}</dd>{/if}

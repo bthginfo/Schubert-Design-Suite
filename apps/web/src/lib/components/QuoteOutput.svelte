@@ -15,7 +15,7 @@
   const jobState = $derived(output?.job?.status ?? "");
   const working = $derived(["pending", "running", "retry"].includes(jobState));
   const failed = $derived(["failed", "unavailable", "outcome_unknown"].includes(jobState));
-  const canMail = $derived(permitted(data, "sales") && !!record.customer_id);
+  const canMail = $derived(permitted(data, "sales") && !!record.customer_id && record.status !== "rejected");
   let mailOpen = $state(false);
   let refreshing = $state(false);
   // The reviewed mail composer files the message in the customer's correspondence; attachments are limited to this quote's PDFs.

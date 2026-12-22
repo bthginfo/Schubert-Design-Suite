@@ -3,6 +3,7 @@ import type {ActorContext} from '@schubert/contracts';
 import {modules,moduleBySlug} from '@schubert/contracts';
 import {assertPermission,requireRule} from '@schubert/domain';
 import {assertOrderScope,getRecord} from './core.js';
+import {planningCustomerId} from './customer-scope.js';
 export const personnelDocumentTypes=['employee','employees','hr','team','employment_period','employment_periods','leave_request','leave_requests','employee_cost_rate','time_correction','workforce.employee','workforce.leave','employee-cost-rates','cost-rates','employment-periods','work-schedules','leave-entitlements','time-openings','time-adjustments'];
 export const financialDocumentTypes=['report_snapshot','invoice','invoices','supplier-invoices','billing.invoice','purchasing.invoice','dunning','datev','bank-imports','bank-transactions','receivables','payables','credit-offsets'];
 export function normalizeDocumentType(type?:string|null){if(!type)return null;return modules.find(m=>m.commandPrefix===type)?.slug??({employee:'team',employees:'team',planning_project:'studio',planning_projects:'studio',design_revision:'design_revision',order:'orders',customer:'customers',supplier:'suppliers',invoice:'invoices'} as Record<string,string>)[type]??type;}
@@ -53,7 +54,7 @@ export async function assertCustomerDocument(db:DbClient,doc:any,customerId:stri
   OR ($1 IN('deliveries','acceptances') AND EXISTS(SELECT 1 FROM orders o WHERE o.customer_id=$3 AND(o.id=(SELECT order_id FROM delivery_notes WHERE id=$2 AND $1='deliveries') OR o.id=(SELECT order_id FROM acceptance_reports WHERE id=$2 AND $1='acceptances'))))
   OR ($1 IN('invoice','invoices') AND EXISTS(SELECT 1 FROM invoices WHERE id=$2 AND customer_id=$3))
   OR ($1='dunning' AND EXISTS(SELECT 1 FROM dunning_cases c JOIN receivables r ON r.id=c.receivable_id WHERE c.id=$2 AND r.party_id=$3))
-  OR ($1 IN('design_revision','design_revisions') AND EXISTS(SELECT 1 FROM design_revisions r JOIN design_variants v ON v.id=r.variant_id JOIN planning_projects p ON p.id=v.planning_project_id JOIN orders o ON o.id=p.order_id WHERE r.id=$2 AND o.customer_id=$3))
+  OR ($1 IN('design_revision','design_revisions') AND EXISTS(SELECT 1 FROM design_revisions r JOIN design_variants v ON v.id=r.variant_id JOIN planning_projects p ON p.id=v.planning_project_id WHERE r.id=$2 AND ${planningCustomerId('p')}=$3))
   OR EXISTS(SELECT 1 FROM document_links WHERE document_id=$4 AND entity_type IN('customer','customers') AND entity_id=$3)`,[normalizeDocumentType(doc.entity_type)??'',doc.entity_id??null,customerId,doc.id]);
  requireRule(owner,'DOCUMENT_CUSTOMER_SCOPE','Die Kundenfassung gehört nicht zu diesem Kunden.',404);
 }

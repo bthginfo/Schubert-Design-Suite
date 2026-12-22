@@ -27,7 +27,6 @@ export async function customerWorkspaceIntegration(actor:(role:string)=>ActorCon
     const limited={...owner,permissions:['crm']};const withoutSales=await withTenant(limited,db=>customerWorkspace(db,limited,customer.id));assert.deepEqual(withoutSales.sections.map(s=>s.key),['inquiries']);
   });
   await test('Customer planning requires real matching references and filters both projects and searchable assignment options',async()=>{
-    await assert.rejects(()=>call('planning.project.create',{kind:'memorial',name:'TEST · Missing relationship',customer_id:customer.id}),(e:any)=>e.code==='PROJECT_CUSTOMER_SCOPE');
     await assert.rejects(()=>call('planning.project.create',{kind:'memorial',name:'TEST · Wrong relationship',customer_id:customer.id,order_id:foreign.id}),(e:any)=>e.code==='PROJECT_CUSTOMER_SCOPE');
     const own=await call('planning.project.create',{kind:'memorial',name:'TEST · Kundengebundener Plan',customer_id:customer.id,order_id:order.id});
     await call('planning.project.create',{kind:'room_plan',name:'TEST · Fremder Plan',customer_id:other.id,order_id:foreign.id});invalidateReads(owner);invalidateReads(planner);
@@ -60,5 +59,35 @@ export async function customerWorkspaceIntegration(actor:(role:string)=>ActorCon
     assert.deepEqual(prepared.context.customerWorkspace.recentRecords.map((r:any)=>r.id),[order.id]);assert(!JSON.stringify(prepared.context).includes(foreign.id));
     const workspace=await prepareAssistantContext(office,assistantInputSchema.parse({message:'Wo finde ich meine Angebote?',context:{path:'office'}}),'https://test.invalid');
     assert(workspace.context.allowedCommands.includes('sales.quote.create'));assert(!workspace.context.allowedCommands.includes('billing.payment.create'));assert.deepEqual(workspace.context.tasks.map((task:any)=>task.href),['/quotes','/invoices']);
+  });
+  await test('An inquiry leads through plan and quote to the order: customer, plan and inquiry follow without being entered twice',async()=>{
+    const on=(name:string,record:any,payload:Record<string,unknown>={})=>executeCommand(owner,{name,id:record.id,expectedVersion:record.version,payload,idempotencyKey:randomUUID()});
+    const read=(path:string,query='')=>{invalidateReads(owner);return page(owner,path,query);};
+    const person=await call('crm.customer.create',{name:'TEST · Neukunde '+randomUUID()}),inquiry=await call('crm.inquiry.create',{title:'TEST · Bad im Dachgeschoss',customer_id:person.id,business_unit:'bath'});
+    const start=await read('studio','?inquiry_id='+inquiry.id);assert.equal(start.summary.projectInquiry.title,inquiry.title);assert.equal(start.summary.projectCustomerId,person.id);
+    await assert.rejects(()=>call('planning.project.create',{kind:'room_plan',name:'TEST · Falscher Kunde',customer_id:other.id,inquiry_id:inquiry.id}),(e:any)=>e.code==='SOURCE_CUSTOMER_SCOPE');
+    const plan=await call('planning.project.create',{kind:'room_plan',name:inquiry.title,inquiry_id:inquiry.id});assert.equal(plan.project.customer_id,person.id);
+    let seen=await read('inquiries/'+inquiry.id);assert.equal(seen.detail.status,'planning');assert.deepEqual(seen.related.planning_projects.map((r:any)=>r.id),[plan.project.id]);
+    const form=await read('quotes','?create=1&planning_revision_id='+plan.variant.head_revision_id);assert.equal(form.summary.createInitialValues.customer_id,person.id);assert.equal(form.summary.createSource.project_id,plan.project.id);
+    // Another customer chosen in the form means another matter: the quote then carries no origin.
+    const elsewhere=await call('sales.quote.create',{title:'TEST · Anderer Kunde',customer_id:other.id,currency:'EUR',planning_project_id:plan.project.id});assert.equal(elsewhere.planning_project_id,null);assert.equal(elsewhere.inquiry_id,null);
+    const moved=await call('sales.quote.create',{title:'TEST · Umgeschrieben',customer_id:person.id,currency:'EUR',planning_project_id:plan.project.id});assert.equal((await on('sales.quote.update',moved,{customer_id:other.id})).planning_project_id,null);
+    let quote=await call('sales.quote.create',{title:inquiry.title,customer_id:person.id,currency:'EUR',valid_until:new Date(Date.now()+30*864e5).toISOString().slice(0,10),planning_project_id:plan.project.id,lines:[{description:'Waschtisch',quantity:'1',unit:'piece',unit_price:'900.00',tax_rate:'0.19',discount_percent:'0',line_type:'item',optional:false,selected:true}]});
+    assert.equal(quote.planning_project_id,plan.project.id);assert.equal(quote.inquiry_id,inquiry.id);
+    for(const step of ['review','approve','publish'])quote=await on('sales.quote.'+step,quote);
+    assert.equal((await read('inquiries/'+inquiry.id)).detail.status,'quoted');
+    const made=await on('sales.quote.accept',quote,{person_name:'Auftraggeber',statement:'Schriftlich angenommen.',channel:'written'});
+    seen=await read('inquiries/'+inquiry.id);assert.equal(seen.detail.status,'won');assert.deepEqual(seen.related.quotes.map((r:any)=>r.id),[quote.id]);
+    const studio=await read('studio/'+plan.project.id);assert.equal(studio.detail.order_id,made.id);assert.equal(studio.detail.customer_name,person.name);
+    assert.deepEqual((await read('orders/'+made.id)).related.planning_projects.map((r:any)=>r.id),[plan.project.id]);
+  });
+  await test('A plan started without a customer can be assigned later, but never to an order of somebody else',async()=>{
+    const {project}=await call('planning.project.create',{kind:'memorial',name:'TEST · Ohne Kunde'});assert.equal(project.customer_id,null);
+    const assign=(record:any,payload:Record<string,unknown>)=>executeCommand(owner,{name:'planning.project.assign',id:record.id,expectedVersion:record.version,payload,idempotencyKey:randomUUID()});
+    await assert.rejects(()=>assign(project,{name:project.name,customer_id:customer.id,order_id:foreign.id}),(e:any)=>e.code==='PROJECT_CUSTOMER_SCOPE');
+    const named=await assign(project,{name:'TEST · Grabmal umbenannt',customer_id:customer.id,order_id:null});assert.equal(named.customer_id,customer.id);
+    await assert.rejects(()=>assign(project,{name:'TEST · Veraltet',customer_id:null,order_id:null}),(e:any)=>e.status===409);
+    const ordered=await assign(named,{name:named.name,customer_id:null,order_id:order.id});assert.equal(ordered.customer_id,customer.id);
+    await assert.rejects(()=>executeCommand(employee,{name:'planning.project.assign',id:project.id,expectedVersion:ordered.version,payload:{name:'X',customer_id:null,order_id:null},idempotencyKey:randomUUID()}),(e:any)=>e.code==='NOT_FOUND');
   });
 }

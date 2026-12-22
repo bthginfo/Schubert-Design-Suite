@@ -61,7 +61,7 @@
   .planning-steps { display: flex; align-items: stretch; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
   .planning-steps::-webkit-scrollbar { display: none; }
   .planning-steps button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 0 0 auto; min-height: 42px; padding: 4px 8px; border-radius: var(--radius-control); color: color-mix(in srgb, var(--ink) 78%, var(--muted)); font-size: 14px; font-weight: 500; line-height: 1.35; white-space: nowrap; }
-  .step-number { display: inline-grid; place-items: center; flex: none; width: 21px; height: 21px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); border-radius: 50%; color: var(--muted); font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .step-number { display: inline-grid; place-items: center; flex: none; width: 21px; height: 21px; border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); border-radius: 50%; color: var(--muted); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
   .planning-steps button:hover { background: var(--wash); color: var(--ink); }
   .planning-steps button.current { color: var(--forest); font-weight: 650; }
   .planning-steps button.current::after { content: ''; position: absolute; right: 8px; bottom: 1px; left: 8px; height: 2px; background: var(--forest); }

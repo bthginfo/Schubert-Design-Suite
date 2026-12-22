@@ -266,3 +266,5 @@ add('payment_allocation_reversals',{allocation_id:'uuid NOT NULL',effective_on:'
 add('payment_returns',{original_payment_id:'uuid NOT NULL',return_payment_id:'uuid NOT NULL',kind:'text NOT NULL',amount:'numeric(20,2) NOT NULL',reason:'text NOT NULL'});
 add('quotes',{decision_reason:'text'});
 add('orders',{cancellation_reason:'text',cancelled_at:'timestamptz'});
+add('planning_projects',{customer_id:'uuid',inquiry_id:'uuid'});
+add('quotes',{inquiry_id:'uuid',planning_project_id:'uuid'});

@@ -14,4 +14,4 @@
   {#if facts.purchases.length}<li>Diese Bestellungen laufen weiter: {@render links(facts.purchases, 'purchase-orders')}. Bitte selbst mit dem Lieferanten klären.</li>{/if}
 </ul>
 
-<style>ul { margin: 0; padding-left: 1.2rem; line-height: 1.6; } p { margin: 4px 0 0; }</style>
+<style>ul { margin: 0 0 20px; padding-left: 1.2rem; line-height: 1.6; } p { margin: 4px 0 0; }</style>

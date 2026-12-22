@@ -39,6 +39,7 @@ export const guides:HelpGuide[]=[
   'Unter „Kunden“ zuerst suchen, ob es den Kunden schon gibt.',
   '„Kunde anlegen“ wählen. Name und eine Kontaktmöglichkeit genügen für den Anfang.',
   'In der Kundenakte die Anfrage anlegen. Der Kunde ist dort schon eingetragen; Sie beschreiben nur das Vorhaben.',
+  'Aus der Anfrage „Planung beginnen“ oder „Angebot aus Anfrage anlegen“ wählen. Kunde und Vorhaben gehen mit, der Stand der Anfrage läuft von selbst weiter.',
   'Die Kacheln der Kundenakte führen zu Anfragen, Angeboten, Aufträgen, Planungen, Unterlagen und Rechnungen dieses Kunden.',
  ]},
  {id:'sales',section:'sales',permission:'sales',title:'Ein Angebot schreiben',intro:'Vom ersten Entwurf bis zur Zusage des Kunden.',href:'/quotes',action:'Angebote öffnen',words:'preis kalkulation position angebot pdf senden annahme zusage',steps:[

@@ -387,6 +387,9 @@
     if (frozenOrder)
       for (const key of ["customer_id", "currency", "budget_net"])
         delete result[key];
+    const source = !record && data.module?.slug === "quotes" ? data.summary?.createSource : null;
+    if (source?.kind === "planning") result.planning_project_id = source.project_id;
+    else if (source?.id) result.inquiry_id = source.id;
     if (isDelivery) result.lines = deliveryLinePayload(lines);
     else if (hasLines && lines.length && !frozenOrder)
       result.lines = lines.map((l) => {
@@ -1042,7 +1045,7 @@
         onclick={closeEditor}><Icon name="close" /></button
       >
     </header>
-    {#if sections.length > 1 || hasLines}<div class="editor-outline">
+    {#if sections.filter((section) => section.title).length > 1 || hasLines}<div class="editor-outline">
         <nav aria-label="Abschnitte im Formular">
           {#snippet jump(section: EditorSection, index: number)}{#if section.title}<button
                 type="button"

@@ -17,6 +17,7 @@ Auf einem vorbereiteten Server öffnen Sie die Adresse der Suite. Solange noch k
 1. Unter Kunden einen Kunden anlegen. Anschrift, Ansprechpartner und Notizen gehören in die Kundenakte.
 2. In der Akte eine Anfrage oder ein Angebot anlegen. Jede Position braucht Beschreibung, Menge, Einheit, Nettopreis und Steuerfall. Bei einem hinterlegten Artikel wählen Sie einen bestätigten Preisstand; fehlende Preise werden nicht geraten.
    Nach dem Speichern öffnet sich das neue Angebot. Oben in der Akte steht immer der nächste Schritt.
+   **Planung beginnen** in der Anfrage oder Kundenakte öffnet das Planungsstudio mit Kunde und Vorhaben. Ein Auftrag oder Objekt ist dafür noch nicht nötig. **Angebot erstellen** im Studio übernimmt beides ins Angebot. Die Anfrage geht dabei von selbst auf **In Planung**, mit der Veröffentlichung auf **Angeboten** und mit der Annahme auf **Gewonnen**; die Planung wird dem neuen Auftrag zugeordnet. Name, Kunde und Auftrag einer Planung ändern Sie unter **Projekt → Name & Zuordnung**.
 3. Optionen ausdrücklich auswählen oder abwählen. Die angezeigten Summen berücksichtigen den ausgewählten Umfang.
 4. Das Angebot prüfen, freigeben und veröffentlichen. Die veröffentlichte PDF und der angenommene Umfang bleiben unverändert erhalten.
 5. Eine Annahme nur mit benannter Person und konkreter Erklärung erfassen. Eine zweite Annahme erzeugt keinen zweiten Auftrag. Änderungen des angenommenen Umfangs gehören in einen Nachtrag.

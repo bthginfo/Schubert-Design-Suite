@@ -44,6 +44,12 @@ export async function recordRelations(db:DbClient,ctx:ActorContext,m:ModuleDefin
   {slug:'quotes',key:'quotes',where:'customer_id',columns:'id,number,title,status,created_at'},
   {slug:'orders',key:'orders',where:'customer_id',columns:'id,number,title,status,due_date'},
  );
+ if(slug==='inquiries')specs.push(
+  {slug:'studio',key:'planning_projects',where:'inquiry_id',columns:'id,number,name,status,updated_at'},
+  {slug:'quotes',key:'quotes',where:'inquiry_id',columns:'id,number,title,status,created_at'},
+ );
+ if(slug==='quotes'&&record.planning_project_id)specs.push({slug:'studio',key:'planning_projects',where:'id',value:record.planning_project_id,columns:'id,number,name,status,updated_at'});
+ if(slug==='quotes'&&record.inquiry_id)specs.push({slug:'inquiries',key:'inquiries',where:'id',value:record.inquiry_id,columns:'id,number,title,status,created_at'});
  if(slug==='suppliers')specs.push(
   {slug:'purchase-orders',key:'purchase_orders',where:'supplier_id',columns:'id,number,title,status,created_at'},
   {slug:'supplier-invoices',key:'supplier_invoices',where:'supplier_id',columns:'id,number,title,status,created_at'},
@@ -72,7 +78,7 @@ export async function recordRelations(db:DbClient,ctx:ActorContext,m:ModuleDefin
   record.cost_known=(await rows<any>(db,'SELECT cost_total IS NOT NULL known FROM stock_items WHERE id=$1',[id]))[0]?.known??false;
   related.stock_movements=await rows(db,`SELECT m.id,m.kind,m.quantity,m.unit,m.order_id,m.reason,m.created_at,o.number order_number,source.name source_location,target.name target_location,u.name actor_name FROM stock_movements m LEFT JOIN orders o ON o.id=m.order_id LEFT JOIN stock_locations source ON source.id=m.source_location_id LEFT JOIN stock_locations target ON target.id=m.target_location_id LEFT JOIN "user" u ON u.id=m.created_by WHERE m.stock_item_id=$1 ORDER BY m.created_at DESC,m.id LIMIT 50`,[id]);
  }
- for(const spec of specs){const target=moduleBySlug(spec.slug);if(!target||!has(ctx,target.permission))continue;related[spec.key]=await rows(db,`SELECT ${spec.columns} FROM ${ident(target.table)} WHERE ${ident(spec.where)}=$1 AND legal_entity_id=$2 ORDER BY created_at DESC LIMIT 50`,[spec.value??id,ctx.legalEntityId]);}
+ for(const spec of specs){const target=spec.slug==='studio'?{table:'planning_projects',permission:'planning'}:moduleBySlug(spec.slug);if(!target||!has(ctx,target.permission))continue;related[spec.key]=await rows(db,`SELECT ${spec.columns} FROM ${ident(target.table)} WHERE ${ident(spec.where)}=$1 AND legal_entity_id=$2 ORDER BY created_at DESC LIMIT 50`,[spec.value??id,ctx.legalEntityId]);}
  related.audit_events=(await rows<any>(db,'SELECT a.action,a.aggregate_version,a.created_at,u.name actor_name FROM audit_events a LEFT JOIN "user" u ON u.id=a.actor_id WHERE a.aggregate_id=$1 AND(a.legal_entity_id=$2 OR a.legal_entity_id IS NULL) ORDER BY a.created_at DESC,a.audit_sequence DESC LIMIT 50',[id,ctx.legalEntityId])).map(event=>({...event,label:commandName(event.action)??'Vorgang aktualisiert'}));
 }
 

@@ -530,6 +530,7 @@ a.metric:hover, button.metric:hover { background: var(--accent-wash); }
   .records-workspace > .notice { margin: 16px; }
   .data-table th { padding: 13px 16px; }
   .data-table td { padding: 16px; }
+  .modal .data-table :is(th, td) { padding-inline: 8px; }
   .detail-grid { grid-template-columns: 1fr; }
   .detail-grid > aside { display: flex; flex-direction: column; align-items: stretch; }
   .definition-list { gap: 14px 16px; }

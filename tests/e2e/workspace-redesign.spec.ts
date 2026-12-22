@@ -96,12 +96,23 @@ test('Dark blue manufacturer filters and customer tiles remain readable, named a
   }finally{await page.goto('/account');await page.getByRole('button',{name:'Schubert-Standard auswählen',exact:true}).click();if(await save.isEnabled()){await save.click();await expect(page.locator('.appearance-settings').getByRole('status')).toContainText('gespeichert');}}
 });
 
-test('Customer planning: explain a missing assignment, then create and rediscover the actual linked project through its tile',async({page})=>{
+test('Customer planning: start without an order, then create and rediscover the actual linked project through its tile',async({page})=>{
   await login(page,'OWNER');const marker=randomUUID().slice(0,8),customer=await command(page,'crm.customer.create',{name:'TEST · Kundenplanung '+marker});
   await page.goto('/customers/'+customer.id);await page.getByRole('button',{name:/^Planungen 0/}).click();await page.getByRole('link',{name:'Alle Planungen ansehen',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Zuerst das Vorhaben zuordnen',exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Auftragsentwurf anlegen',exact:true})).toHaveAttribute('href','/orders?create=1&customer_id='+customer.id);
+  await expect(page.locator('.order-context')).toContainText('TEST · Kundenplanung '+marker);await expect(page.getByRole('button',{name:'Planung beginnen',exact:true})).toBeEnabled();
   await command(page,'sales.order.create',{title:'TEST · Grabmal '+marker,customer_id:customer.id,currency:'EUR'});await page.reload();
   await page.getByLabel('Projektname',{exact:true}).fill('TEST · Entwurf für Kunden '+marker);await expect(page.locator('#planning-project-order')).not.toHaveValue('');
   await page.getByRole('button',{name:'Planung beginnen',exact:true}).click();await expect(page.locator('.studio-workspace')).toBeVisible();const projectId=new URL(page.url()).pathname.split('/').at(-1)!;
   await page.goto('/customers/'+customer.id);await page.getByRole('button',{name:/^Planungen 1/}).click();const linked=page.locator('.customer-record').filter({hasText:'TEST · Entwurf für Kunden '+marker});await expect(linked).toHaveAttribute('href','/studio/'+projectId);await linked.click();await expect(page.locator('.studio-project-title')).toContainText('TEST · Entwurf für Kunden '+marker);
+});
+
+test('An inquiry opens the studio with customer and project, and the quote from that plan knows both',async({page})=>{
+  await login(page,'OWNER');const marker=randomUUID().slice(0,8),customer=await command(page,'crm.customer.create',{name:'TEST · Dachbad '+marker}),inquiry=await command(page,'crm.inquiry.create',{title:'TEST · Bad unter dem Dach '+marker,customer_id:customer.id,business_unit:'bath'});
+  await page.goto('/inquiries/'+inquiry.id);await page.getByRole('link',{name:'Planung beginnen',exact:true}).click();
+  await expect(page.locator('.order-context')).toContainText('TEST · Dachbad '+marker);await expect(page.getByLabel('Projektname',{exact:true})).toHaveValue('TEST · Bad unter dem Dach '+marker);
+  await page.getByRole('button',{name:'Planung beginnen',exact:true}).click();await expect(page.locator('.studio-workspace')).toBeVisible();await page.keyboard.press('Escape');
+  await page.locator('#studio-project-actions').click();await page.getByRole('button',{name:/^Name & Zuordnung/}).click();const dialog=page.getByRole('dialog',{name:'Name & Zuordnung'});
+  await dialog.getByLabel('Projektname').fill('TEST · Dachbad Variante '+marker);await dialog.getByRole('button',{name:'Speichern',exact:true}).click();await expect(page.locator('.studio-project-title')).toContainText('TEST · Dachbad Variante '+marker);
+  await page.locator('#studio-project-actions').click();await page.getByRole('button',{name:/^Angebot erstellen/}).click();await expect(page.getByRole('dialog')).toContainText('Kunde: TEST · Dachbad '+marker);
+  await page.goto('/inquiries/'+inquiry.id);await expect(page.locator('.page-heading')).toContainText('In Planung');await expect(page.getByRole('link',{name:'TEST · Dachbad Variante '+marker}).first()).toBeVisible();
 });

@@ -31,11 +31,11 @@ export async function planningQuoteContext(db:DbClient,ctx:ActorContext,url:URL)
  requireRule(ctx.permissions.includes('sales')&&ctx.permissions.includes('planning'),'FORBIDDEN','Für ein Angebot aus einer Planung benötigen Sie Zugriff auf die Planung und die Angebotsbearbeitung.',403);
  const settings=await rows<{module:string}>(db,"SELECT module FROM module_settings WHERE module IN('planning','sales') AND NOT enabled");
  requireRule(!settings.length,'MODULE_DISABLED','Planungen oder Angebote sind derzeit nicht freigegeben.',403);
- const plan=await one<{snapshot:unknown;revision_number:number;created_at:Date;variant_id:string;variant_name:string|null;variants:number;project_id:string;project_name:string|null;order_id:string|null;customer_id:string|null;customer_name:string|null}>(db,
-  `SELECT r.snapshot,r.revision_number,r.created_at,v.id variant_id,v.name variant_name,(SELECT count(*)::int FROM design_variants x WHERE x.planning_project_id=p.id) variants,p.id project_id,p.name project_name,p.order_id,c.id customer_id,c.name customer_name
+ const plan=await one<{snapshot:unknown;revision_number:number;created_at:Date;variant_id:string;variant_name:string|null;variants:number;project_id:string;project_name:string|null;order_id:string|null;inquiry_id:string|null;customer_id:string|null;customer_name:string|null}>(db,
+  `SELECT r.snapshot,r.revision_number,r.created_at,v.id variant_id,v.name variant_name,(SELECT count(*)::int FROM design_variants x WHERE x.planning_project_id=p.id) variants,p.id project_id,p.name project_name,p.order_id,p.inquiry_id,c.id customer_id,c.name customer_name
    FROM design_revisions r JOIN design_variants v ON v.id=r.variant_id JOIN planning_projects p ON p.id=v.planning_project_id
    LEFT JOIN orders o ON o.id=p.order_id LEFT JOIN sites s ON s.id=p.site_id LEFT JOIN grave_plots g ON g.id=p.grave_plot_id
-   LEFT JOIN parties c ON c.id=COALESCE(o.customer_id,s.customer_id,g.customer_id) AND c.is_customer AND c.active IS DISTINCT FROM false AND c.status NOT IN('erased','deleted','archived','inactive') AND (c.legal_entity_id=$2 OR c.legal_entity_id IS NULL)
+   LEFT JOIN parties c ON c.id=COALESCE(o.customer_id,s.customer_id,g.customer_id,p.customer_id) AND c.is_customer AND c.active IS DISTINCT FROM false AND c.status NOT IN('erased','deleted','archived','inactive') AND (c.legal_entity_id=$2 OR c.legal_entity_id IS NULL)
    WHERE r.id=$1 AND p.legal_entity_id=$2 AND p.status<>'deleted'`,[id,ctx.legalEntityId]);
  requireRule(plan,'NOT_FOUND','Dieser Planstand ist nicht verfügbar. Öffnen Sie die Planung und erstellen Sie das Angebot dort erneut.',404);
  if(plan.order_id)await assertOrderScope(db,ctx,plan.order_id);
@@ -43,5 +43,5 @@ export async function planningQuoteContext(db:DbClient,ctx:ActorContext,url:URL)
  const {planned,extra,lines,defaults}=await planQuoteLines(db,ctx,plan.snapshot);
  const title=plan.project_name||'Planung',href=`/studio/${plan.project_id}?variant=${plan.variant_id}`,state=`Revision ${plan.revision_number}${plan.variants>1&&plan.variant_name?', '+plan.variant_name:''}`;
  return{values:{...(plan.customer_id?{customer_id:plan.customer_id}:{}),title,notes:`Quelle: Planung ${title}, ${state}\n${href}`},customer:plan.customer_id?{id:plan.customer_id,name:plan.customer_name}:null,
-  source:{kind:'planning' as const,id,title,number:null,state,href,truncated:false,lines,services:extra.lines.map(line=>line.service!),skipped:extra.skipped,waste:planned.some(line=>line.plannedM2)?{percent:defaults.waste_percent}:null,priced:lines.filter(line=>line.price_version_id).length}};
+  source:{kind:'planning' as const,id,project_id:plan.project_id,title,number:null,state,href,truncated:false,lines,services:extra.lines.map(line=>line.service!),skipped:extra.skipped,waste:planned.some(line=>line.plannedM2)?{percent:defaults.waste_percent}:null,priced:lines.filter(line=>line.price_version_id).length}};
 }
