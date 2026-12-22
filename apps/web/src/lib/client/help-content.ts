@@ -135,9 +135,9 @@ export const guides:HelpGuide[]=[
   'Beim Entnehmen „Bewegung buchen“, beim Sägen „Zuschnitt dokumentieren“. Ein brauchbares Reststück bekommt einen eigenen Eintrag.',
  ]},
  {id:'count',section:'stock',permission:'inventory',title:'Inventur zählen',intro:'Gezählte Mengen mit dem Bestand vergleichen.',href:'/inventory',action:'Inventur öffnen',words:'zählen differenz bestand',steps:[
-  'Inventur für einen Lagerort anlegen und „Sollbestand festhalten“ wählen.',
+  'Inventur für einen Lagerort anlegen und „Zählung starten“ wählen.',
   'Nur eintragen, was Sie wirklich gezählt haben. Nicht gezählt ist etwas anderes als null.',
-  'Abweichungen nachzählen, begründen und erst dann „Differenzen buchen und abschließen“.',
+  'Abweichungen nachzählen, begründen und erst dann „Inventur abschließen“.',
  ]},
 
  {id:'time',section:'time',permission:'time',title:'Arbeitszeit erfassen',intro:'Mitlaufen lassen oder später eintragen.',href:'/time',action:'Meine Arbeitszeit öffnen',words:'stoppuhr pause feierabend stunden nachtragen offline',steps:[

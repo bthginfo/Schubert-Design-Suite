@@ -204,6 +204,8 @@
       return "Meist leer lassen. Ohne Auswahl verwendet die Prüfung automatisch die aktuell freigegebene Rechnungsregel.";
     if (slug === "invoices" && field.key === "tax_category")
       return "Für normale Rechnungen mit 19 % oder 7 % leer lassen. Einen besonderen Steuerfall wie Reverse Charge nur nach Rücksprache mit der Steuerberatung wählen.";
+    if (slug === "inventory" && field.key === "location_id") return "Ohne Auswahl wird das ganze Lager gezählt.";
+    if (slug === "inventory" && field.key === "blind") return "Wer zählt, sieht den erwarteten Bestand nicht.";
     if (slug === "leave" && field.key === "days")
       return "Vorgeschlagen aus den Tagen Montag bis Freitag im Zeitraum. Feiertage ggf. abziehen. Einen halben Urlaubstag als eigenen eintägigen Antrag mit 0,5 Tagen erfassen.";
     return undefined;
@@ -579,6 +581,10 @@
         values.direction = "incoming";
       if (data.module?.slug === "customers" && has("country") && !values.country)
         values.country = "DE";
+      if (data.module?.slug === "inventory") {
+        values.count_date ||= berlinDate();
+        values.name ||= `Inventur ${berlinDate().split("-").reverse().join(".")}`;
+      }
       if (data.module?.slug === "leave" && has("kind") && !values.kind)
         values.kind = "vacation";
     }

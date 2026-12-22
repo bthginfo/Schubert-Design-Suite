@@ -141,7 +141,6 @@ const beside:Record<string,string>={
   ends_on:'Der letzte Tag zählt mit.',
   user_id:'Verbindet das Profil mit diesem Zugang.',
   planned_hours:'1,5 bedeutet eineinhalb Stunden.',
-  quantity:'Bestandsänderungen buchen Sie später als Bewegung.',
   width_mm:'Ein unbekanntes Maß frei lassen.',height_mm:'Ein unbekanntes Maß frei lassen.',depth_mm:'Ein unbekanntes Maß frei lassen.',thickness_mm:'Ein unbekanntes Maß frei lassen.',
   cost_total:'Unbekannt? Dann frei lassen, nicht 0 eintragen.',
   budget_net:'Vereinbarter Wert ohne Umsatzsteuer, kein Anfragebudget.',

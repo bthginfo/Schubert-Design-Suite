@@ -1,5 +1,6 @@
 <script lang="ts">
   import { currencyAmount } from "#lib/client/finance.ts";
+  import { countBasis } from "#lib/client/inventory-count.ts";
   import { focusTrap } from "#lib/client/focus-trap.ts";
   import { payloadNumber } from "#lib/client/number-input.ts";
   import { dec, money } from "@schubert/domain";
@@ -90,6 +91,23 @@
   let results: Row[] = $state([]);
   const goodsReceipt = $derived(action.name === "purchasing.goods.receive");
   const orderedGoods = $derived(goodsReceipt ? ((data.related?.lines || []) as Row[]).filter((line) => line.product_id && (line.line_type ?? "item") === "item" && (!line.optional || line.selected)) : []);
+  const stockAction = $derived(/^inventory\.(stock\.(reserve|move)|cutting\.complete)$/.test(action.name));
+  const stockFree = (record: Row) => dec(record.quantity ?? 0).minus(record.reserved_quantity ?? 0).toString();
+  // A single slab can only be reserved as a whole, so its quantity is not a question.
+  const wholeSlab = $derived(action.name === "inventory.stock.reserve" && records.length === 1 && ["slab", "remnant"].includes(records[0].kind));
+  const stockHelp = (key: string) => {
+    if (!stockAction) return undefined;
+    if (key === "quantity") return records.length === 1 && ["", "consume", "scrap", "transfer"].includes(payload.kind ?? "") ? `Frei: ${display(stockFree(records[0]), "quantity")} ${display(records[0].unit)}` : "";
+    if (key === "reason") return "Zum Beispiel „Zuschnitt Arbeitsplatte“ oder „beim Transport gebrochen“.";
+    if (key === "source_movement_id") return "Der Auftrag wird von der ursprünglichen Buchung übernommen.";
+    return undefined;
+  };
+  const countDifferences = $derived(
+    action.name !== "inventory.count.close" ? [] : ((data.related?.inventory_count_lines || []) as Row[]).flatMap((line) => {
+      const deviation = countBasis(line, ((data.related?.count_observations || []) as Row[]).filter((item) => item.line_id === line.id))?.deviation;
+      return deviation ? [{ name: line.name || line.stock_name || "Bestandsartikel", difference: `${deviation > 0 ? "+" : "−"}${display(String(Math.abs(deviation)), "quantity")} ${display(line.unit)}` }] : [];
+    }),
+  );
   const conversionKeys = ["ordered_quantity", "unit_conversion_statement"];
   let conversionOpen = $state(false);
   const goodsHelp: Record<string, string> = {
@@ -152,16 +170,15 @@
             field.key === "duplicate_confirmed" &&
             !records.some((record) => record.duplicate_review)
           ) &&
+          // Every kind of movement asks only for what it needs; a return takes its order from the original consumption.
           !(
-            field.key === "source_movement_id" &&
             action.name === "inventory.stock.move" &&
-            payload.kind !== "return"
+            ((field.key === "source_movement_id" && payload.kind !== "return") ||
+              (field.key === "receipt_cost" && payload.kind !== "receipt") ||
+              (field.key === "target_location_id" && payload.kind !== "transfer") ||
+              (field.key === "order_id" && !["consume", "scrap"].includes(payload.kind)))
           ) &&
-          !(
-            field.key === "receipt_cost" &&
-            action.name === "inventory.stock.move" &&
-            payload.kind !== "receipt"
-          ) &&
+          !(field.key === "quantity" && wholeSlab) &&
           !(
             field.key === "target_id" &&
             action.name === "finance.bank.transaction.confirm" &&
@@ -171,7 +188,9 @@
           !(field.key === "tax_basis" && !(Array.isArray(payload.tax_splits) && payload.tax_splits.length)),
       )
       .map((field) =>
-        field.key === "target_id" &&
+        action.name === "inventory.stock.move" && field.key === "source_movement_id"
+          ? { ...field, required: true }
+          : field.key === "target_id" &&
         [
           "billing.payment.allocate",
           "finance.bank.transaction.confirm",
@@ -247,6 +266,7 @@
       for (const field of fields)
         if (["money", "number"].includes(field.type) && input[field.key] !== undefined)
           input[field.key] = payloadNumber(input[field.key], field.type === "money" ? "money" : "decimal", "");
+      if (wholeSlab) input.quantity = String(records[0].quantity);
       if (quoteOptions.length) input.selected_options = [...selectedOptions];
       for (const field of fields)
         if (field.type === "datetime-local" && input[field.key])
@@ -318,7 +338,7 @@
       <div>
         <h2 id="action-title">{action.label}</h2>
         <p>
-          {#if action.name === "sales.order.organize"}Leistungsumfang, Preise und die bereits erstellte Auftragsbestätigung bleiben unverändert.{:else}Prüfen Sie den angezeigten Stand. Die Aktion wird erst nach Ihrer
+          {#if action.name === "sales.order.organize"}Leistungsumfang, Preise und die bereits erstellte Auftragsbestätigung bleiben unverändert.{:else if stockAction}Die Buchung bleibt dauerhaft im Bestandsverlauf stehen.{:else}Prüfen Sie den angezeigten Stand. Die Aktion wird erst nach Ihrer
           Bestätigung ausgeführt.{/if}
         </p>
       </div>
@@ -367,7 +387,10 @@
                       : display(record[key], key.endsWith("_date") ? "date" : key, data)}
                   </dd>{/each}{#if index < completed}<dt>Ergebnis</dt>
                 <dd>Erfolgreich verarbeitet</dd>{/if}
-            </dl>
+              {#if stockAction}<dt>Vorhanden</dt><dd>{display(record.quantity, "quantity")} {display(record.unit)}</dd>
+                {#if Number(record.reserved_quantity)}<dt>Reserviert</dt><dd>{display(record.reserved_quantity, "quantity")} {display(record.unit)}</dd>{/if}
+                {#if record.location_id}<dt>Lagerort</dt><dd>{display(record.location_id, "location_id", data)}</dd>{/if}{/if}
+            </dl>{#if wholeSlab}<p class="field-help mt">Eine einzelne Platte wird immer ganz reserviert. Brauchen Sie nur einen Teil, dokumentieren Sie zuerst den Zuschnitt.</p>{/if}
             {#if documentaryAction}<dl class="mt">
                 <dt>
                   {action.name === "sales.delivery.confirmed"
@@ -472,7 +495,7 @@
             Angaben zu. Ein CAMT-Auszug enthält bereits strukturierte Angaben.
             Hierdurch wird noch keine Zahlung gebucht.
           </p>{#if records[0]?.validation_report?.error}<div class="notice warning mb"><Icon name="alert" /><div><strong>Letzter Versuch fehlgeschlagen</strong><p>{records[0].validation_report.error}</p></div></div>{/if}{/if}
-        {#if quoteOptions.length}<fieldset class="mb" style="border:0;padding:0;margin-inline:0">
+        {#if action.name === "inventory.count.close" && records.length === 1}<div class="mb">{#if records[0].blind}<p class="field-help">Bei einer Blindzählung sehen Sie die Differenzen nach dem Abschluss.</p>{:else if countDifferences.length}<strong>Diese Differenzen werden gebucht</strong><ul class="goods-open mt" aria-label="Differenzen">{#each countDifferences as line}<li><span>{line.name}</span><strong>{line.difference}</strong></li>{/each}</ul>{:else}<p>Alle Mengen stimmen mit dem Bestand überein. Es wird nichts gebucht.</p>{/if}</div>{/if}{#if quoteOptions.length}<fieldset class="mb" style="border:0;padding:0;margin-inline:0">
             <legend><strong>Vom Kunden beauftragte Optionen</strong></legend>
             <p class="field-help">
               Nur angekreuzte Optionen werden in den Auftrag übernommen. Ohne Auswahl gilt das Angebot ohne Optionen als angenommen.
@@ -490,8 +513,11 @@
               lookups={actionLookups}
               error={fieldErrors[field.key]}
               prefix="action"
-              helpText={goodsReceipt ? goodsHelp[field.key] : undefined}
-              referenceParentId={goodsReceipt && field.reference === "stock"
+              helpText={goodsReceipt ? goodsHelp[field.key] : stockHelp(field.key)}
+              source={records.length === 1 ? records[0] : undefined}
+              referenceParentId={field.key === "source_movement_id" && records.length === 1
+                ? records[0].id
+                : goodsReceipt && field.reference === "stock"
                 ? records[0]?.id
                 : field.reference === "purchase-order-lines"
                 ? data.module?.slug === "purchase-orders"

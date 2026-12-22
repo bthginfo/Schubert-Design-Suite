@@ -56,6 +56,44 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   await call(owner,'inventory.count.resolve',{observation_id:first.id,reason:'Erste Zählung nach Prüfung bestätigt'},await record('inventory_count_lines',line.id));await call(owner,'inventory.count.close',{reason:'Widerspruch geklärt'},count);
   assert.equal(Number((await record('stock_items',item.id)).quantity),8);
  });
+ await test('A count needs stock and keeps its place once it runs',async()=>{
+  const place=await location(),other=await location();let count=await call(owner,'inventory.count.create',{name:'Synthetische Zählung '+randomUUID(),count_date:'2026-12-21',location_id:place.id});
+  await assert.rejects(()=>call(owner,'inventory.count.prepare',{},count),code('COUNT_EMPTY'));
+  await stock({quantity:'4',cost_total:'8',location_id:place.id});const used=await stock({kind:'slab',unit:'m2',quantity:'1',cost_total:'5',location_id:place.id,width_mm:'1000',height_mm:'1000'}),job=await order();
+  await call(owner,'inventory.stock.move',{kind:'consume',quantity:'1',order_id:job.id,reason:'Platte aufgebraucht'},used);
+  count=await call(owner,'inventory.count.prepare',{},count);
+  const lines=await query('SELECT stock_item_id FROM inventory_count_lines WHERE inventory_count_id=$1',[count.id]);assert.equal(lines.length,1);assert.notEqual(lines[0].stock_item_id,used.id);
+  await assert.rejects(()=>call(owner,'inventory.count.update',{location_id:other.id},count),code('COUNT_SCOPE_FIXED'));
+ });
+ await test('Consumption without an order can be returned, and foreign orders stay closed to unassigned people',async()=>{
+  const job=await order();let item=await stock({quantity:'10',cost_total:'100'});
+  item=await call(owner,'inventory.stock.move',{kind:'consume',quantity:'4',reason:'Werkstattbedarf'},item);
+  const [free]=await query("SELECT id FROM stock_movements WHERE stock_item_id=$1 AND kind='consume'",[item.id]);
+  item=await call(owner,'inventory.stock.move',{kind:'return',quantity:'1',source_movement_id:free.id,reason:'Nicht gebraucht'},item);assert.equal(Number(item.quantity),7);assert.equal(Number(item.cost_total),70);
+  item=await call(owner,'inventory.stock.move',{kind:'consume',quantity:'2',order_id:job.id,reason:'Für den Auftrag'},item);
+  const [bound]=await query("SELECT id FROM stock_movements WHERE stock_item_id=$1 AND kind='consume' AND order_id=$2",[item.id,job.id]);
+  item=await call(owner,'inventory.stock.move',{kind:'return',quantity:'1',source_movement_id:bound.id,reason:'Rest zurück'},item);
+  const [back]=await query("SELECT order_id FROM stock_movements WHERE source_movement_id=$1",[bound.id]);assert.equal(back.order_id,job.id);
+  const worker=await person('Workshop');await assert.rejects(()=>call(worker,'inventory.stock.reserve',{order_id:job.id,quantity:'1'},item),code('NOT_FOUND'));await assert.rejects(()=>call(worker,'inventory.stock.move',{kind:'consume',quantity:'1',order_id:job.id,reason:'Fremder Auftrag'},item),code('NOT_FOUND'));
+ });
+ await test('A partly used slab is cut from what is left and one slab cannot grow by a receipt',async()=>{
+  const job=await order();let slab=await stock({kind:'slab',quantity:'6',unit:'m2',width_mm:'3000',height_mm:'2000',cost_total:'600'});
+  await assert.rejects(()=>call(owner,'inventory.stock.move',{kind:'receipt',quantity:'1',receipt_cost:'50',reason:'Weitere Ware'},slab),code('SLAB_RECEIPT'));
+  slab=await call(owner,'inventory.stock.move',{kind:'consume',quantity:'4',order_id:job.id,reason:'Teil verbraucht'},slab);
+  const part=(area:string)=>[{name:'Teil',kind:'finished',quantity:'1',unit:'piece',area_mm2:'1500000'},{name:'Verschnitt',kind:'scrap',quantity:'1',unit:'piece',area_mm2:area}];
+  await assert.rejects(()=>call(owner,'inventory.cutting.complete',{outputs:part('4500000')},slab));
+  const result=await call(owner,'inventory.cutting.complete',{outputs:part('500000')},slab);assert.equal(Number(result.outputs[0].cost_total),150);
+ });
+ await test('A reservation follows the finished parts of a cut while a remnant becomes free',async()=>{
+  const job=await order();let slab=await stock({kind:'slab',quantity:'6',unit:'m2',width_mm:'3000',height_mm:'2000',cost_total:'600'});slab=await call(owner,'inventory.stock.reserve',{order_id:job.id,quantity:'6'},slab);
+  const [part,rest]=(await call(owner,'inventory.cutting.complete',{outputs:[{name:'Teil',kind:'finished',quantity:'1',unit:'piece',area_mm2:'4000000'},{name:'Rest',kind:'remnant',quantity:'1',unit:'piece',area_mm2:'2000000'}]},slab)).outputs;
+  assert.equal(part.status,'reserved');assert.equal(Number(part.reserved_quantity),1);assert.equal(rest.status,'available');assert.equal(Number(rest.reserved_quantity),0);
+ });
+ await test('Internal order notes never reach the confirmation a customer receives',async()=>{
+  const secret='Intern '+randomUUID(),job=await order();await withTenant(owner,db=>insertMany(db,'order_lines',[{...baseData(owner),id:randomUUID(),parent_id:job.id,position:1,description:'Synthetische Leistung',quantity:'1',unit:'piece',unit_price:'100',tax_rate:'19',net_amount:'100',line_type:'item',selected:true,status:'draft'}]));
+  const noted=await call(owner,'sales.order.update',{notes:secret},job);await call(owner,'sales.order.confirm',{},noted);
+  const stored=await query("SELECT snapshot::text FROM business_document_versions WHERE entity_id=$1 UNION ALL SELECT snapshot::text FROM order_confirmations WHERE order_id=$1",[job.id]);assert.equal(stored.length,2);assert(stored.every(s=>!s.snapshot.includes(secret)));
+ });
  await test('A partial transfer splits the stock, keeps the reservation covered and never moves more than exists',async()=>{
   const from=await location(),to=await location(),job=await order();let item=await stock({quantity:'10',cost_total:'100',location_id:from.id});
   await assert.rejects(()=>call(owner,'inventory.stock.move',{kind:'transfer',quantity:'999',target_location_id:to.id,reason:'Zu viel'},item),code('STOCK_UNAVAILABLE'));

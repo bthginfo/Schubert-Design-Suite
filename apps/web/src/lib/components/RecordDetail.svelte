@@ -2,6 +2,8 @@
   import LeaveDecision from "./LeaveDecision.svelte";
   import { actionDoneText } from "#lib/client/action-done.ts";
  import StockReservations from './StockReservations.svelte';
+  import { dec } from '@schubert/domain';
+ import StockMovements from './StockMovements.svelte';
  import TaskContext from './TaskContext.svelte';
  import TraceDetails from './TraceDetails.svelte';
  import JobDiagnosis from './JobDiagnosis.svelte';
@@ -54,9 +56,14 @@
           (line) => line.counted_quantity === null || line.status !== "counted",
         ))
     )
-      return "Zählpositionen vollständig erfassen und abweichende Belege zuerst klären.";
+      return "Erst alle Artikel zählen und Abweichungen klären.";
     if (action.name === "billing.invoice.issue" && (!record.validation_report?.formatValidated || record.validation_report?.warnings?.length))
       return "Vor dem Ausstellen ist noch etwas offen. Den Stand sehen Sie in der Übersicht.";
+    if (module.slug === "stock") {
+      const empty = !(Number(record.quantity) > 0);
+      if (action.name === "inventory.stock.reserve" && !dec(record.quantity ?? 0).gt(record.reserved_quantity ?? 0)) return empty ? "Es ist kein Bestand mehr da." : "Der gesamte Bestand ist schon reserviert.";
+      if (action.name === "inventory.cutting.complete") return empty ? "Diese Platte ist bereits verbraucht." : record.cost_known === false ? "Für diese Platte sind noch keine Istkosten erfasst. Ohne sie lassen sich die Kosten nicht auf die Teile verteilen." : "";
+    }
     return "";
   }
   const actionBlocked = (action: Action) => !!blockedReason(action);
@@ -326,7 +333,7 @@
   /** Empty fields shrink to one line, so what is known stands out and what is missing stays visible. */
   const isFilled = (field: Field) => !["", "—"].includes(String(display(record[field.key], field.key, data) ?? ""));
   const filledFields = $derived(visibleFields.filter(isFilled).toSorted((a, b) => Number(a.key === "currency") - Number(b.key === "currency")));
-  const emptyFields = $derived(visibleFields.filter((field) => !isFilled(field) && !(module.slug === "invoices" && advancedInvoiceKeys.includes(field.key))));
+  const emptyFields = $derived(visibleFields.filter((field) => field.key in record && !isFilled(field) && !(module.slug === "invoices" && advancedInvoiceKeys.includes(field.key))));
   /** On one record a switch is named after what it does next, so nobody has to interpret a checkbox. */
   function named(a: Action): Action {
     if (a.name === "finance.dunning.case.block") return { ...a, label: record.blocked ? "Mahnsperre aufheben" : "Mahnverfahren sperren", preset: { blocked: !record.blocked } };
@@ -340,6 +347,8 @@
       (a) =>
         // The deadline of the last letter comes first.
         !(deadlineRunning && a.name === "finance.dunning.case.advance") &&
+        // Only a single slab can be cut.
+        !(a.name === "inventory.cutting.complete" && !["slab", "remnant"].includes(record.kind)) &&
         // Nobody approves their own absence.
         !(module.slug === "leave" && data.summary?.leaveDecision?.own && a.name.endsWith(".approve")) &&
         (!(isOrder && ["Employee", "Workshop", "Dispatcher"].includes(data.context?.role ?? ""))) && (a.permission
@@ -1029,7 +1038,8 @@
         </div>
       </section>{:else}
       {#if ['overview','linked','purchasing'].includes(tab)&&data.related?.stock_reservations}<StockReservations items={data.related.stock_reservations} {data}/>{/if}
-    {#each related.filter(([key, items]) => key!=='stock_reservations' && relationVisible(key) && !(selectedOrderArea && key === areaRelations[selectedOrderArea.id]) && (items.length || (tab !== "overview" && !selectedOrderArea))) as [key, items]}<section
+      {#if tab==='overview'&&data.related?.stock_movements}<StockMovements items={data.related.stock_movements} {data}/>{/if}
+    {#each related.filter(([key, items]) => !['stock_reservations','stock_movements'].includes(key) && relationVisible(key) && !(selectedOrderArea && key === areaRelations[selectedOrderArea.id]) && (items.length || (tab !== "overview" && !selectedOrderArea))) as [key, items]}<section
           class="panel"
         >
           <header class="panel-header">
@@ -1071,7 +1081,9 @@
               <dd><Status value={record[key]} /></dd>
             </div>{/each}{#if !statusKeys.length}<p class="small muted">
               Noch kein gesonderter Arbeitsstatus.
-            </p>{/if}{#if record.due_date}<div>
+            </p>{/if}{#if module.slug === "stock"}<div><dt>Vorhanden</dt><dd>{display(record.quantity, "quantity")} {display(record.unit)}</dd></div>
+            {#if Number(record.reserved_quantity)}<div><dt>Reserviert</dt><dd>{display(record.reserved_quantity, "quantity")} {display(record.unit)}</dd></div>
+            <div><dt>Frei</dt><dd>{display(dec(record.quantity ?? 0).minus(record.reserved_quantity).toString(), "quantity")} {display(record.unit)}</dd></div>{/if}{/if}{#if record.due_date}<div>
               <dt>{(module.fields || []).find((field) => field.key === "due_date")?.label ?? "Fällig am"}</dt>
               <dd>{display(record.due_date, "due_date")}</dd>
             </div>{/if}
@@ -1087,15 +1099,12 @@
               disabled={actionBusy || actionBlocked(action)}
               onclick={() => perform(action)}
               >{action.label}<Icon name="arrow" size={15} /></button
-            >{/each}
+            >{#if module.slug === "stock" && blockedReason(action)}<p class="field-help">{blockedReason(action)}</p>{/if}{/each}
         </div>
       </section>{/if}{#if module.slug === "stock"}<section class="panel">
         <header class="panel-header"><h2>Lageretikett</h2></header>
         <div class="panel-body">
-          <p class="small mb">
-            Das QR-Etikett öffnet diesen Bestand nach der Anmeldung. Es enthält
-            keine personenbezogenen Angaben.
-          </p>
+          <p class="small mb">Mit dem Handy gescannt, öffnet das Etikett diesen Bestand.</p>
           <a
             class="btn full"
             data-sveltekit-reload

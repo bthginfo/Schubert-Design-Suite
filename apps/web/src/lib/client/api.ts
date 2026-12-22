@@ -92,7 +92,9 @@ export function display(value:any,key='',data?:{lookups?:Record<string,{id:strin
   if(/quantity|_hours|_mm|_percent$|^days$/.test(key)&&Number.isFinite(Number(value)))return new Intl.NumberFormat('de-DE',{maximumFractionDigits:6}).format(Number(value));
   return valueName(key,value);
 }
-export function recordName(row:Row={},data?:{lookups?:Record<string,{id:string;name:string}[]>;module?:{singular?:string}|null}) {
+export function recordName(row:Row={},data?:{lookups?:Record<string,{id:string;name:string}[]>;module?:{singular?:string;fields?:{key:string}[]}|null}) {
+ // Areas that ask for a name but not for a title show the same name as their list.
+ if(row.name&&!row.action_name&&data?.module?.fields?.some(field=>field.key==='name')&&!data.module.fields.some(field=>field.key==='title'))return row.name;
  const title=row.action_name||row.title||row.name||row.display_name||row.original_name||row.document_number||row.counterparty||row.invoice_number||row.quote_number||row.order_number||row.number||row.customer_number||row.supplier_number||row.document_name;
  if(title)return title;
  if(row.employee_id&&data?.lookups)return [display(row.employee_id,'employee_id',data),row.kind?display(row.kind):''].filter(Boolean).join(' · ');
