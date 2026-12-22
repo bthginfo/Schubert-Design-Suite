@@ -74,6 +74,12 @@ describe('example requests that fit the open page',()=>{
   expect(suite.map(item=>item.label)).toEqual(['Kunden finden','Rechnung vorbereiten','Angebot vorbereiten','Einsatz planen','Plan bearbeiten']);
   expect(assistantSuggestions(data('time',null,[]),{pageIncluded:true})).toEqual([]);
  });
+ it('gives people on site and in purchasing examples for their own work',()=>{
+  const site=assistantSuggestions(data(undefined,null,['orders','time','tasks','documents'],'dashboard'),{pageIncluded:true}).map(item=>item.label);
+  expect(site).toEqual(['Was steht heute an?','Auftrag finden','Arbeitszeit erklären']);
+  expect(assistantSuggestions(data('supplier-invoices',{id:'s'},['purchasing']),{pageIncluded:true})[0].label).toBe('Rechnung mit Bestellung vergleichen');
+  expect(assistantSuggestions(data('defects',{id:'d'},['orders']),{pageIncluded:true}).some(item=>item.label==='Antwort an den Kunden')).toBe(false);
+ });
  it('gives every example a unit when it names a measurement',()=>{
   for(const kind of ['memorial','room_plan'] as const)for(const step of ['geometry','design'])
    for(const empty of [true,false])for(const item of assistantSuggestions(data(undefined,{id:'p'},['planning'],'studio'),{pageIncluded:true,studio:{kind,step,empty}}))

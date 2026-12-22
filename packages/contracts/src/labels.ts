@@ -7,3 +7,5 @@ export const valueNames:Record<string,string>={consumer:'Privatperson',business:
 export function fieldName(key:string){return fieldNames[key]||key.replace(/_/g,' ').replace(/^./,c=>c.toLocaleUpperCase('de'));}
 export const isStatusKey=(key:string)=>/status|^state$/.test(key);
 export function valueName(key:string,value:unknown){return keyedValueNames[key]?.[String(value)]||valueNames[String(value)]||String(value);}
+/** Role names as people see them in the menu, in help texts and in the assistant context. */
+export const roleNames:Readonly<Record<string,string>>={SuperAdmin:'Superadmin',Owner:'Geschäftsführung',Office:'Büro',Finance:'Finanzen',Planner:'Planung',Dispatcher:'Disposition',Workshop:'Werkstatt',Employee:'Mitarbeiter',HR:'Personal',TaxAdvisor:'Steuerberatung',TechAdmin:'Technik'};

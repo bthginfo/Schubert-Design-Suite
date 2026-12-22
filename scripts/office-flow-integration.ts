@@ -50,6 +50,26 @@ export async function officeFlowIntegration(actor:(role:string)=>ActorContext,te
     await assert.rejects(()=>loadPage(employee,'quotes/'+quote.id,new URL('https://test.invalid/quotes/'+quote.id)));
   });
 
+  await test('Office flow: responsibility and target date of a running order change with a reason, a current version and an own employee',async()=>{
+    const own=await withTenant(office,db=>one<any>(db,"SELECT id FROM employees WHERE legal_entity_id=$1 AND status='active' ORDER BY id LIMIT 1",[office.legalEntityId]));
+    await assert.rejects(()=>call('sales.order.organize',{assigned_to:own.id},order),(error:any)=>error.code==='ORDER_STATE','a draft is edited as a whole');
+    order=await call('sales.order.confirm',{confirmed:true},order);
+    const stale={...order},key=randomUUID();
+    const moved=await call('sales.order.organize',{assigned_to:own.id,due_date:'2027-03-15'},order,key);
+    assert.equal(moved.assigned_to,own.id);assert.equal(moved.status,order.status);assert.equal(moved.budget_net,order.budget_net);
+    assert.equal((await call('sales.order.organize',{assigned_to:own.id,due_date:'2027-03-15'},stale,key)).version,moved.version,'the same request is applied once');
+    await assert.rejects(()=>call('sales.order.organize',{due_date:'2027-03-20',reason:'Lieferung später'},stale),(error:any)=>error.status===409);
+    await assert.rejects(()=>call('sales.order.organize',{due_date:'2027-03-20'},moved),(error:any)=>error.code==='REASON_REQUIRED');
+    await assert.rejects(()=>call('sales.order.organize',{},moved),(error:any)=>error.code==='ORDER_ORGANIZE_EMPTY');
+    await assert.rejects(()=>call('sales.order.organize',{assigned_to:randomUUID()},moved),(error:any)=>error.code==='REFERENCE_INVALID');
+    await assert.rejects(()=>call('sales.order.organize',{budget_net:'1'},moved),'prices and scope are not accepted here');
+    await assert.rejects(()=>executeCommand(employee,{name:'sales.order.organize',payload:{assigned_to:null},id:moved.id,expectedVersion:moved.version,idempotencyKey:randomUUID()}));
+    order=await call('sales.order.organize',{due_date:'2027-03-20',reason:'Lieferung des Granits verschiebt sich.'},moved);
+    const shown=await page('orders/'+order.id);
+    assert.deepEqual([shown.related.planning_projects,shown.related.change_orders,shown.related.purchase_orders,shown.related.invoices].map(rows=>rows===undefined||Array.isArray(rows)),[true,true,true,true]);
+    assert.deepEqual(shown.related.change_orders,[]);
+  });
+
   await test('Office flow: customer search also finds city, e-mail and phone digits with bound parameters',async()=>{
     for(const q of [customer.city,customer.email.toUpperCase(),phone.replace(/[^0-9]/g,''),phone.replace(/-/,' / ')]){
       const list=await page('customers','q='+encodeURIComponent(q));assert(list.records.some((row:any)=>row.id===customer.id),'not found by '+q);

@@ -16,7 +16,7 @@ async function createInquiry(page:Page,title:string){
   await dialog.getByLabel('Vorhaben *',{exact:true}).fill(title);
   await dialog.getByRole('button',{name:'Speichern',exact:true}).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('link',{name:title,exact:true}).first().click();
+  // A new record opens directly, so the next step is right there.
   await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
 }
 
@@ -30,7 +30,6 @@ test('Customer: required fields, invalid email, Unicode, country and persisted r
   await chooseSelect(page,dialog.locator('#field-party_type'),'organization');
   await chooseSelect(page,dialog.locator('#field-country'),{label:'Deutschland'});
   await dialog.getByRole('button',{name:'Speichern',exact:true}).click();await expect(dialog).toBeHidden();
-  await page.getByRole('link',{name:unique+' Müller & Söhne',exact:true}).first().click();
   await expect(page.getByRole('heading',{name:unique+' Müller & Söhne',exact:true})).toBeVisible();
   await page.reload();await page.waitForLoadState('networkidle');await expect(page.getByRole('heading',{name:unique+' Müller & Söhne',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Kundendaten',exact:true}).click();await expect(page.locator('#field-country')).toHaveValue('DE');
@@ -79,7 +78,7 @@ test('Quote: comma amounts and unselected options survive save and reopening',as
   }
   const optional=dialog.locator('.line-item').nth(1);await optional.getByLabel('Optionale Position',{exact:true}).check();await optional.getByLabel('In ausgewähltem Umfang enthalten',{exact:true}).uncheck();
   await dialog.getByRole('button',{name:'Speichern',exact:true}).click();await expect(dialog).toBeHidden();
-  await page.getByRole('link',{name:unique+' Angebot',exact:true}).first().click();await expect(page.getByText(/31,25/).first()).toBeVisible();
+  await expect(page.getByRole('heading',{name:unique+' Angebot',exact:true})).toBeVisible();await expect(page.getByText(/31,25/).first()).toBeVisible();
   await page.getByRole('button',{name:'Bearbeiten',exact:true}).click();await expect(dialog.locator('#line-quantity-0')).toHaveValue('2,5');await expect(dialog.locator('#line-price-0')).toHaveValue('12,5');await expect(dialog.locator('.line-item').nth(1).getByLabel('In ausgewähltem Umfang enthalten',{exact:true})).not.toBeChecked();
 });
 

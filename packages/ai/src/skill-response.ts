@@ -10,7 +10,7 @@ import {
 import {ASSISTANT_READ_CALLS,ASSISTANT_READ_RESULT_BYTES,type AssistantReadToolAccess,type AssistantReadToolName,type AssistantReadToolUsage} from '@schubert/contracts';
 import {parseReadToolCall,readToolLabels,specialistToolDefinitions} from './specialist-tools.js';
 import {planningEditInstructions} from './planning-edits.js';
-import {assertCompleted,supportsMidConversationSystem,toolUses,type ClaudeContentBlock,type ClaudeMessage,type ClaudeRequest} from './claude.js';
+import {assertCompleted,toolUses,type ClaudeContentBlock,type ClaudeMessage,type ClaudeRequest} from './claude.js';
 
 type Options = {
   /** The complete authorized request without tools. It is sent unchanged as the cached prefix of both calls. */
@@ -127,14 +127,13 @@ export async function respondWithOptionalSkills(options: Options) {
     :{type:'tool_result',tool_use_id:call.id,content:JSON.stringify({result:results.get(call.id),meaning:evidenceMeaning})});
   const operatorNote=((loaded.length?loadedSkillInstructions(loaded):'')+
     (readTools?.suite?.plans().length&&!system.some(block=>block.text.includes(planningEditInstructions))?'\n'+planningEditInstructions:'')).trim();
-  // Selected instructions arrive as an operator message after the cached prefix where the model supports it.
-  const midConversation=!!operatorNote&&supportsMidConversationSystem(parameters.model);
+  // Selected instructions arrive as an operator message after the cached prefix. Tools, system and earlier
+  // messages stay byte-identical: the API rejects a returned thinking block after an edited history.
   const operatorMessage={role:'system',content:operatorNote} as unknown as ClaudeRequest['messages'][number];
   options.onProgress?.({stage:'answering',label:'Der Assistent formuliert die Antwort mit den gefundenen Daten'});
   const response = await request({
     ...firstRequest,
-    ...(operatorNote&&!midConversation?{system:[...system,{type:'text' as const,text:'\n'+operatorNote}]}:{}),
-    messages:[...parameters.messages,{role:'assistant',content:first.content as ClaudeContentBlock[]},{role:'user',content:toolResults},...(midConversation?[operatorMessage]:[])],
+    messages:[...parameters.messages,{role:'assistant',content:first.content as ClaudeContentBlock[]},{role:'user',content:toolResults},...(operatorNote?[operatorMessage]:[])],
     tools,
     tool_choice:{type:'none'},
   });

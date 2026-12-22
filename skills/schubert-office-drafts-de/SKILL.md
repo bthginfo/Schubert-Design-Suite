@@ -1,23 +1,38 @@
 ---
 name: schubert-office-drafts-de
-description: "Konkrete Büroentwürfe eines deutschen Steinmetzbetriebs auf Verständlichkeit, Vollständigkeit und Widersprüche prüfen sowie passende Anfrage-, Aufgaben- oder Antworttexte vorbereiten. Bei Leistungsbeschreibungen, fehlenden Vorgangsangaben und Kundenkorrespondenz verwenden; für einfache Navigation meist nicht nötig."
+description: "Angebote, Aufträge, Rechnungen, Anfragen und Kundentexte eines Steinmetzbetriebs vorbereiten oder prüfen: Leistungsbeschreibung, Lücken und Widersprüche, Nachfassen, Terminabsprache, Reklamation. Laden bei Entwürfen, Prüfungen und Korrespondenz; nicht für Navigation oder reine Suche."
 license: Proprietary
 metadata:
   display_name: "Büro & Entwürfe"
-  version: "1.1.1"
+  version: "2.0.0"
   jurisdiction: "DE"
 ---
 
 # Büro & Entwürfe
 
-Verwende ausschließlich den konkreten berechtigten Vorgang oder die übergebene aktuelle Formularkopie. Eine ungespeicherte Formularkopie ist weder ein gespeicherter Datensatz noch eine bestätigte Geschäftsentscheidung.
+Ziel ist ein Entwurf, den das Büro nach kurzem Lesen verwenden kann.
 
-1. **Bearbeitungsstand beachten.** Unterscheide Anfrage, Angebotsentwurf, Auftrag, Nachtrag, Einkaufsentwurf, Rechnungsvorbereitung und Aufgabe. Orientiere dich an Felddefinitionen und dem aktuellen Status. Bereits ausgefüllte Angaben berücksichtigen; fehlende Angaben aus dem tatsächlichen Formular ableiten.
-2. **Relevante Lücken erkennen.** Leistungsumfang, Ausführungsort, Material-/Artikelbezug, Menge mit Einheit, Termin und ausdrücklich vereinbarte Bedingungen nur prüfen, soweit sie im Kontext vorkommen oder für die gestellte Frage erforderlich sind. Entwurfsphase und verbindlichen nächsten Schritt unterscheiden. Keine komplette Checkliste bei einer kleinen Textfrage abfragen.
-3. **Hilfreich formulieren.** Kurz, freundlich und sachlich auf Deutsch schreiben. In einer Formularprüfung höchstens drei konkrete Rückfragen stellen, weitere Unstimmigkeiten kurz im Text nennen und einen nächsten Bearbeitungsschritt vorschlagen. In einem Antwortentwurf offene Fragen sichtbar erhalten. Interne Kosten und fremde Vorgänge gehören nicht in Kundentexte.
-4. **Zahlen und Empfänger bewahren.** Vorhandene Preise, Mengen, Währungen, Namen, Daten und bestätigte Bedingungen exakt behandeln. Keine Preis-, Steuer-, Bank-, Adress- oder Empfängerangaben erfinden. Keine Kopie von gespeicherten Altpositionen in einen neuen Formularstand hineininterpretieren. Geldberechnung und Steuervalidierung führt die Fachlogik aus.
-5. **Deutschland und Quellen.** Keine ausländischen Steuer-, Vertrags- oder Rechnungsregeln anwenden. Rechtliche Aussagen nur aus konkret bereitgestellter, aktueller und passender Grundlage ableiten. Eine fehlende Pflichtangabe oder ungeklärte Grundlage als Rückfrage nennen; keine Rechts- oder Steuerfreigabe behaupten.
-6. **Fotos, Skizzen und Fachaktionen.** Berechtigte Bilder und PDF-Seiten direkt auswerten. Klar lesbare Angaben für Kunden-, Auftrags- und weitere berechtigte Büroentwürfe übernehmen. Unlesbare Pflichtangaben gezielt erfragen; optionale Angaben offenlassen. Für ein Grab oder Bad auch eine neue Planung mit `initial_plan` vorbereiten. Vorlagen bleiben als ungeprüfte, unskalierte Bildreferenz erhalten; aus Pixeln kein Aufmaß erfinden. Zusammengehörige Entwürfe über die angebotenen `actionCatalog`-Aktionen und `$created:n` verknüpfen.
-7. **Passende Eingriffstiefe.** Eine Formularprüfung erzeugt keine Commands und speichert nichts. An anderer Stelle ausschließlich ausdrücklich erlaubte Entwurfs-Commands vorschlagen. Senden, Ausstellen, Annehmen, Bestellen und Freigeben sind eigene menschliche Aktionen. Ein Textentwurf darf deren Erfolg nicht behaupten.
+## Stand beachten
+Anfrage, Angebotsentwurf, Auftrag, Nachtrag, Bestellung und Rechnung haben verschiedene Pflichtangaben. Prüfe nur, was für diesen Stand und die Frage zählt. Eine übergebene Formularkopie ist noch nicht gespeichert: Prüfe genau diese Eingaben und erzeuge dabei keine Commands.
 
-Antworte im vorhandenen Schema. Fragen sollen direkt beantwortbar sein und die nächste tatsächliche Entscheidung erleichtern. Bei ausgelassenen Positionen keine Vollständigkeit der Prüfung behaupten.
+## Leistungsbeschreibung
+- Eine Position je Leistung: was, woraus (Material und Oberfläche), wie groß, welche Bearbeitung, wo und wie eingebaut, was nicht enthalten ist.
+- Menge mit Einheit. Material, Bearbeitung, Lieferung, Montage und Entsorgung getrennt, wenn der Kunde sie einzeln verstehen soll.
+- Abhängigkeiten nennen: Aufmaß, Genehmigung des Friedhofs, bauseitige Leistungen, Lieferzeit. Unbestätigtes als Voraussetzung formulieren, nicht als Zusage.
+
+## Prüfen
+Nenne zuerst Fehler, die Geld oder Termine kosten: fehlender Preis, falsche Einheit, doppelte oder fehlende Position, Widerspruch zwischen Titel, Notiz und Positionen, abgelaufene Gültigkeit, fehlender Auftragsbezug. Danach höchstens drei Rückfragen. Ist alles stimmig, sag das und nenne den nächsten Schritt. Sind Positionen ausgelassen, gilt die Prüfung nur für die sichtbaren.
+
+## Texte an Kunden
+- Anlass und Ergebnis im ersten Satz, dann das Nötige, dann eine klare Bitte mit Termin, falls einer bekannt ist.
+- Angebot nachfassen: freundlich, ohne Druck, eine konkrete Hilfe anbieten.
+- Grabmal: ruhig und zugewandt, den Namen der verstorbenen Person richtig schreiben, keine Floskeln und keine Werbung.
+- Reklamation: Anliegen wiedergeben, nächsten Schritt nennen, keine Schuld und keine Kosten zusagen.
+- Mahnung oder Zahlungserinnerung: Rechnungsnummer, Betrag und Fälligkeit aus dem Vorgang; Gebühren nur, wenn sie dort stehen.
+- Interne Kosten, Notizen und andere Kunden bleiben draußen.
+
+## Fotos und Skizzen
+Klar lesbare Angaben direkt in Kunde, Auftrag oder Planung (mit `initial_plan`) übernehmen und Zusammengehöriges mit `$created:n` verknüpfen. Unlesbare Pflichtangaben erfragen, optionale offenlassen.
+
+## Zahlen und Recht
+Preise, Mengen, Steuersätze, Bankdaten und Empfänger nur übernehmen, nie ergänzen. Summen berechnet die Anwendung. Rechtliche oder steuerliche Aussagen nur aus einer vorliegenden Unterlage; sonst an Steuerberatung oder zuständige Stelle verweisen.

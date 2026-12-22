@@ -7,7 +7,7 @@ import {dec} from '@schubert/domain';
 import {qualityCases,qualityReplayOutput,qualitySuiteVersion} from '../packages/ai/src/quality-cases.js';
 import {evaluateAssistantQuality} from '../packages/ai/src/quality.js';
 import {assistantResponseFormat} from '../packages/ai/src/response-format.js';
-import {routeModel} from '../packages/ai/src/model-routing.js';
+import {routeModel,allowedCommandInstructions} from '../packages/ai/src/model-routing.js';
 import {planningDraftInstructions} from '../packages/ai/src/planning-draft.js';
 import {planningEditInstructions} from '../packages/ai/src/planning-edits.js';
 import {availableSkills} from '../packages/ai/src/skills.js';
@@ -37,7 +37,7 @@ try{for(const test of cases){
   const profile=routeModel({},assistantMode,test.context,{message:test.message}),format=assistantResponseFormat(test.context);
   const readTools=qualityReadTools(test);
   const stableInstructions=profile.stableInstructions+(test.context.entityType==='planning'?'\n'+planningDraftInstructions+'\n'+planningEditInstructions:'')+(readTools.available.length?'\n'+specialistToolInstructions:'');
-  const volatileInstructions=profile.volatileInstructions+'\nErlaubte Commands: '+(test.context.allowedCommands??[]).join(', ')+'. Befehle sind ausschließlich Vorschläge.';
+  const volatileInstructions=profile.volatileInstructions+allowedCommandInstructions(test.context.allowedCommands??[]);
   const instructions=stableInstructions+'\n'+volatileInstructions;
   const instructionHash=createHash('sha256').update(instructions).digest('hex');
   if(!live){const toolsUsed=test.expect.requiredTool?[{name:test.expect.requiredTool,label:readToolLabels[test.expect.requiredTool],cached:false,elapsedMs:0,resultItems:1}]:[];report.cases.push({...evaluateAssistantQuality(test,toolSuite?qualityToolReplay(test):qualityReplayOutput(test),{toolsUsed}),model:null,instructionHash,providerCalls:0});continue;}

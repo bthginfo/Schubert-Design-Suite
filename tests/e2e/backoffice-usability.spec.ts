@@ -34,7 +34,9 @@ test('Backoffice: request text survives the quote draft and mobile price errors 
   const saved=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname==='/api/v1/commands'&&response.request().postDataJSON()?.name==='sales.quote.create');
   await dialog.getByRole('button',{name:'Speichern',exact:true}).click();const result=await (await saved).json();expect(result.ok).toBe(true);const quote=result.result;
   await expect(dialog).toBeHidden();
-  const back=page.getByRole('link',{name:'Zur Kundenübersicht',exact:true});await expect(back).toHaveAttribute('href','/customers/'+customer.id);
+  // The saved quote opens directly; its customer stays one click away.
+  await expect(page).toHaveURL(new RegExp('/quotes/'+quote.id));
+  const back=page.locator('main a[href="/customers/'+customer.id+'"]').first();await expect(back).toBeVisible();
   await back.click();await expect(page.getByRole('heading',{level:1,name:customer.name,exact:true})).toBeVisible();
   await page.screenshot({path:evidence+'/31-kundenrueckweg.png',animations:'disabled'});
 

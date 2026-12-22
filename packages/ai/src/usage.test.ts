@@ -32,7 +32,8 @@ describe('Provider usage and task attribution',()=>{
   expect(profile.cacheWriteCostPerMillion).toBe('5');
   const estimate=estimatedTextCost(profile,{});
   expect(estimate.cost).toBeGreaterThanOrEqual((estimate.inputTokenCeiling*5+profile.maxOutputTokens*20)/1e6);
-  expect(routeModel({textModel:'custom-model'},'standard',{entityType:'planning'}).cachedInputCostPerMillion).toBeUndefined();
+  // An unknown saved identifier never reaches the provider: the task default with its published rates applies.
+  expect(routeModel({textModel:'custom-model'},'standard',{entityType:'planning'})).toMatchObject({model:'claude-opus-5-6',cachedInputCostPerMillion:'0.2'});
  });
  it('counts Claude cache writes and reads once and keeps thinking inside output',()=>{
   const usage=normalizeUsage({input_tokens:200,cache_creation_input_tokens:300,cache_read_input_tokens:500,output_tokens:400,output_tokens_details:{thinking_tokens:250}});

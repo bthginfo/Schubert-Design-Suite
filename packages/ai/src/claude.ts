@@ -4,7 +4,13 @@ import {DomainError} from '@schubert/domain';
 /** Integration key of the text, vision and tool-use provider. Images and speech keep their own optional media connection. */
 export const AI_PROVIDER = 'anthropic';
 export const MEDIA_PROVIDER = 'openai';
-export const CLAUDE_DEFAULT_MODEL = 'claude-opus-5-5';
+/** The suite works with exactly two models: Sonnet for everyday work, Opus where a mistake is expensive. */
+export const CLAUDE_SONNET = 'claude-sonnet-5-6';
+export const CLAUDE_OPUS = 'claude-opus-5-6';
+export const claudeModels = [CLAUDE_SONNET, CLAUDE_OPUS] as const;
+export type ClaudeModel = (typeof claudeModels)[number];
+export const isClaudeModel = (value: unknown): value is ClaudeModel => claudeModels.includes(value as ClaudeModel);
+export const claudeModelNames: Readonly<Record<ClaudeModel, string>> = {[CLAUDE_SONNET]: 'Claude Sonnet 5.6', [CLAUDE_OPUS]: 'Claude Opus 5.6'};
 
 export type ClaudeEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export const claudeEfforts: readonly ClaudeEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -14,11 +20,9 @@ export type ClaudeTool = Anthropic.Beta.Messages.BetaTool;
 export type ClaudeContentBlock = Anthropic.Beta.Messages.BetaContentBlockParam;
 
 /** USD per million tokens as published for the Claude API. Cache writes use the 5-minute duration. */
-export const claudeModelPrices: Readonly<Record<string, {input: string; output: string; cachedInput: string; cacheWrite: string}>> = {
-  'claude-opus-5-5': {input: '4', output: '20', cachedInput: '0.2', cacheWrite: '5'},
-  'claude-sonnet-5-5': {input: '2', output: '10', cachedInput: '0.1', cacheWrite: '2.5'},
-  'claude-haiku-5-5': {input: '0.1', output: '0.5', cachedInput: '0.01', cacheWrite: '0.125'},
-  'claude-fable-5-2': {input: '8', output: '40', cachedInput: '0.2', cacheWrite: '10'},
+export const claudeModelPrices: Readonly<Record<ClaudeModel, {input: string; output: string; cachedInput: string; cacheWrite: string}>> = {
+  [CLAUDE_OPUS]: {input: '4', output: '20', cachedInput: '0.2', cacheWrite: '5'},
+  [CLAUDE_SONNET]: {input: '2', output: '10', cachedInput: '0.1', cacheWrite: '2.5'},
 };
 
 export const workspaceIdPattern = /^wrkspc_[A-Za-z0-9]{8,64}$/;
@@ -32,24 +36,6 @@ export function claudeClient(apiKey?: string, timeout = 120000, workspaceId?: st
   // No silent paid retries. Overload responses are retried explicitly in claudeCall().
   return new Anthropic({apiKey, timeout, maxRetries: 0, ...(workspaceId ? {defaultHeaders: {'anthropic-workspace-id': workspaceId}} : {})});
 }
-
-const generation = (model: string) => /^claude-(?:opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d+))?/.exec(model);
-function atLeast(model: string, major: number, minor = 0) {
-  const match = generation(model);
-  if (!match) return false;
-  const [own, sub] = [Number(match[1]), Number(match[2] ?? 0)];
-  // Date-suffixed legacy ids such as claude-opus-4-20250514 carry no minor version.
-  const minorVersion = sub > 99 ? 0 : sub;
-  return own > major || (own === major && minorVersion >= minor);
-}
-/** Adaptive thinking and effort exist on the 4.6 generation and later. Older ids are sent without them. */
-export const supportsAdaptiveThinking = (model: string) => atLeast(model, 4, 6);
-/** Operator messages inside messages[] keep the cached prefix intact. */
-export const supportsMidConversationSystem = (model: string) =>
-  /^claude-(?:opus-5|opus-5-5|opus-4-8|fable|mythos|sonnet-5-5|haiku-5-5)/.test(model);
-/** Server-side refusal fallbacks are available for these models on the Claude API. */
-export const supportsServerFallback = (model: string) =>
-  /^claude-(?:fable-5-2|fable-5-1|opus-5-5|opus-5|sonnet-5-5)(?:$|[^0-9])/.test(model);
 
 /**
  * Structured outputs accept a subset of JSON Schema. Value constraints that the API does not
@@ -96,6 +82,9 @@ export function assertCompleted(message: ClaudeMessage) {
     throw new DomainError('AI_REFUSAL', 'Der Assistent hat diese Anfrage aus Sicherheitsgründen nicht beantwortet. Es wurde nichts geändert. Beschreiben Sie die Aufgabe bitte mit eigenen Worten und ohne Textpassagen aus fremden Unterlagen.', 422);
   if (message.stop_reason === 'model_context_window_exceeded')
     throw new DomainError('AI_CONTEXT', 'Die Anfrage enthält zu viele Daten auf einmal. Es wurde nichts geändert. Wählen Sie weniger Unterlagen oder einen kleineren Ausschnitt und senden Sie erneut.', 422);
+  // Newer than the installed SDK types: the output never matched the schema. It must neither be parsed nor may its tool calls run.
+  if ((message.stop_reason as string) === 'schema_enforcement_failed')
+    throw new DomainError('AI_RESPONSE_INVALID', 'Die Antwort des Assistenten war nicht vollständig lesbar. Es wurde nichts geändert. Bitte senden Sie die Aufgabe noch einmal, am besten in kleineren Schritten.', 502);
   if (message.stop_reason === 'max_tokens' || message.stop_reason === 'pause_turn')
     throw new DomainError('AI_RESPONSE_INCOMPLETE', 'Die Antwort wurde zu lang und ist deshalb nicht vollständig angekommen. Es wurde nichts geändert und nichts erneut gestartet. Teilen Sie die Aufgabe bitte in kleinere Schritte, zum Beispiel erst die Maße und danach die Inschrift.', 502);
   return message;
@@ -127,6 +116,8 @@ export function providerFailure(error: unknown): ProviderFailure | null {
     return {status: 402, code: 'AI_PROVIDER_CREDITS', message: 'Der Assistent ist gerade nicht nutzbar, weil das Guthaben beim KI-Anbieter aufgebraucht ist.' + forAdmins + ' Für die Administration: In der Claude Console unter Billing das Guthaben prüfen oder die API-Credits mit genau dieser Organisation verknüpfen.'};
   if (/scoped to a workspace|workspace-id header|valid workspace ID/i.test(text))
     return {status: 503, code: 'AI_PROVIDER_WORKSPACE', message: 'Der Assistent ist noch nicht fertig eingerichtet.' + forAdmins + ' Für die Administration: Dieser Claude-Schlüssel gilt für die ganze Organisation. Unter Administration → Integrationen → „Claude verbinden“ die Workspace-ID (wrkspc_…) eintragen oder einen Schlüssel aus einem Workspace verwenden.'};
+  if (/data[- ]retention/i.test(text))
+    return {status: 503, code: 'AI_PROVIDER_RETENTION', message: 'Der Assistent kann diese Aufgabe gerade nicht bearbeiten, weil eine Einstellung beim KI-Anbieter fehlt.' + forAdmins + ' Für die Administration: Claude Opus 5.6 setzt eine Datenaufbewahrung von 30 Tagen in der Claude Console voraus. Diese dort freigeben oder unter Administration → Integrationen für alle Aufgaben Claude Sonnet 5.6 wählen.'};
   if (error.status === 401 || error.status === 403)
     return {status: 503, code: 'AI_PROVIDER_CONFIGURATION', message: 'Der Assistent ist gerade nicht nutzbar, weil der Zugang zum KI-Anbieter abgelehnt wurde.' + forAdmins + ' Für die Administration: Unter Administration → Integrationen einen gültigen Claude-API-Schlüssel hinterlegen.'};
   if (error.status === 404)

@@ -56,7 +56,7 @@ export function searchableSelect(native:HTMLSelectElement,_valueHint:unknown){
 
  function readLabel(label:HTMLLabelElement):string{
   const copy=label.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll('select,input,button,textarea,.searchable-select,.reference-search,.field-help,.field-error').forEach(node=>node.remove());
+  copy.querySelectorAll('select,input,button,textarea,.searchable-select,.reference-search,[id$="-search-help"],.field-help,.field-error').forEach(node=>node.remove());
   return (copy.textContent??'').replace(/\s+/g,' ').trim();
  }
  function name():string{

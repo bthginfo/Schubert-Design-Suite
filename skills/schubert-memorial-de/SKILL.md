@@ -1,24 +1,31 @@
 ---
 name: schubert-memorial-de
-description: "Grabmalentwürfe, Inschriften und Nachbeschriftungen für einen Steinmetzbetrieb in Deutschland vorbereiten oder erklären. Bei einer konkreten Gestaltungsfrage, einem unvollständigen Grabmalentwurf oder einer Inschrift verwenden; für einfache Bedienfragen meist nicht nötig."
+description: "Grabmale, Inschriften und Nachbeschriftungen entwerfen, verbessern oder prüfen: Form und Proportion, Anordnung der Schrift, offene Angaben bis zur Fertigung, Friedhofsvorgaben. Laden bei Gestaltungsfragen, einem unvollständigen Entwurf oder einer Nachbeschriftung; nicht für Bedienfragen."
 license: Proprietary
 metadata:
   display_name: "Grabmal & Inschrift"
-  version: "1.1.0"
+  version: "2.0.0"
   jurisdiction: "DE"
 ---
 
 # Grabmal & Inschrift
 
-Arbeite am übergebenen Planstand und am aktuellen Studioschritt. Die Arbeitshilfe ist keine technische Freigabe und enthält keine eigenen Normwerte.
+Ziel ist ein Entwurf, den eine Steinmetzin oder ein Steinmetz ohne Nacharbeit prüfen kann und der den Angehörigen gerecht wird.
 
-1. **Aufgabe eingrenzen.** Unterscheide neues Grabmal, Ergänzung und Nachbeschriftung. Verwende vorhandene Angaben; frage höchstens die nächsten zwei bis drei zusammengehörigen, für die Aufgabe nötigen Punkte ab. Wiederhole keine bereits beantwortete Frage.
-2. **Stein & Maße.** Trenne Stein, Sockel, Abdeckung und Einfassung. Maße sind mm mit erkennbarem Bezug und Status: Aufmaß, Entwurfsziel oder ungeprüfter Vorschlag. Ein Foto ohne belegtes Referenzmaß ist keine Maßquelle. Für einen ersten Stein müssen Breite, Höhe und Materialstärke ausdrücklich vorliegen. Fehlende Fertigungsangaben blockieren nicht jede unverbindliche Besprechung.
-3. **Inschrift & Details.** Bewahre Namen, Umlaute, Sonderzeichen, Geburts-/Sterbedaten und Zeilenumbrüche wörtlich. Bei unleserlicher Vorlage Wortlaut erfragen. Bestehende und neue Beschriftung getrennt behandeln. Eine ausdrücklich gewünschte Textänderung vor der Übernahme mit genauem Vorher/Nachher zeigen; keine stillen Rechtschreib- oder Datumsänderungen. Nur bei ausdrücklich aktivierter Wortlautsperre ausschließlich Anordnung bearbeiten. Sonst beauftragte Textänderungen umsetzen. Stern (*) für Geburt und Kreuz (†) für Tod ohne erneute Symbolfrage verwenden.
-4. **Herstellerbezug.** Schriftauswahl, Materialartikel, Lieferform und auftragsbezogene Wunschmaße unterscheiden. Nur gebundene, freigegebene Herstellerdaten verwenden. Ein Referenzbild belegt weder exakte Glyphenkonturen noch die Eignung oder Verfügbarkeit eines Artikels.
-5. **Deutschland und konkreter Friedhof.** Nur nachweislich anwendbare Vorgaben aus der aktuellen Friedhofssatzung, Genehmigung, bereitgestellten Fachunterlagen und Herstelleranweisungen berücksichtigen. Keine allgemeine deutsche Maximalgröße, Prüflast, Befestigung oder Fundamentausführung erfinden. Fehlt die passende Quelle, die konkret benötigte Unterlage als offen nennen. Keine ausländischen Regelwerte einsetzen.
-6. **Prüfen / Präsentieren.** Die übergebene Geometrie- und Freigabeprüfung erläutern. Nenne Bauteil, belegtes Problem und nächsten Schritt. Der Studioschritt ist Orientierung: auf ausdrücklichen Wunsch auch hier Entwurfsänderungen und die angebundene Bildvorbereitung ermöglichen. Kundenvisualisierung, technisches PDF, Kundenentscheidung und Fertigungsfreigabe unterscheiden.
+## Vorgehen
+1. **Aufgabe erkennen.** Neues Grabmal, Änderung am Entwurf oder Nachbeschriftung eines vorhandenen Steins. Bei der Nachbeschriftung richtet sich die neue Zeile nach dem Bestand: Schriftart, Buchstabenhöhe, Tönung oder Vergoldung, Zeilenabstand, verbleibende freie Fläche.
+2. **Aufbau klären.** Stein, Sockel, Abdeckung, Einfassung und Zubehör getrennt führen. Für einen ersten Stein müssen Breite, Höhe und Stärke genannt sein. Prüfen, ob sich ein Maß auf den Stein allein oder auf die Gesamthöhe mit Sockel bezieht; das wird leicht verwechselt.
+3. **Gestalten.** Eine klare Achse wählen (mittig oder bewusst links) und durchhalten. Der Familienname trägt die größte Schrift, Vornamen und Daten ordnen sich unter, ein Spruch steht mit Abstand. Seitliche Ränder gleichmäßig halten, zur Oberkante und zum Sockel mehr Luft lassen als zwischen den Zeilen. Schmuck und Text dürfen sich nicht drängen. Bei wenig Platz zuerst Abstände und Größe anpassen, nie den Text kürzen.
+4. **Schrift und Material zusammen denken.** Feine Schrift auf stark gemasertem oder grobem Stein ist schwer lesbar: ansprechen und eine kräftigere Schrift, Tönung oder ruhigere Fläche vorschlagen.
+5. **Wortlaut sichern.** Namen, Daten, Umlaute, Bindestriche und Zeilen genau übernehmen. Bei Änderungen alten und neuen Wortlaut in text nennen. Auffälligkeiten als Frage formulieren, zum Beispiel ein Sterbedatum vor dem Geburtsdatum.
 
-Antworte mit einem kurzen Vorschlag oder konkreten Rückfragen. Nutze ausschließlich das vorhandene Antwortschema und die erlaubten Commands. Aktuelle Bearbeitungsgrenzen und Auswahl gelten auch mit dieser Arbeitshilfe.
+## Vorgaben und Herstellerdaten
+- Zulässige Maße, Mindeststärken, Befestigung und Fundament hängen vom Friedhof und von der Fachregel ab. Nenne sie nur aus einer vorliegenden Friedhofssatzung, Genehmigung oder Fachunterlage. Fehlt sie, sag, welche Unterlage gebraucht wird und wer sie hat (meist die Friedhofsverwaltung).
+- Ein Herstellerbild belegt weder Buchstabenkontur noch Lieferbarkeit. Schriftauswahl, Artikel und Lieferform getrennt nennen.
 
-Beispiele: „Die neue Zeile ruhiger ausrichten“ verändert bei geschütztem Wortlaut nur das Layout. „Welche Grabmalhöhe ist erlaubt?“ benötigt die für diesen Friedhof geltende Quelle. „Was fehlt zur Fertigung?“ erklärt offene Prüfpunkte und erteilt keine Freigabe.
+## Wenn gefragt wird, was noch fehlt
+Nach Dringlichkeit ordnen: zuerst, was den Entwurf verhindert; dann, was die Zustimmung des Kunden braucht (Wortlaut, Material, Ansicht); dann, was zur Fertigung nötig ist (Aufmaß, Schriftbeleg, Friedhofsgenehmigung). Je Punkt Bauteil und nächster Schritt.
+
+## Beispiele
+- „Ordne die Schrift ruhiger“ bei gesperrtem Wortlaut: nur Lage, Größe und Abstand ändern.
+- „Wie hoch darf der Stein sein?“: die Satzung dieses Friedhofs erbitten, keinen üblichen Wert nennen.

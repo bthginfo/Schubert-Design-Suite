@@ -42,16 +42,16 @@ test("Ordinary planning and an explicitly selected review use the configured Cla
   await page.getByRole("button", { name: "Assistent", exact: true }).click();
   const panel = page.locator("#assistant-drawer");
   await panel.getByLabel("Unterlagen und Modelloptionen").click();
-  await expect(panel.getByText("claude-opus-5-5", { exact: false })).toBeVisible();
+  await expect(panel.getByText("claude-opus-5-6", { exact: false })).toBeVisible();
   await panel.getByRole("button", { name: "Optionen schließen" }).click();
-  expect((await chat(page, "TEST · Fasse die bekannte Planung kurz zusammen.")).model).toBe("claude-opus-5-5");
+  expect((await chat(page, "TEST · Fasse die bekannte Planung kurz zusammen.")).model).toBe("claude-opus-5-6");
 
   await panel.getByLabel("Unterlagen und Modelloptionen").click();
   await panel.getByRole("checkbox", { name: "Vertieft prüfen" }).check();
-  await expect(panel.getByText("claude-opus-5-5", { exact: false })).toBeVisible();
+  await expect(panel.getByText("claude-opus-5-6", { exact: false })).toBeVisible();
   await panel.getByRole("button", { name: "Optionen schließen" }).click();
   const review = await chat(page, "TEST · Prüfe die gespeicherte Raumplanung auf offene Maße und Materialangaben.");
-  expect(review.model).toBe("claude-opus-5-5");
+  expect(review.model).toBe("claude-opus-5-6");
   expect(review.toolsUsed).toEqual([expect.objectContaining({ name: "inspect_current_plan" })]);
 });
 

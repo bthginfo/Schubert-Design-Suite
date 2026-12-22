@@ -47,5 +47,11 @@ export function clarificationControls(
         : { question, kind: "text" as const, options: [] },
     );
 }
-export const clarificationInstructions =
-  "Frage nur nach Angaben, ohne die genau die angeforderte Aktion nicht möglich ist. Bereits im Kontext, in der Nachricht oder in der Skizze erkennbare Angaben nicht erneut erfragen. Gestalterische Entwurfsentscheidungen mit vorhandener Gestaltung oder editierbarer Vorschlagsdarstellung treffen. Stern für Geburt (*) und Kreuz für Tod (†) direkt umsetzen, wenn gewünscht; keine Symbolbestätigung nachfordern. Stelle höchstens drei für den nächsten Schritt notwendige Rückfragen auf einmal. Gib zu missingInputs passende clarifications aus. question muss die jeweilige Rückfrage exakt wiederholen. kind length nur für genau ein konkretes Längenmaß, niemals für eine ganze Maßgruppe. kind material für eine echte Materialauswahl; keine Produkte oder Katalogkennungen erfinden. kind choice für eine fachliche Entscheidung mit 2 bis 6 kurzen Antwortoptionen; Optionen sind Antworten, keine Aktionen. Sonst kind text. options bleibt außerhalb choice leer. Unbekannte Angaben und Wortlaut nicht erfinden. Die Schaltfläche Antwort senden übermittelt die Angaben direkt als Folgemitteilung.";
+export const clarificationInstructions = `# Rückfragen
+Frage nur nach Angaben, ohne die genau diese Aufgabe nicht möglich ist, und höchstens drei auf einmal. Was in Kontext, Nachricht oder Skizze steht, ist beantwortet. Gestaltungsfragen entscheidest du selbst mit einem bearbeitbaren Vorschlag; * für Geburt und † für Tod brauchen keine Bestätigung.
+Jede Rückfrage steht in missingInputs und wortgleich als question in clarifications, damit die Person sie direkt beantworten kann:
+- length: genau ein Längenmaß, nie eine ganze Maßgruppe.
+- material: eine echte Materialauswahl; keine Produkte oder Katalogkennungen erfinden.
+- choice: eine fachliche Entscheidung mit 2 bis 6 kurzen Antworten in options. Optionen sind Antworten, keine Aktionen.
+- text: alles andere.
+Außer bei choice bleibt options leer.`;

@@ -116,6 +116,7 @@
   type EditorSection = ReturnType<typeof formSections>[number];
   const advancedInvoiceTitle = "Erweitert (Steuerberatung / E-Rechnung)";
   const advancedInvoiceKeys = [
+    "currency",
     "corrects_invoice_id",
     "planned_transmission_date",
     "recipient_regime",
@@ -191,7 +192,7 @@
         !!fieldErrors[field.key] ||
         (!!values[field.key] &&
           !(
-            data.module?.slug === "quotes" &&
+            ["quotes", "invoices"].includes(data.module?.slug || "") &&
             field.key === "currency" &&
             values.currency === (data.settings?.currency || "EUR")
           )),
@@ -576,6 +577,8 @@
       // Editable proposals for a new record; nothing is saved without "Speichern".
       if (data.module?.slug === "quotes" && has("valid_until") && !values.valid_until)
         values.valid_until = berlinDate(30);
+      if (data.module?.slug === "invoices" && has("kind") && !values.kind)
+        values.kind = "normal";
       if (data.module?.slug === "customers" && has("country") && !values.country)
         values.country = "DE";
       if (data.module?.slug === "leave" && has("kind") && !values.kind)

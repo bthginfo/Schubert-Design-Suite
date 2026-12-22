@@ -8,7 +8,7 @@ const contact:Section[]=[
   {title:'Notizen',keys:['notes'],optional:true}
 ];
 const sales:Section[]=[
-  {title:'Grundlage',keys:['title','customer_id','order_id','currency','kind','corrects_invoice_id']},
+  {title:'Grundlage',keys:['title','customer_id','order_id','kind','corrects_invoice_id']},
   {title:'Termine',keys:['valid_until','invoice_date','service_date','due_date','planned_transmission_date']},
   {title:'Rechnungsgrundlagen',description:'Die bestätigten Regeln und Empfängerangaben bestimmen die Prüfung vor der Ausstellung.',keys:['settlement_rule_version_id','rule_version_id','recipient_profile_version_id','recipient_regime','tax_category','tax_exemption_reason']},
   {title:'Bedingungen & Notizen',keys:['terms','notes'],optional:true}

@@ -11,10 +11,10 @@ import {routeModel,compactContext} from './model-routing.js';
 import type {ClaudeMessage,ClaudeRequest} from './claude.js';
 
 const context={entityType:'planning',designKind:'memorial',allowedCommands:['planning.design.change']};
-const parameters:ClaudeRequest={model:'claude-opus-5-5',max_tokens:200,system:[{type:'text',text:'authorized instructions'}],messages:[{role:'user',content:[{type:'text',text:'authorized context'}]}]};
+const parameters:ClaudeRequest={model:'claude-opus-5-6',max_tokens:200,system:[{type:'text',text:'authorized instructions'}],messages:[{role:'user',content:[{type:'text',text:'authorized context'}]}]};
 let sequence=0;
 const call=(name:string,input:unknown)=>({type:'tool_use',id:'toolu_'+name+'_'+(sequence++),name,input});
-const response=(content:unknown[]=[]):ClaudeMessage=>({id:'msg_synthetic',type:'message',role:'assistant',model:'claude-opus-5-5',stop_reason:content.some((block:any)=>block.type==='tool_use')?'tool_use':'end_turn',content:content.length?content:[{type:'text',text:'{}'}],usage:{input_tokens:10,output_tokens:5,cache_creation_input_tokens:0,cache_read_input_tokens:0}}) as unknown as ClaudeMessage;
+const response=(content:unknown[]=[]):ClaudeMessage=>({id:'msg_synthetic',type:'message',role:'assistant',model:'claude-opus-5-6',stop_reason:content.some((block:any)=>block.type==='tool_use')?'tool_use':'end_turn',content:content.length?content:[{type:'text',text:'{}'}],usage:{input_tokens:10,output_tokens:5,cache_creation_input_tokens:0,cache_read_input_tokens:0}}) as unknown as ClaudeMessage;
 function access(execute=vi.fn().mockResolvedValue({items:[{id:'actual-reference',technicalApproval:false}]})):AssistantReadToolAccess{
   return{version:ASSISTANT_READ_TOOL_VERSION,available:['lookup_planning_catalog','inspect_current_plan'],execute};
 }

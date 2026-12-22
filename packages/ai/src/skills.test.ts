@@ -49,7 +49,7 @@ const final = (id = "response:final"): ClaudeMessage =>
     id,
     type: "message",
     role: "assistant",
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     stop_reason: "end_turn",
     content: [{ type: "text", text: JSON.stringify(answer) }],
     usage: {
@@ -144,7 +144,7 @@ describe("Reviewed, optional Schubert DE skills", () => {
       "# Grabmal & Inschrift",
     );
     expect(instructionsOf(create.mock.calls[0][0])).toContain(
-      "auch ohne optionale Fachhilfe",
+      "beantwortest du direkt",
     );
   });
 
@@ -174,7 +174,7 @@ describe("Reviewed, optional Schubert DE skills", () => {
       {
         id: "schubert-memorial-de",
         label: "Grabmal & Inschrift",
-        version: "1.1.0",
+        version: "2.0.0",
         jurisdiction: "DE",
       },
     ]);

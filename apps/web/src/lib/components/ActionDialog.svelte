@@ -50,6 +50,14 @@
     const payment = records[0];
     if (!payload.target_kind) payload.target_kind = payment.direction === "outgoing" ? "payable" : "receivable";
   });
+  // Corrections start from the stored values of one record; several records only take what is typed.
+  const prefilled = $derived(!!action.prefill && records.length === 1);
+  let prefillDone = false;
+  $effect.pre(() => {
+    if (!prefilled || prefillDone) return;
+    prefillDone = true;
+    for (const field of action.fields || []) if (field.key in records[0]) payload[field.key] = records[0][field.key] ?? "";
+  });
   // The customer's choice of optional positions is part of the acceptance and must be visible here.
   const quoteOptions = $derived(
     action.name === "sales.quote.accept" && records.length === 1
@@ -113,6 +121,8 @@
       .filter(
         (field) =>
           !(field.key === "reason" && action.requiresReason) &&
+          // A first date needs no explanation, a changed one does.
+          !(field.key === "reason" && action.name === "sales.order.organize" && (!records.some((record) => record.due_date) || (prefilled && (payload.due_date || "") === records[0].due_date))) &&
           !(
             field.key === "duplicate_confirmed" &&
             !records.some((record) => record.duplicate_review)
@@ -200,7 +210,10 @@
       if (requiresReauth) await request("/api/v1/reauth", { password });
       const input = { ...payload };
       for (const field of fields)
-        if (!field.required && input[field.key] === "") delete input[field.key];
+        if (!field.required && input[field.key] === "") {
+          if (prefilled && (records[0][field.key] ?? "") !== "") input[field.key] = null;
+          else delete input[field.key];
+        }
       // A value typed before its field was hidden (other movement kind) is no longer part of the input.
       for (const field of actionFields)
         if (!fields.some((shown) => shown.key === field.key)) delete input[field.key];
@@ -278,8 +291,8 @@
       <div>
         <h2 id="action-title">{action.label}</h2>
         <p>
-          Prüfen Sie den angezeigten Stand. Die Aktion wird erst nach Ihrer
-          Bestätigung ausgeführt.
+          {#if action.name === "sales.order.organize"}Leistungsumfang, Preise und die bereits erstellte Auftragsbestätigung bleiben unverändert.{:else}Prüfen Sie den angezeigten Stand. Die Aktion wird erst nach Ihrer
+          Bestätigung ausgeführt.{/if}
         </p>
       </div>
       <button
@@ -357,7 +370,7 @@
           </div>{/each}{#if action.name === "sales.delivery.confirmed" && records.length === 1}<DeliverySummary
             rows={data.related?.lines || []}
             compact
-          />{:else if records.length === 1 && data.related?.lines?.length}<div
+          />{:else if records.length === 1 && data.related?.lines?.length && !action.prefill}<div
             class="table-scroll mb"
           >
             <table class="data-table">
@@ -508,7 +521,7 @@
           class="btn primary"
           type="submit"
           disabled={busy || !!(action.confirmation && !confirmed)}
-          >{busy ? "Wird ausgeführt …" : action.label}<Icon
+          >{busy ? "Wird ausgeführt …" : action.prefill ? "Speichern" : action.label}<Icon
             name={busy ? "refresh" : "arrow"}
             size={16}
             class={busy ? "spin" : ""}

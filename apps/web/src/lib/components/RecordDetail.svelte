@@ -81,6 +81,7 @@
     if (/\.reject$/.test(name)) return "Abgelehnt. Die Begründung ist gespeichert.";
     if (/\.(approve|approved)$/.test(name)) return (/freigeb/i.test(action.label) ? "Freigegeben." : "Genehmigt.") + created;
     if (/\.(cancel|cancelled|void)$/.test(name)) return "Storniert. Der Grund ist im Verlauf gespeichert.";
+    if (action.name === "sales.order.organize") return "Gespeichert.";
     if (name === "workforce.dispatch.draft") return "Der Einsatz ist wieder offen. Jetzt bearbeiten und erneut bestätigen.";
     if (/\.(confirm|confirmed)$/.test(name)) return "Bestätigt." + created;
     if (/\.(publish|published)$/.test(name)) return "Veröffentlicht." + created;
@@ -144,7 +145,7 @@
         icon: "pen",
         label: "Planungen zu diesem Auftrag öffnen",
         description:
-          "Bearbeitbare Entwürfe und Planstände dieses Auftrags im Planungsstudio aufrufen.",
+          "Entwürfe und Planstände dieses Auftrags im Planungsstudio.",
         permission: "planning",
         create: "",
       },
@@ -155,7 +156,7 @@
         icon: "briefcase",
         label: "Arbeitspakete zu diesem Auftrag öffnen",
         description:
-          "Aufmaß, Werkstatt und Montage in der gefilterten Übersicht koordinieren.",
+          "Aufmaß, Werkstatt und Montage als einzelne Arbeitspakete.",
         permission: "orders",
         create: "Arbeitspaket anlegen",
       },
@@ -166,7 +167,7 @@
         icon: "calendar",
         label: "Einsätze zu diesem Auftrag öffnen",
         description:
-          "Im Einsatzplan Termine und Mitarbeiter für diesen Auftrag abstimmen.",
+          "Wer wann für diesen Auftrag eingeteilt ist.",
         permission: "dispatch",
         create: "Einsatz anlegen",
       },
@@ -177,7 +178,7 @@
         icon: "box",
         label: "Bestellungen zu diesem Auftrag öffnen",
         description:
-          "Die Bestellungen dieses Auftrags prüfen oder eine neue Bestellung vorbereiten.",
+          "Bestellungen und reserviertes Material für diesen Auftrag.",
         permission: "purchasing",
         create: "Bestellung anlegen",
       },
@@ -188,7 +189,7 @@
         icon: "file",
         label: "Rechnungen zu diesem Auftrag öffnen",
         description:
-          "Rechnungsstände in der gefilterten Übersicht prüfen. Neue Belege bleiben bis zur ausdrücklichen Ausstellung Entwürfe.",
+          "Ein neuer Beleg bleibt Entwurf, bis Sie ihn ausdrücklich ausstellen.",
         permission: "billing",
         create: "Rechnungsentwurf anlegen",
       },
@@ -201,6 +202,9 @@
   const selectedOrderArea = $derived(
     isOrder ? orderAreas.find((area) => area.id === tab) : undefined,
   );
+  const areaRelations: Record<string, string> = { planning: "planning_projects", services: "work_packages", dispatch: "dispatch_assignments", purchasing: "purchase_orders", billing: "invoices" };
+  /** Number of the order's own records in a tab, or null when they were not loaded for this role. */
+  const areaCount = (id: string) => isOrder && Array.isArray(data.related?.[areaRelations[id]]) ? data.related[areaRelations[id]].length : null;
   function orderAreaHref(slug: string) {
     return slug === "studio"
       ? `/studio?order=${record.id}`
@@ -440,6 +444,9 @@
       "status",
       "legal_status",
       "amount",
+      "net_total",
+      "gross_total",
+      "due_date",
       "quantity",
       "activity",
       "starts_at",
@@ -457,6 +464,8 @@
       "metadata",
       "version",
       "thread_id",
+      "currency",
+      "assigned_to",
     ];
     return Object.keys(items[0] || {})
       .filter(
@@ -475,6 +484,8 @@
   function relationVisible(key: string) {
     // On the quote overview the progress panel and the reference fields already lead to customer and order.
     if (isQuote && tab === "overview" && ["customers", "orders"].includes(key)) return false;
+    // The order overview stays short: these records have their own tab with a count.
+    if (isOrder && tab === "overview" && ["planning_projects", "change_orders", "purchase_orders", "invoices"].includes(key)) return false;
     if (tab === "linked" || tab === "overview") return true;
     if (tab === "planning")
       return /planning|design|surveys|measurements/.test(key);
@@ -504,6 +515,7 @@
     delivery_notes: "Lieferungen",
     acceptance_reports: "Abnahmen",
     purchase_orders: "Bestellungen",
+    invoices: "Rechnungen",
     supplier_invoices: "Eingangsrechnungen",
     stock_items: "Lagerbestand",
     stock_reservations: "Reservierungen",
@@ -583,13 +595,39 @@
   const quoteNextAction = $derived(isQuote && tab === "overview"
     ? actionList.find(action => action.name === ({draft:"sales.quote.review",under_review:"sales.quote.approve",approved:"sales.quote.publish",published:"sales.quote.accept",rejected:"sales.quote.revise",expired:"sales.quote.revise"} as Record<string,string>)[record.status])
     : undefined);
-  const secondaryActions = $derived(isOrder && tab === "overview"
-    ? actionList.filter(action => action.name !== orderStep?.action?.name)
+  // Responsibility and date stay editable in the header where other records have „Bearbeiten“.
+  const organize = $derived(actionList.find(action => action.name === "sales.order.organize"));
+  const secondaryActions = $derived(isOrder
+    ? actionList.filter(action => action !== organize && (tab !== "overview" || action.name !== orderStep?.action?.name))
     : quoteNextAction ? actionList.filter(action => action.name !== quoteNextAction.name)
     : actionList.slice(1));
   const relationTitle = (key: string) => isQuote ? ({orders:"Daraus entstandener Auftrag",customers:"Kunde"} as Record<string,string>)[key] || relationNames[key] || label(key) : relationNames[key] || label(key);
 </script>
 
+{#snippet relationTable(key: string, items: Row[])}<div class="table-scroll">
+              <table class="data-table">
+                <thead
+                  ><tr
+                    >{#each relationColumns(items) as col}<th>{label(col)}</th
+                      >{/each}</tr
+                  ></thead
+                ><tbody
+                  >{#each items as item}<tr
+                      >{#each relationColumns(items) as col, index}<td
+                          >{#if col.includes("status")}<Status
+                              value={item[col]}
+                            />{:else if index === 0 && relationUrl(key, item)}<a
+                              class="text-link"
+                              href={relationUrl(key, item)}
+                              >{col === "id"
+                                ? recordName(item)
+                                : display(item[col], col, data)}</a
+                            >{:else}{display(item[col], col, data)}{/if}</td
+                        >{/each}</tr
+                    >{/each}</tbody
+                >
+              </table>
+            </div>{/snippet}
 {#if fieldOrder}<FieldOrderView {data} />{:else}
 <div class="page-heading">
   <div>
@@ -602,7 +640,7 @@
     {#if module.slug === "dispatch" && tab === "overview"}<a class="btn" href={"/assignments/" + record.id}><Icon name="eye" size={16}/>Einsatzansicht öffnen</a>{/if}
     {#if editable}<button class="btn" onclick={() => (editor = true)}
         ><Icon name="edit" size={15} />Bearbeiten</button
-      >{/if}{#if module.slug === "inquiries"}{#each contextActions as action}<a class="btn" href={createHref(action.slug, downstreamContext)}><Icon name="plus" size={15} />{action.label}</a>{/each}{/if}{#if actionList.length && (!isOrder || tab !== "overview") && !quoteNextAction}<button
+      >{/if}{#if organize}<button class="btn" disabled={actionBusy} onclick={() => organize && perform(organize)}><Icon name="user" size={15} />{organize.label}</button>{/if}{#if module.slug === "inquiries"}{#each contextActions as action}<a class="btn" href={createHref(action.slug, downstreamContext)}><Icon name="plus" size={15} />{action.label}</a>{/each}{/if}{#if actionList.length && !isOrder && !quoteNextAction}<button
         class="btn primary"
         disabled={actionBusy || actionBlocked(actionList[0])}
         title={actionBlocked(actionList[0])
@@ -621,7 +659,7 @@
     </div>{/each}{/if}
 {#if isQuote && tab === "overview"}<QuoteProgress {data} actions={actionList} busy={actionBusy} onaction={perform} />{/if}
 {#if module.slug === "team" && record.id && permitted(data, "hr")}<nav class="hr-links" aria-label="Personalangaben zu dieser Person"><a class="btn small" href={`/leave-entitlements?employee_id=${record.id}`}>Urlaubsansprüche</a><a class="btn small" href={`/work-schedules?employee_id=${record.id}`}>Arbeitsmodelle</a><a class="btn small" href={`/leave?employee_id=${record.id}`}>Abwesenheiten</a></nav>{/if}
-{#if protectedStand && !isQuote}<div class="notice info">
+{#if protectedStand && !isQuote && !isOrder}<div class="notice info">
     <Icon name="lock" />
     <div>
       {#if module.slug === "dispatch" && record.status === "confirmed"}Dieser Einsatz ist bestätigt. Zum Ändern „Zur Umplanung öffnen“ wählen, zum Absagen „Einsatz stornieren“.{:else if actionList.length}Dieser Stand ist geschützt. Änderungen erfolgen über die Aktionen oben, zum Beispiel „{actionList[0].label}“.{:else}Dieser Stand ist geschützt. Änderungen erfolgen über eine neue Version
@@ -652,7 +690,7 @@
       aria-current={tab === item.id ? "page" : undefined}
       >{item.name}{#if item.id === "documents" && documents.length}<span
           class="count">{documents.length}</span
-        >{/if}</button
+        >{:else if areaCount(item.id)}<span class="count">{areaCount(item.id)}</span>{/if}</button
     >{/each}
 </nav>
 {#if tab === "overview" && isOrder && orderAreas.length}<details class="order-more">
@@ -695,15 +733,12 @@
                 class="btn primary"
                 href={createHref(selectedOrderArea.slug, downstreamContext)}
                 ><Icon name="plus" size={16} />{selectedOrderArea.create}</a
-              >{/if}<a class="btn" href={orderAreaHref(selectedOrderArea.slug)}
+              >{/if}{#if !selectedOrderArea.create || areaCount(selectedOrderArea.id) !== 0}<a class="btn" href={orderAreaHref(selectedOrderArea.slug)}
               >{selectedOrderArea.label}<Icon name="arrow" size={16} /></a
-            >
+            >{/if}
           </div>
-          <p class="field-help mt">
-            Die Übersicht ist auf {record.number || recordName(record,data)} gefiltert.
-            Dort sehen Sie die tatsächlich gespeicherten Vorgänge.
-          </p>
         </div>
+        {#if areaCount(selectedOrderArea.id)}{@render relationTable(areaRelations[selectedOrderArea.id], data.related[areaRelations[selectedOrderArea.id]])}{/if}
       </section>{/if}
     {#if tab==='overview'&&module.slug==='tasks'}<TaskContext {record} {data}/>{/if}
     {#if tab==='overview'&&module.slug==='jobs'}<JobDiagnosis {record}/>{/if}
@@ -784,6 +819,7 @@
           <h2>Leistungsumfang</h2>
           <span class="count">{lineRows.length} {lineRows.length === 1 ? "Position" : "Positionen"}</span>
         </header>
+        {#if isOrder && protectedStand}<p class="scope-note"><Icon name="lock" size={14} /><span>Mit der Bestätigung verbindlich.{#if areaAllowed("change-orders") && permitted(data, "orders")}{" "}Mehr- oder Minderleistung als <a class="text-link" href={createHref("change-orders", downstreamContext)}>Nachtrag</a> erfassen.{/if}</span></p>{/if}
         <div class="table-scroll line-cards">
           <table class="data-table">
             <thead
@@ -965,37 +1001,14 @@
         </div>
       </section>{:else}
       {#if ['overview','linked','purchasing'].includes(tab)&&data.related?.stock_reservations}<StockReservations items={data.related.stock_reservations} {data}/>{/if}
-    {#each related.filter(([key, items]) => key!=='stock_reservations'&&relationVisible(key) && (items.length || tab !== "overview")) as [key, items]}<section
+    {#each related.filter(([key, items]) => key!=='stock_reservations' && relationVisible(key) && !(selectedOrderArea && key === areaRelations[selectedOrderArea.id]) && (items.length || (tab !== "overview" && !selectedOrderArea))) as [key, items]}<section
           class="panel"
         >
           <header class="panel-header">
             <h2>{relationTitle(key)}</h2>
             <span class="count">{items.length}</span>
           </header>
-          {#if items.length}<div class="table-scroll">
-              <table class="data-table">
-                <thead
-                  ><tr
-                    >{#each relationColumns(items) as col}<th>{label(col)}</th
-                      >{/each}</tr
-                  ></thead
-                ><tbody
-                  >{#each items as item}<tr
-                      >{#each relationColumns(items) as col, index}<td
-                          >{#if col.includes("status")}<Status
-                              value={item[col]}
-                            />{:else if index === 0 && relationUrl(key, item)}<a
-                              class="text-link"
-                              href={relationUrl(key, item)}
-                              >{col === "id"
-                                ? recordName(item)
-                                : display(item[col], col, data)}</a
-                            >{:else}{display(item[col], col, data)}{/if}</td
-                        >{/each}</tr
-                    >{/each}</tbody
-                >
-              </table>
-            </div>{:else}<div class="empty-state compact">
+          {#if items.length}{@render relationTable(key, items)}{:else}<div class="empty-state compact">
               <p>{relationEmpty(key)}</p>
             </div>{/if}
         </section>{/each}
@@ -1092,6 +1105,7 @@
   .order-next { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.15rem 1.3rem; margin-bottom: 1.1rem; }
   .order-next > div { min-width: 0; }
   .order-more { margin: 0 0 1rem; }
+  .scope-note { display: flex; gap: 7px; align-items: baseline; padding: .8rem 1.2rem; color: var(--muted); font-size: 14px; }
   .status-rows { display: grid; margin: -8px 0; }
   .status-rows > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 9px 0; }
   .status-rows > div + div { border-top: 1px solid var(--line-soft); }

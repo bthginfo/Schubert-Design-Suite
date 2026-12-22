@@ -3,8 +3,8 @@ import {requireRule,assertFreshAuth,dec} from '@schubert/domain';
 import {one} from '@schubert/db';
 import {sealConfiguration,openConfiguration,connectionIn} from '@schubert/adapters';
 import {register,hash,type Runtime} from './core.js';
-import {DEFAULT_TEXT_MODEL,DEFAULT_DESIGN_MODEL,DEFAULT_OFFICE_MODEL,DEFAULT_QUICK_MODEL,DEFAULT_MAX_REQUEST_COST,DEFAULT_DESIGN_MAX_REQUEST_COST,DEFAULT_MONTHLY_BUDGET} from '../../ai/src/model-routing.js';
-import {AI_PROVIDER,MEDIA_PROVIDER,claudeEfforts,claudeModelPrices,workspaceIdPattern} from '../../ai/src/claude.js';
+import {taskProfiles,DEFAULT_MAX_REQUEST_COST,DEFAULT_DESIGN_MAX_REQUEST_COST,DEFAULT_MONTHLY_BUDGET} from '../../ai/src/model-routing.js';
+import {AI_PROVIDER,MEDIA_PROVIDER,claudeEfforts,claudeModels,workspaceIdPattern} from '../../ai/src/claude.js';
 const positive=z.string().refine(value=>{try{return dec(value).gt(0);}catch{return false;}},'Positiven Betrag angeben.');
 async function saveConnection(r:Runtime,provider:string,configuration:Record<string,unknown>,secretReference:string|null){
  const prior=await connectionIn(r.db,provider),data={provider,configuration,secret_reference:secretReference,fingerprint:hash(configuration),status:'configured'};
@@ -20,13 +20,14 @@ register('integrations.archive.update','admin.integrations',async r=>{
 });
 register('integrations.archive.probe','admin.integrations',async r=>{assertFreshAuth(r.ctx.reauthenticatedAt);const connection=await connectionIn(r.db,'archive');requireRule(connection,'ARCHIVE_CONFIGURATION','Interne Archivgrenzen zuerst bestätigen.');return r.insert('job_runs',{name:'Privates Archiv und Anwendungssperren praktisch prüfen',job_type:'archive.probe',payload:{configurationHash:connection.fingerprint},status:'pending'});});
 const effort=z.enum(claudeEfforts as unknown as [string,...string[]]);
-const claudeModel=z.string().trim().min(1).max(150).regex(/^claude-[a-z0-9.-]+$/,'Eine Claude-Modellkennung wie claude-opus-5-5 angeben.');
+// Exactly two models are in use; their published rates are part of the application, so nobody types prices.
+const claudeModel=z.enum(claudeModels,'Claude Sonnet 5.6 oder Claude Opus 5.6 auswählen.');
 const anthropicSettings=z.object({apiKey:z.string().trim().min(20).max(500).regex(/^sk-ant-/,'Claude-API-Schlüssel beginnen mit sk-ant-.').optional(),
- textModel:claudeModel.default(DEFAULT_TEXT_MODEL),designModel:claudeModel.default(DEFAULT_DESIGN_MODEL),
- effort:effort.default('low'),planningEffort:effort.default('medium'),designEffort:effort.default('high'),documentEffort:effort.default('medium'),quickEffort:effort.default('low'),
- // Office and quick models are published models so their rates are known; planning and review accept own model ids.
- officeModel:z.string().refine(id=>id in claudeModelPrices,'Ein veröffentlichtes Claude-Modell auswählen.').default(DEFAULT_OFFICE_MODEL),quickModel:z.string().refine(id=>id in claudeModelPrices,'Ein veröffentlichtes Claude-Modell auswählen.').default(DEFAULT_QUICK_MODEL),
- inputCostPerMillion:positive.optional(),outputCostPerMillion:positive.optional(),designInputCostPerMillion:positive.optional(),designOutputCostPerMillion:positive.optional(),
+ quickModel:claudeModel.default(taskProfiles.quick.model),quickEffort:effort.default(taskProfiles.quick.effort),
+ officeModel:claudeModel.default(taskProfiles.office.model),effort:effort.default(taskProfiles.office.effort),
+ documentModel:claudeModel.default(taskProfiles.document.model),documentEffort:effort.default(taskProfiles.document.effort),
+ textModel:claudeModel.default(taskProfiles.planning.model),planningEffort:effort.default(taskProfiles.planning.effort),
+ designModel:claudeModel.default(taskProfiles.review.model),designEffort:effort.default(taskProfiles.review.effort),
  maxRequestCost:positive.default(DEFAULT_MAX_REQUEST_COST),designMaxRequestCost:positive.default(DEFAULT_DESIGN_MAX_REQUEST_COST),monthlyBudget:positive.default(DEFAULT_MONTHLY_BUDGET),
  workspaceId:z.union([z.literal(''),z.string().trim().regex(workspaceIdPattern,'Workspace-ID im Format wrkspc_… angeben.')]).optional()});
 /** Optional media provider: concept images and speech input. Text, vision and tools run on Claude. */
@@ -35,16 +36,11 @@ register('integrations.smtp.update','admin.integrations',async r=>{assertFreshAu
 register('integrations.smtp.test','admin.integrations',async r=>{assertFreshAuth(r.ctx.reauthenticatedAt);const p=z.object({recipient:z.email()}).parse(r.payload);const settings=await connectionIn(r.db,'smtp');requireRule(settings,'SMTP_CONFIGURATION','Zuerst SMTP-Einstellungen speichern.');const email=await r.insert('outgoing_messages',{recipient:p.recipient,sender:settings.configuration.from,connection_version_id:settings.current_version_id,reply_to:settings.configuration.replyTo??null,attachment_version_ids:[],attachment_snapshot:[],subject:'SCHUBERT · SMTP-Verbindung prüfen',body:'Dies ist die ausdrücklich angeforderte Testnachricht der SCHUBERT Design Suite. Ein vom Mailserver angenommener Versand bestätigt noch keine Zustellung im Postfach.',message_id:'<smtp-test-'+r.command.idempotencyKey+'@schubert.local>',content_hash:hash({recipient:p.recipient,kind:'smtp-test'}),approved_by:r.ctx.actorId,approved_at:new Date(),status:'queued'});await r.insert('job_runs',{actor_id:r.ctx.actorId,job_type:'email.send',name:'Ausdrücklich angeforderte SMTP-Testmail',payload:{messageId:email.id,contentHash:email.content_hash,test:true},status:'pending'});return {id:email.id,status:'queued',message:'Die Testnachricht wurde zur tatsächlichen Übermittlung eingereiht.'};});
 register('integrations.anthropic.update','admin.integrations',async r=>{
  assertFreshAuth(r.ctx.reauthenticatedAt);const p=anthropicSettings.parse(r.payload);
- // Published rates for known models are filled in; an unknown model needs explicit rates before it can be used.
- for(const [model,input,output] of [[p.textModel,'inputCostPerMillion','outputCostPerMillion'],[p.designModel,'designInputCostPerMillion','designOutputCostPerMillion']] as const){
-  const known=claudeModelPrices[model];if(known){p[input]??=known.input;p[output]??=known.output;}
-  requireRule(p[input]&&p[output],'AI_COST_PROFILE','Für '+model+' die aktuellen Ein- und Ausgabepreise je 1 Mio. Tokens angeben.');
- }
  requireRule(dec(p.maxRequestCost).lte(p.monthlyBudget)&&dec(p.designMaxRequestCost).lte(p.monthlyBudget),'AI_BUDGET','Die Obergrenzen je Aufruf dürfen das Monatsbudget nicht überschreiten.');
  const prior=await connectionIn(r.db,AI_PROVIDER),secrets=prior?openConfiguration(r.ctx,AI_PROVIDER,prior.secret_reference):{};
  if(p.apiKey)secrets.apiKey=p.apiKey;
  requireRule(secrets.apiKey||process.env.ANTHROPIC_API_KEY,'AI_KEY','Claude-API-Schlüssel fehlt. Ihn in der Claude Console unter API Keys erstellen.');
- const {apiKey,workspaceId,...profile}=p;const configuration={...profile,...(workspaceId?{workspaceId}:{}),provider:AI_PROVIDER,automaticEscalation:false,promptVersion:'schubert-design-claude-2026-11-26.1',billingCurrency:'USD'};
+ const {apiKey,workspaceId,...profile}=p;const configuration={...profile,...(workspaceId?{workspaceId}:{}),provider:AI_PROVIDER,automaticEscalation:false,billingCurrency:'USD'};
  const result=await saveConnection(r,AI_PROVIDER,configuration,secrets.apiKey?sealConfiguration(r.ctx,AI_PROVIDER,secrets):null);
  const period=new Date().toISOString().slice(0,7);const budget=await one<any>(r.db,'SELECT * FROM ai_budgets WHERE period=$1 AND legal_entity_id=$2 FOR UPDATE',[period,r.ctx.legalEntityId]);
  if(budget){requireRule(dec(p.monthlyBudget).gte(dec(budget.spent).add(budget.reserved)),'AI_BUDGET_COMMITTED','Bereits verbrauchte oder reservierte Kosten dürfen nicht unterschritten werden.');await r.update('ai_budgets',budget.id,{limit_amount:p.monthlyBudget},budget.version);}

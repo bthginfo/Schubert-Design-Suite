@@ -414,9 +414,9 @@
       )),
   );
   const modelProfile = $derived(data.summary?.assistantModelProfile || {});
-  // Office requests may be answered by a smaller model; the shown limits are the office tier's.
+  // Attached documents use the document profile; how-to questions run the office model at lower effort.
   const chosenProfile = $derived(
-    designContext ? (deepReview ? modelProfile.design : (modelProfile.planning ?? modelProfile.standard)) : (modelProfile.office ?? modelProfile.standard),
+    designContext ? (deepReview ? modelProfile.design : (modelProfile.planning ?? modelProfile.standard)) : (sources.length ? modelProfile.document : null) ?? modelProfile.office ?? modelProfile.standard,
   );
   function dollars(value: unknown) {
     return value === undefined ||
@@ -1306,7 +1306,7 @@
                     </p>{/if}{#if isAdmin && chosenProfile?.model}<p class="field-help mt">
                       Für die Administration: Modell {chosenProfile.model} · höchstens {dollars(
                         chosenProfile.maxRequestCost,
-                      )} je Anfrage{designContext ? "" : " · einfache Bedienfragen beantwortet ein günstigeres Modell"}.
+                      )} je Anfrage{designContext ? "" : " · einfache Bedienfragen laufen mit geringerem Aufwand"}.
                     </p>
                     <details class="mt">
                       <summary class="field-help">Kostenrahmen ansehen</summary>

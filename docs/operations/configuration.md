@@ -37,19 +37,21 @@ Suchanfragen verwenden den zwischengespeicherten Stand im Anwendungsspeicher. He
 
 Assistent, Unterlagenanalyse, Büroentwürfe und beide Planungsstudios arbeiten mit Claude über das offizielle Anthropic-SDK (`@anthropic-ai/sdk`, Messages API). Die Suite wählt je Aufgabe das passende Modell:
 
-| Aufgabe | Standardmodell | Aufwand |
+| Aufgabe | Modell | Gründlichkeit |
 |---|---|---|
-| Einfache Bedienfragen („Wie lege ich …?“, „Wo finde ich …?“) und Verbindungsprüfung | Claude Haiku 5.5 | niedrig |
-| Büro, Suite-Suche, Entwürfe, Rechnungen, Einsätze | Claude Sonnet 5.5 | niedrig |
-| Unterlagen, Fotos und Skizzen (nie das kleinste Modell) | Claude Sonnet 5.5 | mittel |
-| Planungsstudios (Maße, Geometrie, Inschriften) | Claude Opus 5.5 | mittel |
-| Ausdrücklich gewählte „Vertiefte Prüfung“ | Claude Opus 5.5 | hoch |
+| Fragen zur Bedienung und Verbindungsprüfung | Claude Sonnet 5.6 | niedrig |
+| Büro, Suche, Entwürfe, Kundentexte | Claude Sonnet 5.6 | mittel |
+| Unterlagen, Fotos und Skizzen | Claude Opus 5.6 | mittel |
+| Planungsstudio (Maße, Geometrie, Inschriften) | Claude Opus 5.6 | mittel |
+| Ausdrücklich gewählte „Vertiefte Prüfung“ | Claude Opus 5.6 | hoch |
 
-Im Integrationsformular sind Modell und Aufwand je Bereich änderbar. Gemessen mit synthetischen Testfällen: eine Bedienfrage kostet mit Haiku etwa 0,05 Cent, eine Suche mit Datenabfrage mit Sonnet etwa 2 Cent, eine Planungsaufgabe mit Opus etwa 7–10 Cent. Adaptives Nachdenken ist immer aktiv und zählt zu den Ausgabetokens. Im Integrationsformular kann der Superadmin Modell und Aufwand je Bereich ändern; bekannte Modelle erhalten ihre veröffentlichten Preise automatisch, eigene Modellkennungen benötigen ausdrücklich gespeicherte Preise.
+Unter Administration → Integrationen lässt sich je Aufgabe zwischen den beiden Modellen und der Gründlichkeit wählen. Andere Modelle und eigene Preise sind nicht vorgesehen. Als Server-Fallback gelten `ANTHROPIC_QUICK_MODEL`, `ANTHROPIC_OFFICE_MODEL`, `ANTHROPIC_DOCUMENT_MODEL`, `ANTHROPIC_TEXT_MODEL` (Planung) und `ANTHROPIC_DESIGN_MODEL` (vertiefte Prüfung); andere Werte als die beiden Modellkennungen werden ignoriert.
 
-Veröffentlichte Preise je 1 Mio. Tokens: Opus 5.5 4 / 20 USD (Cache-Lesen 0,20 USD), Sonnet 5.5 2 / 10 USD, Haiku 5.5 0,10 / 0,50 USD, Fable 5.2 8 / 40 USD. Die stabilen Arbeitsanweisungen werden als Cache-Präfix gesendet; der Folgeaufruf nach einer Fachabfrage liest Werkzeuge und Anweisungen aus dem Cache. Vor jedem Aufruf zählt die kostenlose Token-Zählung der API die tatsächliche Eingabe; nur wenn sie nicht erreichbar ist, gilt die vorsichtige Byte-Obergrenze. Die Reservierung wird nach dem Aufruf auf den gemeldeten Verbrauch abgerechnet.
+**Vor der Umstellung prüfen:** Opus 5.6 setzt eine Datenaufbewahrung von 30 Tagen beim Anbieter voraus. Ist für die Organisation „Zero Data Retention“ vereinbart, für alle Aufgaben Sonnet 5.6 wählen.
 
-Antworten sind über Structured Outputs an das Antwortschema gebunden. Fachabfragen sind strikte Werkzeuge; ein erzwungenes Werkzeug gibt es bei Opus 5.5 nicht, daher nennt der Server eine ausdrücklich beauftragte Datenabfrage im Anweisungsteil und prüft das Ergebnis wie bisher. Lehnt ein Sicherheitsfilter eine Anfrage ab, wiederholt die API sie serverseitig auf dem dafür empfohlenen Modell (`fallbacks: "default"`); ein so beantworteter Aufruf bleibt zur Kostenprüfung reserviert. Eine Überlastungsantwort (529) wird einmal kostenfrei wiederholt; andere Fehler starten keinen weiteren bezahlten Versuch.
+Preise je 1 Mio. Tokens (Eingabe / Ausgabe / Cache-Lesen): Opus 5.6 4 / 20 / 0,20 USD, Sonnet 5.6 2 / 10 / 0,10 USD. Nachdenken ist immer aktiv und zählt zur Ausgabe. Die stabilen Arbeitsanweisungen werden als Cache-Präfix gesendet; der Folgeaufruf nach einer Fachabfrage liest Werkzeuge und Anweisungen aus dem Cache. Vor jedem Aufruf zählt die kostenlose Token-Zählung der API die tatsächliche Eingabe; nur wenn sie nicht erreichbar ist, gilt die vorsichtige Byte-Obergrenze. Die Reservierung wird nach dem Aufruf auf den gemeldeten Verbrauch abgerechnet. Die tatsächlichen Kosten der neuen Modelle je Aufgabe sind noch nicht mit echten Aufrufen gemessen.
+
+Antworten sind über Structured Outputs an das Antwortschema gebunden. Fachabfragen sind strikte Werkzeuge; ein erzwungenes Werkzeug gibt es bei diesen Modellen nicht, daher nennt der Server eine ausdrücklich beauftragte Datenabfrage im Anweisungsteil und prüft das Ergebnis wie bisher. Lehnt ein Sicherheitsfilter eine Anfrage ab, wiederholt die API sie serverseitig auf dem dafür empfohlenen Modell (`fallbacks: "default"`); ein so beantworteter Aufruf bleibt zur Kostenprüfung reserviert. Eine Überlastungsantwort (529) wird einmal kostenfrei wiederholt; andere Fehler starten keinen weiteren bezahlten Versuch.
 
 Standardgrenzen: 1,00 USD Reservierung je Anfrage, 2,00 USD je vertiefter Prüfung, 50 USD Monatsbudget für alle KI-Aufrufe der Suite. Tatsächliche Kosten liegen typischerweise deutlich darunter.
 

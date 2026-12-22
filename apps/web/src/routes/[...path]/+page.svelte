@@ -4,7 +4,7 @@ import CustomerWorkspace from '#lib/components/CustomerWorkspace.svelte';
 import ActiveTime from '#lib/components/ActiveTime.svelte';
 import SectionNavigation from '#lib/components/SectionNavigation.svelte';
 import Onboarding from '#lib/components/Onboarding.svelte';
-import {appearanceStyle,defaultAppearance} from '@schubert/contracts';
+import {appearanceStyle,defaultAppearance,roleNames} from '@schubert/contracts';
   import Help from '#lib/components/Help.svelte';
   import {focusTrap} from '#lib/client/focus-trap.ts';
   import FeedbackWidget from '#lib/components/FeedbackWidget.svelte';
@@ -55,7 +55,6 @@ import {appearanceStyle,defaultAppearance} from '@schubert/contracts';
   const searchAreas=$derived(navGroups.map(group=>({label:group.label,href:groupHref(group),icon:group.icon})));
   const mobileTime=$derived(permitted(data,'time')?{href:'/time',label:'Zeit',icon:'clock'}:null);
   const mobileWork=$derived(data.context?.role==='Planner'&&canRead('planning')?{href:'/studio',label:'Planung',icon:'pen'}:data.context?.role==='Dispatcher'&&canRead('dispatch')?{href:'/dispatch',label:'Einsätze',icon:'calendar'}:canRead('orders')?{href:'/orders',label:'Aufträge',icon:'briefcase'}:permitted(data,'hr')?{href:'/team',label:'Team',icon:'users'}:permitted(data,'reports')?{href:'/reports',label:'Auswerten',icon:'chart'}:permitted(data,'tasks')?{href:'/tasks',label:'Aufgaben',icon:'check'}:permitted(data,'documents')?{href:'/documents',label:'Dokumente',icon:'file'}:{href:'/account',label:'Mein Zugang',icon:'settings'});
-  const roleNames:Record<string,string>={SuperAdmin:'Superadmin',Owner:'Geschäftsführung',Office:'Büro',Finance:'Finanzen',Planner:'Planung',Dispatcher:'Disposition',Workshop:'Werkstatt',Employee:'Mitarbeiter',HR:'Personal',TaxAdvisor:'Steuerberatung',TechAdmin:'Technik'};
   const initials=$derived((data.user?.name||'').split(' ').filter(Boolean).slice(0,2).map(v=>v[0]).join('').toUpperCase());
   $effect(()=>{if(page.url.pathname){menuOpen=false;railHint=null;}});
   onMount(()=>{

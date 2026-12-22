@@ -11,17 +11,24 @@
   let smtp:Row=$state({host:'',port:'',user:'',from:'',replyTo:''});
   // Claude provides text, vision, tool use and planning. The optional media connection only serves images and speech.
   const claudeModels=[
-    {id:'claude-opus-5-5',label:'Claude Opus 5.5 · stark für Planung',prices:{input:'4',output:'20'}},
-    {id:'claude-sonnet-5-5',label:'Claude Sonnet 5.5 · ausgewogen',prices:{input:'2',output:'10'}},
-    {id:'claude-haiku-5-5',label:'Claude Haiku 5.5 · sehr günstig',prices:{input:'0.1',output:'0.5'}},
-    {id:'claude-fable-5-2',label:'Claude Fable 5.2 · höchste Fähigkeit, teuer',prices:{input:'8',output:'40'}},
+    {id:'claude-sonnet-5-6',label:'Sonnet 5.6',note:'schnell',prices:'2 / 10 USD'},
+    {id:'claude-opus-5-6',label:'Opus 5.6',note:'gründlich',prices:'4 / 20 USD'},
   ];
-  const efforts=[{id:'low',label:'Niedrig · schnell'},{id:'medium',label:'Mittel'},{id:'high',label:'Hoch · gründlich'},{id:'xhigh',label:'Sehr hoch'},{id:'max',label:'Maximal'}];
-  let claude:Row=$state({textModel:'claude-opus-5-5',designModel:'claude-opus-5-5',officeModel:'claude-sonnet-5-5',quickModel:'claude-haiku-5-5',effort:'low',planningEffort:'medium',designEffort:'high',documentEffort:'medium',quickEffort:'low',inputCostPerMillion:'',outputCostPerMillion:'',designInputCostPerMillion:'',designOutputCostPerMillion:'',maxRequestCost:'1.00',designMaxRequestCost:'2.00',monthlyBudget:'50',workspaceId:''});
+  const efforts=[{id:'low',label:'Niedrig'},{id:'medium',label:'Mittel'},{id:'high',label:'Hoch'},{id:'xhigh',label:'Sehr hoch'},{id:'max',label:'Maximal'}];
+  // One row per kind of task. `profile` names the effective values the server already uses.
+  const claudeTasks=[
+    {id:'quick',profile:'quick',model:'quickModel',effort:'quickEffort',label:'Fragen zur Bedienung',example:'„Wie lege ich einen Kunden an?“',recommended:['claude-sonnet-5-6','low']},
+    {id:'office',profile:'office',model:'officeModel',effort:'effort',label:'Büro und Suche',example:'Angebote, Rechnungen, Einsätze, Kundentexte',recommended:['claude-sonnet-5-6','medium']},
+    {id:'document',profile:'document',model:'documentModel',effort:'documentEffort',label:'Unterlagen und Fotos',example:'Skizzen, Preislisten und PDFs lesen',recommended:['claude-opus-5-6','medium']},
+    {id:'planning',profile:'planning',model:'textModel',effort:'planningEffort',label:'Planungsstudio',example:'Maße, Bauteile und Inschriften',recommended:['claude-opus-5-6','medium']},
+    {id:'design',profile:'design',model:'designModel',effort:'designEffort',label:'Vertiefte Prüfung',example:'Nur wenn jemand „Vertieft prüfen“ wählt',recommended:['claude-opus-5-6','high']},
+  ];
+  const taskDefaults=Object.fromEntries(claudeTasks.flatMap(task=>[[task.model,task.recommended[0]],[task.effort,task.recommended[1]]]));
+  let claude:Row=$state({...taskDefaults,maxRequestCost:'1.00',designMaxRequestCost:'2.00',monthlyBudget:'50',workspaceId:''});
+  const recommended=$derived(Object.entries(taskDefaults).every(([key,value])=>claude[key]===value));
+  const usesOpus=$derived(claudeTasks.some(task=>claude[task.model]==='claude-opus-5-6'));
   let media:Row=$state({transcriptionModel:'gpt-4o-mini-transcribe-2025-12-15',imageModel:'gpt-image-2.5-flare',imageFallbackModel:'gpt-image-2',imageTextCostPerMillion:'5',imageInputCostPerMillion:'8',imageOutputCostPerMillion:'30',imageMaxRequestCost:'0.5',transcriptionInputCostPerMillion:'1.25',transcriptionOutputCostPerMillion:'5',transcriptionMaxRequestCost:'0.031'});
   let mediaKey=$state('');
-  const known=(model:string)=>claudeModels.find(item=>item.id===model);
-  const customText=$derived(!known(claude.textModel)),customDesign=$derived(!known(claude.designModel));
   let smtpSecret=$state('');let apiKey=$state('');let ownPassword=$state('');
   let recipient=$state('');let busy=$state('');let error=$state('');let notice=$state('');
   let fieldErrors:Record<string,string>=$state({});
@@ -34,7 +41,10 @@
   onMount(()=>{const fromHash=/^#(smtp|claude|media)-setup$/.exec(location.hash)?.[1] as IntegrationSection|undefined;if(fromHash)section=fromHash;});
   onMount(()=>{
     for(const key of Object.keys(smtp))smtp[key]=config.smtp?.[key]??'';
-    for(const key of Object.keys(claude))claude[key]=config.anthropic?.[key]??claude[key];
+    for(const key of ['maxRequestCost','designMaxRequestCost','monthlyBudget','workspaceId'])claude[key]=config.anthropic?.[key]??claude[key];
+    // A connection saved for earlier models shows the current model that is really in use, not the old identifier.
+    const effective=(data.summary?.assistantModelProfile??{}) as Row;
+    for(const task of claudeTasks){claude[task.model]=effective[task.profile]?.model??claude[task.model];claude[task.effort]=effective[task.profile]?.effort??claude[task.effort];}
     for(const key of Object.keys(media))media[key]=config.openai?.[key]??media[key];
     recipient=data.user?.email||'';
   });
@@ -43,10 +53,7 @@
   function payloadFor(kind:Kind){
     if(kind==='smtp')return {host:smtp.host.trim(),port:Number(smtp.port),user:smtp.user,from:smtp.from.trim(),replyTo:smtp.replyTo.trim()||undefined,...(smtpSecret?{password:smtpSecret}:{})};
     if(kind==='openai')return {...media,transcriptionModel:media.transcriptionModel||undefined,imageModel:media.imageModel||undefined,...(mediaKey?{apiKey:mediaKey.trim()}:{})};
-    // Published rates of known models are applied on the server; only own model ids send explicit rates.
-    const rates=(model:string,input:string,output:string)=>known(model)?{}:{[input]:claude[input]||undefined,[output]:claude[output]||undefined};
-    return {textModel:claude.textModel.trim(),designModel:claude.designModel.trim(),officeModel:claude.officeModel,quickModel:claude.quickModel,effort:claude.effort,planningEffort:claude.planningEffort,designEffort:claude.designEffort,documentEffort:claude.documentEffort,quickEffort:claude.quickEffort,maxRequestCost:claude.maxRequestCost,designMaxRequestCost:claude.designMaxRequestCost,monthlyBudget:claude.monthlyBudget,workspaceId:claude.workspaceId.trim(),
-      ...rates(claude.textModel,'inputCostPerMillion','outputCostPerMillion'),...rates(claude.designModel,'designInputCostPerMillion','designOutputCostPerMillion'),...(apiKey?{apiKey:apiKey.trim()}:{})};
+    return {...claude,workspaceId:claude.workspaceId.trim(),...(apiKey?{apiKey:apiKey.trim()}:{})};
   }
   async function save(kind:Kind,event:SubmitEvent){
     event.preventDefault();if(busy||!allowed)return;
@@ -100,31 +107,21 @@
       <div class="field-grid">
         <div class="field full"><label for="claude-api-key">{config.anthropic?.hasApiKey?'Neuer Claude-API-Schlüssel · optional':'Claude-API-Schlüssel *'}</label><input id="claude-api-key" type="password" bind:value={apiKey} required={!config.anthropic?.hasApiKey} autocomplete="new-password" spellcheck="false" placeholder="sk-ant-…"/><span class="field-help">{config.anthropic?.hasApiKey?(config.anthropic?.keySource==='environment'?'Ein geschützter Serverschlüssel ist verfügbar. Leer lassen, um ihn zu verwenden.':'Ein Schlüssel ist verschlüsselt gespeichert. Leer lassen, um ihn zu behalten.'):'Der Schlüssel wird nur verschlüsselt auf dem Server gespeichert und nicht wieder angezeigt.'}</span>{#if fieldErrors.apiKey}<span class="field-error">{fieldErrors.apiKey}</span>{/if}</div>
         <div class="field full"><label for="claude-workspace">Workspace-ID · nur bei organisationsweitem Schlüssel</label><input id="claude-workspace" bind:value={claude.workspaceId} spellcheck="false" autocomplete="off" placeholder="wrkspc_…"/><span class="field-help">Leer lassen, wenn der Schlüssel in einem Workspace erstellt wurde. Die ID steht in der Claude Console unter Settings → Workspaces.</span>{#if fieldErrors.workspaceId}<span class="field-error">{fieldErrors.workspaceId}</span>{/if}</div>
-        <div class="field full integration-model-policy"><h3>Passendes Modell je Aufgabe</h3><p class="small">Die Suite wählt automatisch: einfache Bedienfragen an das günstigste Modell, Büro, Suche und Unterlagen an ein schnelles Allround-Modell, die Planungsstudios an das stärkste. Unterlagen und Fotos verwenden nie das kleinste Modell.</p></div>
-        <div class="field"><label for="claude-quick-model">Einfache Fragen & Verbindungsprüfung</label><select id="claude-quick-model" bind:value={claude.quickModel}>{#each claudeModels as model}<option value={model.id}>{model.label}{model.id==='claude-haiku-5-5'?' · empfohlen':''}</option>{/each}</select><span class="field-help">Zum Beispiel „Wie lege ich einen Kunden an?“. Empfohlen: Haiku 5.5.</span></div>
-        <div class="field"><label for="claude-office-model">Büro, Suche, Entwürfe & Unterlagen</label><select id="claude-office-model" bind:value={claude.officeModel}>{#each claudeModels as model}<option value={model.id}>{model.label}{model.id==='claude-sonnet-5-5'?' · empfohlen':''}</option>{/each}</select><span class="field-help">Angebote, Rechnungen, Einsätze, Fotos und PDFs. Empfohlen: Sonnet 5.5.</span></div>
-        <div class="field"><label for="claude-text-model">Planungsstudios *</label><select id="claude-text-model" bind:value={claude.textModel}>{#each claudeModels as model}<option value={model.id}>{model.label}{model.id==='claude-opus-5-5'?' · empfohlen':''}</option>{/each}{#if customText}<option value={claude.textModel}>Eigene Kennung · {claude.textModel}</option>{/if}</select><span class="field-help">Maße, Geometrie und Inschriften. Empfohlen: Opus 5.5.</span></div>
-        <div class="field"><label for="claude-planning-effort">Aufwand in den Planungsstudios</label><select id="claude-planning-effort" bind:value={claude.planningEffort}>{#each efforts as level}<option value={level.id}>{level.label}</option>{/each}</select><span class="field-help">Mittel ist für Maße, Inschriften und Planänderungen ausgewogen.</span></div>
-        <div class="field"><label for="claude-effort">Aufwand im Büro & Chat</label><select id="claude-effort" bind:value={claude.effort}>{#each efforts as level}<option value={level.id}>{level.label}</option>{/each}</select><span class="field-help">Niedrig antwortet am schnellsten und günstigsten.</span></div>
-        <div class="field"><label for="claude-document-effort">Aufwand bei Unterlagen & Fotos</label><select id="claude-document-effort" bind:value={claude.documentEffort}>{#each efforts as level}<option value={level.id}>{level.label}</option>{/each}</select><span class="field-help">Mittel liest Skizzen und Belege sorgfältiger.</span></div>
+        <fieldset class="field full claude-tasks"><legend>Modell je Aufgabe</legend>
+          <p class="field-help">Sonnet 5.6 erledigt das Tagesgeschäft. Opus 5.6 übernimmt, wo ein falsch gelesenes Maß oder ein falscher Name teuer wird. Mehr Gründlichkeit dauert länger und kostet mehr.</p>
+          <div class="claude-task-list">
+            {#each claudeTasks as task}<div class="claude-task">
+              <div><strong>{task.label}</strong><span class="field-help">{task.example}</span></div>
+              <select id={'claude-'+task.id+'-model'} aria-label={'Modell für '+task.label} bind:value={claude[task.model]}>{#each claudeModels as model}<option value={model.id}>{model.label}, {model.note}</option>{/each}</select>
+              <select id={'claude-'+task.id+'-effort'} aria-label={'Gründlichkeit für '+task.label} bind:value={claude[task.effort]}>{#each efforts as level}<option value={level.id}>{level.label}</option>{/each}</select>
+            </div>{/each}
+          </div>
+          <div class="claude-task-foot">{#if recommended}<span class="field-help">Empfohlene Einstellung ist aktiv.</span>{:else}<button type="button" class="btn small" onclick={()=>Object.assign(claude,taskDefaults)}>Empfehlung wiederherstellen</button>{/if}<span class="field-help">Preis je 1 Mio. Tokens (Eingabe / Ausgabe): {claudeModels.map(model=>model.label+' '+model.prices).join(', ')}.</span></div>
+          {#if usesOpus}<p class="field-help claude-retention"><strong>Datenaufbewahrung:</strong> Opus 5.6 setzt voraus, dass Anfragen in der Claude Console 30 Tage aufbewahrt werden dürfen. Ist dort „Zero Data Retention“ vereinbart, lehnt der Anbieter Opus ab. Wählen Sie dann für alle Aufgaben Sonnet 5.6.</p>{/if}
+        </fieldset>
         <div class="field"><label for="claude-request-cost">Kostenlimit je Anfrage · USD *</label><input id="claude-request-cost" inputmode="decimal" bind:value={claude.maxRequestCost} required/><span class="field-help">Vorsichtige Reservierung vor dem Aufruf. Abgerechnet wird der tatsächliche Verbrauch.</span></div>
         <div class="field"><label for="claude-monthly-budget">Monatsbudget der Suite · USD *</label><input id="claude-monthly-budget" inputmode="decimal" bind:value={claude.monthlyBudget} required/><span class="field-help">Gilt für alle KI-Aufrufe der Suite. Plan-Credits und Abrechnung der Console bleiben maßgeblich.</span></div>
-        <details class="integration-advanced"><summary>Vertiefte Prüfung, eigene Modelle & Preise</summary><div class="field-grid mt">
-          <div class="field full integration-model-policy"><h3>Vertiefte Designprüfung · nur auf Wunsch</h3><p class="small">Im Planungsstudio kann eine Person ausdrücklich „Vertieft prüfen“ wählen. Dann arbeitet Claude mit höherem Aufwand. Es gibt keinen automatischen Wechsel.</p></div>
-          <div class="field"><label for="claude-design-model">Modell für vertiefte Prüfung *</label><select id="claude-design-model" bind:value={claude.designModel}>{#each claudeModels as model}<option value={model.id}>{model.label}{model.id==='claude-opus-5-5'?' · empfohlen':''}</option>{/each}{#if customDesign}<option value={claude.designModel}>Eigene Kennung · {claude.designModel}</option>{/if}</select></div>
-          <div class="field"><label for="claude-design-effort">Aufwand der vertieften Prüfung</label><select id="claude-design-effort" bind:value={claude.designEffort}>{#each efforts as level}<option value={level.id}>{level.label}</option>{/each}</select></div>
-          <div class="field"><label for="claude-design-limit">Kostenlimit je vertiefter Prüfung · USD *</label><input id="claude-design-limit" inputmode="decimal" bind:value={claude.designMaxRequestCost} required/></div>
-          <div class="field"><label for="claude-custom-model">Eigene Modellkennung · optional</label><input id="claude-custom-model" spellcheck="false" placeholder="claude-…" onchange={event=>{const value=(event.currentTarget as HTMLInputElement).value.trim();if(value)claude.textModel=value;}}/><span class="field-help">Nur für Modelle, die Ihre Organisation zusätzlich freigeschaltet hat. Dann Preise unten angeben.</span></div>
-          {#if customText}
-            <div class="field"><label for="claude-input-cost">Eingabepreis je 1 Mio. Tokens · USD *</label><input id="claude-input-cost" inputmode="decimal" bind:value={claude.inputCostPerMillion} required/></div>
-            <div class="field"><label for="claude-output-cost">Ausgabepreis je 1 Mio. Tokens · USD *</label><input id="claude-output-cost" inputmode="decimal" bind:value={claude.outputCostPerMillion} required/></div>
-          {/if}
-          {#if customDesign}
-            <div class="field"><label for="claude-design-input">Prüfung: Eingabepreis · USD *</label><input id="claude-design-input" inputmode="decimal" bind:value={claude.designInputCostPerMillion} required/></div>
-            <div class="field"><label for="claude-design-output">Prüfung: Ausgabepreis · USD *</label><input id="claude-design-output" inputmode="decimal" bind:value={claude.designOutputCostPerMillion} required/></div>
-          {/if}
-          <p class="field-help full" style="grid-column:1/-1">Veröffentlichte Preise je 1 Mio. Tokens (Eingabe / Ausgabe): {claudeModels.map(model=>model.label.split(' · ')[0]+' '+model.prices.input+' / '+model.prices.output+' USD').join(' · ')}. Zwischengespeicherte Anweisungen werden deutlich günstiger abgerechnet.</p>
-        </div></details>
+        <div class="field"><label for="claude-design-limit">Kostenlimit je vertiefter Prüfung · USD *</label><input id="claude-design-limit" inputmode="decimal" bind:value={claude.designMaxRequestCost} required/></div>
         <div class="field full"><label for="claude-own-password">Ihr eigenes Suite-Passwort bestätigen *</label><input id="claude-own-password" type="password" bind:value={ownPassword} autocomplete="current-password" required/></div>
       </div>
       <button class="btn primary mt" disabled={!!busy}>{busy==='anthropic'?'Wird gespeichert …':'Claude-Einstellungen speichern'}</button>
@@ -158,5 +155,5 @@
 
 <style>
   .integration-settings{margin-top:28px}.integration-test{display:flex;align-items:center;gap:24px;padding:24px 28px;border-top:1px solid var(--line);background:var(--paper)}.integration-test .field{flex:1}.integration-instructions{padding-bottom:0}.integration-instructions ol{margin:0;padding-left:21px;max-width:78ch}.integration-instructions li{font-size:15px;line-height:1.8;padding-left:6px;margin-bottom:15px}.integration-instructions strong{font-weight:600}.integration-instructions .text-link{font-size:inherit}.integration-ai-form{padding-top:20px}@media(max-width:760px){.integration-test{padding:22px 20px;align-items:stretch;flex-direction:column;gap:16px}.integration-instructions li{font-size:15px}.integration-test .btn{width:100%}}
-.integration-advanced{grid-column:1/-1;border:1px solid var(--line);padding:17px 20px;border-radius:5px}.integration-advanced>summary{color:var(--forest);font-size:14px;cursor:pointer;min-height:35px;padding-top:7px}.integration-model-policy h3{font-size:16px;font-weight:550;margin-bottom:9px}.integration-model-policy p{line-height:1.7}@media(max-width:760px){.integration-advanced{padding:16px}.integration-advanced>summary{font-size:15px;min-height:44px}}.integration-settings>section[hidden]{display:none}.integration-tabs{margin-bottom:0}.integration-tabs .tab{display:inline-flex;align-items:center;gap:7px}.usage-link-card .panel-body{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}.usage-link-card h2{font-size:16px}.usage-link-card p{margin-top:4px;font-size:14px}</style>
+.integration-advanced{grid-column:1/-1;border:1px solid var(--line);padding:17px 20px;border-radius:5px}.integration-advanced>summary{color:var(--forest);font-size:14px;cursor:pointer;min-height:35px;padding-top:7px}.claude-tasks{border:0;padding:0;margin:0;min-width:0}.claude-tasks>legend{font-weight:600;font-size:15px;padding:0}.claude-task-list{border:1px solid var(--line);border-radius:var(--radius-panel);margin-top:10px}.claude-task{display:grid;grid-template-columns:minmax(0,1fr) 190px 140px;gap:12px;align-items:center;padding:10px 14px}.claude-task+.claude-task{border-top:1px solid var(--line)}.claude-task strong{display:block;font-weight:600;font-size:14px}.claude-task-foot{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:10px}.claude-retention{margin-top:10px}@media(max-width:760px){.claude-task{grid-template-columns:1fr 1fr}.claude-task>div{grid-column:1/-1}}@media(max-width:760px){.integration-advanced{padding:16px}.integration-advanced>summary{font-size:15px;min-height:44px}}.integration-settings>section[hidden]{display:none}.integration-tabs{margin-bottom:0}.integration-tabs .tab{display:inline-flex;align-items:center;gap:7px}.usage-link-card .panel-body{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}.usage-link-card h2{font-size:16px}.usage-link-card p{margin-top:4px;font-size:14px}</style>
 <ArchiveSettings {data}/>

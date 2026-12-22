@@ -78,6 +78,28 @@ export function assistantSuggestions(data:AppData,options:{pageIncluded:boolean;
    add('Wer ist frei?','Wer ist morgen frei?','users',has('dispatch'));
   }else if(slug==='invoices'){
    add('Offene Rechnungen','Welche Rechnungen sind noch offen?','search',has('billing'));
+  }else if(slug==='change-orders'&&open){
+   add('Nachtrag verständlich begründen','Formuliere für diesen Nachtrag eine kurze, sachliche Begründung für den Kunden. Nichts ändern.','edit');
+  }else if(slug==='defects'&&open){
+   add('Antwort an den Kunden','Entwirf eine freundliche Antwort an den Kunden zu diesem Mangel. Keine Schuld und keine Kosten zusagen.','edit',has('sales')||has('crm'));
+  }else if(slug==='supplier-invoices'&&open){
+   add('Rechnung mit Bestellung vergleichen','Vergleiche diese Eingangsrechnung mit der Bestellung und nenne Abweichungen bei Menge, Preis und Artikel.','check',has('purchasing'));
+  }else if(slug==='purchase-orders'&&open){
+   add('Bestellung auf Lücken prüfen','Prüfe diese Bestellung auf fehlende Maße, Mengen, Liefertermin und Widersprüche. Nichts ändern.','check');
+  }else if(slug==='purchase-orders'){
+   add('Bestellung vorbereiten','Bereite eine Bestellung vor. Lieferant, Artikel, Menge und Auftrag: ','file',has('purchasing'));
+  }else if(slug==='supplier-invoices'){
+   add('Was ist zu bezahlen?','Welche Lieferantenrechnungen sind noch offen und wann fällig?','search',has('purchasing')||has('finance'));
+  }else if(slug==='orders'){
+   add('Fällige Aufträge','Welche Aufträge sind diese Woche fällig?','calendar');
+  }else if(slug==='quotes'){
+   add('Offene Angebote nachfassen','Welche Angebote sind versendet und noch nicht beantwortet?','search',has('sales'));
+  }else if(slug==='inquiries'){
+   add('Anfrage erfassen','Lege eine Anfrage an. Name, Wunsch und Telefon: ','edit',has('crm'));
+  }else if(slug==='tasks'){
+   add('Meine offenen Aufgaben','Welche Aufgaben sind für mich offen? Nach Dringlichkeit.','check');
+  }else if(['dashboard','workspace'].includes(data.view)){
+   add('Was steht heute an?','Was steht heute an? Nenne Einsätze und fällige Aufgaben nach Dringlichkeit.','calendar');
   }else if(data.view==='reports'){
    add('Zahlen erklären','Erkläre mir die wichtigsten Zahlen dieser Auswertung in einfachen Worten.','chart');
   }else if(data.view==='studio'&&!open){
@@ -90,6 +112,9 @@ export function assistantSuggestions(data:AppData,options:{pageIncluded:boolean;
   ...(has('sales')?[{label:'Angebot vorbereiten',icon:'file',prompt:'Bereite einen Angebotsentwurf vor für: '}]:[]),
   ...(has('dispatch')?[{label:'Einsatz planen',icon:'calendar',prompt:'Plane einen Einsatz. Person, Auftrag und Zeitraum: '}]:[]),
   ...(has('planning')?[{label:'Plan bearbeiten',icon:'edit',prompt:'Bereite diese Änderung für einen Plan vor: '}]:[]),
+  // People on site have few office tasks; these two fit workshop and assembly.
+  ...(!has('sales')&&!has('billing')&&has('orders')?[{label:'Auftrag finden',icon:'search',prompt:'Suche diesen Auftrag und nenne Ort, Termin und Hinweise: '}]:[]),
+  ...(!has('sales')&&!has('billing')&&has('time')?[{label:'Arbeitszeit erklären',icon:'help',prompt:'Wie trage ich meine Arbeitszeit ein?'}]:[]),
  ];
  // Page examples first; general ones fill up without repeating the same kind of task. Five fit on a phone without scrolling.
  const labels=new Set(page.map(item=>item.label)),kinds=page.map(item=>item.label.split(' ')[0]);

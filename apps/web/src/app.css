@@ -215,8 +215,6 @@ a{text-underline-offset:3px}
 .assistant-overlay{backdrop-filter:none}
 .assistant-model-choice{margin-bottom:16px}
 .assistant-model-choice .check-field{margin-bottom:6px}
-.integration-model-policy{padding-top:24px;margin-top:6px;border-top:1px solid var(--line)}
-.integration-model-policy h3{font-size:17px;margin-bottom:8px}
 .manual-pause{display:grid;grid-template-columns:1fr 1fr 42px;align-items:end;gap:13px;padding:18px 0;border-bottom:1px solid var(--line)}
 .manual-allocation{padding:20px 0;border-bottom:1px solid var(--line);margin-bottom:14px}
 .portal-footer{max-width:1120px;margin:0 auto;padding:24px 30px 40px;border-top:1px solid var(--line);text-align:center}

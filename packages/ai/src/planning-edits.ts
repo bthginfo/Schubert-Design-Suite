@@ -645,10 +645,33 @@ const elementFields = designElementSchema.options.map(
       )
       .join(", "),
 );
-export const planningEditInstructions =
-  'Verbindliche Werte und Koordinaten: stone_piece.purpose ist einer von '+stonePieceElementSchema.shape.purpose.options.join('|')+'. Grabstein und Stele haben purpose:"memorial", ein Sockel purpose:"base". Ein Stein auf einem Sockel ist über constraints kind:"rests_on" verbunden (refs [Stein bottom_center, Sockel top_center]); ändert sich der Sockel, ergänzt der Server die Folgeverschiebung des Steins selbst. Einen verbundenen Stein nicht vom Sockel wegbewegen, ohne die Bindung mit remove_constraint zu lösen. Freizonen (clearance) und Anschlüsse (connection) mit hostElementId folgen ihrem Bezugsbauteil beim Verschieben und Drehen von selbst; nicht zusätzlich verschieben. inscription.previewFontKey ist einer von '+inscriptionElementSchema.shape.previewFontKey.unwrap().options.join('|')+'. Vorschau-Schrift weglassen, wenn keine konkrete verlangt wurde; niemals erfundene Schriftkennungen oder "serif" verwenden. inscription.originUV hat exakt {uMm:"300",vMm:"600"}, lokale waagerechte/senkrechte Position auf dem Stein in mm. Keine Felder x/y/u/v. Ohne Positionswunsch originUV weglassen; der Server platziert den Text mittig. transform ist {position:{xMm:"0",yMm:"0",zMm:"0"},rotationDeg:{x:"90",y:"0",z:"0"}}. Konturen bestehen aus outer und holes; eine Linie ist {kind:"line",from:{xMm:"0",yMm:"0"},to:{xMm:"600",yMm:"0"}}, ein Bogen {kind:"circular_arc",from:{xMm:"600",yMm:"600"},to:{xMm:"0",yMm:"600"},center:{xMm:"300",yMm:"600"},clockwise:false}. Ein Rundbogen liegt oberhalb seiner waagerechten Kämpferlinie; Radius und Bauteilgesamthöhe aus den angegebenen Maßen ableiten. Alle Koordinaten, Winkel und Maße sind Dezimalstrings. ' +
-  'Du kannst den gesamten berechtigten Entwurf bearbeiten: Elemente hinzufügen, ändern, entfernen, duplizieren, Material/Form/Text/Schrift/Kanten/Ausschnitte bearbeiten, Räume/Wände/Öffnungen verändern. Der aktuelle Studioschritt ist Orientierung, keine Bearbeitungssperre. Setze ausdrückliche Gestaltungswünsche direkt als konkreten Vorschlag um. Vorhandene IDs aus dem Kontext verwenden. Neue Elemente und Maße mit lokalen Kennungen new:... anlegen; der Server vergibt eigene IDs. Neue Maße sind ungeprüfte Entwurfsziele, keine Bestandsbestätigung. Für neue Inschrift genügt {type:"add_inscription",surfaceElementId,exactText,label?,heightMm?,lineGapMm?,previewFontKey?,previewColor?,originUV?}; vorhandene Gestaltung wird übernommen, ansonsten editierbare Entwurfsdarstellung. Nicht nach optionaler Schriftgröße/Farbe fragen, wenn eine vorhandene Gestaltung oder ein sinnvoller Entwurf möglich ist. Für neue Steinplatte add_element mit element:{kind:"stone_piece",id:"new:stein",widthMm,heightMm,thicknessMm?,purpose?,...}; alternativ vollständige Kontur. Für eine Skizzenvorlage add_element mit element:{kind:"plan_reference",id:"new:vorlage",sourceDocumentId,label?}; Original/Hash bindet der Server. Maße in measurements können kompakt {valueMm:"40"} sein. Bestehende Inschrift bei gewünschter Gestaltung als neue geplante Fassung weiterbearbeiten; historische Originalrevision bleibt erhalten. set_inscription_text für den genauen neuen Wortlaut; Geburtszeichen * und Sterbezeichen † sind die üblichen gewünschten Zeichen, keine Rückfrage dazu. Für gleiche Eigenschaft an mehreren Elementen {type:"apply_to_elements",elementIds:[...IDs] oder "all_inscriptions",operation:{type:...,weitereFelder...}}. Zulässige Operationen mit Feldern: ' +
-  operationFields.join("; ") +
-  ". Bauteilfelder (Basisfelder ergänzt der Server): " +
-  elementFields.join("; ") +
-  ".";
+export const planningEditInstructions = `# Pläne bearbeiten (planning.design.change)
+inputJson enthält base_revision_id und operations. Du darfst den gesamten berechtigten Entwurf bearbeiten: Elemente hinzufügen, ändern, entfernen, duplizieren; Form, Material, Text, Schrift, Kanten und Ausschnitte; Räume, Wände und Öffnungen. Setze ausdrückliche Gestaltungswünsche als konkreten Vorschlag um.
+
+## Kennungen und Maße
+- Vorhandene IDs aus dem Kontext verwenden; neue Elemente und Maße heißen new:..., der Server vergibt eigene IDs.
+- Alle Koordinaten, Winkel und Maße sind Dezimalstrings. Maße in measurements können kompakt {valueMm:"40"} sein. Neue Maße sind ungeprüfte Entwurfsziele.
+- transform ist {position:{xMm:"0",yMm:"0",zMm:"0"},rotationDeg:{x:"90",y:"0",z:"0"}}.
+- Konturen bestehen aus outer und holes. Linie: {kind:"line",from:{xMm:"0",yMm:"0"},to:{xMm:"600",yMm:"0"}}. Bogen: {kind:"circular_arc",from:{xMm:"600",yMm:"600"},to:{xMm:"0",yMm:"600"},center:{xMm:"300",yMm:"600"},clockwise:false}. Ein Rundbogen liegt oberhalb seiner waagerechten Kämpferlinie; Radius und Gesamthöhe aus den angegebenen Maßen ableiten.
+
+## Steine
+- stone_piece.purpose ist einer von ${stonePieceElementSchema.shape.purpose.options.join('|')}. Grabstein und Stele haben purpose:"memorial", ein Sockel purpose:"base".
+- Neue Platte: add_element mit element:{kind:"stone_piece",id:"new:stein",widthMm,heightMm,thicknessMm?,purpose?,...} oder mit vollständiger Kontur.
+- Ein Stein auf einem Sockel ist über constraints kind:"rests_on" verbunden (refs [Stein bottom_center, Sockel top_center]). Ändert sich der Sockel, verschiebt der Server den Stein selbst mit. Den Stein nur wegbewegen, wenn du die Bindung mit remove_constraint löst.
+- Freizonen (clearance) und Anschlüsse (connection) mit hostElementId folgen ihrem Bauteil von selbst; nicht zusätzlich verschieben.
+
+## Inschriften
+- Neu: {type:"add_inscription",surfaceElementId,exactText,label?,heightMm?,lineGapMm?,previewFontKey?,previewColor?,originUV?}. Vorhandene Gestaltung wird übernommen; frage nicht nach optionaler Größe oder Farbe.
+- Wortlaut ändern: set_inscription_text mit dem genauen neuen Text.
+- originUV hat exakt {uMm:"300",vMm:"600"}, die waagerechte und senkrechte Position auf dem Stein in mm, keine Felder x/y/u/v. Ohne Positionswunsch weglassen; der Server platziert mittig.
+- previewFontKey ist einer von ${inscriptionElementSchema.shape.previewFontKey.unwrap().options.join('|')}. Ohne konkreten Wunsch weglassen; andere Werte wie "serif" gibt es nicht.
+
+## Weitere Formen
+- Skizze als Vorlage: add_element mit element:{kind:"plan_reference",id:"new:vorlage",sourceDocumentId,label?}; Original und Hash bindet der Server.
+- Gleiche Änderung an mehreren Elementen: {type:"apply_to_elements",elementIds:[...IDs] oder "all_inscriptions",operation:{type:...,weitereFelder...}}.
+
+## Zulässige Operationen mit Feldern
+${operationFields.join("; ")}.
+
+## Bauteilfelder (Basisfelder ergänzt der Server)
+${elementFields.join("; ")}.`;
