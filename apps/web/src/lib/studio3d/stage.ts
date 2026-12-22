@@ -40,7 +40,7 @@ function gradient(stops:[number,string][],radial:boolean){
 }
 /** Light, backdrop and ground around the plan. The plan itself is never changed by it. */
 export class Stage{
- readonly group=new THREE.Group();readonly sun=new THREE.DirectionalLight();private readonly fill=new THREE.HemisphereLight(0xffffff,0xc9c6bd,1);private readonly sky=new THREE.DirectionalLight();private readonly sunHome=new THREE.Vector3();private skyPower=1;private readonly lamps=new THREE.Group();private readonly lamp=new THREE.SpotLight(0xffecd2,0,0,.72,.85,2);private lampPlaces:THREE.Vector3[]=[];private radius=1;
+ readonly group=new THREE.Group();readonly sun=new THREE.DirectionalLight();private readonly fill=new THREE.HemisphereLight(0xffffff,0xc9c6bd,1);private readonly sky=new THREE.DirectionalLight();private readonly sunHome=new THREE.Vector3();private skyPower=1;private readonly lamps=new THREE.Group();private readonly lamp=new THREE.SpotLight(0xffecd2,0,0,.72,.85,2);private lampPlaces:THREE.Vector3[]=[];private reach=1;
  private readonly pmrem:THREE.PMREMGenerator;private readonly fallback:THREE.Texture;private readonly backdrop=gradient([[0,'#f3f5f4'],[.55,'#e9ebe9'],[1,'#d9dcd9']],false);private environment:THREE.Texture|null=null;private picture:THREE.Texture|null=null;private sequence=0;private box=new THREE.Box3();private facing=0;private memorial=false;
  private dressing:Dressing|null=null;private plan:{snapshot:DesignSnapshot;root:THREE.Group}|null=null;private groundLevel=0;private furnish=true;readonly small=matchMedia('(max-width: 760px)').matches;
  /** Planting and surroundings around the plan. They are never part of it. */
@@ -67,7 +67,7 @@ export class Stage{
   this.sun.position.copy(this.sunHome).addScaledVector(side,Math.cos(golden)*spread).addScaledVector(up,Math.sin(golden)*spread);
   // Evenly over the dome; a reversed order of bits keeps every partial average balanced.
   let bits=index,height=0,half=.5;while(bits>0){if(bits&1)height+=half;bits>>=1;half/=2;}height=.04+.96*height;const ring=Math.sqrt(1-height*height),angle=index*1.618034*Math.PI*2;
-  this.sky.visible=true;this.sky.color.set(s.skyColor);this.sky.intensity=this.skyPower*2;this.sky.position.copy(center).add(new THREE.Vector3(Math.cos(angle)*ring,height,Math.sin(angle)*ring).multiplyScalar(this.radius*4.4));this.fill.color.setRGB(0,0,0);
+  this.sky.visible=true;this.sky.color.set(s.skyColor);this.sky.intensity=this.skyPower*2;this.sky.position.copy(center).add(new THREE.Vector3(Math.cos(angle)*ring,height,Math.sin(angle)*ring).multiplyScalar(this.reach*4.4));this.fill.color.setRGB(0,0,0);
   // One lamp after the other casts its shadow; together they give the light of all lamps.
   if(this.lampPlaces.length){const place=this.lampPlaces[index%this.lampPlaces.length]!,turn=index*2.399963,r=.035*Math.sqrt((index*.618034)%1);this.lamps.visible=false;this.lamp.visible=true;this.lamp.position.set(place.x+Math.cos(turn)*r,place.y,place.z+Math.sin(turn)*r);this.lamp.target.position.copy(this.lamp.position).y-=1;this.lamp.target.updateMatrixWorld();}
  }
@@ -83,12 +83,14 @@ export class Stage{
   this.scene.background=garden&&this.picture?this.picture:this.backdrop;
   for(const child of[...this.group.children]){disposeObject(child,this.stones());this.group.remove(child);}
   if(box.isEmpty())return;const center=box.getCenter(new THREE.Vector3()),radius=Math.max(.2,box.getSize(new THREE.Vector3()).length()/2);
-  this.sun.position.copy(center).addScaledVector(direction,radius*4.4);this.sunHome.copy(this.sun.position);this.radius=radius;this.sun.target.position.copy(center);this.sun.target.updateMatrixWorld();this.sky.target.position.copy(center);this.sky.target.updateMatrixWorld();
-  const frustum=this.sun.shadow.camera;frustum.left=frustum.bottom=-radius*1.9;frustum.right=frustum.top=radius*1.9;frustum.near=radius*.1;frustum.far=radius*10;frustum.updateProjectionMatrix();this.sun.shadow.normalBias=Math.min(.02,radius*.0025);const wide=this.sky.shadow.camera;wide.left=wide.bottom=-radius*1.9;wide.right=wide.top=radius*1.9;wide.near=radius*.1;wide.far=radius*10;wide.updateProjectionMatrix();this.sky.shadow.normalBias=Math.min(.03,radius*.005);
+  // The hedge around a grave needs its shadows as well, otherwise its far end looks flat.
+  const reach=garden&&this.memorial&&this.furnish?Math.max(radius*1.9,5):radius*1.9;this.reach=Math.max(radius,reach/1.9);
+  this.sun.position.copy(center).addScaledVector(direction,this.reach*4.4);this.sunHome.copy(this.sun.position);this.sun.target.position.copy(center);this.sun.target.updateMatrixWorld();this.sky.target.position.copy(center);this.sky.target.updateMatrixWorld();
+  const frustum=this.sun.shadow.camera;frustum.left=frustum.bottom=-reach;frustum.right=frustum.top=reach;frustum.near=radius*.1;frustum.far=this.reach*10;frustum.updateProjectionMatrix();this.sun.shadow.normalBias=Math.min(.02,radius*.0025);const wide=this.sky.shadow.camera;wide.left=wide.bottom=-reach;wide.right=wide.top=reach;wide.near=radius*.1;wide.far=this.reach*10;wide.updateProjectionMatrix();this.sky.shadow.normalBias=Math.min(.03,radius*.005);
   // Foundations of a grave lie below the ground; everything else stands on its lowest point.
   const y=(this.memorial&&box.min.y<0&&box.max.y>0?0:box.min.y)-.0008,size=Math.max(2.5,radius*(garden?7:4.2));this.groundLevel=y;
   if(garden){
-   const lawn=library.grounds.find(g=>g.id==='lawn')!,repeat=1000/lawn.tileMm*2*size,material=new THREE.MeshStandardMaterial({map:this.stones().texture(lawn.files.color.path,repeat,true),normalMap:this.stones().texture(lawn.files.normal.path,repeat,false),alphaMap:gradient([[0,'#fff'],[.45,'#fff'],[.98,'#000']],true),transparent:true,roughness:1,color:0xdfe6d2,envMapIntensity:.7});
+   const lawn=library.grounds.find(g=>g.id==='lawn')!,repeat=1000/lawn.tileMm*2*size,material=new THREE.MeshStandardMaterial({map:this.stones().texture(lawn.files.color.path,repeat,true),normalMap:this.stones().texture(lawn.files.normal.path,repeat,false),alphaMap:gradient([[0,'#fff'],[.45,'#fff'],[.98,'#000']],true),transparent:true,roughness:1,color:0x8fa878,envMapIntensity:.7});
    material.userData.sharedMaps=true;const ground=new THREE.Mesh(new THREE.CircleGeometry(size,96),material);ground.rotation.x=-Math.PI/2;ground.position.set(center.x,y,center.z);ground.receiveShadow=true;ground.renderOrder=-2;ground.userData.ground=true;this.group.add(ground);
   }else{
    const floor=new THREE.Mesh(new THREE.CircleGeometry(size,72),new THREE.MeshBasicMaterial({map:gradient([[0,'rgba(206,209,205,.95)'],[.4,'rgba(214,217,213,.6)'],[1,'rgba(226,229,226,0)']],true),transparent:true,depthWrite:false,toneMapped:false}));floor.rotation.x=-Math.PI/2;floor.position.set(center.x,y-.002,center.z);floor.renderOrder=-2;floor.userData.ground=true;

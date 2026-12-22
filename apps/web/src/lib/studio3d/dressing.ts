@@ -18,7 +18,7 @@ export function sequence(seed:number){let value=seed>>>0;return()=>{value=value+
 function loadPlants(id:string):Promise<Variant[]>{
  let entry=plants.get(id);if(entry)return entry;
  entry=modelLoader().loadAsync(library.plants.find(p=>p.id===id)!.path).then(({scene})=>{
-  scene.updateMatrixWorld(true);const variants:Variant[]=[];const potted=id==='potted'||id==='succulent';
+  scene.updateMatrixWorld(true);const variants:Variant[]=[];const potted=id==='potted';
   for(const node of scene.children.flatMap(child=>child.children.length&&!(child as THREE.Mesh).isMesh&&!potted?child.children:[child])){
    const parts:Variant=[],box=new THREE.Box3();
    node.traverse(object=>{const mesh=object as THREE.Mesh;if(!mesh.isMesh)return;const source=mesh.geometry,geometry=new THREE.BufferGeometry();
@@ -73,11 +73,11 @@ export function dressMemorial(context:DressingContext):Dressing{
  const texture=(id:string,repeat:number)=>{const entry=library.grounds.find(g=>g.id===id)!,scale=1000/entry.tileMm*repeat;return{map:context.library.texture(entry.files.color.path,scale,true),normalMap:context.library.texture(entry.files.normal.path,scale,false)};};
  const material=(options:THREE.MeshStandardMaterialParameters)=>{const m=own(new THREE.MeshStandardMaterial(options));m.userData.sharedMaps=true;return m;};
  // Gravel path in front, as between rows of graves.
- const gravel=new THREE.Mesh(own(flatShape([toScene(-9,pathStart),toScene(9,pathStart),toScene(9,pathEnd),toScene(-9,pathEnd)])),material({...texture('gravel',1),roughness:1,color:0xe9e4da}));gravel.position.y=ground+.004;gravel.receiveShadow=true;add(gravel);
+ const gravel=new THREE.Mesh(own(flatShape([toScene(-9,pathStart),toScene(9,pathStart),toScene(9,pathEnd),toScene(-9,pathEnd)])),material({...texture('gravel',2.3),roughness:1,color:0xe9e4da}));gravel.position.y=ground+.004;gravel.receiveShadow=true;add(gravel);
  // Lawn made of real blades; the picture below only closes the gaps.
- const lawn:{matrix:THREE.Matrix4;color:THREE.Color}[]=[],count=small?20000:54000,shade=new THREE.Color();
+ const lawn:{matrix:THREE.Matrix4;color:THREE.Color}[]=[],count=small?22000:84000,shade=new THREE.Color();
  for(let i=0;i<count;i++){
-  const close=random()<.55,u=close?(random()*2-1)*Math.min(reach,width+1.1):(random()*2-1)*(reach+.4),v=close?back+(pathStart-back)*random():back-.2+(pathEnd+1.7-back)*random();if(v>pathStart-.015+random()*.02&&v<pathEnd+.015-random()*.02)continue;const[x,z]=toScene(u,v);
+  const close=random()<.4,u=close?(random()*2-1)*Math.min(reach,width+1.1):(random()*2-1)*(reach+.4),v=close?back+(pathStart-back)*random():back-.2+(pathEnd+1.7-back)*random();if(v>pathStart-.015+random()*.02&&v<pathEnd+.015-random()*.02)continue;const[x,z]=toScene(u,v);
   if(plots.some(p=>inside(p.outer,x,z))||blocked(obstacles,x,z,.004))continue;const dry=random();
   lawn.push({matrix:place(x,ground,z,random()*Math.PI*2,.8+random()*.55,0,.75+random()*.6),color:shade.clone().setHSL(.25+random()*.035-(dry>.95?.06:0),dry>.95?.4:.56+random()*.16,.11+random()*.08)});
  }
@@ -85,8 +85,8 @@ export function dressMemorial(context:DressingContext):Dressing{
  // Clipped hedge behind and beside the grave.
  const leaves:{matrix:THREE.Matrix4;color:THREE.Color}[]=[],hedgeHeight=1.32,hedgeDepth=.62,core=material({color:0x16240f,roughness:1}),quaternion=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),scale=new THREE.Vector3();
  const hedge=(from:Point,to:Point,density:number)=>{const a=new THREE.Vector2(...from),b=new THREE.Vector2(...to),along=b.clone().sub(a),length=along.length();along.normalize();const out=new THREE.Vector2(-along.y,along.x),middle=a.clone().add(b).multiplyScalar(.5);if(out.dot(new THREE.Vector2(center.x,center.z).sub(middle))<0)out.negate();
-  const body=new THREE.Mesh(own(new THREE.BoxGeometry(length,hedgeHeight-.05,hedgeDepth-.13)),core);body.position.set(middle.x-out.x*hedgeDepth/2,ground+hedgeHeight/2-.025,middle.y-out.y*hedgeDepth/2);body.rotation.y=-Math.atan2(along.y,along.x);body.castShadow=body.receiveShadow=true;add(body);
-  const total=Math.round(length*density*1.1);for(let i=0;i<total;i++){const deep=random()<.36,top=!deep&&random()<.4,s=random()*length,h=top?hedgeHeight-.03+random()*.03:random()*(hedgeHeight+.03),d=top?random()*hedgeDepth:0,bump=deep?-.028:(Math.sin(s*3.1)+Math.sin(s*7.7+h*5))*.012+random()*.055-.015,direction=(top?new THREE.Vector3(0,1,0):new THREE.Vector3(out.x,.25,out.y)).add(new THREE.Vector3(random()-.5,random()-.35,random()-.5).multiplyScalar(1.5)).normalize();
+  const body=new THREE.Mesh(own(new THREE.BoxGeometry(length,hedgeHeight-.03,hedgeDepth-.13)),core);body.position.set(middle.x-out.x*hedgeDepth/2,ground+hedgeHeight/2-.015,middle.y-out.y*hedgeDepth/2);body.rotation.y=-Math.atan2(along.y,along.x);body.castShadow=body.receiveShadow=true;add(body);
+  const total=Math.round(length*density*1.1);for(let i=0;i<total;i++){const deep=random()<.36,top=!deep&&random()<.4,s=random()*length,h=top?hedgeHeight-.055+random()*.06:random()*(hedgeHeight+.03),d=top?random()*hedgeDepth:0,bump=deep?-.028:(Math.sin(s*3.1)+Math.sin(s*7.7+h*5))*.012+random()*.055-.015,direction=(top?new THREE.Vector3(0,1,0):new THREE.Vector3(out.x,.25,out.y)).add(new THREE.Vector3(random()-.5,random()-.35,random()-.5).multiplyScalar(1.5)).normalize();
    quaternion.setFromUnitVectors(up,direction);quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(up,random()*6.28));const g=deep?1.5:.7+random()*.65;scale.set(g,g,g);
    leaves.push({matrix:new THREE.Matrix4().compose(new THREE.Vector3(a.x+along.x*s-out.x*(d-(top?0:bump)),ground+h+(top?bump:0),a.y+along.y*s-out.y*(d-(top?0:bump))),quaternion,scale),color:new THREE.Color().setHSL(.245+random()*.055,.45+random()*.18,deep?.045:.075+random()*random()*.17+(top?.035:0))});}};
  const density=small?2800:7600;hedge(toScene(-reach,back),toScene(reach,back),density);hedge(toScene(-reach,back),toScene(-reach,pathStart-.3),density*.55);hedge(toScene(reach,back),toScene(reach,pathStart-.3),density*.55);

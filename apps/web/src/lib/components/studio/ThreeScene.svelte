@@ -14,7 +14,7 @@
   import {Stage,defaultSurrounding,type Surrounding} from '#lib/studio3d/stage.ts';
   import{inscriptionViewDirection}from'./lettering-3d.ts';
   import'./planning-fonts.css';
-  import {fitPerspectiveBounds} from './camera-fit.ts';
+  import {balancePerspective,fitPerspectiveBounds} from './camera-fit.ts';
   import type{CameraCommand}from'./camera-navigation.ts';
   let {snapshot,showWalls=true,resetKey=0,materials=[],assets=[],glyphs=[],cameraCommand=null,onzoomchange=()=>{},onselect=()=>{},onletteringstate=()=>{},letteringRetryKey=0,selectedIds=[],surrounding=undefined,furnish=true,slabPhoto=undefined,onscene=()=>{}}:{surrounding?:Surrounding;furnish?:boolean;slabPhoto?:(material:any)=>SlabPhoto|null;onscene?:(handle:SceneHandle|null)=>void;selectedIds?:string[];snapshot:DesignSnapshot;showWalls?:boolean;resetKey?:number;materials?:any[];assets?:any[];glyphs?:any[];cameraCommand?:CameraCommand|null;onzoomchange?:(zoom:number)=>void;onselect?:(id:string)=>void;onletteringstate?:(states:Record<string,'loading'|'ready'|'unavailable'>)=>void;letteringRetryKey?:number;}=$props();
   const context=useThrelte(),{size}=context;let mounted=$state(false),controls:OrbitControls|undefined;
@@ -133,7 +133,7 @@
     const box=new THREE.Box3().setFromObject(root);if(box.isEmpty()||!controls)return;
     const direction=resetDirection?(snapshot.kind==='memorial'?inscriptionViewDirection(snapshot):new THREE.Vector3(.62,1.05,.9)):camera.position.clone().sub(controls.target);
     camera.aspect=Math.max(1,size.current.width)/Math.max(1,size.current.height);
-    fittedDistance=fitPerspectiveBounds(camera,box,direction);controls.target.copy(box.getCenter(new THREE.Vector3()));
+    fitPerspectiveBounds(camera,box,direction);const fit=balancePerspective(camera,box);fittedDistance=fit.distance;controls.target.copy(fit.target);
     controls.minDistance=fittedDistance*.05;controls.maxDistance=fittedDistance*20;controls.update();cameraChanged();
   }
   $effect(()=>{const {width,height}=$size;if(mounted&&width>0&&height>0&&fitted)fitCamera();});

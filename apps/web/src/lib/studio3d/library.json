@@ -557,16 +557,6 @@
    "bytes": 556432
   },
   {
-   "id": "shrub",
-   "source": "https://polyhaven.com/a/shrub_04",
-   "license": "CC0-1.0",
-   "licenseUrl": "https://polyhaven.com/license",
-   "changes": "reduced triangle count, textures resized to WebP",
-   "path": "/planning-materials/plants/shrub.glb",
-   "sha256": "b7cbb651ef411ea05610b077350fbaab6aef0bb67f6120952b5432256567a6ad",
-   "bytes": 230788
-  },
-  {
    "id": "fern",
    "source": "https://polyhaven.com/a/fern_02",
    "license": "CC0-1.0",
@@ -595,16 +585,6 @@
    "path": "/planning-materials/plants/potted.glb",
    "sha256": "bd10b79b76e956d66760bd9b410987ec66d88a38ac972ccb27b9b56c3f2e8a13",
    "bytes": 821428
-  },
-  {
-   "id": "succulent",
-   "source": "https://polyhaven.com/a/potted_plant_04",
-   "license": "CC0-1.0",
-   "licenseUrl": "https://polyhaven.com/license",
-   "changes": "reduced triangle count, textures resized to WebP",
-   "path": "/planning-materials/plants/succulent.glb",
-   "sha256": "2b594b7ddd7078c941a46fb7f73be0f2af997944198dac621c9fc962f5aa6b78",
-   "bytes": 255328
   }
  ]
 }

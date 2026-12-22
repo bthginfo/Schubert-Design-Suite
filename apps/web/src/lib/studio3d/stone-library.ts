@@ -48,7 +48,7 @@ export class StoneLibrary{
  stone(input:StoneMaterialInput):THREE.MeshPhysicalMaterial{
   const {look,finish,photo}=input,key=['stone',look.structure,look.scale,look.ramp,finish,photo?.url??''].join('|');let material=this.materials.get(key);if(material)return material;
   const surface=surfaceFinish(finish)!,stops=finishedRamp(look.ramp,finish),average=[0,1,2].map(k=>{let sum=0;for(let i=0;i<32;i++)sum+=rampColor(stops,(i+.5)/32)[k]!;return sum/32;});
-  const created=material=new THREE.MeshPhysicalMaterial({color:asHex(average),roughness:surface.roughness,metalness:0,ior:1.54,side:THREE.DoubleSide});
+  const created=material=new THREE.MeshPhysicalMaterial({color:asHex(average),roughness:surface.roughness,metalness:0,ior:surface.roughness<.2&&(average[0]!+average[1]!+average[2]!)<210?1.82:1.54,side:THREE.DoubleSide});
   if(surface.relief){created.normalMap=this.relief(surface.relief);const strength=['polished','satin','honed','sawn'].includes(finish)?.35:1;created.normalScale.set(strength,strength);}
   if(look.shimmer&&surface.group==='fine'){created.sheen=.35;created.sheenRoughness=.35;created.sheenColor=new THREE.Color(look.shimmer);}
   this.materials.set(key,created);
