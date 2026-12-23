@@ -670,6 +670,8 @@
   const exceptional = new Set(["billing.invoice.correct", "workforce.leave.withdraw", "sales.quote.reject", "finance.receivable.dispute", "finance.dunning.case.block", "finance.dunning.case.close", "workforce.dispatch.draft", "billing.payment.update"]);
   /** An approved purchase order waits for its goods; without any stocked product it can only be closed after delivery. */
   const goodsLines = $derived(module.slug === "purchase-orders" ? lineRows.filter((line: Row) => line.product_id) : []);
+  /** Without the right to see prices the columns would only hold dashes. */
+  const linePrices = $derived(lineRows.some((line: Row) => "unit_price" in line || "net_amount" in line));
   const purchaseStep = $derived(module.slug === "purchase-orders" ? actionList.find(action => action.name === (goodsLines.length ? "purchasing.goods.receive" : "purchasing.order.close")) : undefined);
   const primaryAction = $derived(paymentStart || isOrder || quoteNextAction || exceptional.has(actionList[0]?.name) ? undefined : purchaseStep ?? actionList[0]);
   const secondaryActions = $derived(paymentStart ? actionList : isOrder
@@ -892,20 +894,20 @@
             <thead
               ><tr
                 ><th>{module.slug === "purchase-orders" ? "Artikel" : "Leistung"}</th><th class="number">Menge</th><th>Einheit</th
-                ><th class="number">Einzelpreis netto</th><th class="number"
+                >{#if linePrices}<th class="number">Einzelpreis netto</th><th class="number"
                   >Steuer</th
-                ><th class="number">Nettobetrag</th></tr
+                ><th class="number">Nettobetrag</th>{/if}</tr
               ></thead
             ><tbody
               >{#each lineRows as line}{#if ["heading", "text"].includes(line.line_type)}<tr
-                    ><td colspan="6"
+                    ><td colspan={linePrices ? 6 : 3}
                       >{#if line.line_type === "heading"}<strong
                           >{line.description}</strong
                         >{:else}<span style="white-space:pre-wrap"
                           >{line.description}</span
                         >{/if}</td
                     ></tr
-                  >{:else if line.line_type === "subtotal"}<tr
+                  >{:else if line.line_type === "subtotal"}{#if linePrices}<tr
                     ><th colspan="5" scope="row"
                       >{line.description || "Zwischensumme"}</th
                     ><td class="number"
@@ -916,7 +918,7 @@
                         )}</strong
                       ></td
                     ></tr
-                  >{:else}<tr
+                  >{/if}{:else}<tr
                     ><td
                       ><strong>{line.description}</strong
                       >{#if line.optional}<div class="record-subtitle">
@@ -934,7 +936,7 @@
                           neu prüfen.
                         </div>{/if}</td
                     ><td class="number" data-label="Menge">{display(line.quantity, "quantity")}</td
-                    ><td data-label="Einheit">{display(line.unit)}</td><td class="number" data-label="Einzelpreis netto"
+                    ><td data-label="Einheit">{display(line.unit)}</td>{#if linePrices}<td class="number" data-label="Einzelpreis netto"
                       >{currencyAmount(
                         line.unit_price,
                         record.currency || data.settings?.currency || "EUR",
@@ -952,7 +954,7 @@
                         line.net_amount ?? line.total_net,
                         record.currency || data.settings?.currency || "EUR",
                       )}</td
-                    ></tr
+                    >{/if}</tr
                   >{/if}{/each}</tbody
             >
           </table>

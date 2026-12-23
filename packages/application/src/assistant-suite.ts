@@ -3,7 +3,7 @@ import {
   type ActorContext, type AssistantPlanBinding, type AssistantRecordLink, type AssistantSuiteArea,
 } from "@schubert/contracts";
 import { ident, one, rows, type DbClient } from "@schubert/db";
-import { ownTaskRoles, requireRule, rolePermissions } from "@schubert/domain";
+import { memberPermissions, ownTaskRoles, requireRule } from "@schubert/domain";
 import { compactContext } from "../../ai/src/model-routing.js";
 import { inspectPlanningSnapshot } from "../../ai/src/planning-facts.js";
 import { assistantDocumentPredicate } from "./document-access.js";
@@ -82,7 +82,7 @@ export async function authorizeAssistantRead(db: DbClient, actor: ActorContext) 
   requireRule(member && member.legal_entity_id === actor.legalEntityId, "SESSION_REVOKED", "Der Zugang ist nicht mehr freigegeben.", 401);
   requireRule(member.permission_version === actor.permissionVersion, "AI_STALE_CONTEXT", "Ihre Berechtigungen haben sich geändert. Laden Sie die Seite neu.", 409);
   return { ...actor, role: member.role, employeeId: member.employee_id,
-    permissions: [...new Set([...(rolePermissions[member.role] ?? []), ...(member.permissions ?? [])])] };
+    permissions: memberPermissions(member.role, member.permissions) };
 }
 
 export async function assistantAreaEnabled(db: DbClient, area: AssistantSuiteArea, actor: ActorContext) {

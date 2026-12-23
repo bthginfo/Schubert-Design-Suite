@@ -42,4 +42,4 @@ Ein früherer Lauf hatte zwei rote Tests: die Studio-Kopfzeile (Fehler, behoben)
 
 Nicht geprüft: Safari und iPhone, echter Mailversand, echter Dokumentdienst, echte KI-Antworten in diesem Durchgang. Übersprungen sind zwei Tests mit dem echten Dokumentdienst und einer mit Live-Abruf der Herstellerkataloge.
 
-Offen als Entscheidung: Die Rolle Werkstatt sieht das Lager, darf aber keinen Wareneingang zur Bestellung buchen; das machen bisher Büro, Finanzen und Geschäftsführung.
+Nachtrag 23.12.: Die Werkstatt bucht Wareneingänge jetzt selbst, ohne Preise, Entwürfe und Lieferantenstamm. Dabei gefunden und behoben: Nettobetrag und Rabatt einzelner Positionen wurden an Rollen ohne Preisrecht mitgeliefert, obwohl der Einzelpreis ausgeblendet war.

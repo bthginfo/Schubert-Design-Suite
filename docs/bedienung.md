@@ -130,6 +130,8 @@ Die mobile Zeitansicht kann nach vorheriger Anmeldung Aufzeichnungen lokal speic
 
 **Urlaub genehmigen.** Vor der Genehmigung zeigt das Fenster Resturlaub, geplante Einsätze und weitere Abwesenheiten. Fehlt etwas, steht es unter **Noch zu klären** mit einem Weg dorthin. Nötig sind einmalig ein bestätigter Beschäftigungszeitraum und ein Arbeitsmodell, je Jahr ein Urlaubsanspruch und ein Feiertagskalender. Im Feiertagskalender füllt **Gesetzliche Feiertage einsetzen** die Liste für Ihr Bundesland aus; örtliche und einmalige Feiertage ergänzen Sie selbst. Die Feiertagsregion muss im Kalender genauso heißen wie im Beschäftigungszeitraum.
 
+**Ware annehmen.** Auch die Werkstatt bucht Lieferungen: **Einkauf & Lager → Bestellungen**, Bestellung öffnen, zählen, **Wareneingang buchen**. Sie sieht freigegebene Bestellungen mit Artikel, Menge und Lieferant, aber keine Preise. Anderen Mitarbeitenden gibt die Verwaltung diese Fähigkeit einzeln unter **Zugänge & Rollen**.
+
 ## Lieferung, Abnahme und Rechnung
 
 Lieferscheine enthalten Mengen, Rücknahmen und Fehlmengen ohne Preise. Wählen Sie nach Möglichkeit die zugehörige Auftragsposition. Bestätigen Sie den Empfang mit Person, Erklärung und gegebenenfalls einer genauen Nachweisversion. Bei Abnahmen erfassen Sie Vorbehalte und tatsächliches Datum. Eine Gewährleistungsfrist erscheint nur auf Basis einer ausdrücklich bestätigten Regel.

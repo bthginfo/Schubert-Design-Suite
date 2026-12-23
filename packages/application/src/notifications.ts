@@ -1,6 +1,6 @@
 import type {ActorContext} from '@schubert/contracts';
 import {jobNames,modules} from '@schubert/contracts';
-import {rolePermissions,requireRule} from '@schubert/domain';
+import {memberPermissions,requireRule} from '@schubert/domain';
 import {withTenant,rows,one,insert,insertMany,type DbClient} from '@schubert/db';
 import {baseData,register,hash,getRecord} from './core.js';
 import {connectionIn} from '@schubert/adapters';
@@ -53,7 +53,7 @@ const rules:Rule[]=[
  * Reminders and finished background jobs run as a service, so they always reach the responsible people.
  */
 const informsActor=(rule:Rule,event:{actor_id:string|null},member:{user_id:string})=>!!rule.self||member.user_id!==event.actor_id;
-const has=(member:any,permission:string)=>[...(rolePermissions[member.role]??[]),...(member.permissions??[])].includes(permission);
+const has=(member:any,permission:string)=>memberPermissions(member.role,member.permissions).includes(permission);
 function quietUntil(pref:any,now:Date){if(!pref?.quiet_start||!pref?.quiet_end)return now;const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),start=pref.quiet_start,end=pref.quiet_end,current=clock.format(now);const quiet=start<end?current>=start&&current<end:current>=start||current<end;if(!quiet)return now;for(let minutes=1;minutes<=24*60;minutes++){const next=new Date(now.getTime()+minutes*60000),time=clock.format(next);if(time===end)return next;}return now;}
 function digestTime(now:Date){const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',hour:'2-digit',hourCycle:'h23'});for(let hours=1;hours<=48;hours++){const next=new Date(now.getTime()+hours*3600000);next.setUTCMinutes(0,0,0);if(next>now&&clock.format(next)==='09')return next;}return new Date(now.getTime()+86400000);}
 export async function queueNotificationEmails(db:DbClient,ctx:ActorContext){

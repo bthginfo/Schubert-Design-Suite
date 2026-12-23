@@ -1,5 +1,5 @@
 import type {ActorContext,ModuleDefinition} from '@schubert/contracts';
-import {commandName,moduleBySlug} from '@schubert/contracts';
+import {commandName,mayRead,moduleBySlug} from '@schubert/contracts';
 import {ident,one,rows,type DbClient} from '@schubert/db';
 import {referenceNames} from './reference-names.js';
 import {documentReadPredicate} from './document-access.js';
@@ -147,7 +147,7 @@ export async function taskContexts(db:DbClient,ctx:ActorContext,data:any){
  const byId=new Map(contexts.map(row=>[row.id,row]));
  const candidate=(context:any)=>context.source_order_exists?'/orders/'+context.source_order_id:context.aggregate_type==='inquiries'?(context.source_inquiry_exists?'/inquiries/'+context.aggregate_id:null):context.aggregate_type==='quotes'?(context.source_quote_exists?'/quotes/'+context.aggregate_id:null):context.aggregate_type==='job_runs'&&String(context.action_link).startsWith('/jobs/')?'/jobs/'+context.aggregate_id:context.action_link;
  const groups=new Map<string,Set<string>>(),validLinks=new Map<string,string>();
- for(const context of contexts){const target=candidate(context);if(typeof target!=='string')continue;const [empty,slug,id,...rest]=target.split('?')[0].split('/'),module=moduleBySlug(slug);if(empty||rest.length||!uuid(id)||!module||!has(ctx,module.permission))continue;const ids=groups.get(slug)??new Set<string>();ids.add(id);groups.set(slug,ids);}
+ for(const context of contexts){const target=candidate(context);if(typeof target!=='string')continue;const [empty,slug,id,...rest]=target.split('?')[0].split('/'),module=moduleBySlug(slug);if(empty||rest.length||!uuid(id)||!module||!mayRead(ctx.permissions,module))continue;const ids=groups.get(slug)??new Set<string>();ids.add(id);groups.set(slug,ids);}
  for(const [slug,ids]of groups){const module=moduleBySlug(slug)!;let scope='';const params:any[]=[];params.push([...ids],ctx.legalEntityId);if(['Employee','Workshop'].includes(ctx.role)&&(slug==='orders'||module.fields.some(field=>field.key==='order_id'))){params.push(ctx.employeeId);scope=` AND EXISTS(SELECT 1 FROM dispatch_assignments da WHERE da.order_id=${slug==='orders'?ident(module.table)+'.id':ident(module.table)+'.order_id'} AND da.employee_id=$3 AND da.status NOT IN('cancelled','deleted'))`;}
   for(const record of await rows<any>(db,`SELECT id,COALESCE(name,title,number) name FROM ${ident(module.table)} WHERE id=ANY($1::uuid[]) AND legal_entity_id=$2${scope}` ,params))validLinks.set('/'+slug+'/'+record.id,record.name);
  }
@@ -159,7 +159,7 @@ export async function taskContexts(db:DbClient,ctx:ActorContext,data:any){
   task.source_label=[context.source_number,context.source_title||validLinks.get(target?.split('?')[0])].filter(Boolean).join(' · ')
    // Something concrete was linked but is gone or not visible for this role; background work has no record of its own and is described instead.
    ||((context.aggregate_type&&context.aggregate_type!=='job_runs'||uuid(target?.split(/[/?]/)[2]))?'Der zugehörige Vorgang fehlt oder ist für Sie nicht sichtbar':String(task.description??'').split('\n')[0].replace(/(^| · )Originalstand prüfen und nächsten Schritt festhalten\.$/,'').slice(0,120)||'Ohne Bezug zu einem Vorgang');
-  task.source_href=target&&module&&has(ctx,module.permission)&&validLinks.has(target.split('?')[0])?target:null;
+  task.source_href=target&&module&&mayRead(ctx.permissions,module)&&validLinks.has(target.split('?')[0])?target:null;
   task.urgency=context.due_date?(context.due_date<today?'Überfällig seit ':context.due_date===today?'Heute fällig · ':'Fällig am ')+new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(context.due_date+'T12:00:00Z')):context.priority==='urgent'?'Als dringend markiert':context.priority==='high'?'Hohe Priorität':'Kein Termin festgelegt';
  }
 }

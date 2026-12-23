@@ -37,10 +37,13 @@ export const rolePermissions:Record<string,string[]>={
  Owner:['crm','sales','orders','billing','billing.invoice.issue','finance','purchasing','catalog','inventory','planning','dispatch','time','time.approve','documents','imports','tasks','reports','portal.publish','admin','audit','system','finance.bank.manage'],
  Office:['reports.read','crm','sales','orders','billing','purchasing','catalog','planning','documents','tasks','time','portal.publish'],
  Finance:['catalog.read','crm','billing','billing.invoice.issue','finance','purchasing','documents','reports','time','tasks'],
- Planner:['reports.read','orders','planning','catalog','documents','time','tasks'],Dispatcher:['reports.read','documents','orders','dispatch','time','time.approve','tasks'],Workshop:['documents','orders','inventory','time','tasks'],Employee:['documents','orders','planning','time','tasks'],HR:['hr','time','time.approve','tasks'],TaxAdvisor:['finance.read','reports','documents','time'],TechAdmin:['system','admin.technical'],Portal:[]};
+ Planner:['reports.read','orders','planning','catalog','documents','time','tasks'],Dispatcher:['reports.read','documents','orders','dispatch','time','time.approve','tasks'],Workshop:['documents','orders','inventory','purchasing.receive','time','tasks'],Employee:['documents','orders','planning','time','tasks'],HR:['hr','time','time.approve','tasks'],TaxAdvisor:['finance.read','reports','documents','time'],TechAdmin:['system','admin.technical'],Portal:[]};
 rolePermissions.SuperAdmin=[...new Set([...rolePermissions.Owner,'hr','admin.technical','admin.integrations','manufacturer_assets'])];
 for(const [role,permissions] of Object.entries(rolePermissions))if(role!=='Portal')permissions.push('account.self');
+for(const permissions of Object.values(rolePermissions))if(permissions.includes('purchasing'))permissions.push('purchasing.receive');
 for(const permissions of Object.values(rolePermissions))if(permissions.includes('documents')||permissions.includes('hr'))permissions.push('documents.upload');
+/** Everything a membership may do. Purchasing includes counting in the goods; the workshop may do only that. */
+export function memberPermissions(role:string,extra?:string[]|null):string[]{const all=new Set([...(rolePermissions[role]??[]),...(extra??[])]);if(all.has('purchasing'))all.add('purchasing.receive');return [...all];}
 export function assertPermission(permissions:string[],permission:string){requireRule(permissions.includes(permission),'FORBIDDEN','Für diesen Vorgang fehlt die Berechtigung.',403);}
 export function assertVersion(actual:number,expected?:number){requireRule(expected!==undefined&&actual===expected,'VERSION_CONFLICT','Der Datensatz wurde inzwischen geändert. Aktuellen Stand laden und Änderungen prüfen.',409);}
 export function assertFreshAuth(at?:Date|null){requireRule(at&&Date.now()-new Date(at).getTime()<5*60_000,'REAUTH_REQUIRED','Passwort für diesen sensiblen Vorgang erneut bestätigen.',403);}

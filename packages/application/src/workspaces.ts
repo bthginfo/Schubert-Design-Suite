@@ -1,14 +1,15 @@
-import {moduleBySlug,workspaces,type ActorContext,type WorkspaceArea} from '@schubert/contracts';
+import {mayRead,moduleBySlug,workspaces,type ActorContext,type WorkspaceArea} from '@schubert/contracts';
 import {rows,ident,type DbClient} from '@schubert/db';
 import {requireRule} from '@schubert/domain';
+import {releasedPurchases} from './queries.js';
 
 export async function workspaceOverview(db:DbClient,ctx:ActorContext,area:WorkspaceArea){
-  const definition=workspaces[area],has=(permission:string)=>ctx.permissions.some(p=>p===permission||p===permission+'.read');
+  const definition=workspaces[area];
   const allowed=definition.cards.flatMap(card=>{
     const module=moduleBySlug(card.slug);
-    if(!module||!has(module.permission))return [];
+    if(!module||!mayRead(ctx.permissions,module))return [];
     const open='open' in card&&card.open;
-    const filter=(open?' AND open_amount<>0':'')+(card.slug==='suppliers'?' AND is_supplier':'');
+    const filter=(open?' AND open_amount<>0':'')+(card.slug==='suppliers'?' AND is_supplier':'')+(card.slug==='purchase-orders'&&!ctx.permissions.some(p=>p==='purchasing'||p==='purchasing.read')?releasedPurchases:'');
     return [{card,open,table:module.table,filter}];
   });
   requireRule(allowed.length,'FORBIDDEN','Dieser Arbeitsbereich ist für Ihren Zugang nicht freigegeben.',403);
@@ -21,6 +22,6 @@ export async function workspaceOverview(db:DbClient,ctx:ActorContext,area:Worksp
       states:open?[]:own.filter(group=>group.state).map(group=>({status:group.state!,count:group.count})),
       amounts:open?own.filter(group=>group.state).map(group=>({currency:group.state!,amount:group.amount!})):[]};
   });
-  const extra=definition.extra.flatMap(slug=>{const module=moduleBySlug(slug);return module&&has(module.permission)?[{slug,label:module.label,href:'/'+slug}]:[];});
+  const extra=definition.extra.flatMap(slug=>{const module=moduleBySlug(slug);return module&&mayRead(ctx.permissions,module)?[{slug,label:module.label,href:'/'+slug}]:[];});
   return {title:definition.title,intro:definition.intro,cards,extra};
 }

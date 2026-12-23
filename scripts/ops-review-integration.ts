@@ -144,6 +144,19 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   assert.equal((await query("SELECT count(*)::int n FROM stock_reservations WHERE order_id=$1 AND status='active'",[job.id]))[0].n,0);
   await call(owner,'inventory.stock.reserve',{order_id:next.id,quantity:'4'},free);
  });
+ await test('The workshop counts goods in without seeing prices, suppliers or other purchasing steps',async()=>{
+  const worker=await person('Workshop'),supplier=await call(owner,'purchasing.supplier.create',{name:'Synthetischer Lieferant '+randomUUID()}),product=await call(owner,'catalog.product.create',{name:'Synthetischer Artikel '+randomUUID(),unit:'piece',kind:'merchandise'});
+  const item=await stock({quantity:'0',unit:'piece',product_id:product.id}),created=await call(owner,'purchasing.order.create',{title:'Synthetische Lieferung',supplier_id:supplier.id,currency:'EUR',lines:[{description:'Platte',quantity:'3',unit:'piece',unit_price:'417',tax_rate:'19',product_id:product.id}]});
+  await assert.rejects(()=>call(worker,'purchasing.order.approve',{},created),code('FORBIDDEN'));
+  await assert.rejects(()=>page(worker,'purchase-orders/'+created.id),code('NOT_FOUND'));
+  await call(owner,'purchasing.order.approve',{},await record('purchase_orders',created.id));const po=await record('purchase_orders',created.id),shown=await page(worker,'purchase-orders/'+po.id);
+  assert.deepEqual(shown.module.actions.filter((step:any)=>step.permission).map((step:any)=>step.name),['purchasing.goods.receive']);assert(!/417|1251|1488/.test(JSON.stringify([shown.detail,shown.related])));
+  assert(shown.navigation.some((area:any)=>area.slug==='purchase-orders'));for(const slug of ['suppliers','material-requirements','supplier-invoices']){assert(!shown.navigation.some((area:any)=>area.slug===slug));await assert.rejects(()=>page(worker,slug),code('FORBIDDEN'));}
+  assert.deepEqual((await referenceSearch(worker,'stock',{parentId:po.id})).map((row:any)=>row.id),[item.id]);
+  const receipt=await call(worker,'purchasing.goods.receive',{stock_item_id:item.id,quantity:'3',reason:'Lieferschein 4711'},po);assert(!/417|1251/.test(JSON.stringify(receipt)));
+  assert.equal((await record('purchase_orders',po.id)).status,'received');assert.equal(Number((await record('stock_items',item.id)).quantity),3);
+  for(const role of ['Employee','Planner','Dispatcher'])await assert.rejects(async()=>page(await person(role),'purchase-orders'),code('FORBIDDEN'));
+ });
  await test('A released purchase order stays unchanged, is received by its goods and can be closed honestly',async()=>{
   const supplier=await call(owner,'purchasing.supplier.create',{name:'Synthetischer Lieferant '+randomUUID()}),product=await call(owner,'catalog.product.create',{name:'Synthetischer Artikel '+randomUUID(),unit:'piece',kind:'merchandise'});
   const line=(data:Record<string,unknown>)=>({description:'Position',quantity:'10',unit:'piece',unit_price:'5',tax_rate:'19',...data}),freight=line({description:'Fracht pauschal',quantity:'1',unit:'package'});

@@ -17,7 +17,7 @@ import {parse} from 'csv-parse/sync';
 import readXlsxFile from 'read-excel-file/node';
 import {z} from 'zod';
 import {withTenant,rows,one,insert,update,type DbClient} from '@schubert/db';
-import {dec,requireRule,DomainError,earliestErasureDate,rolePermissions} from '@schubert/domain';
+import {dec,requireRule,DomainError,earliestErasureDate,memberPermissions} from '@schubert/domain';
 import {privateBytes,scanMalware,inspectFile,contentHash,storePrivate,archiveOriginal,sendMail,callWorker,IntegrationUnavailable,deletePrivate} from '@schubert/adapters';
 import {createBusinessPdf,createPlanningPdf} from '@schubert/documents';
 import {calculateBOM,validateDesign} from '@schubert/geometry';
@@ -102,7 +102,7 @@ async function jobActor(base:ActorContext,job:any):Promise<ActorContext>{
  if(sealed.includes(job.job_type))return{...base,actorId:actor??'sealed-job',actorType:'service',permissions:[],role:'JobWorker',correlationId:job.id};
  const member=await withTenant(base,db=>one<any>(db,'SELECT * FROM memberships WHERE user_id=$1 AND active AND legal_entity_id=$2',[actor,base.legalEntityId]));
  requireRule(member,'JOB_AUTHORIZATION','Die verantwortliche Person hat keinen aktiven Zugang mehr. Eine berechtigte Person muss den Auftrag neu freigeben.',403);
- const permissions=[...new Set([...(rolePermissions[member.role]??[]),...(member.permissions??[])])];const required=job.job_type.startsWith('planning.')?'planning':job.job_type.startsWith('migration.')?'imports':job.job_type==='catalog.price.stage'?'catalog':job.job_type==='invoice.prevalidate'?'billing':['bank.statement.stage','datev.export','dunning.pdf','supplier.invoice.archive'].includes(job.job_type)?'finance':['archive.probe','ai.probe'].includes(job.job_type)?'admin.integrations':job.job_type==='email.send'?'sales':job.job_type==='privacy.erase'?'admin':'system';
+ const permissions=memberPermissions(member.role,member.permissions);const required=job.job_type.startsWith('planning.')?'planning':job.job_type.startsWith('migration.')?'imports':job.job_type==='catalog.price.stage'?'catalog':job.job_type==='invoice.prevalidate'?'billing':['bank.statement.stage','datev.export','dunning.pdf','supplier.invoice.archive'].includes(job.job_type)?'finance':['archive.probe','ai.probe'].includes(job.job_type)?'admin.integrations':job.job_type==='email.send'?'sales':job.job_type==='privacy.erase'?'admin':'system';
  const capabilities=job.job_type==='email.send'?['sales','billing'].filter(p=>permissions.includes(p)):[required.split('.')[0]],settings=await withTenant(base,db=>rows<any>(db,'SELECT module,enabled FROM module_settings WHERE module=ANY($1::text[])',[capabilities]));requireRule(capabilities.some(p=>!settings.some(s=>s.module===p&&!s.enabled)),'MODULE_DISABLED','Neue Verarbeitung für diesen deaktivierten Bereich ist gesperrt. Bereits ausgestellte Pflichtbelege werden unabhängig davon fertig archiviert.',403);
  requireRule(permissions.includes(required)||job.job_type==='email.send'&&permissions.includes('billing'),'JOB_AUTHORIZATION','Die notwendige Berechtigung wurde inzwischen entzogen.',403);
  return{...base,actorId:actor,actorType:'employee',role:member.role,permissions,employeeId:member.employee_id,permissionVersion:member.permission_version,correlationId:job.id};

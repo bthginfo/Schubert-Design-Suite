@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {planningProductsInTransaction,planningProductSearchSchema} from './catalog-search.js';
 import type {ActorContext} from '@schubert/contracts';
-import {modules,moduleBySlug} from '@schubert/contracts';
+import {mayRead,modules,moduleBySlug} from '@schubert/contracts';
 import {GERMAN,withTenant,rows,ident} from '@schubert/db';
 import {requireRule} from '@schubert/domain';
 import {documentReadPredicate} from './document-access.js';
@@ -9,8 +9,8 @@ const has=(ctx:ActorContext,p:string)=>ctx.permissions.includes(p)||ctx.permissi
 /** SQL for an open item `o` with its document `i` and business partner `p`, in German notation. */
 export const openItemLabel="concat_ws(' · ',i.number,p.name,'offen '||translate(to_char(o.open_amount,'FM999,999,999,990.00'),',.','.,')||' '||CASE o.currency WHEN 'EUR' THEN '€' ELSE o.currency END)";
 export async function referenceSearch(ctx:ActorContext,reference:string,input:{q?:string;includeId?:string;parentId?:string;asOf?:string;kind?:string}){
- const special:Record<string,string[]>= {'receivables':['finance'],'payables':['finance'],'planning-projects':['planning'],'sales-prices':['sales','billing','catalog','finance'],'report-rules':['finance'],'finance-rules':['finance','billing'],'order-lines':['orders'],'quote-options':['sales'],'document-versions':['documents'],'design-revisions':['planning','purchasing'],'stock-consumptions':['inventory'],'purchase-order-lines':['purchasing'],'parties':['crm','finance','purchasing'],'users':['hr','admin'],'bank-accounts':['finance'],'imports':['imports'],'material-versions':['planning','catalog'],'product-versions':['planning','catalog'],'product-assets':['planning','catalog'],'fastening-assets':['planning','catalog'],'product-model-assets':['planning','catalog']};
- const requested=modules.some(m=>has(ctx,m.permission)&&[...m.fields,...m.actions.filter(a=>!a.permission||has(ctx,a.permission)).flatMap(a=>a.fields??[])].some(f=>f.reference===reference));
+ const special:Record<string,string[]>= {'receivables':['finance'],'payables':['finance'],'planning-projects':['planning'],'sales-prices':['sales','billing','catalog','finance'],'report-rules':['finance'],'finance-rules':['finance','billing'],'order-lines':['orders'],'quote-options':['sales'],'document-versions':['documents'],'design-revisions':['planning','purchasing'],'stock-consumptions':['inventory'],'purchase-order-lines':['purchasing','purchasing.receive'],'parties':['crm','finance','purchasing'],'users':['hr','admin'],'bank-accounts':['finance'],'imports':['imports'],'material-versions':['planning','catalog'],'product-versions':['planning','catalog'],'product-assets':['planning','catalog'],'fastening-assets':['planning','catalog'],'product-model-assets':['planning','catalog']};
+ const requested=modules.some(m=>mayRead(ctx.permissions,m)&&[...m.fields,...m.actions.filter(a=>!a.permission||has(ctx,a.permission)).flatMap(a=>a.fields??[])].some(f=>f.reference===reference));
  const warrantyOnly=reference==='finance-rules'&&input.kind==='warranty'&&has(ctx,'orders');
  requireRule(warrantyOnly||requested||special[reference]?.some(p=>has(ctx,p)),'FORBIDDEN','Diese Auswahl ist nicht freigegeben.',403);
  if(reference==='finance-rules'&&!has(ctx,'finance')&&!has(ctx,'billing'))requireRule(input.kind==='warranty'&&has(ctx,'orders'),'FORBIDDEN','Diese Fachregeln sind nicht freigegeben.',403);

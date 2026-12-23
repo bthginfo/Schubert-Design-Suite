@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {withTenant,one,rows,type DbClient} from '@schubert/db';
-import {requireRule,rolePermissions,DomainError} from '@schubert/domain';
+import {requireRule,memberPermissions,DomainError} from '@schubert/domain';
 import {ASSISTANT_READ_TOOL_VERSION,ASSISTANT_READ_RESULT_BYTES,dispatchLookupSchema,suiteLookupSchema,type ActorContext,type AssistantReadToolAccess} from '@schubert/contracts';
 import {inspectPlanningSnapshot} from '../../ai/src/planning-facts.js';
 import {catalogLookupSchema} from '../../ai/src/specialist-tools.js';
@@ -41,7 +41,7 @@ export function createAssistantReadTools(ctx:ActorContext,input:Record<string,an
       (SELECT enabled FROM module_settings WHERE module='planning') planning_enabled
       FROM memberships m WHERE m.user_id=$1 AND m.active`,[ctx.actorId,context.variantId,context.project?.id]);
     requireRule(member&&member.legal_entity_id===ctx.legalEntityId,'SESSION_REVOKED','Der Zugang ist für diesen Vorgang nicht mehr freigegeben.',401);
-    const permissions=[...new Set([...(rolePermissions[member.role]??[]),...(member.permissions??[])])] as string[];
+    const permissions=memberPermissions(member.role,member.permissions);
     requireRule(canPlan(permissions)&&member.planning_enabled!==false,'FORBIDDEN','Die Planungsbibliothek ist für diesen Zugang nicht freigegeben.',403);
     requireRule(member.permission_version===ctx.permissionVersion&&member.live?.revisionId===context.revisionId&&member.live?.version===context.baseVersion&&member.live?.hash===context.contentHash,'AI_STALE_CONTEXT','Der Planstand oder der Zugriff hat sich geändert. Die Anfrage am aktuellen Stand erneut stellen.',409);
   }

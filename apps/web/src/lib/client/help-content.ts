@@ -155,6 +155,12 @@ export const guides:HelpGuide[]=[
   'Sagt der Lieferant einen Termin zu, die Zusage mit ihrem Beleg bestätigen.',
   'Bei Ankunft zählen und „Wareneingang buchen“. Die Bestellung zeigt, wie viel noch fehlt. Bestellungen ohne Lagerartikel mit „Bestellung abschließen“ beenden.',
  ]},
+ {id:'goods-receipt',section:'stock',permission:'purchasing.receive',title:'Lieferung annehmen',intro:'Ware zählen und in den Bestand buchen.',href:'/purchase-orders',action:'Bestellungen öffnen',words:'wareneingang lieferschein anlieferung lieferung zählen',steps:[
+  'Die Bestellung öffnen, zu der die Lieferung gehört. Die Bestellnummer steht meist auf dem Lieferschein.',
+  'Ware zählen und auf Schäden ansehen. „Wareneingang buchen“ wählen.',
+  'Bestandsartikel, erhaltene Menge und Lieferscheinnummer eintragen, bei Bedarf den Lieferschein als Datei anhängen.',
+  'Kommt der Rest später, buchen Sie dann noch einmal. Die Bestellung zeigt, wie viel fehlt.',
+ ]},
  {id:'supplier-invoice',section:'stock',permission:'finance',title:'Eingangsrechnung prüfen',intro:'Rechnung mit Bestellung und Lieferung vergleichen.',href:'/supplier-invoices',action:'Rechnungseingang öffnen',words:'lieferantenrechnung bezahlen freigabe',steps:[
   'Original hochladen, Lieferant und Belegnummer eintragen und die Bestellung zuordnen.',
   'Menge, Preis und Artikel mit Bestellung und Wareneingang vergleichen.',
@@ -296,7 +302,7 @@ const settingsTopics:Record<string,string>={system:'system',numbering:'numbering
 export function helpTopic(from:string|null|undefined,tab:string|null|undefined,permissions:string[]){
  if(!from)return undefined;
  const wanted=from==='settings'?settingsTopics[tab??'']??'company':from==='time'&&tab==='review'?'review':topics[from];
- return helpFor(permissions).find(guide=>guide.id===wanted);
+ const open=helpFor(permissions);return open.find(guide=>guide.id===wanted)??(wanted==='purchasing'?open.find(guide=>guide.id==='goods-receipt'):undefined);
 }
 const fold=(value:string)=>value.toLocaleLowerCase('de-DE').replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue').replaceAll('ß','ss');
 /** Every word has to occur; umlauts may be typed as ae, oe, ue. */
@@ -307,7 +313,7 @@ export function helpMatches(term:string,...texts:(string|undefined)[]){
 const everyday:Record<string,string[]>={
  Owner:['orders','sales','finance','reports'],SuperAdmin:['users','ai','orders','finance'],Office:['customer','sales','finance','documents'],
  Finance:['finance','payments','supplier-invoice','reports'],Planner:['memorial','room','versions','orders'],Dispatcher:['dispatch','orders','review','time'],
- Workshop:['assignment','time','inventory','leave'],Employee:['assignment','time','leave','documents'],HR:['team','review','leave','time'],
+ Workshop:['assignment','goods-receipt','inventory','time'],Employee:['assignment','time','leave','documents'],HR:['team','review','leave','time'],
  TaxAdvisor:['reports','documents','time'],TechAdmin:['system','orientation'],
 };
 /** The three or four tasks that fill most days in this role. */
