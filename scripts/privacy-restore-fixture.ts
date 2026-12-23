@@ -8,10 +8,10 @@ import {executeCommand,processPending,generatedDocument,baseData} from '@schuber
 import {rolePermissions} from '@schubert/domain';
 import type {ActorContext} from '@schubert/contracts';
 if(process.env.APP_ENV==='production'||!process.env.TEST_TENANT_ID)throw new Error('Synthetic recovery fixture only.');
-const secret=parse(await readFile('.env.backup.local'));Object.assign(process.env,{BACKUP_VAULT_URL:'http://127.0.0.1:8085',BACKUP_TRIGGER_SECRET:secret.BACKUP_TRIGGER_SECRET,BACKUP_SIGN_PUBLIC_KEY:secret.BACKUP_SIGN_PUBLIC_KEY});
+const secret=parse(await readFile(process.env.BACKUP_SECRETS_FILE??'.env.backup.local'));Object.assign(process.env,{BACKUP_VAULT_URL:process.env.TEST_BACKUP_VAULT_URL??'http://127.0.0.1:8085',BACKUP_TRIGGER_SECRET:secret.BACKUP_TRIGGER_SECRET,BACKUP_SIGN_PUBLIC_KEY:secret.BACKUP_SIGN_PUBLIC_KEY});
 const member=(await getPool().query('SELECT lookup_request_context($1,NULL) context',[process.env.TEST_OWNER_ID])).rows[0].context;
 const ctx:ActorContext={tenantId:member.tenant_id,legalEntityId:member.legal_entity_id,actorId:member.user_id,employeeId:member.employee_id,role:member.role,permissions:[...rolePermissions[member.role],...member.permissions],permissionVersion:member.permission_version,actorType:'employee',identityAssurance:'individual_session',correlationId:randomUUID(),reauthenticatedAt:new Date()};
-const cmd=(name:string,payload:any={},record?:any)=>executeCommand(ctx,{name,payload,id:record?.id,expectedVersion:record?.version,idempotencyKey:randomUUID()}),path='../../work/privacy-restore-fixture.json';
+const cmd=(name:string,payload:any={},record?:any)=>executeCommand(ctx,{name,payload,id:record?.id,expectedVersion:record?.version,idempotencyKey:randomUUID()}),path=(process.env.BACKUP_WORK_DIR??'../../work')+'/privacy-restore-fixture.json';
 try{
  if(process.argv[2]==='prepare'){
   const bytes=Buffer.from('Synthetic identity-scoped erasure recovery '+randomUUID()),doc=await generatedDocument(ctx,bytes,'Synthetischer Restore-Nachweis.txt','text/plain','test',randomUUID());

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import pg from 'pg';
-import {readMigrations,runMaintenance} from './maintenance.mjs';
+import {backupState,readMigrations,runMaintenance} from './maintenance.mjs';
 import {verifyRelease} from './verify-release-database.mjs';
 
 type Runner=(name:string,run:()=>Promise<void>)=>Promise<void>;
@@ -24,7 +24,7 @@ export async function maintenanceIntegration(test:Runner,scope:{tenantId:string;
    const sources=await readMigrations('packages/db/migrations'),table='rehearsal_'+randomUUID().slice(0,8),next=(name:string,sql:string)=>({name,sql,checksum:createHash('sha256').update(sql).digest('hex')});
    const run=(extra:ReturnType<typeof next>[],unscopedTables:string[]=[],base=sources)=>runMaintenance(db,[...base,...extra],{...scope,unscopedTables,lastMigration:[...base,...extra].at(-1)!.name});
    const untouched=async()=>{assert.equal((await db.query('SELECT to_regclass($1) t',[table])).rows[0].t,null);assert.equal((await db.query('SELECT count(*)::int n FROM schema_migrations')).rows[0].n,sources.length);};
-   assert.deepEqual((await run([])).applied,[]);
+   assert.deepEqual((await run([])).applied,[]);assert(Array.isArray((await backupState(db)).jobs));
    const create=next('9998_rehearsal.sql',`CREATE TABLE ${table}(id uuid PRIMARY KEY,tenant_id uuid NOT NULL);GRANT SELECT,INSERT ON ${table} TO schubert_app`);
    await assert.rejects(()=>run([create,next('9999_broken.sql','SELECT * FROM does_not_exist')]),/9999_broken\.sql; code 42P01/);await untouched();
    await assert.rejects(()=>run([create]),/Row security missing/);await untouched();

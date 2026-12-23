@@ -18,6 +18,7 @@
   import LeaveDecision from "./LeaveDecision.svelte";
   import OrderCancelFacts from "./OrderCancelFacts.svelte";
   import DeliverySummary from "./DeliverySummary.svelte";
+  import GoodsPhoto, { forgetPages } from "./GoodsPhoto.svelte";
   import FieldInput from "./FieldInput.svelte";
   import Icon from "./Icon.svelte";
   import Status from "./Status.svelte";
@@ -135,19 +136,26 @@
   const openGoods = $derived(orderedGoods.filter((line) => dec(line.open_quantity ?? line.quantity ?? 0).gt(0)));
   function takeGoods(line: Row) {
     payload.stock_item_id = line.stock_item_id ?? "";
-    payload.quantity = line.stock_item_id ? dec(line.proposed_quantity).toString().replace(".", ",") : "";
+    payload.quantity = line.stock_item_id && line.proposed_quantity ? dec(line.proposed_quantity).toString().replace(".", ",") : "";
     payload.purchase_order_line_id = orderedGoods.length > 1 ? line.id : "";
   }
   // A further slab is a stock item of its own, so the way there keeps the ordered product.
   const newItemHref = $derived.by(() => {
     const line = openGoods.find((item) => item.id === payload.purchase_order_line_id) ?? openGoods[0];
-    return line && permitted(data, "inventory") ? "/stock?" + new URLSearchParams({ create: "1", product_id: line.product_id, unit: line.unit, quantity: "0" }) : "";
+    return line && permitted(data, "inventory") ? "/stock?" + new URLSearchParams({ create: "1", product_id: line.product_id, unit: line.unit, quantity: "0", ...(records.length === 1 ? { purchase_order_id: records[0].id } : {}) }) : "";
   });
   let goodsStarted = false;
+  let conversionOpen = $state(false);
+  let photoUploading = $state(false);
+  let goodsDocuments: { id: string; name: string }[] = $state([]);
+  const goodsLookups = $derived(goodsDocuments.length ? { ...data.lookups, documents: [...(data.lookups.documents || []).filter((item) => !goodsDocuments.some((page) => page.id === item.id)), ...goodsDocuments] } : data.lookups);
   $effect.pre(() => {
-    if (goodsStarted || !goodsReceipt || openGoods.length !== 1) return;
+    const line = openGoods.find((item) => item.created_for) ?? (openGoods.length === 1 ? openGoods[0] : undefined);
+    if (goodsStarted || !goodsReceipt || !line) return;
     goodsStarted = true;
-    if (openGoods[0].stock_item_id) takeGoods(openGoods[0]);
+    if (line.stock_item_id) takeGoods(line);
+    // A slab counted in pieces but ordered by area: the quantity follows from the conversion.
+    if (line.created_for && !line.proposed_quantity) conversionOpen = true;
   });
   const stockAction = $derived(/^inventory\.(stock\.(reserve|move)|cutting\.complete)$/.test(action.name));
   const stockFree = (record: Row) => dec(record.quantity ?? 0).minus(record.reserved_quantity ?? 0).toString();
@@ -167,12 +175,11 @@
     }),
   );
   const conversionKeys = ["ordered_quantity", "unit_conversion_statement"];
-  let conversionOpen = $state(false);
   const goodsHelp: Record<string, string> = {
     stock_item_id: "Nur Bestandsartikel der bestellten Produkte.",
     purchase_order_line_id: "Nur nötig, wenn derselbe Artikel mehrfach bestellt ist.",
     quantity: "In der Einheit des Bestandsartikels. Tragen Sie ein, was tatsächlich angekommen ist.",
-    reason: "", source_document_id: "Erscheint hier nach der Sicherheitsprüfung.", ordered_quantity: "",
+    reason: "", source_document_id: "Wird mit dem Wareneingang verknüpft. Ein neues Foto erscheint hier nach der Sicherheitsprüfung.", ordered_quantity: "",
     unit_conversion_statement: "Zum Beispiel „2 Platten je 2,80 × 0,65 m, Lieferschein 4711“.",
   };
   const documentaryAction = $derived(
@@ -269,7 +276,7 @@
       ),
   );
   const actionLookups = $derived.by(() => {
-    if (action.name !== "finance.bank.transaction.confirm") return data.lookups;
+    if (action.name !== "finance.bank.transaction.confirm") return goodsLookups;
     const lookup = { ...data.lookups };
     const candidates = data.related?.candidates || records[0]?.candidates || [];
     for (const candidate of candidates) {
@@ -357,6 +364,7 @@
         completed += 1;
       }
       await refreshAll().catch(() => {});
+      if (goodsReceipt) records.forEach((order) => forgetPages(order.id));
       const next = onsaved?.(results);
       onclose();
       await next;
@@ -604,7 +612,7 @@
               mappingKind={action.name === "finance.bank.import.stage"
                 ? "bank"
                 : undefined}
-            />{/snippet}{#each fields.filter((field) => !conversionKeys.includes(field.key)) as field}{@render input(field)}{#if goodsReceipt && field.key === "stock_item_id" && newItemHref}<p class="field-help new-item"><a class="text-link" href={newItemHref}>Neue Platte oder neuen Artikel im Lager anlegen</a></p>{/if}{/each}{#if goodsReceipt}<details class="field full conversion" bind:open={conversionOpen}><summary>In einer anderen Einheit bestellt</summary><p class="field-help">Nur nötig, wenn zum Beispiel m² bestellt sind und Platten eingelagert werden. Die Menge wird mit den Maßen des Bestandsartikels abgeglichen; der geprüfte Lieferschein gehört dann dazu.</p><div class="field-grid mt">{#each fields.filter((field) => conversionKeys.includes(field.key)) as field}{@render input(field)}{/each}</div></details>{/if}{#if action.requiresReason}<div class="field full">
+            />{/snippet}{#each fields.filter((field) => !conversionKeys.includes(field.key)) as field}{#if goodsReceipt && field.key === "source_document_id" && records.length === 1 && permitted(data, "documents.upload")}<GoodsPhoto order={records[0]} bind:uploading={photoUploading} onready={(page) => { goodsDocuments = [...goodsDocuments, page]; payload.source_document_id ||= page.id; }} />{/if}{#if !(goodsReceipt && field.key === "source_document_id") || goodsLookups.documents?.length || !permitted(data, "documents.upload")}{@render input(field)}{/if}{#if goodsReceipt && field.key === "stock_item_id" && newItemHref}<p class="field-help new-item"><a class="text-link" href={newItemHref}>Neue Platte oder neuen Artikel im Lager anlegen</a></p>{/if}{/each}{#if goodsReceipt}<details class="field full conversion" bind:open={conversionOpen}><summary>In einer anderen Einheit bestellt</summary><p class="field-help">Nur nötig, wenn zum Beispiel m² bestellt sind und Platten eingelagert werden. Die Menge wird mit den Maßen des Bestandsartikels abgeglichen; der geprüfte Lieferschein gehört dann dazu.</p><div class="field-grid mt">{#each fields.filter((field) => conversionKeys.includes(field.key)) as field}{@render input(field)}{/each}</div></details>{/if}{#if action.requiresReason}<div class="field full">
               <label for="action-reason">Begründung *</label><textarea
                 id="action-reason"
                 bind:value={reason}
@@ -644,7 +652,7 @@
         ><button
           class="btn primary"
           type="submit"
-          disabled={busy || leaveBlocked || (fetchOptions && !fetchedOptions) || !!(action.confirmation && !confirmed)}
+          disabled={busy || photoUploading || leaveBlocked || (fetchOptions && !fetchedOptions) || !!(action.confirmation && !confirmed)}
           >{busy ? "Wird ausgeführt …" : action.prefill ? "Speichern" : action.label}<Icon
             name={busy ? "refresh" : "arrow"}
             size={16}

@@ -12,6 +12,24 @@ Zulässige Löschungen werden zusätzlich als separat verschlüsseltes Journal g
 
 `scripts/restore-exercise.ts` darf nur mit eigens bereitgestellter Restore-Konfiguration laufen. Die Datei enthält einen Schutz gegen einen produktiven App-Modus. Sie erstellt ein isoliertes Schema und temporäre private Dateikopien. Sie prüft Snapshot-Signatur, Entschlüsselung, Tabellen, Referenzen und alle konkreten Datei-Hashes; anschließend werden aktuelles Löschjournal sowie Zugangs- und Ausgabesperren angewendet. Probelaufpfade und sichere Prüfergebnisse werden lokal protokolliert. Personenbezogene Klartextdaten und Schlüssel sind keine öffentlichen Testartefakte.
 
+### Letzte Probe: 23.12.2026, lokal mit Testdaten
+
+Stand der Datenbank: 56 Migrationen. Gesichert und in ein isoliertes Schema zurückgespielt wurden 216 Tabellen, 11.538 Zeilen, 447 Fremdschlüssel und 34 Dateien; alle Dateien wurden zurückgelesen und ihre Hashes verglichen. Das nach der Sicherung entstandene Löschjournal wurde eingespielt. Dienst, Verschlüsselung, Signatur und Leserolle waren die echten Programmteile. Datenbank und Dateiablage liefen lokal, die Schlüssel wurden nur für die Probe erzeugt. **Es war keine Wiederherstellung der echten Sicherung.** Dafür sind die Betreiberschlüssel nötig.
+
+Die Probe hat Fehler gefunden, die behoben sind:
+
+- Das Zurückspielen brach bei den Benutzerkonten ab, weil deren Spaltennamen Großbuchstaben enthalten. Eine Wiederherstellung wäre damit seit Ende Oktober gescheitert. Die Sicherungen selbst waren davon nicht betroffen.
+- Der Lesezugang der Sicherung sah den Einführungsstand der Personen nicht (`user_onboarding`, Migration 0056).
+- Die Sicherung behandelte die Ansicht `effective_payment_allocations` wie eine Tabelle.
+- Zeitstempel von Mandant, Konten und Portalzugängen verloren die Mikrosekunden.
+- Die Grenze lag bei 50.000 Zeilen je Tabelle und 250.000 insgesamt. Das Änderungsprotokoll hätte sie nach einigen Betriebsjahren erreicht und die Sicherung angehalten. Jetzt gelten 150.000 und 600.000.
+
+Damit das nicht wieder unbemerkt bleibt, sichert und restauriert die PostgreSQL-Integration bei jedem Lauf das ganze aktuelle Schema und vergleicht jede Zeile (`scripts/restore-integration.ts`). Dateien, Verschlüsselung und Löschjournal prüft weiterhin nur der Probelauf oben. Ein Wartungslauf schreibt zusätzlich Zeitpunkt und Ergebnis der letzten Sicherungen in sein Protokoll.
+
+Für einen lokalen Lauf lassen sich `BACKUP_SECRETS_FILE`, `BACKUP_WORK_DIR`, `TEST_BACKUP_VAULT_URL` und `BACKUP_REHEARSAL_TARGET` setzen.
+
+### Probe vom 17.10.2026
+
 Ausgeführter Probelauf am17.10.2026:197Tabellen,2676Zeilen,375Fremdschlüssel und36physische Dateien; alle kopierten Dateien privat zurückgelesen. Das nach dem Snapshot entstandene Journal wurde erfolgreich eingespielt, einschließlich gelöschter OCR und unverändert erhaltener unabhängiger Dokumentidentität mit gleichen Bytes. Gemessenes RPO62Sekunden, RTO97Sekunden in dieser Entwicklungsprobe. Diese Werte sind ein tatsächlicher Einzeltest und keine garantierte Produktions-SLA.
 
 ## Tatsächliche Wiederaufnahme

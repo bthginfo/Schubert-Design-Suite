@@ -14,7 +14,8 @@ export async function assertDocumentTarget(db:DbClient,ctx:ActorContext,type:str
  const module=moduleBySlug(type),table=module?.table??({studio:'planning_projects',design_revision:'design_revisions',quote_version:'quote_versions'} as Record<string,string>)[type];
  requireRule(table,'DOCUMENT_TARGET','Diesen Dokumentbezug über einen bekannten Fachbereich auswählen.');
  const record=await getRecord(db,table,id);
- if(module)assertPermission(ctx.permissions,module.permission);else assertPermission(ctx.permissions,'planning');
+ // Whoever books the goods files the delivery note with the order, also without the right to order.
+ if(module)assertPermission(ctx.permissions,type==='purchase-orders'?'purchasing.receive':module.permission);else assertPermission(ctx.permissions,'planning');
  if(type==='manufacturer-assets')requireRule(record.status==='draft'&&!record.published_at,'ASSET_FROZEN','Für einen neuen Herstellerstand eine neue Unterlage anlegen. Die bereitgestellte Fassung bleibt erhalten.');
  if(type==='orders')await assertOrderScope(db,ctx,record.id);else if(record.order_id)await assertOrderScope(db,ctx,record.order_id);
 }

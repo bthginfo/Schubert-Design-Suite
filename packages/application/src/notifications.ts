@@ -4,6 +4,7 @@ import {memberPermissions,requireRule} from '@schubert/domain';
 import {withTenant,rows,one,insert,insertMany,type DbClient} from '@schubert/db';
 import {baseData,register,hash,getRecord} from './core.js';
 import {connectionIn} from '@schubert/adapters';
+import {deliveryOverdueSql} from './expected-goods.js';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 const POLICY='notifications/2';
@@ -11,17 +12,20 @@ type Rule={pattern:RegExp;title:string;category:string;permission?:string;roles?
 /** While one of these holds, the work behind an automatically created task is still waiting for somebody. */
 const waiting:Record<string,string>={
  inquiries:"status='new'",receivables:'open_amount>0',payables:'open_amount>0',supplier_invoices:"status IN('draft','received','needs_review')",
- time_submissions:"status='submitted'",time_corrections:"status='requested'",leave_requests:"status='requested'",
+ time_submissions:"status='submitted'",time_corrections:"status='requested'",leave_requests:"status='requested'",purchase_orders:"status IN('approved','sent','supplier_confirmed','partially_received')",
 };
 /** Closes tasks this module created once their record moved on, so nobody has to tick off work that is already done. */
 async function settleTasks(db:DbClient){
  const untouched="t.status='open' AND e.id=t.source_event_id",done="UPDATE tasks t SET status='done',updated_at=now(),version=t.version+1 FROM outbox_events e";
  for(const [table,condition] of Object.entries(waiting))await db.query(`${done} JOIN "${table}" r ON r.id=e.aggregate_id WHERE ${untouched} AND e.aggregate_type=$1 AND NOT(r.${condition})`,[table]);
+ // A reminder is also settled when the supplier names a later day.
+ await db.query(`${done} JOIN purchase_orders r ON r.id=e.aggregate_id WHERE ${untouched} AND e.event_type='system.purchase_order.overdue.v1' AND NOT COALESCE(${deliveryOverdueSql('r')},false)`);
  await db.query(`${done} JOIN job_runs r ON r.id=e.aggregate_id LEFT JOIN price_import_batches b ON r.job_type='catalog.price.stage' AND b.id::text=r.payload->>'batchId' WHERE ${untouched} AND e.aggregate_type='job_runs' AND CASE WHEN r.job_type='catalog.price.stage' AND r.status='completed' THEN COALESCE(b.status<>'needs_review',false) ELSE r.status NOT IN('failed','unavailable','outcome_unknown') END`);
 }
 const rules:Rule[]=[
  {pattern:/^system\.receivable\.overdue\./,title:'Offene Forderung ist überfällig',category:'finance',permission:'finance',route:'receivables',task:true},
  {pattern:/^system\.payable\.overdue\./,title:'Eingangsbeleg ist zur Zahlung fällig',category:'finance',permission:'finance',route:'payables',task:true},
+ {pattern:/^system\.purchase_order\.overdue\./,title:'Lieferung ist überfällig',category:'purchasing',permission:'purchasing',route:'purchase-orders',task:true},
  {pattern:/^(crm\.inquiry\.create|public\.inquiry)\./,title:'Neue Anfrage bearbeiten',category:'sales',permission:'crm',route:'inquiries',task:true},
  {pattern:/^sales\.quote\.accept\./,title:'Angebot wurde angenommen',category:'sales',permission:'sales',route:'orders',task:true},
  {pattern:/^portal\.message\.create\./,title:'Nachricht aus dem Kundenportal',category:'portal',permission:'portal.publish',route:'customers',task:true},

@@ -9,6 +9,8 @@ import {createSuiteReadScope} from '../packages/application/src/assistant-suite.
 import {rolePermissions} from '@schubert/domain';
 import {portalToken,portalLogin,portalContext,portalPage,portalMessage,portalDeclaration} from '../packages/application/src/portal.js';
 import {dispatchNotifications} from '../packages/application/src/notifications.js';
+import {reconcileWork} from '../packages/application/src/reconcile.js';
+import {assertDocumentTarget} from '../packages/application/src/document-access.js';
 import type {ActorContext} from '@schubert/contracts';
 
 /** Regression checks for the operations review: stock, purchasing, time, leave, tasks, imports and lists. */
@@ -175,6 +177,35 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   const due=await make(day(7)),fresh=async(ctx:any)=>(await page(ctx,'')).summary.expectedDeliveries;assert.equal((await fresh(owner)).total,before.total+1);
   await call(owner,'purchasing.order.close',{reason:'Synthetisch beendet'},await record('purchase_orders',received));assert.equal((await fresh(worker)).total,before.total);assert(due);
   for(const role of ['Employee','Planner','Dispatcher'])assert.equal(await fresh(await person(role)),undefined);
+ });
+ await test('An overdue delivery is brought up once per promised day and settles itself',async()=>{
+  const supplier=await call(owner,'purchasing.supplier.create',{name:'Synthetischer Lieferant '+randomUUID()}),product=await call(owner,'catalog.product.create',{name:'Synthetischer Artikel '+randomUUID(),unit:'piece',kind:'merchandise'}),item=await stock({quantity:'0',unit:'piece',product_id:product.id});
+  const make=async(delivery_date:string|null)=>{const po=await call(owner,'purchasing.order.create',{title:'Synthetische Lieferung',supplier_id:supplier.id,currency:'EUR',delivery_date,lines:[{description:'Platte',quantity:'3',unit:'piece',unit_price:'417',tax_rate:'19',product_id:product.id}]});await call(owner,'purchasing.order.approve',{},await record('purchase_orders',po.id));return po.id;};
+  const late=await make('2001-02-03'),moved=await make('2001-02-04'),future=await make('2099-01-01'),undated=await make(null),service={...owner,actorId:'scheduled-reconciliation',actorType:'service' as const};
+  const tasks=(id:string,status='open')=>query("SELECT title,status,description FROM tasks WHERE action_link=$1 AND title='Lieferung ist überfällig' AND status=$2",['/purchase-orders/'+id,status]),settle=async()=>{for(let round=0;round<50&&await dispatchNotifications(owner,500);round++);};
+  await reconcileWork(service);await settle();assert.equal((await tasks(late)).length,1);assert.equal((await tasks(moved)).length,1);assert.equal((await tasks(future)).length+(await tasks(undated)).length,0);
+  const told=await query("SELECT m.role FROM notifications n JOIN memberships m ON m.user_id=n.user_id WHERE n.link=$1 AND n.title='Lieferung ist überfällig'",['/purchase-orders/'+late]);assert(told.some(row=>row.role==='Office'));assert(!told.some(row=>['Workshop','Employee','Planner'].includes(row.role)));
+  // A partial delivery changes the order, not the missed day.
+  await call(owner,'purchasing.goods.receive',{stock_item_id:item.id,quantity:'1',reason:'Teillieferung'},await record('purchase_orders',late));await reconcileWork(service);await settle();assert.equal((await tasks(late)).length,1);
+  await call(owner,'purchasing.goods.receive',{stock_item_id:item.id,quantity:'2',reason:'Rest'},await record('purchase_orders',late));await query("UPDATE purchase_orders SET confirmed_delivery_date='2099-01-01',version=version+1 WHERE id=$1",[moved]);await settle();
+  assert.equal((await tasks(late)).length,0);assert.equal((await tasks(late,'done')).length,1);assert.equal((await tasks(moved)).length,0);assert.equal((await tasks(moved,'done')).length,1);
+  // The new day passes as well: that is news again.
+  await query("UPDATE purchase_orders SET confirmed_delivery_date='2001-03-01',version=version+1 WHERE id=$1",[moved]);await reconcileWork(service);await settle();assert.equal((await tasks(moved)).length,1);
+ });
+ await test('A slab created for a delivery is proposed for it, and its delivery note is filed with the order',async()=>{
+  const worker=await person('Workshop'),supplier=await call(owner,'purchasing.supplier.create',{name:'Synthetischer Lieferant '+randomUUID()}),make=()=>call(owner,'catalog.product.create',{name:'Synthetische Platte '+randomUUID(),unit:'m2',kind:'merchandise'}),first=await make(),second=await make();
+  const line=(product:any,quantity:string)=>({description:'Platte',quantity,unit:'m2',unit_price:'417',tax_rate:'19',product_id:product.id}),created=await call(owner,'purchasing.order.create',{title:'Synthetische Platten',supplier_id:supplier.id,currency:'EUR',lines:[line(first,'4'),line(second,'6')]});await call(owner,'purchasing.order.approve',{},await record('purchase_orders',created.id));
+  const slab=(product:any,unit='m2')=>stock({quantity:'0',unit,kind:'slab',width_mm:'2000',height_mm:'1000',thickness_mm:'30',product_id:product.id}),older=await slab(second),fresh=await slab(second),pieces=await slab(second,'piece'),unrelated=await slab(await make());
+  const lines=async(receive:string)=>(await page(worker,'purchase-orders/'+created.id+'?receive='+encodeURIComponent(receive))).related.lines;
+  assert(older&&(await lines('')).every((row:any)=>!row.created_for&&row.stock_item_id===null));
+  const [untouched,wanted]=await lines(fresh.id);assert.equal(untouched.created_for,undefined);assert.equal(wanted.stock_item_id,fresh.id);assert.equal(Number(wanted.proposed_quantity),2);
+  const converted=(await lines(pieces.id))[1];assert.equal(converted.stock_item_id,pieces.id);assert.equal(converted.proposed_quantity,null);
+  for(const foreign of [unrelated.id,randomUUID(),"' OR 1=1"])assert((await lines(foreign)).every((row:any)=>!row.created_for));
+  await withTenant(worker,db=>assertDocumentTarget(db,worker,'purchase-orders',created.id));const planner=await person('Planner');await assert.rejects(()=>withTenant(planner,db=>assertDocumentTarget(db,planner,'purchase-orders',created.id)),code('FORBIDDEN'));
+  const note=(ctx:ActorContext,status:string)=>withTenant(owner,db=>insert(db,'documents',{...baseData(ctx),name:'Lieferschein',original_name:'l.jpg',...file,visibility:'internal',entity_type:'purchase-orders',entity_id:created.id,status})) as Promise<any>;
+  const book=async(source_document_id:string)=>call(worker,'purchasing.goods.receive',{stock_item_id:fresh.id,quantity:'2',reason:'Lieferschein 4712',source_document_id},await record('purchase_orders',created.id));
+  await assert.rejects(async()=>book((await note(worker,'quarantine')).id),code('GOODS_SOURCE'));await assert.rejects(async()=>book((await note(owner,'available')).id),code('NOT_FOUND'));
+  const checked=await note(worker,'available'),receipt=await book(checked.id);assert.equal(receipt.source_document_id,checked.id);
  });
  await test('A released purchase order stays unchanged, is received by its goods and can be closed honestly',async()=>{
   const supplier=await call(owner,'purchasing.supplier.create',{name:'Synthetischer Lieferant '+randomUUID()}),product=await call(owner,'catalog.product.create',{name:'Synthetischer Artikel '+randomUUID(),unit:'piece',kind:'merchandise'});

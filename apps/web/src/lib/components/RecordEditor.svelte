@@ -51,6 +51,7 @@
     record = null,
     initialValues = {},
     planChanges = null,
+    returnTo,
     onclose,
     onsaved,
   }: {
@@ -59,6 +60,8 @@
     initialValues?: Row;
     /** Takes the current plan over into the open form, where a draft saves itself as with any other edit. */
     planChanges?: PlanChanges | null;
+    /** Where the work goes on after creating, for example the delivery the new slab belongs to. */
+    returnTo?: (id: string) => string;
     onclose: () => void;
     onsaved?: (result: any) => void;
   } = $props();
@@ -862,14 +865,16 @@
       savedInSession = true;
       onsaved?.(result);
       if (close) {
+        const createdId = result.record?.id ?? result.id;
+        const back = !record && createdId ? returnTo?.(createdId) : undefined;
         onclose();
         const number = result.number ?? result.record?.number;
         const id = result.record?.id ?? result.id;
         const href = !record && id ? `/${data.module.slug}/${id}` : undefined;
-        const opens = Boolean(href && continuedRecords.has(data.module.slug));
+        const opens = Boolean(href && (back || continuedRecords.has(data.module.slug)));
         showSavedToast(record ? "Gespeichert." : `Gespeichert. ${data.module.singular}${number ? " " + number : ""} angelegt.`, opens ? undefined : href);
         // The work goes on in the new record; short entries stay in their list.
-        if (opens && href) { leaving = true; await goto(href); }
+        if (opens && href) { leaving = true; await goto(back ?? href); }
         else await refreshAll().catch(() => {});
       }
     } catch (e) {

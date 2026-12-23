@@ -10,7 +10,7 @@
  import TraceDetails from './TraceDetails.svelte';
  import JobDiagnosis from './JobDiagnosis.svelte';
  import WorkReport from './WorkReport.svelte';
-  import { refreshAll, goto } from "$app/navigation";
+  import { afterNavigate, refreshAll, goto, replaceState } from "$app/navigation";
   import { page } from "$app/state";
   import { createHref, paymentHref } from "#lib/client/create-context.ts";
   import type { AppData, Action, Row, Field } from "#lib/client/types.ts";
@@ -136,6 +136,15 @@
       actionError = "";
       }
   });
+  // Back from creating the slab a delivery belongs to: the booking goes on where it was left.
+  afterNavigate(() => untrack(() => {
+    const requested = new URL(window.location.href);
+    if (module.slug !== "purchase-orders" || !requested.searchParams.has("receive")) return;
+    requested.searchParams.delete("receive");
+    const booking = actionList.find((action) => action.name === "purchasing.goods.receive");
+    if (booking) void perform(booking);
+    void replaceState(requested, page.state).catch(() => {});
+  }));
   function areaAllowed(slug: string) {
     return (data.navigation || []).some(
       (item: { slug: string }) => item.slug === slug,

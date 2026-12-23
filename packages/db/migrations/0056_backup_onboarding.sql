@@ -1,0 +1,3 @@
+-- The backup reader saw no onboarding progress, because it belongs to one person each. Same rule as for the personal settings.
+DROP POLICY own_onboarding ON user_onboarding;
+CREATE POLICY own_onboarding ON user_onboarding USING(tenant_id::text=current_setting('app.tenant_id',true) AND legal_entity_id::text=current_setting('app.legal_entity_id',true) AND (actor_id=current_setting('app.actor_id',true) OR current_user='schubert_backup')) WITH CHECK(tenant_id::text=current_setting('app.tenant_id',true) AND legal_entity_id::text=current_setting('app.legal_entity_id',true) AND actor_id=current_setting('app.actor_id',true));

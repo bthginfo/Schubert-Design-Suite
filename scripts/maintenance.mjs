@@ -57,6 +57,12 @@ export async function runMaintenance(db,sources,release){
   }catch(error){await db.query('ROLLBACK');throw error;}
  }finally{await db.query('SELECT pg_advisory_unlock(4201781)').catch(()=>{});}
 }
+/** How old the last proven backup is and how the latest attempts ended. Read-only, for the release protocol. */
+export async function backupState(db){
+ const state=(await rows(db,"SELECT status,last_snapshot_at,dirty_version::text,backed_version::text FROM backup_states ORDER BY updated_at DESC LIMIT 1"))[0]??null;
+ const jobs=await rows(db,"SELECT status,left(last_error,200) last_error,updated_at FROM job_runs WHERE job_type='backup.create' ORDER BY updated_at DESC LIMIT 3");
+ return{state,jobs};
+}
 /** The encrypted backup reads as a role of its own, never as the owner. */
 export async function ensureBackupReader(db,secret){
  const role=(await rows(db,"SELECT rolsuper,rolcreatedb,rolcreaterole,rolbypassrls FROM pg_roles WHERE rolname='schubert_backup'"))[0];
@@ -73,7 +79,7 @@ async function build(){
  const {default:pg}=await import('pg'),db=new pg.Client({connectionString,ssl:{rejectUnauthorized:true}});await db.connect();
  try{
   if(process.env.BACKUP_DB_PASSWORD)await ensureBackupReader(db,process.env.BACKUP_DB_PASSWORD);
-  const evidence={complete:true,commit:release.commit,checkedAt:new Date().toISOString(),...await runMaintenance(db,await readMigrations('migrations'),release)};
+  const evidence={complete:true,commit:release.commit,checkedAt:new Date().toISOString(),...await runMaintenance(db,await readMigrations('migrations'),release),backup:await backupState(db)};
   console.log(JSON.stringify({maintenanceEvidence:evidence}));
   await mkdir('public',{recursive:true});await writeFile('public/index.html','<!doctype html><html lang="de"><meta name="robots" content="noindex"><title>Schemaaktualisierung</title><p>Die Datenbankmigration wurde erfolgreich geprüft.</p></html>');
   await writeFile('public/maintenance.json',JSON.stringify({complete:true,commit:release.commit,applied:evidence.applied}));

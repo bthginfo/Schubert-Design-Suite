@@ -155,10 +155,11 @@ export const guides:HelpGuide[]=[
   'Sagt der Lieferant einen Termin zu, die Zusage mit ihrem Beleg bestätigen.',
   'Bei Ankunft zählen und „Wareneingang buchen“. Die Bestellung zeigt, wie viel noch fehlt. Bestellungen ohne Lagerartikel mit „Bestellung abschließen“ beenden.',
  ]},
- {id:'goods-receipt',section:'stock',permission:'purchasing.receive',title:'Lieferung annehmen',intro:'Ware zählen und in den Bestand buchen.',href:'/purchase-orders',action:'Bestellungen öffnen',words:'wareneingang lieferschein anlieferung lieferung zählen',steps:[
+ {id:'goods-receipt',section:'stock',permission:'purchasing.receive',title:'Lieferung annehmen',intro:'Ware zählen und in den Bestand buchen.',href:'/purchase-orders',action:'Bestellungen öffnen',words:'wareneingang lieferschein anlieferung lieferung zählen foto fotografieren platte',steps:[
   'Die Bestellung öffnen, zu der die Lieferung gehört. Die Bestellnummer steht meist auf dem Lieferschein.',
   'Ware zählen und auf Schäden ansehen. „Wareneingang buchen“ wählen. Artikel und offene Menge sind vorgeschlagen, wenn genau ein Artikel passt.',
-  'Bestandsartikel, erhaltene Menge und Lieferscheinnummer eintragen, bei Bedarf den Lieferschein als Datei anhängen.',
+  'Ist es eine neue Platte? „Neue Platte oder neuen Artikel im Lager anlegen“ öffnen und speichern. Danach stehen Sie wieder in der Buchung, die Platte ist eingetragen.',
+  'Erhaltene Menge und Lieferscheinnummer eintragen und den Lieferschein mit „Foto aufnehmen“ fotografieren. Er liegt dann bei der Bestellung.',
   'Kommt der Rest später, buchen Sie dann noch einmal. Die Bestellung zeigt, wie viel fehlt.',
  ]},
  {id:'supplier-invoice',section:'stock',permission:'finance',title:'Eingangsrechnung prüfen',intro:'Rechnung mit Bestellung und Lieferung vergleichen.',href:'/supplier-invoices',action:'Rechnungseingang öffnen',words:'lieferantenrechnung bezahlen freigabe',steps:[

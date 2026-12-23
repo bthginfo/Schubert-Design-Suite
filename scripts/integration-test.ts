@@ -21,6 +21,7 @@ import {uxFlowIntegration} from './ux-flow-integration.js';
 import {feedbackIntegration} from './feedback-integration.js';
 import {opsReviewIntegration} from './ops-review-integration.js';
 import {maintenanceIntegration} from './maintenance-integration.js';
+import {restoreIntegration} from './restore-integration.js';
 import {importIntegration} from './import-integration.js';
 import 'dotenv/config';
 import {config} from 'dotenv';
@@ -162,5 +163,6 @@ await assistantSuiteIntegration(actor,test);
 await importIntegration(actor,test);
 await opsReviewIntegration(actor,test);
 await maintenanceIntegration(test,{tenantId,legalEntityId:legalId});
+await restoreIntegration(test,{tenantId,legalEntityId:legalId});
 console.log(`${checks} PostgreSQL integration checks passed.`);
 }finally{await closePools();}
