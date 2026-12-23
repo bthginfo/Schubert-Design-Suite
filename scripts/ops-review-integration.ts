@@ -10,6 +10,7 @@ import {rolePermissions} from '@schubert/domain';
 import {portalToken,portalLogin,portalContext,portalPage,portalMessage,portalDeclaration} from '../packages/application/src/portal.js';
 import {dispatchNotifications} from '../packages/application/src/notifications.js';
 import {reconcileWork} from '../packages/application/src/reconcile.js';
+import {scheduleBackupIn} from '../packages/application/src/backup.js';
 import {assertDocumentTarget} from '../packages/application/src/document-access.js';
 import type {ActorContext} from '@schubert/contracts';
 
@@ -191,6 +192,14 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   assert.equal((await tasks(late)).length,0);assert.equal((await tasks(late,'done')).length,1);assert.equal((await tasks(moved)).length,0);assert.equal((await tasks(moved,'done')).length,1);
   // The new day passes as well: that is news again.
   await query("UPDATE purchase_orders SET confirmed_delivery_date='2001-03-01',version=version+1 WHERE id=$1",[moved]);await reconcileWork(service);await settle();assert.equal((await tasks(moved)).length,1);
+ });
+ await test('A backup is due after a change and once a week without one',async()=>{
+  const before=process.env.BACKUP_VAULT_URL,undo=new Error('undo');process.env.BACKUP_VAULT_URL='http://127.0.0.1:1';
+  try{for(const [backed,age,expected] of [[5,'1 day',0],[4,'1 day',1],[5,'7 days',1]] as const)await assert.rejects(()=>withTenant(owner,async db=>{
+   await db.query("UPDATE job_runs SET status='completed' WHERE job_type='backup.create'");await db.query('DELETE FROM backup_states');
+   await db.query("INSERT INTO backup_states(tenant_id,legal_entity_id,status,dirty_version,backed_version,last_snapshot_at) VALUES($1,$2,'secured',5,$3,now()-$4::interval)",[owner.tenantId,owner.legalEntityId,backed,age]);
+   await scheduleBackupIn(db,owner);const open=(await db.query("SELECT count(*)::int n FROM job_runs WHERE job_type='backup.create' AND status='pending'")).rows[0].n;assert.equal(open,expected);throw undo;
+  }),error=>error===undo);}finally{if(before===undefined)delete process.env.BACKUP_VAULT_URL;else process.env.BACKUP_VAULT_URL=before;}
  });
  await test('A slab created for a delivery is proposed for it, and its delivery note is filed with the order',async()=>{
   const worker=await person('Workshop'),supplier=await call(owner,'purchasing.supplier.create',{name:'Synthetischer Lieferant '+randomUUID()}),make=()=>call(owner,'catalog.product.create',{name:'Synthetische Platte '+randomUUID(),unit:'m2',kind:'merchandise'}),first=await make(),second=await make();
