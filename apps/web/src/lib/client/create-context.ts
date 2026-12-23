@@ -16,6 +16,9 @@ export function createContext(fields:Field[],lookups:Lookups,params:URLSearchPar
   // A missing annual entitlement is opened from the leave request that needs it.
   else if(field.type==='number'&&field.key==='year'&&/^20\d{2}$/.test(proposed))result[field.key]=proposed;
   else if(field.type==='select'&&field.key==='kind'&&proposed==='annual'&&field.options?.some(option=>option.value==='annual'))result[field.key]=proposed;
+  // A new stock item for a goods receipt starts empty and in the ordered unit; the receipt then adds the quantity.
+  else if(field.type==='select'&&field.key==='unit'&&field.options?.some(option=>option.value===proposed))result[field.key]=proposed;
+  else if(field.type==='number'&&field.key==='quantity'&&proposed==='0')result[field.key]=proposed;
   // Editable text comes from explicit in-app start values, never URL text.
   else if(Object.hasOwn(initialValues,field.key)&&['title','notes'].includes(field.key)&&['text','textarea'].includes(field.type)&&proposed.length<=20000)result[field.key]=proposed;
   // A payment that starts at an open document proposes its direction, amount and reference; all of them stay editable.

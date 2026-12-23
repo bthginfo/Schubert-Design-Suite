@@ -131,6 +131,24 @@
   const leaveBlocked = $derived(action.name === "workforce.leave.approve" && records.length === 1 && !!data.summary?.leaveDecision?.balance && (!data.summary.leaveDecision.balance.enough || !!data.summary.leaveDecision.balance.obstacle));
   const goodsReceipt = $derived(action.name === "purchasing.goods.receive");
   const orderedGoods = $derived(goodsReceipt ? ((data.related?.lines || []) as Row[]).filter((line) => line.product_id && (line.line_type ?? "item") === "item" && (!line.optional || line.selected)) : []);
+  /** Starts from what is still missing. The person counts and corrects it before confirming. */
+  const openGoods = $derived(orderedGoods.filter((line) => dec(line.open_quantity ?? line.quantity ?? 0).gt(0)));
+  function takeGoods(line: Row) {
+    payload.stock_item_id = line.stock_item_id ?? "";
+    payload.quantity = line.stock_item_id ? dec(line.proposed_quantity).toString().replace(".", ",") : "";
+    payload.purchase_order_line_id = orderedGoods.length > 1 ? line.id : "";
+  }
+  // A further slab is a stock item of its own, so the way there keeps the ordered product.
+  const newItemHref = $derived.by(() => {
+    const line = openGoods.find((item) => item.id === payload.purchase_order_line_id) ?? openGoods[0];
+    return line && permitted(data, "inventory") ? "/stock?" + new URLSearchParams({ create: "1", product_id: line.product_id, unit: line.unit, quantity: "0" }) : "";
+  });
+  let goodsStarted = false;
+  $effect.pre(() => {
+    if (goodsStarted || !goodsReceipt || openGoods.length !== 1) return;
+    goodsStarted = true;
+    if (openGoods[0].stock_item_id) takeGoods(openGoods[0]);
+  });
   const stockAction = $derived(/^inventory\.(stock\.(reserve|move)|cutting\.complete)$/.test(action.name));
   const stockFree = (record: Row) => dec(record.quantity ?? 0).minus(record.reserved_quantity ?? 0).toString();
   // A single slab can only be reserved as a whole, so its quantity is not a question.
@@ -153,7 +171,7 @@
   const goodsHelp: Record<string, string> = {
     stock_item_id: "Nur Bestandsartikel der bestellten Produkte.",
     purchase_order_line_id: "Nur nötig, wenn derselbe Artikel mehrfach bestellt ist.",
-    quantity: "In der Einheit des Bestandsartikels.",
+    quantity: "In der Einheit des Bestandsartikels. Tragen Sie ein, was tatsächlich angekommen ist.",
     reason: "", source_document_id: "Erscheint hier nach der Sicherheitsprüfung.", ordered_quantity: "",
     unit_conversion_statement: "Zum Beispiel „2 Platten je 2,80 × 0,65 m, Lieferschein 4711“.",
   };
@@ -533,7 +551,7 @@
             Maschinen- und Transportleistungen zum Auftrag. Eine Gutschrift wird
             mit negativem Betrag verrechnet. Diese Zuordnung erzeugt keine
             zweite Zahlung.
-          </p>{/if}{#if action.name === "workforce.leave.approve" && records.length === 1 && data.summary?.leaveDecision}<div class="mb"><LeaveDecision decision={data.summary.leaveDecision} employeeId={permitted(data, "hr") ? records[0]!.employee_id : undefined} /></div>{/if}{#if action.name === "sales.order.cancel" && records.length === 1 && data.summary?.orderCancel}<OrderCancelFacts facts={data.summary.orderCancel} />{/if}{#if goodsReceipt}{#if orderedGoods.length}<ul class="goods-open" aria-label="Offene Mengen">{#each orderedGoods as line}<li><span>{line.description}</span><strong>{display(line.received_quantity ?? "0", "quantity")} von {display(line.quantity, "quantity")} {display(line.unit)} erhalten</strong></li>{/each}</ul>{:else}<div class="notice warning mb"><Icon name="alert" /><div><strong>Keine Position mit Lagerartikel</strong><p>Der Wareneingang bucht Lagerbestand und braucht dafür ein Produkt aus „Produkte & Leistungen“. Diese Bestellung enthält nur frei beschriebene Positionen. Ist die Lieferung da, beenden Sie die Bestellung mit „Bestellung abschließen“.</p></div></div>{/if}{/if}{#if action.name === "workforce.leave.cancel"}<p
+          </p>{/if}{#if action.name === "workforce.leave.approve" && records.length === 1 && data.summary?.leaveDecision}<div class="mb"><LeaveDecision decision={data.summary.leaveDecision} employeeId={permitted(data, "hr") ? records[0]!.employee_id : undefined} /></div>{/if}{#if action.name === "sales.order.cancel" && records.length === 1 && data.summary?.orderCancel}<OrderCancelFacts facts={data.summary.orderCancel} />{/if}{#if goodsReceipt}{#if orderedGoods.length}<ul class="goods-open" aria-label="Offene Mengen">{#each orderedGoods as line}<li><span>{line.description}</span><strong>{display(line.received_quantity ?? "0", "quantity")} von {display(line.quantity, "quantity")} {display(line.unit)} erhalten</strong>{#if openGoods.length > 1 && line.stock_item_id}<button type="button" class="btn small" aria-pressed={payload.purchase_order_line_id === line.id} onclick={() => takeGoods(line)}>{payload.purchase_order_line_id === line.id ? "Ausgewählt" : "Diese Position buchen"}</button>{/if}</li>{/each}</ul>{:else}<div class="notice warning mb"><Icon name="alert" /><div><strong>Keine Position mit Lagerartikel</strong><p>Der Wareneingang bucht Lagerbestand und braucht dafür ein Produkt aus „Produkte & Leistungen“. Diese Bestellung enthält nur frei beschriebene Positionen. Ist die Lieferung da, beenden Sie die Bestellung mit „Bestellung abschließen“.</p></div></div>{/if}{/if}{#if action.name === "workforce.leave.cancel"}<p
             class="field-help mb"
           >
             Die bestätigte Abwesenheit erhält nachvollziehbare Gegenbuchungen.
@@ -586,7 +604,7 @@
               mappingKind={action.name === "finance.bank.import.stage"
                 ? "bank"
                 : undefined}
-            />{/snippet}{#each fields.filter((field) => !conversionKeys.includes(field.key)) as field}{@render input(field)}{/each}{#if goodsReceipt}<details class="field full conversion" bind:open={conversionOpen}><summary>In einer anderen Einheit bestellt</summary><p class="field-help">Nur nötig, wenn zum Beispiel m² bestellt sind und Platten eingelagert werden. Die Menge wird mit den Maßen des Bestandsartikels abgeglichen; der geprüfte Lieferschein gehört dann dazu.</p><div class="field-grid mt">{#each fields.filter((field) => conversionKeys.includes(field.key)) as field}{@render input(field)}{/each}</div></details>{/if}{#if action.requiresReason}<div class="field full">
+            />{/snippet}{#each fields.filter((field) => !conversionKeys.includes(field.key)) as field}{@render input(field)}{#if goodsReceipt && field.key === "stock_item_id" && newItemHref}<p class="field-help new-item"><a class="text-link" href={newItemHref}>Neue Platte oder neuen Artikel im Lager anlegen</a></p>{/if}{/each}{#if goodsReceipt}<details class="field full conversion" bind:open={conversionOpen}><summary>In einer anderen Einheit bestellt</summary><p class="field-help">Nur nötig, wenn zum Beispiel m² bestellt sind und Platten eingelagert werden. Die Menge wird mit den Maßen des Bestandsartikels abgeglichen; der geprüfte Lieferschein gehört dann dazu.</p><div class="field-grid mt">{#each fields.filter((field) => conversionKeys.includes(field.key)) as field}{@render input(field)}{/each}</div></details>{/if}{#if action.requiresReason}<div class="field full">
               <label for="action-reason">Begründung *</label><textarea
                 id="action-reason"
                 bind:value={reason}

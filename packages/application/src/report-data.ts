@@ -2,7 +2,7 @@ import {orderProgress} from './order-progress.js';
 import {berlinDay} from './business-day.js';
 import {one,rows,type DbClient} from '@schubert/db';
 import type {ActorContext} from '@schubert/contracts';
-import {requireRule,dec,money} from '@schubert/domain';
+import {requireRule,dec,holidayRegionSql,money} from '@schubert/domain';
 import {createHash} from 'node:crypto';
 import {orderCostRow,capacityRows,materialForecast,liquidityForecast} from './report-calculations.js';
 export const REPORT_DEFINITION_VERSION='schubert-controlling/2026-10-17.2';
@@ -119,7 +119,7 @@ async function operationalReportData(db:DbClient,start:string,end:string,unit:st
  FROM employees e CROSS JOIN dates d
  LEFT JOIN LATERAL(SELECT * FROM employment_periods WHERE employee_id=e.id AND status IN('active','approved') AND starts_on<=d.day AND(ends_on IS NULL OR ends_on>=d.day) ORDER BY starts_on DESC LIMIT 1)p ON TRUE
  LEFT JOIN LATERAL(SELECT * FROM work_schedules WHERE employee_id=e.id AND status='approved' AND valid_from<=d.day AND(valid_until IS NULL OR valid_until>=d.day) ORDER BY valid_from DESC LIMIT 1)s ON TRUE
- LEFT JOIN LATERAL(SELECT * FROM work_calendars WHERE region=p.holiday_region AND year=EXTRACT(year FROM d.day) AND status='approved' LIMIT 1)c ON TRUE
+ LEFT JOIN LATERAL(SELECT * FROM work_calendars WHERE ${holidayRegionSql('region')}=${holidayRegionSql('p.holiday_region')} AND year=EXTRACT(year FROM d.day) AND status='approved' ORDER BY approved_at DESC NULLS LAST LIMIT 1)c ON TRUE
  WHERE e.active AND(e.employment_start IS NULL OR e.employment_start<=d.day) AND(e.employment_end IS NULL OR e.employment_end>=d.day)),daily AS(
  SELECT b.*,CASE WHEN contract_hours IS NULL OR(vacation AND paid_leave_hours IS NULL) THEN NULL ELSE GREATEST(contract_hours-COALESCE(paid_leave_hours,0)-contract_hours*COALESCE(nonvacation_fraction,0),0) END available_hours FROM daily_base b)
  SELECT to_char(now() AT TIME ZONE 'Europe/Berlin','YYYY-MM-DD') today,

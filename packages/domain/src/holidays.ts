@@ -1,9 +1,19 @@
 /** Statutory public holidays of the German states. A proposal for the holiday calendar; a person still checks and confirms it. */
 const states:Record<string,string>={BW:'Baden-Württemberg',BY:'Bayern',BE:'Berlin',BB:'Brandenburg',HB:'Bremen',HH:'Hamburg',HE:'Hessen',MV:'Mecklenburg-Vorpommern',NI:'Niedersachsen',NW:'Nordrhein-Westfalen',RP:'Rheinland-Pfalz',SL:'Saarland',SN:'Sachsen',ST:'Sachsen-Anhalt',SH:'Schleswig-Holstein',TH:'Thüringen'};
+const everyday:Record<string,string>={nrw:'NW',rlp:'RP',meckpomm:'MV',nds:'NI',bawue:'BW'};
 const plain=(value:string)=>value.trim().toLowerCase().replace(/^de-/,'').replaceAll('ü','ue').replace(/[^a-z]/g,'');
+export const germanStates=Object.values(states);
 /** State code for „Bayern“, „BY“ or „DE-BY“; null for any other region. */
 export function germanState(region:unknown):string|null{
- const wanted=plain(String(region??''));return Object.keys(states).find(code=>code.toLowerCase()===wanted||plain(states[code]!)===wanted)??null;
+ const wanted=plain(String(region??''));return (Object.hasOwn(everyday,wanted)?everyday[wanted]!:null)??Object.keys(states).find(code=>code.toLowerCase()===wanted||plain(states[code]!)===wanted)??null;
+}
+/** One spelling per state, so employment and calendar meet: „RLP“ and „DE-RP“ become „Rheinland-Pfalz“. Any other region stays as written. */
+export function holidayRegion(value:unknown):string{const state=germanState(value);return state?states[state]!:String(value??'').trim();}
+export const sameHolidayRegion=(a:unknown,b:unknown)=>holidayRegion(a).toLowerCase()===holidayRegion(b).toLowerCase();
+/** The same comparison inside a query; `column` is a fixed name from our own code. Approved records keep their original spelling. */
+export function holidayRegionSql(column:string):string{
+ const spellings=Object.entries(states).map(([code,name])=>{const known=[code.toLowerCase(),plain(name),...Object.keys(everyday).filter(short=>everyday[short]===code)];return `WHEN regexp_replace(replace(regexp_replace(lower(trim(${column})),'^de-',''),'ü','ue'),'[^a-z]','','g') IN(${known.map(item=>`'${item}'`).join(',')}) THEN '${name.toLowerCase()}'`;});
+ return `CASE ${spellings.join(' ')} ELSE lower(trim(${column})) END`;
 }
 /** Easter Sunday in the Gregorian calendar (Meeus/Jones/Butcher). */
 function easter(year:number):number{

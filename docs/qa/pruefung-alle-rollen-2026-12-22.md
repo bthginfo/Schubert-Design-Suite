@@ -43,3 +43,5 @@ Ein früherer Lauf hatte zwei rote Tests: die Studio-Kopfzeile (Fehler, behoben)
 Nicht geprüft: Safari und iPhone, echter Mailversand, echter Dokumentdienst, echte KI-Antworten in diesem Durchgang. Übersprungen sind zwei Tests mit dem echten Dokumentdienst und einer mit Live-Abruf der Herstellerkataloge.
 
 Nachtrag 23.12.: Die Werkstatt bucht Wareneingänge jetzt selbst, ohne Preise, Entwürfe und Lieferantenstamm. Dabei gefunden und behoben: Nettobetrag und Rabatt einzelner Positionen wurden an Rollen ohne Preisrecht mitgeliefert, obwohl der Einzelpreis ausgeblendet war.
+
+Nachtrag 23.12., zweiter Teil: Der Produktionsbuild bricht jetzt ab, wenn der Datenbank eine Migration des Stands fehlt (geprüft mit fehlender und mit geänderter Migration). Der Wareneingang schlägt Artikel und offene Menge vor. Die Feiertagsregion ist eine Auswahl der Bundesländer; „RLP“, „DE-RP“ und „Rheinland-Pfalz“ gelten als dieselbe Region. „Heute“ zeigt erwartete und überfällige Lieferungen. Dabei gefunden und behoben: Eine Platte, die schon vollständig im Bestand ist, wurde beim Wareneingang angeboten und dann abgelehnt.

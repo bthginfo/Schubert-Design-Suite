@@ -3,7 +3,7 @@ import {berlinDay} from './business-day.js';
 import {manualTime,proposeCorrection,effectiveSessions,dayTotals} from './time-review.js';
 import {z} from 'zod';
 import {one,rows} from '@schubert/db';
-import {DomainError,assertVersion,assertPermission,dec,durationSeconds,laborCost,requireRule} from '@schubert/domain';
+import {DomainError,assertVersion,assertPermission,dec,durationSeconds,holidayRegion,laborCost,requireRule} from '@schubert/domain';
 import {register,getRecord,nextNumber,hash,assertOrderScope,type Runtime} from './core.js';
 import {assertLegalScope} from './catalog.js';
 import {affectedAssignments,vacationBasis} from './leave-decision.js';
@@ -11,6 +11,7 @@ async function ownEmployee(r:Runtime,requested?:string){const employeeId=request
 register('workforce.employee.create','hr',async r=>{
  const optional=(value:unknown)=>value===''||value===null?undefined:value;
  const p=z.object({name:z.string().trim().min(2),email:z.preprocess(optional,z.email().optional()),user_id:z.preprocess(optional,z.string().optional()),team_name:z.preprocess(optional,z.string().optional()),employment_start:z.preprocess(optional,z.iso.date().optional()),employment_end:z.preprocess(optional,z.iso.date().optional()),weekly_hours:z.preprocess(optional,z.string().optional()),work_pattern:z.preprocess(optional,z.string().optional()),holiday_region:z.preprocess(optional,z.string().min(1).optional()),annual_leave:z.preprocess(optional,z.string().optional())}).parse(r.payload);
+ if(p.holiday_region)p.holiday_region=holidayRegion(p.holiday_region);
  const hasSchedule=!!(p.weekly_hours||p.work_pattern||p.holiday_region||p.annual_leave);
  let pattern:number[]|null=null;
  if(hasSchedule){

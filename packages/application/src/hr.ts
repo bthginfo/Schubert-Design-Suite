@@ -1,6 +1,6 @@
 import {one,rows,type DbClient} from '@schubert/db';
 import type {ActorContext} from '@schubert/contracts';
-import {requireRule,assertFreshAuth,assertVersion,dec} from '@schubert/domain';
+import {requireRule,assertFreshAuth,assertVersion,dec,sameHolidayRegion} from '@schubert/domain';
 import {register,getRecord} from './core.js';
 const date=(value:unknown)=>new Date(value instanceof Date?value:typeof value==='number'?value:String(value)).toISOString().slice(0,10);
 const days=['mon','tue','wed','thu','fri','sat','sun'];
@@ -26,11 +26,11 @@ export async function timeAccountBalance(db:DbClient,ctx:ActorContext){
  const data=await one<any>(db,`SELECT
  (SELECT COALESCE(jsonb_agg(x),'[]'::jsonb) FROM(SELECT * FROM employment_periods WHERE employee_id=$1 AND status IN('active','approved') ORDER BY starts_on DESC)x) employment,
  (SELECT COALESCE(jsonb_agg(x),'[]'::jsonb) FROM(SELECT * FROM work_schedules WHERE employee_id=$1 AND status='approved' ORDER BY valid_from DESC)x) schedules,
- (SELECT COALESCE(jsonb_agg(x),'[]'::jsonb) FROM(SELECT region,year,holidays FROM work_calendars WHERE status='approved' AND year BETWEEN EXTRACT(year FROM $2::date) AND EXTRACT(year FROM $3::date))x) calendars,
+ (SELECT COALESCE(jsonb_agg(x),'[]'::jsonb) FROM(SELECT region,year,holidays FROM work_calendars WHERE status='approved' AND year BETWEEN EXTRACT(year FROM $2::date) AND EXTRACT(year FROM $3::date) ORDER BY approved_at DESC NULLS LAST)x) calendars,
  (SELECT COALESCE(sum(l.seconds),0)::text FROM time_account_ledger l LEFT JOIN time_submissions s ON s.id=l.submission_id LEFT JOIN time_corrections c ON c.id=l.correction_id LEFT JOIN time_sessions t ON t.id=c.session_id WHERE l.employee_id=$1 AND COALESCE(l.effective_on,s.starts_on,(t.started_at AT TIME ZONE 'Europe/Berlin')::date) BETWEEN $2::date AND $3::date) actual`,[ctx.employeeId,from,asOf]);
  let target=dec(0);for(let i=0;i<n;i++){
   const point=new Date(Date.parse(from)+i*86400000),day=point.toISOString().slice(0,10),employment=data.employment.find((p:any)=>date(p.starts_on)<=day&&(!p.ends_on||date(p.ends_on)>=day));if(!employment)continue;
-  const schedule=data.schedules.find((s:any)=>date(s.valid_from)<=day&&(!s.valid_until||date(s.valid_until)>=day)),calendar=data.calendars.find((c:any)=>c.region===employment.holiday_region&&c.year===point.getUTCFullYear());
+  const schedule=data.schedules.find((s:any)=>date(s.valid_from)<=day&&(!s.valid_until||date(s.valid_until)>=day)),calendar=data.calendars.find((c:any)=>sameHolidayRegion(c.region,employment.holiday_region)&&c.year===point.getUTCFullYear());
   if(!schedule||!calendar)return {timeBalance:null,timeBalanceAsOf:asOf,timeBalanceMessage:!schedule?'Für einen Zeitraum fehlt das bestätigte Arbeitsmodell.':'Der bestätigte Feiertagskalender fehlt für einen Zeitraum.'};
   if(!calendar.holidays.includes(day))target=target.add(dec(schedule[days[(point.getUTCDay()+6)%7]]??0).mul(3600));
  }

@@ -1,3 +1,4 @@
+import {holidayRegion} from '@schubert/domain';
 import type { Row } from './types';
 import {fieldName,fieldNames,isStatusKey,statusNames,valueName,valueNames} from '@schubert/contracts';
 import {authErrorMessage} from './auth-errors';
@@ -86,6 +87,7 @@ export function display(value:any,key='',data?:{lookups?:Record<string,{id:strin
   if((/_id$/.test(key)||key==='assigned_to')&&typeof value==='string'&&data?.lookups){const match=Object.values(data.lookups).flat().find(v=>v.id===value);if(match)return match.name;if(/^[0-9a-f-]{36}$/i.test(value))return 'Bezeichnung nicht verfügbar';}
   if(typeof value==='object')return Array.isArray(value)?`${value.length} Einträge`:Object.entries(value).filter(([,v])=>typeof v!=='object').map(([k,v])=>`${label(k)}: ${v}`).join(' · ');
   if(key==='mime_type')return fileKind(String(value));
+  if(key==='holiday_region'||key==='region')return holidayRegion(value);
   if(isStatusKey(key))return statuses[value]||value;
   if(/amount|total_net|total_gross|(?:net|gross|tax)_total|price|budget_net|cost_total|balance|value_eur|value_net/.test(key)&&Number.isFinite(Number(value)))return new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(Number(value));
   if(/(?:_at|_date|_on|_of)$|^date$/.test(key)&&!Number.isNaN(Date.parse(value)))return new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',...(/_at$/.test(key)?{timeStyle:'short' as const}:{}),timeZone:'Europe/Berlin'}).format(new Date(value));

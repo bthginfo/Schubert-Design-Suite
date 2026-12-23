@@ -17,6 +17,8 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
  const call=async(ctx:ActorContext,name:string,payload:Record<string,unknown>={},record?:any):Promise<any>=>{const result=await executeCommand(ctx,{name,id:record?.id,expectedVersion:record?.version,idempotencyKey:randomUUID(),payload});invalidateReads(ctx);return result;};
  const query=(sql:string,params:unknown[]=[])=>withTenant(owner,db=>rows<any>(db,sql,params));
  const record=(table:string,id:string)=>withTenant(owner,db=>one<any>(db,'SELECT * FROM '+table+' WHERE id=$1',[id])) as Promise<any>;
+ /** Finds the amounts of the test order as whole numbers, never as digits inside an identifier. */
+ const priced=(value:unknown)=>/(?<![\w-])(?:417|1251|1488)(?:\.\d+)?(?![\w-])/.test(JSON.stringify(value));
  const page=(ctx:ActorContext,path:string):Promise<any>=>{invalidateReads(ctx);const url=new URL('https://test.invalid/'+path);return loadPage(ctx,url.pathname,url);};
  const code=(expected:string)=>(error:any)=>{assert.equal(error.code,expected);return true;};
  const person=async(role='Employee'):Promise<ActorContext>=>{const marker=randomUUID(),user=await call(owner,'administration.user.create',{name:'Synthetische Person '+marker,email:'ops-'+marker+'@example.invalid',password:'Synthetic!'+randomUUID(),role}),profile=await call(owner,'workforce.employee.create',{name:user.name,user_id:user.user_id});return{...actor(role),role:role as ActorContext['role'],permissions:rolePermissions[role as keyof typeof rolePermissions],actorId:user.user_id,employeeId:profile.id};};
@@ -150,12 +152,29 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   await assert.rejects(()=>call(worker,'purchasing.order.approve',{},created),code('FORBIDDEN'));
   await assert.rejects(()=>page(worker,'purchase-orders/'+created.id),code('NOT_FOUND'));
   await call(owner,'purchasing.order.approve',{},await record('purchase_orders',created.id));const po=await record('purchase_orders',created.id),shown=await page(worker,'purchase-orders/'+po.id);
-  assert.deepEqual(shown.module.actions.filter((step:any)=>step.permission).map((step:any)=>step.name),['purchasing.goods.receive']);assert(!/417|1251|1488/.test(JSON.stringify([shown.detail,shown.related])));
+  assert.deepEqual(shown.module.actions.filter((step:any)=>step.permission).map((step:any)=>step.name),['purchasing.goods.receive']);assert(!priced([shown.detail,shown.related]));
   assert(shown.navigation.some((area:any)=>area.slug==='purchase-orders'));for(const slug of ['suppliers','material-requirements','supplier-invoices']){assert(!shown.navigation.some((area:any)=>area.slug===slug));await assert.rejects(()=>page(worker,slug),code('FORBIDDEN'));}
   assert.deepEqual((await referenceSearch(worker,'stock',{parentId:po.id})).map((row:any)=>row.id),[item.id]);
-  const receipt=await call(worker,'purchasing.goods.receive',{stock_item_id:item.id,quantity:'3',reason:'Lieferschein 4711'},po);assert(!/417|1251/.test(JSON.stringify(receipt)));
+  // The only item in the ordered unit is proposed with what is missing; a second one leaves the choice to the person.
+  const area=await stock({quantity:'0',unit:'m2',product_id:product.id}),line=async()=>(await page(worker,'purchase-orders/'+po.id)).related.lines[0];
+  assert.deepEqual([(await line()).stock_item_id,(await line()).open_quantity],[item.id,'3']);assert.deepEqual((await referenceSearch(worker,'stock',{parentId:po.id})).map((row:any)=>row.id),[item.id,area.id]);
+  // A slab that is already in stock completely cannot take more, so it is neither offered nor proposed.
+  const full=await stock({quantity:'2',unit:'m2',kind:'slab',width_mm:'2000',height_mm:'1000',thickness_mm:'30',product_id:product.id});assert(!(await referenceSearch(worker,'stock',{parentId:po.id})).some((row:any)=>row.id===full.id));
+  const receipt=await call(worker,'purchasing.goods.receive',{stock_item_id:item.id,quantity:'3',reason:'Lieferschein 4711'},po);assert(!priced(receipt));
   assert.equal((await record('purchase_orders',po.id)).status,'received');assert.equal(Number((await record('stock_items',item.id)).quantity),3);
   for(const role of ['Employee','Planner','Dispatcher'])await assert.rejects(async()=>page(await person(role),'purchase-orders'),code('FORBIDDEN'));
+ });
+ await test('The start page names goods that are due or overdue to those who receive them, without prices',async()=>{
+  const worker=await person('Workshop'),supplier=await call(owner,'purchasing.supplier.create',{name:'Synthetischer Lieferant '+randomUUID()}),product=await call(owner,'catalog.product.create',{name:'Synthetischer Artikel '+randomUUID(),unit:'piece',kind:'merchandise'});
+  const day=(offset:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(Date.now()+offset*86400000));
+  const make=async(delivery_date:string,release=true)=>{const po=await call(owner,'purchasing.order.create',{title:'Synthetische Lieferung',supplier_id:supplier.id,currency:'EUR',delivery_date,lines:[{description:'Platte',quantity:'3',unit:'piece',unit_price:'417',tax_rate:'19',product_id:product.id}]});if(release)await call(owner,'purchasing.order.approve',{},await record('purchase_orders',po.id));return po.id;};
+  // Earlier than anything else in the fixture, so the shortened list shows them.
+  const overdue=await make('2001-01-02'),received=await make('2001-01-03'),draft=await make('2001-01-04',false),later=await make(day(8)),before=(await page(worker,'')).summary.expectedDeliveries;
+  assert.equal(before.items[0].id,overdue);assert.equal(before.items[0].expected_on,'2001-01-02');assert.equal(before.items[0].supplier_name,supplier.name);assert.equal(before.items[0].confirmed,false);assert(!priced(before));
+  assert.equal(before.items[1].id,received);assert(!before.items.some((row:any)=>[draft,later].includes(row.id)));
+  const due=await make(day(7)),fresh=async(ctx:any)=>(await page(ctx,'')).summary.expectedDeliveries;assert.equal((await fresh(owner)).total,before.total+1);
+  await call(owner,'purchasing.order.close',{reason:'Synthetisch beendet'},await record('purchase_orders',received));assert.equal((await fresh(worker)).total,before.total);assert(due);
+  for(const role of ['Employee','Planner','Dispatcher'])assert.equal(await fresh(await person(role)),undefined);
  });
  await test('A released purchase order stays unchanged, is received by its goods and can be closed honestly',async()=>{
   const supplier=await call(owner,'purchasing.supplier.create',{name:'Synthetischer Lieferant '+randomUUID()}),product=await call(owner,'catalog.product.create',{name:'Synthetischer Artikel '+randomUUID(),unit:'piece',kind:'merchandise'});
@@ -214,10 +233,10 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   assert.equal((await balance()).enough,false);const entitlement=await call(owner,'workforce.entitlement.create',{employee_id:colleague.employeeId,year:2027,days:'28',kind:'annual'});assert.equal((await balance()).draft,true);
   await call(owner,'workforce.entitlement.approve',{reason:'Laut Vertrag geprüft'},entitlement);const blocked=await balance();assert.equal(blocked.enough,true);assert.match(blocked.obstacle.message,/01\.02\.2027/);assert(['employment-periods','work-schedules'].includes(blocked.obstacle.area));
   await assert.rejects(()=>call(owner,'workforce.leave.approve',{},holiday),(error:any)=>error.message===blocked.obstacle.message);
-  const release=async(name:string,payload:Record<string,unknown>)=>call(owner,name+'.approve',{reason:'Laut Vertrag geprüft'},await call(owner,name+'.create',payload)),region='Synthetische Region '+randomUUID();
-  await release('workforce.employment',{employee_id:colleague.employeeId,starts_on:'2027-01-01',weekly_hours:'40',holiday_region:region});assert.equal((await balance()).obstacle.area,'work-schedules');
+  const release=async(name:string,payload:Record<string,unknown>)=>call(owner,name+'.approve',{reason:'Laut Vertrag geprüft'},await call(owner,name+'.create',payload)),region='DE-RP';
+  await release('workforce.employment',{employee_id:colleague.employeeId,starts_on:'2027-01-01',weekly_hours:'40',holiday_region:'RLP'});assert.equal((await balance()).obstacle.area,'work-schedules');
   await release('workforce.schedule',{employee_id:colleague.employeeId,valid_from:'2027-01-01',mon:'8',tue:'8',wed:'8',thu:'8',fri:'8',sat:'0',sun:'0'});assert.equal((await balance()).obstacle.area,'work-calendars');
-  const calendar=await release('workforce.calendar',{name:'Synthetische Feiertage',region,year:2027,holiday_dates:'2027-01-01\n25.12.2027'});assert.deepEqual(calendar.holidays,['2027-01-01','2027-12-25']);
+  const calendar=await release('workforce.calendar',{name:'Synthetische Feiertage',region,year:2027,holiday_dates:'2027-01-01\n25.12.2027'});assert.equal(calendar.region,'Rheinland-Pfalz');assert.deepEqual(calendar.holidays,['2027-01-01','2027-12-25']);
   assert.equal((await balance()).obstacle,null);assert.equal((await call(owner,'workforce.leave.approve',{},holiday)).status,'approved');
   // Opening balance and credit share the same protection: released once, then frozen.
   const opening=await release('workforce.time_opening',{employee_id:colleague.employeeId,as_of:'2027-01-01',hours:'2.5',reason:'Übernommener Saldo'});assert.equal(opening.seconds,9000);

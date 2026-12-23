@@ -2,6 +2,7 @@
   import {searchableSelect} from '#lib/client/searchable-select.ts';
   import {valueLabels} from '#lib/client/api.ts';
   import {countries,normalizeCountry} from '@schubert/contracts';
+  import {germanState,germanStates,holidayRegion} from '@schubert/domain';
   import {page} from '$app/state';
   import type {Field,Row} from '#lib/client/types.ts';
   import {inlineHelp} from '#lib/client/field-help.ts';
@@ -12,8 +13,12 @@
   const id=$derived(`${prefix}-${field.key}`);
   const help=$derived(helpText??inlineHelp(field));
   const descriptions=$derived([help?`${id}-help`:'',error?`${id}-error`:''].filter(Boolean).join(' ')||undefined);
+  // Employment and calendar have to name the same region, so states are chosen. Any other region can still be written.
+  const regionField=$derived(['holiday_region','region'].includes(field.key));
+  let ownRegion=$state(false);
+  const writtenRegion=$derived(ownRegion||!!value&&!germanState(value));
   const assignedOnly=$derived(['Employee','Workshop'].includes(String(page.data.context?.role)));
-  const emptyReference=$derived(({ ...(referenceParentId?{stock:'Zum bestellten Produkt gibt es noch keinen Bestandsartikel. Legen Sie ihn zuerst unter Lager & Naturstein an.'}:{}), 'report-rules':'Noch keine freigegebene Bewertungsregel auswählbar. Lassen Sie die fachliche Grundlage im Bereich Regeln & Freigaben prüfen.', 'design-revisions':'Noch kein technisch freigegebener Planstand auswählbar. Prüfen und bestätigen Sie die passende Revision im Planungsstudio.', 'documents':'Noch kein geprüftes Original auswählbar. Laden Sie die Datei hoch und warten Sie ihre Sicherheitsprüfung ab.', 'document-versions':'Noch keine geprüfte Originalversion auswählbar. Laden Sie den Nachweis privat hoch und warten Sie seine Sicherheitsprüfung ab.', 'bank-accounts':'Noch keine bestätigte eigene Bankverbindung auswählbar. Die Geschäftsführung prüft und bestätigt das Konto in den Betriebseinstellungen.', 'receivables':'Für diesen Kunden gibt es keine offene Forderung. Forderungen entstehen erst, wenn eine Rechnung ausgestellt ist: Rechnungsentwurf unter Büro → Rechnungen ausstellen, dann hier zuordnen.', 'orders':assignedOnly?'Kein passender Auftrag gefunden. Sie sehen nur Aufträge, für die Sie eingeplant sind.':'Kein passender Auftrag gefunden. Nach Auftragsnummer (z. B. AUF-2026-00060) oder Kundenname suchen.', 'customers':'Kein passender Kunde gefunden. Nach Name oder Kundennummer suchen oder den Kunden zuerst anlegen.', 'team':'Keine passende Person gefunden. Nach Namen suchen.'} as Record<string,string>)[field.reference||'']||'Noch kein Eintrag auswählbar. Suchbegriff ändern oder den passenden Eintrag zuerst anlegen.');
+  const emptyReference=$derived(({ ...(referenceParentId?{stock:'Zum bestellten Produkt gibt es keinen freien Bestandsartikel. Legen Sie ihn zuerst mit der Menge 0 an.'}:{}), 'report-rules':'Noch keine freigegebene Bewertungsregel auswählbar. Lassen Sie die fachliche Grundlage im Bereich Regeln & Freigaben prüfen.', 'design-revisions':'Noch kein technisch freigegebener Planstand auswählbar. Prüfen und bestätigen Sie die passende Revision im Planungsstudio.', 'documents':'Noch kein geprüftes Original auswählbar. Laden Sie die Datei hoch und warten Sie ihre Sicherheitsprüfung ab.', 'document-versions':'Noch keine geprüfte Originalversion auswählbar. Laden Sie den Nachweis privat hoch und warten Sie seine Sicherheitsprüfung ab.', 'bank-accounts':'Noch keine bestätigte eigene Bankverbindung auswählbar. Die Geschäftsführung prüft und bestätigt das Konto in den Betriebseinstellungen.', 'receivables':'Für diesen Kunden gibt es keine offene Forderung. Forderungen entstehen erst, wenn eine Rechnung ausgestellt ist: Rechnungsentwurf unter Büro → Rechnungen ausstellen, dann hier zuordnen.', 'orders':assignedOnly?'Kein passender Auftrag gefunden. Sie sehen nur Aufträge, für die Sie eingeplant sind.':'Kein passender Auftrag gefunden. Nach Auftragsnummer (z. B. AUF-2026-00060) oder Kundenname suchen.', 'customers':'Kein passender Kunde gefunden. Nach Name oder Kundennummer suchen oder den Kunden zuerst anlegen.', 'team':'Keine passende Person gefunden. Nach Namen suchen.'} as Record<string,string>)[field.reference||'']||'Noch kein Eintrag auswählbar. Suchbegriff ändern oder den passenden Eintrag zuerst anlegen.');
 </script>
 <div class:full={field.type==='textarea'} class="field">
   {#if field.key==='tax_splits'}<TaxSplits {id} bind:value/>{:else if field.key==='outputs'}<CuttingOutputs bind:value {source} {lookups}/>{:else if field.key==='datev_mapping'}<DatevMapping {id} bind:value/>{:else if field.key==='mapping'}<span class="field-label">Spalten aus der Quelldatei zuordnen</span><MappingEditor bind:value kind={mappingKind}/>{:else if field.key==='work_pattern'}
@@ -28,6 +33,13 @@
         {#if value&&!normalizeCountry(String(value))}<option value={value}>Bisherige Angabe prüfen: {value}</option>{/if}
         {#each countries as country}<option value={country.value}>{country.label}</option>{/each}
       </select>
+    {:else if regionField}
+      <select use:searchableSelect={writtenRegion?'other':holidayRegion(value)} {id} value={writtenRegion?'other':holidayRegion(value)} onchange={(event)=>{const chosen=event.currentTarget.value;ownRegion=chosen==='other';value=ownRegion?'':chosen;}} required={field.required} aria-invalid={!!error} aria-describedby={descriptions}>
+        <option value="">Bitte auswählen</option>
+        {#each germanStates as state}<option value={state}>{state}</option>{/each}
+        <option value="other">Andere Region</option>
+      </select>
+      {#if writtenRegion}<input type="text" bind:value aria-label="Name der anderen Feiertagsregion" placeholder="Zum Beispiel Augsburg" required={field.required}/>{/if}
     {:else if field.key==='user_id'&&lookups.users}
       <ReferencePicker {id} bind:value reference="users" initial={lookups.users} required={field.required} invalid={!!error} describedBy={descriptions}/>
     {:else if field.type==='textarea'}

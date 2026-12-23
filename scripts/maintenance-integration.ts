@@ -2,11 +2,22 @@ import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {readMigrations,runMaintenance} from './maintenance.mjs';
+import {verifyRelease} from './verify-release-database.mjs';
 
 type Runner=(name:string,run:()=>Promise<void>)=>Promise<void>;
 /** Rehearses a production release against the disposable test database; every rehearsal ends without a trace. */
 export async function maintenanceIntegration(test:Runner,scope:{tenantId:string;legalEntityId:string}){
  assert(process.env.DATABASE_MIGRATION_URL&&process.env.VERCEL_ENV!=='production'&&process.env.APP_ENV!=='production','Only against a disposable database.');
+ await test('A production build stops when the database lacks a migration of its release',async()=>{
+  const db=new pg.Client({connectionString:process.env.DATABASE_URL});await db.connect();
+  try{
+   const sources=await readMigrations('packages/db/migrations'),extra={name:'9998_later.sql',sql:'SELECT 1',checksum:'0'};
+   assert.deepEqual(await verifyRelease(db,sources),{verified:sources.length,newer:0});assert.equal((await verifyRelease(db,sources.slice(0,-1))).newer,1);
+   await assert.rejects(()=>verifyRelease(db,[...sources,extra]),/missing in the database: 9998_later\.sql/);
+   await assert.rejects(()=>verifyRelease(db,[{...sources[0]!,checksum:'0'},...sources.slice(1)]),/differ from this release: 0001/);
+   await assert.rejects(()=>db.query("DELETE FROM schema_migrations WHERE name='none'"),(error:any)=>error.code==='42501');
+  }finally{await db.end();}
+ });
  await test('A release applies its migrations completely or not at all',async()=>{
   const db=new pg.Client({connectionString:process.env.DATABASE_MIGRATION_URL});await db.connect();
   try{

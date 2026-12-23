@@ -28,6 +28,11 @@ describe('Editable quote start values',()=>{
       for(const key of params.keys())if(key!=='create')expect(target.fields.some(field=>field.key===key),slug+' '+key).toBe(true);
     }
   });
+  it('starts a stock item for a goods receipt empty, in the ordered unit',()=>{
+    const fields=moduleBySlug('stock')!.fields,lookups={products:[{id:customer,name:'Test'}]};
+    expect(createContext(fields,lookups,new URLSearchParams({product_id:customer,unit:'m2',quantity:'0'}))).toEqual({product_id:customer,unit:'m2',quantity:'0'});
+    expect(createContext(fields,lookups,new URLSearchParams({unit:'erfunden',quantity:'5'}))).toEqual({});
+  });
   it('opens a missing annual entitlement for the person and year of the leave request',()=>{
     const fields=moduleBySlug('leave-entitlements')!.fields,lookups={employees:[{id:customer,name:'Test'}],team:[{id:customer,name:'Test'}]};
     const params=new URL(entitlementHref(customer,2031,false),'https://test.invalid').searchParams;

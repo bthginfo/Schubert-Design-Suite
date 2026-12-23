@@ -157,7 +157,7 @@ export const guides:HelpGuide[]=[
  ]},
  {id:'goods-receipt',section:'stock',permission:'purchasing.receive',title:'Lieferung annehmen',intro:'Ware zählen und in den Bestand buchen.',href:'/purchase-orders',action:'Bestellungen öffnen',words:'wareneingang lieferschein anlieferung lieferung zählen',steps:[
   'Die Bestellung öffnen, zu der die Lieferung gehört. Die Bestellnummer steht meist auf dem Lieferschein.',
-  'Ware zählen und auf Schäden ansehen. „Wareneingang buchen“ wählen.',
+  'Ware zählen und auf Schäden ansehen. „Wareneingang buchen“ wählen. Artikel und offene Menge sind vorgeschlagen, wenn genau ein Artikel passt.',
   'Bestandsartikel, erhaltene Menge und Lieferscheinnummer eintragen, bei Bedarf den Lieferschein als Datei anhängen.',
   'Kommt der Rest später, buchen Sie dann noch einmal. Die Bestellung zeigt, wie viel fehlt.',
  ]},

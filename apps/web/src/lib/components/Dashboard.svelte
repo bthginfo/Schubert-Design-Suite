@@ -50,11 +50,18 @@
   const dueDay=(row:Row)=>row.due_date?String(row.due_date).slice(0,10):'';
   const isLate=(row:Row)=>!!dueDay(row)&&dueDay(row)<todayKey;const isToday=(row:Row)=>dueDay(row)===todayKey;
   function dueText(value:any){if(!value)return '';const day=String(value).slice(0,10);return day<todayKey?'Überfällig seit '+display(day,'due_date'):day===todayKey?'Heute fällig':'Fällig am '+display(day,'due_date');}
+  const deliveries=$derived<{items:Row[];total:number}>(data.summary?.expectedDeliveries??{items:[],total:0});
+  /** A wish is not a promise: only a date the supplier confirmed is stated as such. */
+  function arrival(row:Row){const day=display(row.expected_on,'due_date');return row.expected_on<todayKey?'Überfällig seit '+day:(row.expected_on===todayKey?'Heute':'Am '+day)+(row.confirmed?'':' gewünscht');}
   const fieldSummary=$derived([agenda.length?`${agendaCount} ${agendaCount===1?'Einsatz':'Einsätze'}`:'',workPackages.length?`${workPackages.length} ${workPackages.length===1?'Arbeitspaket':'Arbeitspakete'}`:'',tasks.length?`${taskCount} ${taskCount===1?'Aufgabe':'Aufgaben'}`:''].filter(Boolean).join(' · '));
   /** A company without any business yet gets the first steps instead of a page of zeros. */
   const fresh=$derived(data.connected&&!employee&&!orders.length&&!tasks.length&&!agenda.length&&!data.summary?.receivables?.length&&metricItems.every((item:{value:unknown})=>['0','—','0,00 €'].includes(String(item.value).replace(/\u00a0/g,' '))||String(item.value).startsWith('0 ')));
 </script>
 {#snippet agendaList()}<div class="agenda">{#each [...agenda].sort((a:Row,b:Row)=>String(a.start_at||a.starts_at).localeCompare(String(b.start_at||b.starts_at))) as appointment}<article class="agenda-row"><time class="agenda-time">{berlinDay.format(new Date(appointment.starts_at))<todayKey?'Seit Vortag':time(appointment.starts_at)}</time><div class="agenda-marker"></div><div><a class="agenda-title" href={`/assignments/${appointment.id}`}>{recordName(appointment)}</a><p class="agenda-sub">{appointment.order_name||[appointment.order_number,appointment.order_title].filter(Boolean).join(' · ')||display(appointment.order_id,'order_id',data)}{appointment.location?` · ${appointment.location}`:''}</p>{#if appointment.status==='draft'}<span class="status warning agenda-status">Noch nicht bestätigt</span>{/if}</div></article>{/each}</div>{/snippet}
+{#snippet expectedGoods()}{#if deliveries.items.length}<section class="panel" aria-labelledby="goods-title">
+  <header class="panel-header"><h2 id="goods-title">Erwartete Lieferungen</h2><a class="text-link" href="/purchase-orders?status=active">{deliveries.total>deliveries.items.length?`Alle ${deliveries.total} ansehen`:'Bestellungen'}<Icon name="chevron" size={15}/></a></header>
+  <ul class="work-list stacked">{#each deliveries.items as delivery}<li><a href={`/purchase-orders/${delivery.id}`}><span class="work-copy"><strong>{recordName(delivery)}</strong><span>{[delivery.supplier_name,delivery.number,delivery.status==='partially_received'?'Rest fehlt':''].filter(Boolean).join(', ')}</span></span><span class="work-due" class:late={delivery.expected_on<todayKey} class:today={delivery.expected_on===todayKey}>{arrival(delivery)}</span></a></li>{/each}</ul>
+</section>{/if}{/snippet}
 {#snippet todayAgenda()}{#if agenda.length}<section class="panel" id="tagesplanung"><header class="panel-header"><div><h2>{employee?'Meine Einsätze heute':'Heute im Betrieb'}</h2><p>{agendaCount>agenda.length?`Die ersten ${agenda.length} von ${agendaCount} Einsätzen heute`:'Termine und Einsätze in zeitlicher Reihenfolge'}</p></div>{#if can('dispatch')}<a class="text-link" href="/dispatch">Einsatzplan<Icon name="arrow" size={14}/></a>{/if}</header>{@render agendaList()}</section>{:else}<section class="agenda-empty" id="tagesplanung" aria-label={employee?'Meine Einsätze heute':'Heute im Betrieb'}><Icon name="calendar" size={20}/><div><h3>Heute noch ohne feste Termine</h3><p>{employee?'Sobald Sie für heute eingeteilt sind, erscheint Ihr Einsatz hier.':'Neue Einsätze für Werkstatt, Aufmaß oder Montage können Sie im Einsatzplan anlegen.'}</p></div><a class="text-link" href={can('dispatch')?'/dispatch':'/orders'}>{can('dispatch')?'Zum Einsatzplan':'Meine Aufträge öffnen'}<Icon name="arrow" size={15}/></a></section>{/if}{/snippet}
 
 <div class="page-heading dashboard-heading" data-tour="today-heading">
@@ -82,6 +89,7 @@
 
 <div class="dashboard-columns" class:single-column={fresh&&!warnings.length||!canAgenda&&!canOrders&&(employee||!can('tasks'))}>
   <div class="stack">
+    {#if employee}{@render expectedGoods()}{/if}
     {#if (can('tasks')&&!employee&&!fresh)||warnings.length}<section class="panel" aria-labelledby="tasks-title">
       <header class="panel-header"><h2 id="tasks-title">Offene Aufgaben</h2>{#if can('tasks')&&!employee&&taskCount}<a class="text-link" href="/tasks?status=active" aria-label={'Alle '+taskCount+' offenen Aufgaben'}>Alle {taskCount} ansehen<Icon name="chevron" size={15}/></a>{/if}</header>
       <ul class="work-list">
@@ -98,6 +106,7 @@
   </div>
   <div class="stack">
     {#if canAgenda&&!fresh}{@render todayAgenda()}{/if}
+    {#if !employee}{@render expectedGoods()}{/if}
     <section class="panel" aria-labelledby="quick-title"><header class="panel-header"><h2 id="quick-title">Schnellzugriff</h2></header><div class="quick-links">{#each quickLinks as link}<a class="quick-link" href={link.href}><Icon name={link.icon} size={19}/>{link.name}</a>{/each}{#if !quickLinks.length}<a class="quick-link" href="/account"><Icon name="users" size={19}/>Meinen Zugang verwalten</a>{/if}</div></section>
   </div>
 </div>
@@ -123,6 +132,7 @@
 .work-copy span{color:var(--muted);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
 .work-due{flex:none;color:var(--muted);font-size:14px;text-align:right}
 .work-due.today{color:var(--warning);font-weight:600}.work-due.late{color:var(--danger);font-weight:600}
+.stacked a{flex-wrap:wrap;gap:2px 16px}.stacked .work-copy{flex-basis:100%}.stacked .work-due{text-align:left}
 .quiet-note{padding:18px 20px;font-size:15px}
 @media(max-width:1000px){.dashboard-columns{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.figures{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}.figures a{padding:12px 14px}.figure-value{font-size:22px}.dashboard-columns,.stack{gap:16px}.work-list a{flex-wrap:wrap;gap:4px 12px;padding:12px 14px}.work-copy{flex:1 1 100%}.work-due{text-align:left}.quiet-note{padding:16px 14px}}

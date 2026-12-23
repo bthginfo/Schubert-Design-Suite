@@ -17,7 +17,7 @@ export async function vacationBasis(db:DbClient,employeeId:string,year:number){
  return (await one<any>(db,`SELECT
    COALESCE((SELECT jsonb_agg(x) FROM(SELECT * FROM employment_periods WHERE employee_id=$1 AND status IN('active','approved') ORDER BY starts_on DESC)x),'[]'::jsonb) employment,
    COALESCE((SELECT jsonb_agg(x) FROM(SELECT * FROM work_schedules WHERE employee_id=$1 AND status='approved' ORDER BY valid_from DESC)x),'[]'::jsonb) schedules,
-   COALESCE((SELECT jsonb_agg(x) FROM(SELECT region,year,holidays FROM work_calendars WHERE year=$2 AND status='approved')x),'[]'::jsonb) calendars,
+   COALESCE((SELECT jsonb_agg(x) FROM(SELECT region,year,holidays FROM work_calendars WHERE year=$2 AND status='approved' ORDER BY approved_at DESC NULLS LAST)x),'[]'::jsonb) calendars,
    (SELECT CASE WHEN count(*)>0 THEN sum(days) ELSE NULL END FROM leave_entitlements WHERE employee_id=$1 AND year=$2 AND status='approved') entitlement,
    (SELECT COALESCE(sum(days),0) FROM leave_ledger WHERE employee_id=$1 AND year=$2) ledger`,[employeeId,year]))!;
 }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { normalizeCountry, type ModuleDefinition } from '@schubert/contracts';
-import { DomainError } from '@schubert/domain';
+import { DomainError, holidayRegion } from '@schubert/domain';
 
 export function validatedFields(module: ModuleDefinition, payload: Record<string, unknown>, partial = false) {
   const result: Record<string, unknown> = {};
@@ -44,6 +44,8 @@ export function validatedFields(module: ModuleDefinition, payload: Record<string
       if (!code) fail('COUNTRY', 'Ein Land aus der Liste auswählen.');
       value = code;
     }
+    // Employment and calendar meet through this name, so one state has one spelling.
+    if (['holiday_region', 'region'].includes(field.key)) value = holidayRegion(value);
     if (field.key === 'currency') {
       value = String(value).trim().toUpperCase();
       if (!/^[A-Z]{3}$/.test(value as string)) fail('CURRENCY', 'Eine dreistellige Belegwährung wie EUR eintragen.');

@@ -106,7 +106,7 @@ const help:Record<string,string>={
   payment_blocked:'Eine Sperre verhindert die Behandlung als freigegebene Auszahlung. Die tatsächliche Zahlung bleibt ein eigener Nachweis.',
   active:'Deaktivieren erhält historische Referenzen. Bestehende Geschäftsdokumente werden nicht gelöscht.',
   weekly_hours:'Vertraglich bestätigte Wochenstunden. Das konkrete Soll pro Wochentag legen Sie zusätzlich unter Arbeitsmodelle fest.',
-  holiday_region:'Die bestätigte Feiertagsregion muss mit dem passenden Feiertagskalender übereinstimmen.',
+  holiday_region:'Bundesland des Arbeitsorts. Dafür gilt der Feiertagskalender desselben Bundeslands.',
   holiday_dates:'Alle tatsächlich geltenden Feiertage des gewählten Jahres angeben, ein Datum je Zeile, zum Beispiel 25.12.2027. Eine leere Liste bedeutet ausdrücklich keine hinterlegten Feiertage.',
   mon:'Bestätigte Sollstunden am Montag. Bei einem arbeitsfreien Tag ausdrücklich 0 eintragen.',
   tue:'Bestätigte Sollstunden am Dienstag. Bei einem arbeitsfreien Tag ausdrücklich 0 eintragen.',
