@@ -14,7 +14,7 @@ Zulässige Löschungen werden zusätzlich als separat verschlüsseltes Journal g
 
 ### Letzte Probe: 23.12.2026, lokal mit Testdaten
 
-Stand der Datenbank: 56 Migrationen. Gesichert und in ein isoliertes Schema zurückgespielt wurden 216 Tabellen, 11.538 Zeilen, 447 Fremdschlüssel und 34 Dateien; alle Dateien wurden zurückgelesen und ihre Hashes verglichen. Das nach der Sicherung entstandene Löschjournal wurde eingespielt. Dienst, Verschlüsselung, Signatur und Leserolle waren die echten Programmteile. Datenbank und Dateiablage liefen lokal, die Schlüssel wurden nur für die Probe erzeugt. **Es war keine Wiederherstellung der echten Sicherung.** Dafür sind die Betreiberschlüssel nötig.
+Stand der Datenbank: 56 Migrationen. Gesichert und in ein isoliertes Schema zurückgespielt wurden 216 Tabellen, 11.666 Zeilen, 447 Fremdschlüssel und 38 Dateien; alle Dateien wurden zurückgelesen und ihre Hashes verglichen. Das nach der Sicherung entstandene Löschjournal wurde eingespielt. Dienst, Verschlüsselung, Signatur und Leserolle waren die echten Programmteile. Datenbank und Dateiablage liefen lokal, die Schlüssel wurden nur für die Probe erzeugt. **Es war keine Wiederherstellung der echten Sicherung.** Dafür sind die Betreiberschlüssel nötig.
 
 Die Probe hat Fehler gefunden, die behoben sind:
 
