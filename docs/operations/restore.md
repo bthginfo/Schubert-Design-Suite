@@ -26,6 +26,8 @@ Die Probe hat Fehler gefunden, die behoben sind:
 
 Damit das nicht wieder unbemerkt bleibt, sichert und restauriert die PostgreSQL-Integration bei jedem Lauf das ganze aktuelle Schema und vergleicht jede Zeile (`scripts/restore-integration.ts`). Dateien, Verschlüsselung und Löschjournal prüft weiterhin nur der Probelauf oben. Ein Wartungslauf schreibt zusätzlich Zeitpunkt und Ergebnis der letzten Sicherungen in sein Protokoll.
 
+Den Sicherungsdienst (`apps/backup-worker`) baut kein Push mit. Nach einer Änderung wird er eigens in das Vercel-Projekt `schubert-suite-backup` ausgeliefert, und die Adresse `schubert-suite-vault.vercel.app` muss danach ausdrücklich auf die neue Auslieferung gesetzt werden; sonst arbeitet die alte Fassung weiter. Zuletzt geschehen am 23.12.2026.
+
 Für einen lokalen Lauf lassen sich `BACKUP_SECRETS_FILE`, `BACKUP_WORK_DIR`, `TEST_BACKUP_VAULT_URL` und `BACKUP_REHEARSAL_TARGET` setzen.
 
 ### Probe vom 17.10.2026
