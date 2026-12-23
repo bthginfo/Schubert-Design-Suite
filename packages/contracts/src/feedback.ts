@@ -4,7 +4,7 @@ import {modules} from './modules.js';
 export const feedbackCategories={bug:'Fehler',usability:'Bedienung unklar',idea:'Verbesserungsidee',other:'Sonstiges'} as const;
 export const feedbackStatuses={new:'Neu',triaged:'Geprüft',planned:'Geplant',in_progress:'In Bearbeitung',resolved:'Behoben',closed:'Abgeschlossen'} as const;
 export const feedbackPriorities={normal:'Normal',high:'Hoch',urgent:'Dringend'} as const;
-const settingsTabs=['company','finance','numbering','bank','integrations','usage','feedback','approvals','modules','users','privacy','account'];
+const settingsTabs=['system','company','finance','numbering','planning-quotes','bank','integrations','usage','feedback','approvals','modules','users','privacy','account'];
 const pages:Record<string,string>={...Object.fromEntries(modules.map(m=>[m.slug,m.label])),'':'Heute',studio:'Planungsstudio',settings:'Einstellungen',account:'Mein Zugang',help:'Hilfe & Einführung',reports:'Auswertungen',time:'Zeiterfassung'};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 /** Retain only known routes, record IDs and enumerated settings tabs. Never search terms or tokens. */

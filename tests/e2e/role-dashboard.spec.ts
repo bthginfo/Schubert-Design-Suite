@@ -82,3 +82,10 @@ test('A customer signs into the separate project portal, posts a message and clo
     await expect(client.locator('.portal-message')).toHaveCount(0);
   }finally{await external.close();}
 });
+
+test('Owner and technical admin see the state of the backup, and a missing store is named as such',async({page,browser})=>{
+  await login(page,'OWNER');await page.goto('/settings?tab=system');
+  const panel=page.getByRole('region',{name:'Datensicherung'});await expect(panel).toContainText('Nicht eingerichtet');await expect(panel).toContainText('Es entstehen keine Sicherungen.');await expect(panel.getByRole('button',{name:'Jetzt sichern'})).toHaveCount(0);
+  const phone=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  try{const technician=await phone.newPage();await login(technician,'TECHADMIN');await technician.goto('/settings?tab=system');await expect(technician.getByRole('region',{name:'Datensicherung'})).toBeVisible();expect(await technician.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();}finally{await phone.close();}
+});

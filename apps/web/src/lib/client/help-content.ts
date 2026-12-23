@@ -254,6 +254,12 @@ export const guides:HelpGuide[]=[
   'Fehlt ein Dienst oder eine Einstellung, zuerst das beheben.',
   'Danach „Erneut ausführen“. Ist unklar, ob ein Versand oder KI-Aufruf schon angekommen ist, zuerst beim Anbieter nachsehen.',
  ]},
+ {id:'backup',section:'admin',permission:'system',title:'Datensicherung prüfen',intro:'Sehen, wann zuletzt gesichert wurde.',href:'/settings?tab=system',action:'System & Dienste öffnen',words:'backup sicherung sichern wiederherstellen datenverlust kopie',steps:[
+  'Unter „System & Dienste“ steht ganz oben die letzte Sicherung mit Datum und Umfang.',
+  'Gesichert wird von allein: kurz nach Änderungen und mindestens einmal pro Woche.',
+  '„Jetzt sichern“ hilft vor einem größeren Umbau, etwa einem Import. Bestätigen Sie mit Ihrem Passwort.',
+  'Bleibt eine Sicherung länger als acht Tage aus, bekommen Sie eine Mitteilung und eine Aufgabe.',
+ ]},
 ];
 export const faqs:HelpFaq[]=[
  {section:'start',q:'Warum sehe ich einen Bereich nicht?',a:'Sie sehen, was zu Ihrer Rolle gehört. Brauchen Sie mehr, wenden Sie sich an die Verwaltung. Bitte keinen fremden Zugang mitbenutzen.'},

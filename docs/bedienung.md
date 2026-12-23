@@ -158,6 +158,8 @@ Nachrichten und Erklärungen des Kunden stehen in der Kundenakte und am betroffe
 
 ## Einstellungen und Hilfe bei Problemen
 
+**Datensicherung.** Unter **Administration → System & Dienste** sehen Inhaber und Technik, wann zuletzt gesichert wurde und ob es seitdem Änderungen gibt. Gesichert wird von allein, kurz nach Änderungen und mindestens wöchentlich. **Jetzt sichern** stößt eine zusätzliche Sicherung an. Bleibt sie länger als acht Tage aus, kommt eine Mitteilung mit Aufgabe.
+
 Der Superadmin verwaltet unter **Integrationen** den E-Mail-Versand, den Zugang zu Claude, einen optionalen Bild- und Sprachdienst sowie Kostengrenzen. Unter **Modell je Aufgabe** ist voreingestellt, welche Aufgaben Sonnet 5.6 und welche Opus 5.6 übernimmt; **Empfehlung wiederherstellen** setzt eigene Änderungen zurück. Opus 5.6 setzt beim Anbieter eine Aufbewahrung der Anfragen von 30 Tagen voraus. Ein neuer Schlüssel wird serverseitig verschlüsselt; bereits gestartete KI-Aufträge bleiben ihrer bisherigen Verbindung zugeordnet. Unklare Anbieteraufrufe reservieren das Budget bis zur begründeten Klärung.
 
 Prüfen Sie bei einem Fehler zuerst den angezeigten Verarbeitungsstand. Ein laufender PDF- oder Bildauftrag muss nicht neu erstellt werden. Bei unbekanntem E-Mail-Ausgang prüfen Sie die Message-ID beim Mailanbieter; dieselbe Nachricht wird nicht blind erneut gesendet. Die Systemübersicht zeigt fehlgeschlagene Aufträge und ihren sicheren Wiederholungsweg.

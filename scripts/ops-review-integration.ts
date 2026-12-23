@@ -11,6 +11,7 @@ import {portalToken,portalLogin,portalContext,portalPage,portalMessage,portalDec
 import {dispatchNotifications} from '../packages/application/src/notifications.js';
 import {reconcileWork} from '../packages/application/src/reconcile.js';
 import {scheduleBackupIn} from '../packages/application/src/backup.js';
+import {backupStatus} from '../packages/application/src/backup-status.js';
 import {assertDocumentTarget} from '../packages/application/src/document-access.js';
 import type {ActorContext} from '@schubert/contracts';
 
@@ -200,6 +201,26 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
    await db.query("INSERT INTO backup_states(tenant_id,legal_entity_id,status,dirty_version,backed_version,last_snapshot_at) VALUES($1,$2,'secured',5,$3,now()-$4::interval)",[owner.tenantId,owner.legalEntityId,backed,age]);
    await scheduleBackupIn(db,owner);const open=(await db.query("SELECT count(*)::int n FROM job_runs WHERE job_type='backup.create' AND status='pending'")).rows[0].n;assert.equal(open,expected);throw undo;
   }),error=>error===undo);}finally{if(before===undefined)delete process.env.BACKUP_VAULT_URL;else process.env.BACKUP_VAULT_URL=before;}
+ });
+ await test('A missing backup is shown honestly, reported once and settled by the next proven copy',async()=>{
+  const service={...owner,actorId:'scheduled-reconciliation',actorType:'service' as const},before=process.env.BACKUP_VAULT_URL,settle=async()=>{for(let round=0;round<50&&await dispatchNotifications(owner,500);round++);};
+  const kept=await query("SELECT * FROM backup_states WHERE legal_entity_id=$1",[owner.legalEntityId]);const set=(sql:string)=>query('UPDATE backup_states SET '+sql+' WHERE legal_entity_id=$1',[owner.legalEntityId]);
+  if(!kept.length)await query("INSERT INTO backup_states(tenant_id,legal_entity_id,status) VALUES($1,$2,'secured')",[owner.tenantId,owner.legalEntityId]);
+  const state=(await query('SELECT id FROM backup_states WHERE legal_entity_id=$1',[owner.legalEntityId]))[0].id;await query("UPDATE job_runs SET status='completed' WHERE job_type='backup.create'");
+  const tasks=(status='open')=>query("SELECT t.action_link FROM tasks t JOIN outbox_events e ON e.id=t.source_event_id WHERE e.event_type='system.backup.overdue.v1' AND e.aggregate_id=$1 AND t.status=$2",[state,status]),status=()=>withTenant(owner,db=>backupStatus(db,owner));
+  try{
+   delete process.env.BACKUP_VAULT_URL;assert.equal((await status()).configured,false);
+   await set("last_snapshot_at=now()-interval '2 days',dirty_version=5,backed_version=5");assert.deepEqual([(await status()).late,(await status()).changed],[false,false]);await reconcileWork(service);await settle();assert.equal((await tasks()).length,0);
+   await set("last_snapshot_at=now()-interval '9 days',dirty_version=6");assert.deepEqual([(await status()).late,(await status()).changed],[true,true]);
+   // A backup that was only just scheduled gets its chance first; without one, somebody has to know.
+   process.env.BACKUP_VAULT_URL='http://127.0.0.1:1';await reconcileWork(service);await settle();assert.equal((await tasks()).length,0);assert.equal((await status()).running,true);
+   await query("UPDATE job_runs SET created_at=now()-interval '2 days' WHERE job_type='backup.create' AND status='pending'");await reconcileWork(service);await reconcileWork(service);await settle();
+   assert.deepEqual((await tasks()).map(row=>row.action_link),['/settings?tab=system']);
+   const told=await query("SELECT DISTINCT m.role FROM notifications n JOIN memberships m ON m.user_id=n.user_id WHERE n.title='Datensicherung ist überfällig'");assert(told.some(row=>row.role==='Owner'));assert(told.every(row=>['SuperAdmin','Owner','TechAdmin'].includes(row.role)));
+   await query("UPDATE job_runs SET status='failed' WHERE job_type='backup.create' AND status='pending'");assert.match((await status()).failedJob??'',/^[0-9a-f-]{36}$/);
+   await set("last_snapshot_at=now(),backed_version=6");await call(owner,'purchasing.supplier.create',{name:'Synthetischer Lieferant '+randomUUID()});await settle();assert.equal((await tasks()).length,0);assert.equal((await tasks('done')).length,1);
+   assert.equal((await page(owner,'settings')).summary.backup.late,false);assert.equal((await page(owner,'')).summary.backup,undefined);
+  }finally{if(before===undefined)delete process.env.BACKUP_VAULT_URL;else process.env.BACKUP_VAULT_URL=before;await query("UPDATE job_runs SET status='completed' WHERE job_type='backup.create'");}
  });
  await test('A slab created for a delivery is proposed for it, and its delivery note is filed with the order',async()=>{
   const worker=await person('Workshop'),supplier=await call(owner,'purchasing.supplier.create',{name:'Synthetischer Lieferant '+randomUUID()}),make=()=>call(owner,'catalog.product.create',{name:'Synthetische Platte '+randomUUID(),unit:'m2',kind:'merchandise'}),first=await make(),second=await make();

@@ -2,6 +2,7 @@ import type {ActorContext} from '@schubert/contracts';
 import {withTenant,rows,insert} from '@schubert/db';
 import {baseData} from './core.js';
 import {scheduleBackupIn} from './backup.js';
+import {remindOfLateBackup} from './backup-status.js';
 import {queueNotificationEmails} from './notifications.js';
 import {deliveryOverdueSql} from './expected-goods.js';
 import {deletePrivate} from '@schubert/adapters';
@@ -17,9 +18,9 @@ export async function reconcileWork(ctx:ActorContext){const result=await withTen
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['audit:'+ctx.tenantId]);
   await db.query("INSERT INTO outbox_events(tenant_id,legal_entity_id,event_type,aggregate_type,aggregate_id,aggregate_version,event_sequence,actor_id,correlation_id,payload,status) SELECT $1,$2,'system.purchase_order.overdue.v1','purchase_orders',d.id,d.version,COALESCE((SELECT max(e.event_sequence)+1 FROM outbox_events e WHERE e.aggregate_type='purchase_orders' AND e.aggregate_id=d.id AND e.aggregate_version=d.version),0),'scheduled-reconciliation',$4,jsonb_build_object('entityId',d.id,'version',d.version,'expectedOn',d.expected_on),'pending' FROM jsonb_to_recordset($3::jsonb) AS d(id uuid,version integer,expected_on text) ON CONFLICT DO NOTHING",[ctx.tenantId,ctx.legalEntityId,JSON.stringify(late),ctx.correlationId]);
  }
- await scheduleBackupIn(db,ctx);await queueNotificationEmails(db,ctx);
+ await scheduleBackupIn(db,ctx);const lateBackups=await remindOfLateBackup(db,ctx);await queueNotificationEmails(db,ctx);
  const dispatcher=await db.query("INSERT INTO job_runs(tenant_id,legal_entity_id,created_by,name,job_type,payload,status)SELECT $1,$2,'scheduled-reconciliation','Ausstehende Mitteilungen nachholen','outbox.dispatch','{}','pending' WHERE EXISTS(SELECT 1 FROM outbox_events WHERE published_at IS NULL)ON CONFLICT DO NOTHING",[ctx.tenantId,ctx.legalEntityId]);
- return{recoveredJobs:recovered.rowCount,checkedDueItems:due.length,overdueDeliveries:late.length,dispatcherScheduled:dispatcher.rowCount};
+ return{recoveredJobs:recovered.rowCount,checkedDueItems:due.length,overdueDeliveries:late.length,lateBackups,dispatcherScheduled:dispatcher.rowCount};
 });
  // Free reserved capacity only after the private provider confirms removal. Registered originals are excluded.
  const expired=await withTenant(ctx,db=>rows<{storage_key:string}>(db,"SELECT o.storage_key FROM blob_storage_objects o WHERE o.status='reserved' AND o.reserved_until<now() AND NOT EXISTS(SELECT 1 FROM blob_objects b WHERE b.storage_key=o.storage_key) AND NOT EXISTS(SELECT 1 FROM archive_objects a WHERE a.object_key=o.storage_key) AND NOT EXISTS(SELECT 1 FROM upload_intents u WHERE u.pathname=o.storage_key AND u.expires_at>=now()) ORDER BY o.reserved_until LIMIT 10"));

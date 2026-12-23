@@ -5,6 +5,7 @@ import {withTenant,rows,one,insert,insertMany,type DbClient} from '@schubert/db'
 import {baseData,register,hash,getRecord} from './core.js';
 import {connectionIn} from '@schubert/adapters';
 import {deliveryOverdueSql} from './expected-goods.js';
+import {backupLateSql} from './backup-status.js';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 const POLICY='notifications/2';
@@ -20,6 +21,7 @@ async function settleTasks(db:DbClient){
  for(const [table,condition] of Object.entries(waiting))await db.query(`${done} JOIN "${table}" r ON r.id=e.aggregate_id WHERE ${untouched} AND e.aggregate_type=$1 AND NOT(r.${condition})`,[table]);
  // A reminder is also settled when the supplier names a later day.
  await db.query(`${done} JOIN purchase_orders r ON r.id=e.aggregate_id WHERE ${untouched} AND e.event_type='system.purchase_order.overdue.v1' AND NOT COALESCE(${deliveryOverdueSql('r')},false)`);
+ await db.query(`${done} JOIN backup_states r ON r.id=e.aggregate_id WHERE ${untouched} AND e.event_type='system.backup.overdue.v1' AND NOT ${backupLateSql('r')}`);
  await db.query(`${done} JOIN job_runs r ON r.id=e.aggregate_id LEFT JOIN price_import_batches b ON r.job_type='catalog.price.stage' AND b.id::text=r.payload->>'batchId' WHERE ${untouched} AND e.aggregate_type='job_runs' AND CASE WHEN r.job_type='catalog.price.stage' AND r.status='completed' THEN COALESCE(b.status<>'needs_review',false) ELSE r.status NOT IN('failed','unavailable','outcome_unknown') END`);
 }
 const rules:Rule[]=[
@@ -49,6 +51,7 @@ const rules:Rule[]=[
  {pattern:/^workforce\.dispatch\.(confirmed|draft|cancelled)\./,title:'Ihr Einsatzplan wurde aktualisiert',category:'dispatch',route:'dispatch',own:true,self:true},
  {pattern:/^administration\.membership\.update\./,title:'Zugangsberechtigung wurde geändert',category:'security',roles:['SuperAdmin','Owner'],route:'account',own:true,source:'memberships'},
  {pattern:/^account\.(profile|password)/,title:'Persönlicher Zugang wurde geändert',category:'security',route:'account',own:true,self:true},
+ {pattern:/^system\.backup\.overdue\./,title:'Datensicherung ist überfällig',category:'system',roles:['SuperAdmin','Owner','TechAdmin'],route:'settings?tab=system',source:'backup_states',task:true},
  {pattern:/^system\.job\.(failed|unavailable|outcome_unknown)\./,title:'Hintergrundverarbeitung benötigt Prüfung',category:'system',roles:['SuperAdmin','Owner','TechAdmin'],route:'jobs',task:true}
 ];
 /**
