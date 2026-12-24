@@ -92,13 +92,15 @@ test('Dark blue manufacturer filters and customer tiles remain readable, named a
   try{
     await page.goto('/manufacturer-assets');await expect(page.locator('.manufacturer-library .toolbar')).toBeVisible();
     for(const width of [1440,920,390]){await page.setViewportSize({width,height:width===390?844:1000});await noOverflow(page);await audit(page,'.manufacturer-library');await page.screenshot({path:evidence+'/manufacturer-dark-'+width+'.png',animations:'disabled'});}
-    const customer=await command(page,'crm.customer.create',{name:'TEST · Dunkle Kundenübersicht '+randomUUID().slice(0,8)});await page.goto('/customers/'+customer.id);await expect(page.locator('.customer-tile')).toHaveCount(6);await audit(page,'.customer-workspace');await page.screenshot({path:evidence+'/customer-dark-mobile.png',animations:'disabled'});
+    const customer=await command(page,'crm.customer.create',{name:'TEST · Dunkle Kundenübersicht '+randomUUID().slice(0,8)});await page.goto('/customers/'+customer.id);
+    // Drawers only for what exists; what is missing shares one line whose words begin it.
+    await expect(page.locator('.customer-tile')).toHaveCount(0);await expect(page.locator('.vacant')).toHaveText('Noch keine Aufträge, Anfragen, Angebote, Planungen, Unterlagen und Rechnungen.');await expect(page.locator('.vacant a')).toHaveCount(6);await audit(page,'.customer-workspace');await page.screenshot({path:evidence+'/customer-dark-mobile.png',animations:'disabled'});
   }finally{await page.goto('/account');await page.getByRole('button',{name:'Schubert-Standard auswählen',exact:true}).click();if(await save.isEnabled()){await save.click();await expect(page.locator('.appearance-settings').getByRole('status')).toContainText('gespeichert');}}
 });
 
 test('Customer planning: start without an order, then create and rediscover the actual linked project through its tile',async({page})=>{
   await login(page,'OWNER');const marker=randomUUID().slice(0,8),customer=await command(page,'crm.customer.create',{name:'TEST · Kundenplanung '+marker});
-  await page.goto('/customers/'+customer.id);await page.getByRole('button',{name:/^Planungen 0/}).click();await page.getByRole('link',{name:'Alle Planungen ansehen',exact:true}).click();
+  await page.goto('/customers/'+customer.id);await page.locator('.vacant').getByRole('link',{name:'Planungen',exact:true}).click();
   await expect(page.locator('.order-context')).toContainText('TEST · Kundenplanung '+marker);await expect(page.getByRole('button',{name:'Planung beginnen',exact:true})).toBeEnabled();
   await command(page,'sales.order.create',{title:'TEST · Grabmal '+marker,customer_id:customer.id,currency:'EUR'});await page.reload();
   await page.getByLabel('Projektname',{exact:true}).fill('TEST · Entwurf für Kunden '+marker);await expect(page.locator('#planning-project-order')).not.toHaveValue('');

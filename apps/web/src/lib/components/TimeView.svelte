@@ -1,248 +1,367 @@
 <script lang="ts">
-  import TimeSnapshot from './TimeSnapshot.svelte';
-  import TimeAssignments from './TimeAssignments.svelte';
-  import {segmentAssignment} from '#lib/client/time-allocation.ts';
-  import {searchableSelect} from '#lib/client/searchable-select.ts';
-  import {scrollRegion} from '#lib/client/scroll-region.ts';
+  import {onMount, tick, untrack} from 'svelte';
+  import {page} from '$app/state';
+  import {goto, refreshAll} from '$app/navigation';
+  import type {AppData, Row} from '#lib/client/types.ts';
+  import {command, display} from '#lib/client/api.ts';
+  import {enqueueTime, getLocalTime, initializeTime, reconcileTimeCorrections, saveOfflineAssignments, syncTime, type LocalReceipt, type LocalTimeState, type TimeOperation} from '#lib/client/offline-time.ts';
+  import {activities, choicesOf, draftOf, edgesOf, lastDays, moveEdge, pauseHint, piecesOf, totalsOf, type Piece, type correctionPayload} from '#lib/client/time-day.ts';
+  import {businessDay, clockTime, dateTimeText, dayText, durationText, hoursText, orderParts, shiftDay} from '#lib/client/time-format.ts';
   import {focusTrap} from '#lib/client/focus-trap.ts';
-  import {onMount,tick,untrack} from 'svelte';import {page} from '$app/state';import {refreshAll,goto} from '$app/navigation';import type {AppData,Row} from '#lib/client/types.ts';import {command,display,recordName,displayTimestamp} from '#lib/client/api.ts';import {initializeTime,reconcileTimeCorrections,saveOfflineAssignments,getLocalTime,enqueueTime,syncTime,durationSeconds,durationLabel,type LocalTimeState,type LocalSegment,type LocalReceipt,type TimeOperation} from '#lib/client/offline-time.ts';import Icon from './Icon.svelte';import Status from './Status.svelte';import TimeReview from './TimeReview.svelte';import WorkReport from './WorkReport.svelte';import TimeSessionHistory from './TimeSessionHistory.svelte';import {clockTime as formatClock,durationText,hoursText,dateTimeText,dayText,shiftDay,orderParts,uniqueText} from '#lib/client/time-format.ts';
-  let {data}:{data:AppData}=$props();const reviewing=$derived(page.url.searchParams.get('tab')==='review'&&data.context?.permissions.includes('time.approve'));let timerState:LocalTimeState|null=$state(null);let receipts:LocalReceipt[]=$state([]);let now=$state(Date.now());let busy=$state(false);let syncing=$state(false);let error=$state('');let notice=$state('');let orderId=$state('');let activity=$state('Allgemeines');let showSwitch=$state(false);let showManual=$state(false);let showCorrection=$state(false);let manualFrom=$state('');let manualTo=$state('');let previousManualTo='';let submitReview=$state(false);
-  // Sync failures are shown in the timer's single status line instead of a second banner.
-  let syncIssue=$state('');let submittedAt=$state<Record<string,string>>({});let finishCard:HTMLElement|undefined=$state();let dayBadge:HTMLElement|undefined=$state();
-  const activities=['Aufmaß','Bearbeitung / Werkstatt','Laden / Transport','Anfahrt','Montage','Nacharbeit','Allgemeines'];
-  function alignManualEnd(next:string){if(showCorrection&&previousManualTo&&next){manualAllocations=manualAllocations.map(a=>a.to===previousManualTo?{...a,to:next}:a);}previousManualTo=next;}
-  $effect(()=>{if(error)void tick().then(()=>{const node=document.querySelector<HTMLElement>('.modal .notice.error')??document.querySelector<HTMLElement>('.notice.error');node?.setAttribute('tabindex','-1');node?.focus();node?.scrollIntoView({block:'nearest'});});});let manualPauses:{id:string;from:string;to:string}[]=$state([]);let manualAllocations:{id:string;from:string;to:string;order_id:string;activity:string}[]=$state([]);let pausesReviewed=$state(false);let correctionSource:Row|null=$state(null);let manualNote=$state('');let correctionReason=$state('');let day=$state(initialDay());let online=$state(true);let ready=$state(false);let storagePersistent=$state(false);let reload:()=>Promise<void>;
-  const pending=$derived(receipts.filter(r=>!['confirmed','resolved'].includes(r.sync_status)));const conflicts=$derived(receipts.filter(r=>r.sync_status==='conflict'||r.sync_status==='unauthorized'));const conflictGroups=$derived([...new Set(conflicts.map(c=>c.time_session_id))]);const resolvedReceipts=$derived(receipts.filter(c=>c.sync_status==='resolved'));const elapsed=$derived.by(()=>timerState?durationSeconds(timerSegments,now):0);const breakSeconds=$derived.by(()=>timerState?durationSeconds(timerSegments,now,'break'):0);const orders=$derived(data.lookups?.orders||[]);const allocations=$derived(data.related?.time_allocations||data.related?.allocations||[]);
-  const clockTime=(value:any)=>formatClock(value,day);
-  function businessDate(value:any){if(!value)return '';const date=new Date(value);return Number.isFinite(date.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(date):'';}
-  function initialDay(){const selected=data.summary?.manualAssignment?.day??page.url.searchParams.get('date');return selected&&/^\d{4}-\d{2}-\d{2}$/.test(selected)&&Number.isFinite(Date.parse(selected))&&new Date(selected).toISOString().slice(0,10)===selected?selected:businessDate(new Date());}
-  const effectiveCorrections=$derived((data.related?.time_corrections||[]).filter(c=>c.status==='approved'&&c.session_id&&c.new_snapshot?.segments).filter((c,index,all)=>all.findIndex(other=>other.session_id===c.session_id)===index));
-  function correctedSegments(correction:Row):LocalSegment[]{const snapshot=correction.new_snapshot;return snapshot.segments.map((segment:Row,index:number):LocalSegment=>{const matches=(snapshot.allocations||[]).filter((a:Row)=>Date.parse(a.started_at)<Date.parse(segment.ended_at)&&Date.parse(a.ended_at)>Date.parse(segment.started_at));const orders=[...new Set(matches.map((a:Row)=>a.order_id))];return {id:correction.id+':'+index,kind:segment.kind==='break'?'break':'work',start_at:segment.started_at,end_at:segment.ended_at,order_id:orders.length===1?orders[0] as string:null,activity:matches.length===1?matches[0].activity:orders.length>1?'Mehrere Arbeitszuordnungen':''};});}
-  const timerSegments=$derived.by(()=>{const correction=effectiveCorrections.find(c=>c.session_id===timerState?.session_id);return correction?correctedSegments(correction):timerState?.segments||[];});
-  $effect(()=>{const selected=data.summary?.manualAssignment?.day??page.url.searchParams.get('date');day=selected&&/^\d{4}-\d{2}-\d{2}$/.test(selected)&&Number.isFinite(Date.parse(selected))&&new Date(selected).toISOString().slice(0,10)===selected?selected:businessDate(new Date());});
-  const daySegments=$derived.by(()=>{const server=(data.related?.time_segments||[]).filter((s:Row)=>s.time_session_id!==timerState?.session_id&&!effectiveCorrections.some(c=>c.session_id===s.time_session_id)).map((s:Row)=>({id:s.id,kind:s.kind,start_at:s.started_at||s.start_at,end_at:s.ended_at||s.end_at||null,...segmentAssignment(s,allocations),...(s.order_id?{order_id:s.order_id}:{}),...(s.activity?{activity:s.activity}:{})}));return [...server,...effectiveCorrections.filter(c=>c.session_id!==timerState?.session_id).flatMap(correctedSegments),...timerSegments].filter(s=>businessDate(s.start_at)===day).sort((a,b)=>Date.parse(a.start_at)-Date.parse(b.start_at));});
-  const submissionIds=$derived.by(()=>{const sessions=(data.related?.time_sessions||[]).filter((s:Row)=>businessDate(s.started_at)===day&&s.status==='finished').map((s:Row)=>s.id);const current=(data.related?.time_sessions||[]).find((s:Row)=>s.id===timerState?.session_id);if(timerState?.status==='finished'&&businessDate(timerState.started_at)===day&&!['submitted','approved'].includes(current?.status))sessions.push(timerState.session_id);return [...new Set(sessions.filter(Boolean))];});
-  const dayAllocations=$derived([...allocations.filter((a:Row)=>!effectiveCorrections.some(c=>c.session_id===a.time_session_id)),...effectiveCorrections.flatMap(c=>c.new_snapshot.allocations||[])].filter((allocation:Row)=>businessDate(allocation.started_at||allocation.start_at)===day));
-  const selectedDayRunning=$derived.by(()=>!!timerState&&businessDate(timerState.started_at)===day&&['work','break'].includes(timerState.status));
-  const today=$derived(businessDate(new Date(now)));
-  const dayWorkSeconds=$derived(durationSeconds(daySegments,now,'work'));const dayBreakSeconds=$derived(durationSeconds(daySegments,now,'break'));
-  // One compact save state for the stopwatch: conflict, transferring, stored offline, or saved.
-  const syncView=$derived.by(()=>{
-    if(conflicts.length)return {tone:'danger',icon:'alert',text:`Klärung nötig · ${conflicts.length} ${conflicts.length===1?'Aufzeichnung':'Aufzeichnungen'}`};
-    if(syncing&&pending.length)return {tone:'neutral',icon:'refresh',text:'Wird übertragen …'};
-    if(pending.length)return !online||syncIssue.startsWith('Noch keine Verbindung')?{tone:'warning',icon:'offline',text:'Offline gespeichert · wird übertragen, sobald Netz da ist'}:{tone:'warning',icon:'clock',text:'Auf dem Gerät gespeichert · Übertragung ausstehend'};
-    return {tone:'subtle',icon:'check',text:'Gespeichert'};
-  });
-  const syncDetail=$derived(pending.length&&online&&syncIssue&&!syncIssue.startsWith('Noch keine Verbindung')?syncIssue:'');
-  const finishedToday=$derived.by(()=>timerState?.status==='finished'&&day===today&&businessDate(timerState.started_at)===today);
-  /** Latest own submission covering the selected day (the server lists the newest first). */
-  const daySubmission=$derived((data.related?.time_submissions||[]).find((s:Row)=>String(s.starts_on).slice(0,10)<=day&&day<=String(s.ends_on||s.starts_on).slice(0,10))??null);
-  const submissionAt=$derived.by(()=>{const stamps=(data.related?.time_sessions||[]).filter((s:Row)=>businessDate(s.started_at)===day&&['submitted','approved'].includes(s.status)).map((s:Row)=>Date.parse(s.updated_at)).filter(Number.isFinite);return submittedAt[day]&&daySubmission?.status==='submitted'?submittedAt[day]:stamps.length?new Date(Math.max(...stamps)).toISOString():'';});
-  const submissionBadge=$derived.by(()=>{const status=daySubmission?.status;if(!status)return null;
-    if(status==='submitted')return {tone:'warning',icon:'clock',text:submissionAt?`Eingereicht am ${dateTimeText(submissionAt)} · wartet auf Prüfung`:'Eingereicht · wartet auf Prüfung',detail:''};
-    if(status==='approved')return {tone:'success',icon:'check',text:submissionAt?`Genehmigt am ${dateTimeText(submissionAt)}`:'Genehmigt',detail:''};
-    if(['needs_clarification','returned','rejected'].includes(status))return {tone:'danger',icon:'alert',text:'Zurückgegeben – bitte korrigieren',detail:daySubmission.reason?`Rückfrage: ${daySubmission.reason}`:''};
-    return null;});
-  const orderName=(id:string|null|undefined)=>id?orders.find(o=>o.id===id)?.name??display(id,'order_id',data):'Ohne Auftrag';
-  /** Allocations that overlap a day-log segment; a work segment can span several order switches. */
-  function segmentAllocations(segment:Row){const start=Date.parse(segment.start_at),end=segment.end_at?Date.parse(segment.end_at):Infinity;return dayAllocations.filter((a:Row)=>segment.id&&a.time_segment_id===segment.id||Date.parse(a.started_at||a.start_at)<end&&(a.ended_at||a.end_at?Date.parse(a.ended_at||a.end_at):Infinity)>start);}
-  function segmentOrders(segment:Row):string[]{if(segment.kind==='break')return [];if(segment.order_id)return [orderName(segment.order_id)];if(segment.activity==='Mehrere Arbeitszuordnungen')return uniqueText(segmentAllocations(segment).map((a:Row)=>orderName(a.order_id)));return [];}
-  function segmentFallback(segment:Row){return segment.kind==='break'?'Pause':segment.activity==='Mehrere Arbeitszuordnungen'?'Arbeit · mehrere Zuordnungen':segment.activity?'Betriebliche Arbeit · ohne Auftrag':'Arbeit · Zuordnung prüfen';}
-  function segmentActivity(segment:Row){if(segment.kind==='break')return '';if(segment.activity&&segment.activity!=='Mehrere Arbeitszuordnungen')return display(segment.activity,'activity');return uniqueText(segmentAllocations(segment).map((a:Row)=>a.activity?display(a.activity,'activity'):'')).join(' · ');}
-  async function selectDay(){if(!online){notice='Ohne Netz sehen Sie die bereits auf diesem Gerät verfügbaren Tage.';return;}await goto('/time?date='+encodeURIComponent(day),{reset:false});}
-  onMount(()=>{if(!data.user)return;let stopped=false;const userId=data.user.id;reload=async()=>{const local=await getLocalTime(userId);if(stopped)return;timerState=local.state;receipts=local.commands;if(!orderId)orderId=local.state.order_id||data.summary?.todayOrder?.id||'';};const sync=async()=>{if(stopped)return;try{await synchronize();}catch{/* Local recordings remain pending until focus, online or manual retry. */}};const init=async()=>{try{await reconcileTimeCorrections(userId,data.related?.time_corrections||[]);const local=await initializeTime(userId,data.summary?.timeSession,data.related?.time_segments||[],data.related?.time_allocations||[]);if(stopped)return;timerState=local.state;receipts=local.commands;orderId=local.state.order_id||data.summary?.todayOrder?.id||'';activity=display(local.state.activity||'general','activity');ready=true;if(data.summary?.offlineOrders)await saveOfflineAssignments(userId,data.summary.offlineOrders);if(navigator.storage?.persisted)storagePersistent=await navigator.storage.persisted();sync();}catch(e){error=e instanceof Error?e.message:'Der lokale Speicher ist nicht verfügbar.';}};init();const tick=setInterval(()=>now=Date.now(),1000);const focus=()=>{reload();sync();};const connection=()=>{online=navigator.onLine;if(online)sync();};window.addEventListener('focus',focus);window.addEventListener('online',connection);window.addEventListener('offline',connection);online=navigator.onLine;let channel:BroadcastChannel|undefined;try{channel=new BroadcastChannel(`schubert-time:${userId}`);channel.onmessage=()=>reload();}catch{}return()=>{stopped=true;clearInterval(tick);window.removeEventListener('focus',focus);window.removeEventListener('online',connection);window.removeEventListener('offline',connection);channel?.close();};});
-  async function manualSync(){try{await synchronize();await refreshAll();await tick();if(data.user){await reconcileTimeCorrections(data.user.id,data.related?.time_corrections||[]);await reload();}notice='Der aktuelle Übertragungs- und Klärungsstand wurde geladen.';}catch(e){error=e instanceof Error?e.message:'Der Stand konnte nicht aktualisiert werden.';}}
-  async function synchronize(){if(!data.user||syncing)return;syncing=true;try{const local=await syncTime(data.user.id);timerState=local.state;receipts=local.commands;online=true;syncIssue='';}catch(e){syncIssue=e instanceof Error?e.message:'Übertragung ausstehend.';throw e;}finally{syncing=false;}}
-  async function operate(operation:TimeOperation){if(!data.user||busy||!ready)return;busy=true;error='';notice='';try{const result=await enqueueTime(data.user.id,operation,['start','switch'].includes(operation)?{order_id:orderId||null,activity}:{order_id:timerState?.order_id||null,activity:timerState?.activity||activity});timerState=result.state;now=Date.now();await reload();showSwitch=false;if(operation==='finish')void tick().then(()=>{finishCard?.focus({preventScroll:true});finishCard?.scrollIntoView({block:'nearest'});});await synchronize().then(()=>refreshAll()).catch(()=>{});}catch(e){error=e instanceof Error?e.message:'Die Zeit wurde nicht gespeichert. Bitte versuchen Sie es erneut oder erfassen Sie sie manuell.';}finally{busy=false;}}
-  /** After an accidental „Feierabend“: the finished session stays closed (the server rejects
-   * changes to it), so this starts a new session on the same order and activity, exactly like
-   * choosing that order and tapping „Arbeit starten“. */
-  function continueWork(){if(timerState?.status!=='finished')return;orderId=timerState.order_id||'';activity=display(timerState.activity||'general','activity');void operate('start');}
-  // „Zeit für diesen Auftrag starten“ (?order=) only preselects a server-checked order; starting stays an explicit tap.
-  let preselectedApplied='';
-  $effect(()=>{const requested=data.summary?.preselectedOrder;if(!ready||!requested||requested===preselectedApplied)return;preselectedApplied=requested;untrack(()=>{if(!orders.some((o:Row)=>o.id===requested))return;orderId=requested;const running=['work','break'].includes(timerState?.status||'');notice=running?(timerState?.order_id===requested?'Für diesen Auftrag läuft Ihre Zeit bereits.':`„${orderName(requested)}“ ist vorgemerkt. Über „Wechseln“ ordnen Sie die laufende Zeit diesem Auftrag zu.`):`„${orderName(requested)}“ ist ausgewählt. Die Zeit beginnt erst mit „Arbeit starten“.`;});});
-  async function persist(){try{storagePersistent=await navigator.storage.persist();notice=storagePersistent?'Dauerhafter Browserspeicher wurde gewährt.':'Der Browser hat dauerhaften Speicher nicht gewährt. Übertragen Sie Zeiten zeitnah.';}catch{notice='Die Speichereinstellung wird von diesem Browser nicht unterstützt.';}}
-  async function submitDay(){if(!data.user||busy)return;busy=true;error='';try{if(pending.length){await synchronize();if((await getLocalTime(data.user.id)).commands.some(c=>!['confirmed','resolved'].includes(c.sync_status)))throw new Error('Bitte klären oder synchronisieren Sie zuerst die ausstehenden Aufzeichnungen.');}await command('workforce.time.submit',undefined,{date:day,session_ids:submissionIds});submitReview=false;submittedAt={...submittedAt,[day]:new Date().toISOString()};const refreshed=await refreshAll().then(()=>true,()=>false);await tick();const badge=finishCard?.querySelector<HTMLElement>('.submission-badge')??dayBadge;if(refreshed&&badge){badge.focus({preventScroll:true});badge.scrollIntoView({block:'nearest'});}else notice='Der Tag wurde zur Prüfung eingereicht.';}catch(e){error=e instanceof Error?e.message:'Einreichen fehlgeschlagen.';}finally{busy=false;}}
-  function localInput(value:any){if(!value)return '';const date=new Date(value);return Number.isFinite(date.getTime())?new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,19):'';}
-  type ManualAssignment={id:string;order_id:string;order_name:string;day:string};
-  let manualAssignment=$state<ManualAssignment|null>(null),seenAssignment=$state('');
-  let manualOrderId=$state(''),manualDate=$state('');
-  let manualStartTime=$state(''),manualEndTime=$state('');
-  // Simple entry: one day, two clock times and a pause in minutes. The pause sits in the
-  // middle of the period unless its start is changed; the payload keeps explicit break intervals.
-  const noOrder='none';const pauseChoices=['0','15','30','45','60'];const reasonChoices=['Vergessen zu stempeln','Kein Netz','Gerät leer'];
-  let manualPause=$state(''),manualPauseCustom=$state<number|null>(null),manualPauseStart=$state(''),editPauseStart=$state(false),manualActivity=$state('Allgemeines'),manualTried=$state(false);
-  function localDate(date:string,time:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}/.test(time))return null;const value=new Date(date+'T'+time);return Number.isFinite(value.getTime())?value:null;}
-  const manualPlan=$derived.by(()=>{
-    const errors:Record<string,string>={};const from=localDate(manualDate,manualStartTime);let to=localDate(manualDate,manualEndTime);let overnight=false;
-    if(!manualDate)errors.date='Bitte den Tag wählen.';else if(!localDate(manualDate,'00:00'))errors.date='Bitte ein gültiges Datum eingeben.';
-    if(!manualStartTime)errors.start='Bitte den Beginn eingeben.';
-    if(!manualEndTime)errors.end='Bitte das Ende eingeben.';
-    if(from&&to&&to.getTime()===from.getTime())errors.end='Das Ende muss nach dem Beginn liegen.';
-    else if(from&&to&&to<from){to=new Date(to);to.setDate(to.getDate()+1);overnight=true;}
-    const total=from&&to&&!errors.end?to.getTime()-from.getTime():0;
-    const minutes=manualPause==='custom'?manualPauseCustom??NaN:manualPause===''?NaN:Number(manualPause);
-    let pauseFrom:Date|null=null,pauseTo:Date|null=null;
-    if(manualPause==='')errors.pause='Bitte die tatsächliche Pause wählen – auch „0“, wenn keine Pause war.';
-    else if(!Number.isInteger(minutes)||minutes<0||minutes>720)errors.pause='Bitte die Pause in ganzen Minuten angeben.';
-    else if(total&&minutes*60000>=total)errors.pause='Die Pause ist so lang wie die Arbeitszeit oder länger.';
-    else if(total&&minutes>0&&from&&to){
-      let start=editPauseStart?localDate(manualDate,manualPauseStart):null;
-      if(start&&overnight&&start<from)start.setDate(start.getDate()+1);
-      if(editPauseStart&&!start)errors.pause='Bitte den Beginn der Pause eingeben.';
-      start??=new Date(from.getTime()+Math.round((total-minutes*60000)/2/60000)*60000);
-      const end=new Date(start.getTime()+minutes*60000);
-      if(start<from||end>to)errors.pause='Die Pause muss zwischen Beginn und Ende liegen.';
-      pauseFrom=start;pauseTo=end;
-    }
-    if(!manualOrderId)errors.order='Bitte den Auftrag wählen – oder „Ohne Auftrag“.';
-    if(!manualActivity)errors.activity='Bitte die Tätigkeit wählen.';
-    if(manualNote.trim().length<3)errors.reason='Bitte kurz den Anlass angeben, zum Beispiel „Vergessen zu stempeln“.';
-    const work=total&&Number.isInteger(minutes)?total/1000-minutes*60:0;
-    return {errors,from,to,overnight,minutes,pauseFrom,pauseTo,work,breaks:pauseFrom&&pauseTo?[{started_at:pauseFrom.toISOString(),ended_at:pauseTo.toISOString()}]:[]};
-  });
-  const manualErrors=$derived(manualTried?manualPlan.errors:{} as Record<string,string>);
-  const manualFieldNames:Record<string,string>={date:'Tag',start:'Beginn',end:'Ende',pause:'Pause',order:'Auftrag',activity:'Tätigkeit',reason:'Anlass'};
-  const manualClock=(value:Date|null)=>value?formatClock(value.toISOString(),manualDate):'—';
-  function startPauseEdit(){manualPauseStart=manualPlan.pauseFrom?new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(manualPlan.pauseFrom):'';editPauseStart=true;void tick().then(()=>document.getElementById('manual-pause-start')?.focus());}
-  $effect(()=>{
-    const prefill=data.summary?.manualAssignment as ManualAssignment|null;
-    if(!prefill){seenAssignment='';return;}
-    if(reviewing||prefill.id===seenAssignment)return;
-    seenAssignment=prefill.id;
-    untrack(()=>openManual(prefill));
-  });
-  function openManual(prefill:ManualAssignment|null=null){
-    correctionSource=null;manualFrom='';manualTo='';manualPauses=[];manualAllocations=[];
-    pausesReviewed=false;manualNote='';showManual=true;showCorrection=false;error='';
-    manualAssignment=prefill;
-    // An assignment names its order; otherwise the order is chosen explicitly, never the last one used.
-    manualOrderId=prefill?.order_id??'';
-    manualDate=prefill?.day??businessDate(new Date());
-    manualStartTime=manualEndTime='';
-    manualPause='';manualPauseCustom=null;manualPauseStart='';editPauseStart=false;manualActivity='Allgemeines';manualTried=false;
+  import Icon from './Icon.svelte';
+  import RecordImage from './ui/RecordImage.svelte';
+  import TimeReview from './TimeReview.svelte';
+  import TimeSessionHistory from './TimeSessionHistory.svelte';
+  import WorkReport from './WorkReport.svelte';
+  import DayBand from './time/DayBand.svelte';
+  import LastDays from './time/LastDays.svelte';
+  import ManualEntry from './time/ManualEntry.svelte';
+  import MiniBand from './time/MiniBand.svelte';
+  import OrderChoice from './time/OrderChoice.svelte';
+  import PieceList from './time/PieceList.svelte';
+  import TimeCorrection from './time/TimeCorrection.svelte';
+  import Transfer from './time/Transfer.svelte';
+  import {receiptState} from './time/receipt-state.ts';
+
+  let {data}: {data: AppData} = $props();
+  const approves = $derived(!!data.context?.permissions.includes('time.approve')), reviewing = $derived(page.url.searchParams.get('tab') === 'review' && approves);
+  let timer = $state<LocalTimeState | null>(null), receipts = $state<LocalReceipt[]>([]), now = $state(Date.now()), ready = $state(false), online = $state(true), storagePersistent = $state(false);
+  let busy = $state(false), syncing = $state(false), error = $state(''), problem = $state(''), notice = $state(''), syncIssue = $state('');
+  let orderId = $state(''), activity = $state('Allgemeines'), switching = $state(false), submitting = $state(false), submittedAt = $state<Record<string, string>>({});
+  let day = $state(wantedDay()), stage = $state<HTMLElement>(), badge = $state<HTMLElement>();
+  let reload: () => Promise<void>;
+
+  /* ------------------------------------------------------------------ The day */
+  function wantedDay() {
+    const wanted = data.summary?.manualAssignment?.day ?? page.url.searchParams.get('date');
+    return wanted && /^\d{4}-\d{2}-\d{2}$/.test(wanted) && Number.isFinite(Date.parse(wanted)) && new Date(wanted).toISOString().slice(0, 10) === wanted ? wanted : businessDay(new Date());
   }
-  function openCorrection(session:Row=data.summary?.timeSession||{id:timerState?.session_id,version:timerState?.version,started_at:timerState?.started_at,ended_at:timerState?.finished_at}){const prior=(data.related?.time_corrections||[]).find(c=>c.session_id===session.id&&c.status==='approved');const snapshot=prior?.new_snapshot;const actual=snapshot?.session||session;correctionSource=session;manualFrom=localInput(actual.started_at);manualTo=localInput(actual.ended_at);previousManualTo=manualTo;const intervals=session.local_segments||snapshot?.segments||(data.related?.time_segments||[]).filter(s=>s.time_session_id===session.id);manualPauses=intervals.filter((s:Row)=>s.kind==='break').sort((a:Row,b:Row)=>Date.parse(a.started_at||a.start_at)-Date.parse(b.started_at||b.start_at)).map((s:Row)=>({id:crypto.randomUUID(),from:localInput(s.started_at||s.start_at),to:localInput(s.ended_at||s.end_at)}));manualAllocations=[...(session.local_allocations||snapshot?.allocations||(data.related?.time_allocations||[]).filter(a=>a.time_session_id===session.id))].sort((a:Row,b:Row)=>Date.parse(a.started_at)-Date.parse(b.started_at)).map((a:Row)=>({id:crypto.randomUUID(),from:localInput(a.started_at),to:localInput(a.ended_at),order_id:a.order_id||'',activity:display(a.activity||'general','activity')}));manualAssignment=null;manualOrderId=session.current_order_id||orderId;activity=session.current_activity||activity;pausesReviewed=false;manualNote=actual.notes||session.notes||'';correctionReason='';showManual=true;showCorrection=true;error='';}
-  function conflictSource(sessionId:string){const raw=receipts.filter(c=>c.time_session_id===sessionId).sort((a,b)=>a.client_sequence-b.client_sequence);const segments:Row[]=[];let active:Row|null=null;let started:string|null=null;let ended:string|null=null;let currentOrder:string|null=null;let currentActivity='';for(const receipt of raw){const operation=receipt.command_name.replace('workforce.time.','');if(operation==='start'){started=receipt.occurred_at;currentOrder=receipt.payload.order_id||null;currentActivity=receipt.payload.activity||'';}if(active){active.ended_at=receipt.occurred_at;segments.push(active);active=null;}if(operation==='finish'){ended=receipt.occurred_at;continue;}if(receipt.payload.order_id!==undefined)currentOrder=receipt.payload.order_id||null;if(receipt.payload.activity!==undefined)currentActivity=receipt.payload.activity;active={kind:operation==='pause'?'break':'work',started_at:receipt.occurred_at,ended_at:null,order_id:currentOrder,activity:currentActivity};}if(active)segments.push(active);return {id:sessionId,started_at:started,ended_at:ended,current_order_id:currentOrder,current_activity:currentActivity,local_segments:segments,local_allocations:segments.filter(segment=>segment.kind==='work'&&segment.ended_at).map(segment=>({started_at:segment.started_at,ended_at:segment.ended_at,order_id:segment.order_id,activity:segment.activity})),notes:''};}
-  async function manual(event:SubmitEvent){event.preventDefault();busy=true;error='';try{let from:Date,to:Date,breaks:{started_at:string;ended_at:string}[];
-    if(showCorrection){from=new Date(manualFrom);to=new Date(manualTo);if(!Number.isFinite(from.getTime())||!Number.isFinite(to.getTime())||to<=from)throw new Error('Bitte geben Sie einen gültigen Zeitraum mit Ende nach dem Beginn ein.');if(!pausesReviewed)throw new Error('Bestätigen Sie bitte, dass alle tatsächlichen Pausen vollständig angegeben sind.');breaks=manualPauses.map(p=>({started_at:new Date(p.from).toISOString(),ended_at:new Date(p.to).toISOString()})).sort((a,b)=>Date.parse(a.started_at)-Date.parse(b.started_at));let previousEnd=from.getTime();for(const pause of breaks){const start=Date.parse(pause.started_at),end=Date.parse(pause.ended_at);if(start<previousEnd||end<=start||end>to.getTime())throw new Error('Pausen müssen innerhalb der Arbeitszeit liegen, ein späteres Ende haben und dürfen sich nicht überschneiden.');previousEnd=end;}if(correctionReason.trim().length<5)throw new Error('Beschreiben Sie bitte den Grund der Korrektur mit mindestens fünf Zeichen.');}
-    else{manualTried=true;const plan=manualPlan;const missing=Object.keys(plan.errors);if(missing.length||!plan.from||!plan.to)throw new Error('Bitte ergänzen oder prüfen: '+missing.map(key=>manualFieldNames[key]??key).join(', ')+'.');from=plan.from;to=plan.to;breaks=plan.breaks;}
-    const allocations=showCorrection&&manualAllocations.length?manualAllocations.map(a=>({started_at:new Date(a.from).toISOString(),ended_at:new Date(a.to).toISOString(),order_id:a.order_id||null,activity:a.activity})):undefined;const originals=receipts.filter(c=>c.time_session_id===(correctionSource?.id||timerState?.session_id)&&!['confirmed','resolved'].includes(c.sync_status));const snapshot={started_at:from.toISOString(),ended_at:to.toISOString(),breaks,order_id:showCorrection?manualOrderId||null:manualOrderId===noOrder?null:manualOrderId||null,activity:showCorrection?activity:manualActivity,allocations,reason:manualNote};await command(showCorrection?'workforce.time.propose_correction':'workforce.time.manual',showCorrection?correctionSource?.id||timerState?.session_id||undefined:undefined,{...snapshot,reason:showCorrection?correctionReason:manualNote,new_snapshot:showCorrection?snapshot:undefined,original_command_ids:originals.map(c=>c.command_id),original_commands:originals.map(({sync_status,error,result,received_at,attempts,resolution,...raw})=>raw),timezone:'Europe/Berlin'},showCorrection?correctionSource?.version:undefined);notice=showCorrection?'Der Korrekturantrag wurde gespeichert. Die Originalaufzeichnungen bleiben erhalten.':'Die nacherfasste Zeit wurde gespeichert.';showManual=false;showCorrection=false;day=businessDate(from);await goto('/time?date='+encodeURIComponent(day),{reset:false});await refreshAll().catch(()=>{});}catch(e){error=e instanceof Error?e.message:'Nacherfassung fehlgeschlagen.';}finally{busy=false;}}
+  $effect(() => { day = wantedDay(); });
+  const today = $derived(businessDay(new Date(now)));
+  const fullDay = new Intl.DateTimeFormat('de-DE', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'}), monthDay = new Intl.DateTimeFormat('de-DE', {day: 'numeric', month: 'long', timeZone: 'UTC'});
+  const dayName = $derived.by(() => { const noon = new Date(day + 'T12:00:00Z'), distance = (Date.parse(day) - Date.parse(today)) / 86_400_000; return distance === 0 ? `Heute, ${monthDay.format(noon)}` : distance === -1 ? `Gestern, ${monthDay.format(noon)}` : fullDay.format(noon); });
+  async function show(next: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(next)) return;
+    day = next;
+    if (!online) { notice = 'Ohne Netz sehen Sie die Tage, die schon auf diesem Gerät liegen.'; return; }
+    await goto('/time?date=' + encodeURIComponent(next), {reset: false});
+  }
 
+  /* An approved correction replaces the raw recording of its session, and this device knows its own session best. */
+  type Recording = {id: string; row: Row | null; day: string; pieces: Piece[]; open: boolean};
+  const several = 'Mehrere Arbeitszuordnungen';
+  const corrections = $derived(new Map((data.related?.time_corrections || []).filter(item => item.status === 'approved' && item.session_id && item.new_snapshot?.segments).toReversed().map(item => [item.session_id as string, item])));
+  const recordings = $derived.by((): Recording[] => {
+    const rows = data.related?.time_sessions || [], segments = data.related?.time_segments || [], allocations = data.related?.time_allocations || [];
+    const ids = new Set([...rows.map(item => item.id), ...segments.map(item => item.time_session_id), ...corrections.keys(), timer?.session_id].filter(Boolean) as string[]);
+    return [...ids].map(id => {
+      const row = rows.find(item => item.id === id) ?? null, correction = corrections.get(id), own = allocations.filter(item => item.time_session_id === id), local = timer?.session_id === id ? timer : null;
+      const pieces = (correction ? piecesOf(correction.new_snapshot.segments, correction.new_snapshot.allocations ?? [])
+        : local ? local.segments.flatMap(segment => piecesOf([segment], segment.activity === several ? own : []))
+        : piecesOf(segments.filter(item => item.time_session_id === id), own)).map(piece => ({...piece, id: `${id}:${piece.id}`}));
+      return {id, row, pieces, day: pieces.length ? businessDay(pieces[0]!.from) : '', open: !!row?.ended_at && row.status !== 'submitted' && pieces.every(piece => piece.to !== null)};
+    }).filter(item => item.pieces.length).toSorted((a, b) => a.pieces[0]!.from - b.pieces[0]!.from);
+  });
+  const ofDay = $derived(recordings.filter(item => item.day === day));
+  const pending = $derived(receipts.filter(item => !['confirmed', 'resolved'].includes(item.sync_status))), conflicts = $derived(pending.filter(item => ['conflict', 'unauthorized'].includes(item.sync_status)));
+  const unsent = $derived(new Map(pending.map(item => [Date.parse(item.occurred_at), item])));
+  const lines = $derived(ofDay.flatMap(item => item.pieces.map((piece, index) => ({...piece, recording: item.id, index, open: item.open, state: item.id === timer?.session_id && unsent.has(piece.from) ? receiptState(unsent.get(piece.from)!, {syncing, online}).text : ''}))));
+  const totals = $derived(totalsOf(lines, now));
+
+  /* ---------------------------------------------------------------- The clock */
+  const running = $derived(['work', 'break'].includes(timer?.status ?? '')), resting = $derived(timer?.status === 'break');
+  const clockDay = $derived(running ? businessDay(timer!.started_at) : today), clocked = $derived(recordings.filter(item => item.day === clockDay).flatMap(item => item.pieces));
+  const worked = $derived(totalsOf(clocked, now)), last = $derived(clocked.at(-1) ?? null);
+  const finished = $derived(timer?.status === 'finished' && businessDay(timer.started_at) === today);
+  const choosing = $derived(ready && (!running || switching));
+  const phase = $derived(last && running ? last.from : 0);
+  const orders = $derived(data.lookups?.orders || []);
+  const orderName = (id: string | null | undefined) => id ? orders.find(order => order.id === id)?.name ?? display(id, 'order_id', data) : 'Ohne Auftrag';
+  const choices = $derived(choicesOf((data.related?.dispatch_assignments || []).filter(item => item.mine) as never, data.related?.time_allocations || [], {today, name: orderName}).map(item => ({...item, activity: item.activity ? display(item.activity, 'activity') : ''})));
+  // One word on where the recordings are: settled, on their way, waiting for a network, or in need of a person.
+  const saved = $derived.by(() => {
+    if (conflicts.length) return {tone: 'danger', icon: 'alert', text: conflicts.length === 1 ? 'Ein Eintrag muss geklärt werden' : `${conflicts.length} Einträge müssen geklärt werden`};
+    if (syncing && pending.length) return {tone: '', icon: 'refresh', text: 'Wird gesendet'};
+    if (pending.length) return online ? {tone: 'warning', icon: 'clock', text: 'Auf dem Gerät gespeichert'} : {tone: 'warning', icon: 'offline', text: 'Wartet auf Netz'};
+    return {tone: '', icon: 'check', text: 'Gespeichert'};
+  });
+  const syncDetail = $derived(pending.length && online && syncIssue && !syncIssue.startsWith('Noch keine Verbindung') ? syncIssue : '');
+
+  /* -------------------------------------------------------------- Handing in */
+  const submissionIds = $derived.by(() => {
+    const rows = data.related?.time_sessions || [], sessions = rows.filter(item => businessDay(item.started_at) === day && item.status === 'finished').map(item => item.id), current = rows.find(item => item.id === timer?.session_id);
+    if (timer?.status === 'finished' && businessDay(timer.started_at) === day && !['submitted', 'approved'].includes(current?.status)) sessions.push(timer.session_id!);
+    return [...new Set(sessions.filter(Boolean))];
+  });
+  const dayRuns = $derived(running && businessDay(timer!.started_at) === day);
+  /** The latest own submission covering the shown day; the server lists the newest first. */
+  const submission = $derived((data.related?.time_submissions || []).find(item => String(item.starts_on).slice(0, 10) <= day && day <= String(item.ends_on || item.starts_on).slice(0, 10)) ?? null);
+  const submittedOn = $derived.by(() => {
+    const stamps = (data.related?.time_sessions || []).filter(item => businessDay(item.started_at) === day && ['submitted', 'approved'].includes(item.status)).map(item => Date.parse(item.updated_at)).filter(Number.isFinite);
+    return submittedAt[day] && submission?.status === 'submitted' ? submittedAt[day] : stamps.length ? new Date(Math.max(...stamps)).toISOString() : '';
+  });
+  const stand = $derived.by(() => {
+    const status = submission?.status;
+    if (status === 'submitted') return {tone: 'warning', text: submittedOn ? `Abgegeben am ${dateTimeText(submittedOn)}. Wird geprüft.` : 'Abgegeben. Wird geprüft.', detail: ''};
+    if (status === 'approved') return {tone: 'success', text: submittedOn ? `Genehmigt am ${dateTimeText(submittedOn)}` : 'Genehmigt', detail: ''};
+    if (status && ['needs_clarification', 'returned', 'rejected'].includes(status)) return {tone: 'danger', text: 'Zurückgegeben, bitte korrigieren', detail: submission!.reason ? `Rückfrage: ${submission!.reason}` : ''};
+    return null;
+  });
+  /** A day with a correction still being checked waits, otherwise the reviewer would have to send it back first. */
+  const deciding = $derived((data.related?.time_corrections || []).some(item => item.status === 'requested' && ofDay.some(recording => recording.id === item.session_id)));
+  const days = $derived(lastDays(recordings, (data.related?.time_submissions || []) as never, now));
+
+  /* ----------------------------------------------------------- What a tap does */
+  onMount(() => {
+    if (!data.user) return;
+    let stopped = false; const userId = data.user.id;
+    reload = async () => { const local = await getLocalTime(userId); if (stopped) return; timer = local.state; receipts = local.commands; if (!orderId) orderId = local.state.order_id || data.summary?.todayOrder?.id || ''; };
+    const sync = async () => { if (stopped) return; try { await synchronize(); } catch { /* Recordings stay on the device until focus, network or a manual retry. */ } };
+    const init = async () => {
+      try {
+        await reconcileTimeCorrections(userId, data.related?.time_corrections || []);
+        const local = await initializeTime(userId, data.summary?.timeSession, data.related?.time_segments || [], data.related?.time_allocations || []);
+        if (stopped) return;
+        timer = local.state; receipts = local.commands; orderId = local.state.order_id || data.summary?.todayOrder?.id || '';
+        const lastActivity = display(local.state.activity || 'general', 'activity'); activity = activities.includes(lastActivity) ? lastActivity : 'Allgemeines'; ready = true;
+        if (data.summary?.offlineOrders) await saveOfflineAssignments(userId, data.summary.offlineOrders);
+        if (navigator.storage?.persisted) storagePersistent = await navigator.storage.persisted();
+        void sync();
+      } catch (cause) { error = cause instanceof Error ? cause.message : 'Der Speicher dieses Geräts ist nicht verfügbar.'; }
+    };
+    void init();
+    const second = setInterval(() => now = Date.now(), 1000), focus = () => { void reload(); void sync(); }, connection = () => { online = navigator.onLine; if (online) void sync(); };
+    addEventListener('focus', focus); addEventListener('online', connection); addEventListener('offline', connection); online = navigator.onLine;
+    let channel: BroadcastChannel | undefined; try { channel = new BroadcastChannel(`schubert-time:${userId}`); channel.onmessage = () => reload(); } catch { /* Other tabs catch up on focus. */ }
+    return () => { stopped = true; clearInterval(second); removeEventListener('focus', focus); removeEventListener('online', connection); removeEventListener('offline', connection); channel?.close(); };
+  });
+  async function synchronize() { if (!data.user || syncing) return; syncing = true; try { const local = await syncTime(data.user.id); timer = local.state; receipts = local.commands; online = true; syncIssue = ''; } catch (cause) { syncIssue = cause instanceof Error ? cause.message : 'Übertragung ausstehend.'; throw cause; } finally { syncing = false; } }
+  async function manualSync() { error = ''; try { await synchronize(); await refreshAll(); await tick(); if (data.user) { await reconcileTimeCorrections(data.user.id, data.related?.time_corrections || []); await reload(); } notice = pending.length ? '' : 'Alles ist übertragen.'; } catch (cause) { error = cause instanceof Error ? cause.message : 'Der Stand konnte nicht aktualisiert werden.'; } }
+  async function operate(operation: TimeOperation) {
+    if (!data.user || busy || !ready) return; busy = true; error = ''; notice = '';
+    try {
+      const result = await enqueueTime(data.user.id, operation, ['start', 'switch'].includes(operation) ? {order_id: orderId || null, activity} : {order_id: timer?.order_id || null, activity: timer?.activity || activity});
+      timer = result.state; now = Date.now(); await reload(); switching = false;
+      if (operation === 'start' || operation === 'finish') { if (day !== today) day = today; void tick().then(() => stage?.scrollIntoView({block: 'nearest'})); }
+      await synchronize().then(() => refreshAll()).catch(() => {});
+    } catch (cause) { error = cause instanceof Error ? cause.message : 'Die Zeit wurde nicht gespeichert. Bitte versuchen Sie es noch einmal oder tragen Sie sie nach.'; } finally { busy = false; }
+  }
+  /** After an accidental „Feierabend“ the finished recording stays closed, so this starts a new one on the same work. */
+  function continueWork() { if (timer?.status !== 'finished') return; orderId = timer.order_id || ''; const before = display(timer.activity || 'general', 'activity'); activity = before; void operate('start'); }
+  // „Zeit für diesen Auftrag starten“ (?order=) only preselects a server-checked order; starting stays an explicit tap.
+  let preselected = '';
+  $effect(() => { const wanted = data.summary?.preselectedOrder; if (!ready || !wanted || wanted === preselected) return; preselected = wanted; untrack(() => {
+    if (!orders.some((order: Row) => order.id === wanted)) return; orderId = wanted; const name = orderParts(orderName(wanted)).title || orderName(wanted);
+    notice = running ? timer?.order_id === wanted ? 'Für diesen Auftrag läuft Ihre Zeit bereits.' : `„${name}“ ist vorgemerkt. Mit „Wechseln“ läuft Ihre Zeit auf diesem Auftrag weiter.` : `„${name}“ ist ausgewählt. Die Zeit beginnt erst mit „Arbeit starten“.`;
+  }); });
+  async function persist() { try { storagePersistent = await navigator.storage.persist(); notice = storagePersistent ? 'Der Browser hebt Ihre Zeiten dauerhaft auf.' : 'Der Browser hat das nicht erlaubt. Übertragen Sie Ihre Zeiten möglichst am selben Tag.'; } catch { notice = 'Dieser Browser unterstützt die Einstellung nicht.'; } }
+  async function submitDay() {
+    if (!data.user || busy) return; busy = true; problem = '';
+    try {
+      if (pending.length) { await synchronize(); if ((await getLocalTime(data.user.id)).commands.some(item => !['confirmed', 'resolved'].includes(item.sync_status))) throw new Error('Einige Zeiten sind noch nicht übertragen. Bitte zuerst synchronisieren oder klären.'); }
+      await command('workforce.time.submit', undefined, {date: day, session_ids: submissionIds});
+      submitting = false; submittedAt = {...submittedAt, [day]: new Date().toISOString()};
+      await refreshAll().catch(() => {}); await tick(); notice = 'Der Tag ist abgegeben. Eine andere Person prüft ihn.'; badge?.focus({preventScroll: true});
+    } catch (cause) { problem = cause instanceof Error ? cause.message : 'Die Abgabe ist fehlgeschlagen.'; } finally { busy = false; }
+  }
+
+  /* ------------------------------------------------ Adding and correcting time */
+  type ManualAssignment = {id: string; order_id: string; order_name: string; day: string};
+  let manual = $state.raw<{order_id?: string; order_name?: string; day?: string; from?: string; to?: string} | null>(null), seenAssignment = '';
+  let correcting = $state.raw<{session: Row; original: Piece[]; start: Piece[]; pick: number; settling: boolean; notes: string} | null>(null);
+  $effect(() => { const prefill = data.summary?.manualAssignment as ManualAssignment | null; if (!prefill) { seenAssignment = ''; return; } if (reviewing || prefill.id === seenAssignment) return; seenAssignment = prefill.id; untrack(() => openManual(prefill)); });
+  function openManual(prefill: typeof manual = null) { error = problem = notice = ''; manual = prefill ?? {day}; }
+  const wall = new Intl.DateTimeFormat('de-DE', {hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Berlin'});
+  function correct(id: string, {edge, instant, piece = 0}: {edge?: number; instant?: number; piece?: number} = {}) {
+    const recording = recordings.find(item => item.id === id); if (!recording?.open || !recording.row) return;
+    const session = recording.row, actual = corrections.get(id)?.new_snapshot?.session ?? session, original = draftOf(recording.pieces, Date.parse(actual.started_at), Date.parse(actual.ended_at));
+    const moved = edge === undefined || instant === undefined ? -1 : edgesOf(original).indexOf(edgesOf(recording.pieces)[edge]!);
+    error = problem = notice = ''; correcting = {session, original, start: moved < 0 ? original : moveEdge(original, moved, instant!), pick: moved < 0 ? Math.max(0, original.findIndex(item => item.from === recording.pieces[piece]?.from)) : Math.min(moved, original.length - 1), settling: false, notes: actual.notes || session.notes || ''};
+  }
+  /** Rebuilds what this device recorded for a session the server could not accept. */
+  function settle(id: string) {
+    const raw = receipts.filter(item => item.time_session_id === id).sort((a, b) => a.client_sequence - b.client_sequence), segments: Row[] = [];
+    let active: Row | null = null, started = '', ended = '', order: string | null = null, doing = '';
+    for (const receipt of raw) {
+      const operation = receipt.command_name.replace('workforce.time.', '');
+      if (operation === 'start') { started = receipt.occurred_at; order = receipt.payload.order_id || null; doing = receipt.payload.activity || ''; }
+      if (active) { active.ended_at = receipt.occurred_at; segments.push(active); active = null; }
+      if (operation === 'finish') { ended = receipt.occurred_at; continue; }
+      if (receipt.payload.order_id !== undefined) order = receipt.payload.order_id || null;
+      if (receipt.payload.activity !== undefined) doing = receipt.payload.activity;
+      active = {id: receipt.command_id, kind: operation === 'pause' ? 'break' : 'work', started_at: receipt.occurred_at, ended_at: null, order_id: order, activity: doing};
+    }
+    if (active) segments.push(active);
+    if (!segments.length) return;
+    const pieces = piecesOf(segments), from = Date.parse(started || segments[0]!.started_at), to = ended ? Date.parse(ended) : Math.max(pieces.at(-1)!.from + 60_000, Math.min(Date.now(), pieces.at(-1)!.from + 8 * 3_600_000)), original = draftOf(pieces, from, to);
+    error = problem = notice = ''; correcting = {session: {id}, original, start: original, pick: 0, settling: true, notes: ''};
+  }
+  const toSettle = $derived([...new Set(conflicts.map(item => item.time_session_id))].map(id => ({id, started: receipts.find(item => item.time_session_id === id)?.occurred_at ?? null})));
+  async function shown(target: string, text: string) { notice = text; day = target; await goto('/time?date=' + encodeURIComponent(target), {reset: false}); await refreshAll().catch(() => {}); }
+  async function saveManual(snapshot: Record<string, unknown>, target: string) {
+    busy = true; problem = '';
+    try { await command('workforce.time.manual', undefined, {...snapshot, timezone: 'Europe/Berlin'}); manual = null; await shown(target, 'Die nacherfasste Zeit wurde gespeichert.'); }
+    catch (cause) { problem = cause instanceof Error ? cause.message : 'Die Zeit konnte nicht gespeichert werden.'; } finally { busy = false; }
+  }
+  async function saveCorrection(snapshot: ReturnType<typeof correctionPayload>, reason: string) {
+    if (!correcting) return; busy = true; problem = '';
+    const {session, notes} = correcting, originals = receipts.filter(item => item.time_session_id === session.id && !['confirmed', 'resolved'].includes(item.sync_status));
+    try {
+      await command('workforce.time.propose_correction', session.id, {...snapshot, reason, new_snapshot: {...snapshot, reason: notes.trim().length >= 3 ? notes : reason}, original_command_ids: originals.map(item => item.command_id), original_commands: originals.map(({sync_status, error, result, received_at, attempts, resolution, ...raw}) => raw), timezone: 'Europe/Berlin'}, session.version);
+      correcting = null; await shown(businessDay(snapshot.started_at), 'Die Korrektur ist beantragt. Bis zur Entscheidung gilt die bisherige Zeit.');
+    } catch (cause) { problem = cause instanceof Error ? cause.message : 'Die Korrektur konnte nicht gesendet werden.'; } finally { busy = false; }
+  }
 </script>
-{#snippet orderLine(name:string)}{@const parts=orderParts(name)}<span class="order-line" title={name}><strong>{parts.number}</strong>{#if parts.title}<span class="order-title">{` · ${parts.title}`}</span>{/if}</span>{/snippet}
-{#snippet fieldError(key:string)}{#if manualErrors[key]}<span class="field-error" id={`manual-${key}-error`}>{manualErrors[key]}</span>{/if}{/snippet}
-<div class="time-view">
-<div class="page-heading" data-tour="time-heading"><div><h1>{reviewing?'Teamzeiten prüfen':'Meine Arbeitszeit'}</h1><p class="heading-intro">{reviewing?'Prüfen Sie eingereichte Zeiten, Tätigkeiten und Rückfragen. Eigene Zeiten erfassen Sie im Reiter Meine Arbeitszeit.':'Zeiten erfassen, den Tagesverlauf prüfen und zur Freigabe abgeben.'}</p></div>{#if !reviewing}<div class="page-heading-actions heading-manual"><button class="btn" onclick={()=>openManual(data.summary?.manualAssignment??null)}><Icon name="plus" size={16}/>Zeit nachtragen</button></div>{/if}</div>
-{#if error}<div class="notice error" role="alert"><Icon name="alert"/><div>{error}</div></div>{/if}{#if notice}<div class="notice info" role="status"><Icon name={pending.length?'clock':'check'}/><div>{notice}</div></div>{/if}
-{#if !reviewing&&data.connected&&data.context?.employeeId===null}<div class="notice warning"><Icon name="users"/><div>Ihr Zugang ist noch keinem Beschäftigtenprofil zugeordnet. Die Verwaltung muss diese Zuordnung für die serverseitige Bestätigung ergänzen. Lokale tatsächliche Aufzeichnungen bleiben erhalten.</div></div>{/if}
-{#if data.context?.permissions.includes('time.approve')}<nav class="tabs" aria-label="Arbeitszeitbereiche"><a class="tab" class:active={page.url.searchParams.get('tab')!=='review'} href="/time">Meine Arbeitszeit</a><a class="tab" class:active={page.url.searchParams.get('tab')==='review'} href="/time?tab=review">Teamzeiten prüfen <span class="count">{(data.related?.review_submissions?.length??0)+(data.related?.review_corrections?.length??0)}</span></a></nav>{/if}
-{#if page.url.searchParams.get('tab')==='review'&&data.context?.permissions.includes('time.approve')}<TimeReview {data}/>{:else}<div class="time-grid"><div class="stack">
-  {#if finishedToday}<section class="finish-card" aria-labelledby="finish-title" tabindex="-1" bind:this={finishCard}>
-    <div class="finish-text"><h2 id="finish-title">Feierabend</h2><p>Heute <strong>{hoursText(dayWorkSeconds)}</strong> gearbeitet, <strong>{hoursText(dayBreakSeconds)}</strong> Pause</p></div>
-    <div class="finish-actions">
-    {#if submissionIds.length}<button class="btn primary" disabled={busy} onclick={()=>submitReview=true}>Jetzt Tag prüfen & abgeben<Icon name="arrow" size={16}/></button>
-    {:else if submissionBadge}<p class="submission-badge {submissionBadge.tone}" tabindex="-1"><Icon name={submissionBadge.icon} size={16}/><span>{submissionBadge.text}</span></p>{/if}
-    {#if !data.summary?.preselectedOrder||data.summary.preselectedOrder===timerState?.order_id}<button class="btn" disabled={busy||!ready} aria-describedby="finish-continue-help" onclick={continueWork}><Icon name="play" size={16}/>Doch weiterarbeiten</button>
-    <p class="finish-help" id="finish-continue-help">Startet ab jetzt eine neue Erfassung{timerState?.order_id?' für '+orderName(timerState.order_id):''} mit derselben Tätigkeit. Der beendete Zeitraum bleibt unverändert.</p>{/if}
-    </div>
-  </section>{/if}
-  <section class="timer-panel timer-hero" aria-labelledby="timer-title"><h2 id="timer-title" class="sr-only">Stoppuhr für die Arbeitszeit</h2>
-    <div class="timer-topline"><span class="eyebrow">{timerState?.status==='work'?'Arbeit läuft':timerState?.status==='break'?'Sie machen Pause':timerState?.status==='finished'?'Arbeitstag beendet':'Bereit für Ihren Arbeitstag'}</span><p class="sync-line {syncView.tone}" role="status" title={timerState?.last_server_at?`Letzter Abgleich ${new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'}).format(new Date(timerState.last_server_at))}`:undefined}><Icon name={syncView.icon} size={14} class={syncView.icon==='refresh'?'spin':''}/><span>{syncView.text}</span></p></div>
-    {#if syncDetail}<p class="sync-detail">{syncDetail}</p>{/if}
-    <div class="timer-readout" aria-label={`${Math.floor(elapsed/3600)} Stunden ${Math.floor(elapsed%3600/60)} Minuten Arbeitszeit`}>{durationLabel(elapsed)}</div>
-    {#if timerState?.started_at}<p class="timer-description">Beginn {formatClock(timerState.started_at,businessDate(new Date(now)))} · Pause {durationText(breakSeconds)}</p>{:else}<p class="timer-description timer-intro">Wählen Sie bei Bedarf einen Auftrag und starten Sie die Arbeit. Erfassen Sie jede tatsächliche Pause über „Pause“.</p>{/if}
-    {#if ['work','break'].includes(timerState?.status||'')&&!showSwitch}<div class="current-assignment">{#if timerState?.order_id}{@render orderLine(orderName(timerState.order_id))}{:else}<span class="order-line">Noch keinem Auftrag zugeordnet</span>{/if}<span class="current-activity">{display(timerState?.activity||'general','activity')}</span></div>{/if}
-    {#if !['work','break'].includes(timerState?.status||'')||showSwitch}<div class="field-grid timer-fields"><div class="field"><label for="time-order">Auftrag</label><select use:searchableSelect={orderId} id="time-order" bind:value={orderId}><option value="">Auftrag später zuordnen</option>{#each orders as order}<option value={order.id}>{order.name}</option>{/each}</select></div><div class="field"><label for="time-activity">Tätigkeit</label><select use:searchableSelect={activity} id="time-activity" bind:value={activity}>{#each activities as item}<option value={item}>{item}</option>{/each}</select></div></div>{/if}
-    <div class="timer-actions" class:settled={finishedToday}>{#if !ready}<button class="btn primary large" disabled><Icon name="refresh" class="spin"/>Zeitspeicher wird geöffnet …</button>{:else if showSwitch}<button class="btn primary large" disabled={busy} onclick={()=>operate('switch')}>Auftrag wechseln<Icon name="arrow"/></button><button class="btn large" onclick={()=>showSwitch=false}>Abbrechen</button>{:else if timerState?.status==='work'}<button class="btn primary large" disabled={busy} onclick={()=>operate('pause')}><Icon name="pause"/>Pause</button><button class="btn large" disabled={busy} onclick={()=>showSwitch=true}><Icon name="briefcase"/>Wechseln</button><button class="btn large" disabled={busy} onclick={()=>operate('finish')}><Icon name="stop"/>Feierabend</button>{:else if timerState?.status==='break'}<button class="btn primary large" disabled={busy} onclick={()=>operate('resume')}><Icon name="play"/>Weiterarbeiten</button><button class="btn large" disabled={busy} onclick={()=>operate('finish')}><Icon name="stop"/>Feierabend</button>{:else}<button class="btn large full" class:primary={!finishedToday} disabled={busy} onclick={()=>operate('start')}><Icon name="play"/>Arbeit starten</button>{/if}</div>
-  </section>
-  <button class="btn mobile-manual" onclick={()=>openManual(data.summary?.manualAssignment??null)}><Icon name="plus" size={16}/>Zeit nachtragen</button>
-  <section class="panel"><header class="panel-header"><div><h2>Tagesverlauf</h2>{#if daySegments.length}<p class="day-totals">Arbeit <strong>{durationText(dayWorkSeconds)}</strong> · Pausen <strong>{durationText(dayBreakSeconds)}</strong></p>{/if}</div><div class="field"><label class="sr-only" for="time-day">Tag auswählen</label><input id="time-day" type="date" bind:value={day} onchange={selectDay}/></div></header><div class="panel-body">{#if effectiveCorrections.some(c=>businessDate(c.new_snapshot.session?.started_at)===day)}<p class="field-help mb">Dieser Verlauf zeigt die freigegebenen Korrekturen. Die unveränderten Originalaufzeichnungen können Sie in der jeweiligen Sitzung darunter öffnen.</p>{/if}{#each daySegments as segment}{@const names=segmentOrders(segment)}{@const kinds=segmentActivity(segment)}<div class="time-segment"><div class="segment-kind" class:break={segment.kind==='break'}><Icon name={segment.kind==='break'?'pause':'briefcase'} size={16}/></div><div class="segment-info">{#if names.length}<div class="segment-orders">{#each names as name}{@render orderLine(name)}{/each}</div>{:else}<strong>{segmentFallback(segment)}</strong>{/if}<p>{clockTime(segment.start_at)} – {segment.end_at?clockTime(segment.end_at):'läuft'}{kinds?` · ${kinds}`:''}</p></div><span class="segment-duration">{durationText(durationSeconds([segment],now,segment.kind))}</span></div>{/each}{#if !daySegments.length}<div class="empty-state compact"><div class="empty-icon"><Icon name="clock"/></div><h3>Für diesen Tag noch keine Zeit</h3><p>Tragen Sie einen bereits geleisteten Zeitraum nach. Für eine neue Aufzeichnung öffnen Sie die Stoppuhr.</p></div>{/if}</div>
-    <footer class="panel-footer day-footer">
-      {#if submissionBadge}<div class="submission-badge {submissionBadge.tone}" tabindex="-1" bind:this={dayBadge}><Icon name={submissionBadge.icon} size={16}/><span>{submissionBadge.text}{#if submissionBadge.detail}<small>{submissionBadge.detail}</small>{/if}</span></div>{/if}
-      {#if submissionIds.length||!submissionBadge}<span class="small muted">{selectedDayRunning?'Zum Abgeben zuerst Feierabend erfassen.':submissionIds.length?'Prüfen Sie Tätigkeit, Zuordnung und tatsächliche Pausen.':'Für diesen Tag gibt es noch nichts abzugeben.'}</span><button class="btn primary" disabled={busy||selectedDayRunning||!submissionIds.length} onclick={()=>submitReview=true}>Tag prüfen & abgeben<Icon name="arrow" size={16}/></button>{/if}
-    </footer></section>
-  {#if dayAllocations.length}<TimeAssignments allocations={dayAllocations} {data}/>{/if}
-  <TimeSessionHistory {data} {day} oncorrect={openCorrection}/><WorkReport {data} initialOrderId={orderId} {activity}/>{#if !data.context?.permissions.includes('time.approve')}<TimeReview {data}/>{/if}</div><aside class="stack"><section class="panel"><header class="panel-header"><h2>Noch zu übertragen</h2><button class="btn small" disabled={syncing} onclick={manualSync}><Icon name="refresh" size={16} class={syncing?'spin':''}/>{syncing?'Wird übertragen …':'Synchronisieren'}</button></header><div class="panel-body">{#each pending as receipt}<div class="sync-row"><strong>{receipt.command_name.replace('workforce.time.','')==='start'?'Arbeit starten':receipt.command_name.endsWith('pause')?'Pause':receipt.command_name.endsWith('resume')?'Weiterarbeit':receipt.command_name.endsWith('switch')?'Auftragswechsel':'Feierabend'}</strong><div class="sync-details"><span>{display(receipt.occurred_at,'occurred_at')}</span><Status value={receipt.sync_status}/></div>{#if receipt.error}<p class="small mt">{typeof receipt.error==='string'?receipt.error:receipt.error.message}</p>{/if}</div>{/each}{#if !pending.length}<p class="small">Keine ausstehenden Übertragungen. Bestätigte Zeiten und genehmigte Klärungen sind im Serverbestand gespeichert.</p>{/if}{#if resolvedReceipts.length}<details class="mt"><summary class="small">Zuletzt geklärte Originalaufzeichnungen ({resolvedReceipts.length})</summary>{#each resolvedReceipts.slice(-20) as receipt}<div class="sync-row"><Status value="resolved"/><p class="small mt">Aufgezeichnet: {displayTimestamp(receipt.occurred_at)}</p><p class="field-help">Freigegeben am {displayTimestamp(receipt.resolution?.approved_at)} · Korrekturbeleg {receipt.resolution?.correction_id}</p><details class="mt"><summary class="field-help">Unveränderte Rohaufzeichnung und Klärungsverweis</summary><pre class="json-preview mt">{JSON.stringify(receipt,null,2)}</pre></details></div>{/each}</details>{/if}{#if conflicts.length}<div class="notice warning mt"><Icon name="alert"/><div>Die Rohaufzeichnungen bleiben erhalten. Stellen Sie einen begründeten Korrekturantrag oder melden Sie sich erneut an. Klicken Sie nach der Freigabe auf „Synchronisieren“, um den Klärungsstand zu übernehmen.</div></div>{#each conflictGroups as sessionId}<button class="btn full mt" onclick={()=>openCorrection(conflictSource(sessionId))}>Aufzeichnungen vom {display(conflictSource(sessionId).started_at,'date')} klären</button>{/each}{/if}</div></section><section class="panel"><header class="panel-header"><h2>Mein Zeitkonto</h2></header><div class="panel-body"><dl class="definition-list"><div><dt>Freigegebene Stunden</dt><dd>{data.summary?.approvedHours??'—'}</dd></div><div><dt>Saldo</dt><dd>{data.summary?.timeBalance??'—'}</dd></div><div><dt>Urlaub verfügbar</dt><dd>{data.summary?.leaveBalance!=null?`${data.summary.leaveBalance} Tage`:'Nicht hinterlegt'}</dd></div>{#if data.summary?.timeBalanceAsOf}<div><dt>Saldo bis einschließlich</dt><dd>{display(data.summary.timeBalanceAsOf,'date')}</dd></div>{/if}<div><dt>Anträge</dt><dd><a class="text-link" href="/leave">Eigene Anträge<Icon name="arrow" size={14}/></a></dd></div></dl>{#if data.summary?.timeBalanceMessage}<p class="field-help mt">{data.summary.timeBalanceMessage}</p>{/if}</div></section><section class="panel"><header class="panel-header"><h2>Arbeiten ohne Internet</h2></header><div class="panel-body"><details><summary>Gerätespeicher und Übertragung</summary><p class="small mt">Auf diesem Gerät werden nur Ihre eigenen Zeitaufzeichnungen und die erforderlichen Auftragskurzangaben vorgehalten. Synchronisieren Sie nach einer Baustelle zeitnah.</p>{#if !storagePersistent}<button class="btn full mt" onclick={persist}><Icon name="lock" size={15}/>Browserspeicher anfragen</button>{:else}<p class="small mt">Der Browser hat dauerhaften Speicher gewährt.</p>{/if}<p class="field-help mt">Gelöschte Browserdaten können nicht wiederhergestellt werden. Ein geschlossener Browser garantiert keine Hintergrundübertragung.</p></details></div></section></aside></div>
-{/if}
-</div>
-{#if showManual}<div class="modal-backdrop" role="presentation"><div class="modal" role="dialog" use:focusTrap aria-modal="true" aria-labelledby="manual-title" tabindex="-1" onkeydown={(e)=>{if(e.key==='Escape'&&!busy)showManual=false;}}><header class="modal-header"><div><h2 id="manual-title">{showCorrection?'Korrekturantrag':'Zeit nachtragen'}</h2><p>{showCorrection?'Geben Sie den tatsächlichen Arbeitszeitraum an. Auffälligkeiten werden zur Prüfung markiert.':'Für einen Zeitraum, den Sie nicht gestempelt haben. Auffälligkeiten werden zur Prüfung markiert.'}</p></div><button class="icon-button" onclick={()=>showManual=false} aria-label="Schließen" disabled={busy}><Icon name="close"/></button></header><form onsubmit={manual} style="display:contents" novalidate={!showCorrection}><div class="modal-body">{#if error}<div class="notice error" role="alert">{error}</div>{/if}
-  {#if !showCorrection}<div class="field-grid manual-simple">
-    {#if manualAssignment}<p class="field-help full">Aus dem Einsatz übernommen: {manualAssignment.order_name}. Ergänzen Sie die tatsächlichen Uhrzeiten.</p>{/if}
-    <div class="field full"><label for="manual-date">Tag *</label><div class="day-pick"><input id="manual-date" type="date" max={today} bind:value={manualDate} required aria-invalid={manualErrors.date?'true':undefined} aria-describedby={manualErrors.date?'manual-date-error':undefined}/><button type="button" class="chip" aria-pressed={manualDate===today} onclick={()=>manualDate=today}>Heute</button><button type="button" class="chip" aria-pressed={manualDate===shiftDay(today,-1)} onclick={()=>manualDate=shiftDay(today,-1)}>Gestern</button></div>{@render fieldError('date')}</div>
-    <div class="field-pair full"><div class="field"><label for="manual-start">Beginn *</label><input id="manual-start" type="time" bind:value={manualStartTime} required aria-invalid={manualErrors.start?'true':undefined} aria-describedby={manualErrors.start?'manual-start-error':undefined}/>{@render fieldError('start')}</div><div class="field"><label for="manual-end">Ende *</label><input id="manual-end" type="time" bind:value={manualEndTime} required aria-invalid={manualErrors.end?'true':undefined} aria-describedby={manualErrors.end?'manual-end-error':manualPlan.overnight?'manual-end-help':undefined}/>{#if manualErrors.end}{@render fieldError('end')}{:else if manualPlan.overnight}<span class="field-help" id="manual-end-help">Ende am Folgetag, {dayText(shiftDay(manualDate,1))}</span>{/if}</div></div>
-    <fieldset class="field full chip-field" aria-describedby={manualErrors.pause?'manual-pause-error':undefined}><legend>Pause in Minuten *</legend><div class="chips">{#each pauseChoices as minutes}<label class="chip"><input type="radio" name="manual-pause" value={minutes} bind:group={manualPause}/>{minutes}</label>{/each}<label class="chip"><input type="radio" name="manual-pause" value="custom" bind:group={manualPause}/>Andere</label></div>
-      {#if manualPause==='custom'}<div class="field"><label for="manual-pause-minutes">Pause in Minuten</label><input id="manual-pause-minutes" type="number" inputmode="numeric" min="0" max="720" step="1" bind:value={manualPauseCustom}/></div>{/if}
-      {#if manualPlan.pauseFrom&&!manualErrors.pause}<p class="field-help">Pause {manualClock(manualPlan.pauseFrom)}–{manualClock(manualPlan.pauseTo)}{editPauseStart?'':', mittig eingetragen'}{#if !editPauseStart}{' · '}<button type="button" class="inline-link" onclick={startPauseEdit}>Beginn ändern</button>{/if}</p>{/if}
-      {#if editPauseStart&&manualPlan.minutes>0}<div class="field"><label for="manual-pause-start">Pause ab</label><input id="manual-pause-start" type="time" bind:value={manualPauseStart}/></div>{/if}
-      {@render fieldError('pause')}</fieldset>
-    <div class="field full"><label for="manual-order">Auftrag *</label><select use:searchableSelect={manualOrderId} id="manual-order" bind:value={manualOrderId} required aria-invalid={manualErrors.order?'true':undefined} aria-describedby={manualErrors.order?'manual-order-error':undefined}><option value="">Bitte auswählen</option><option value={noOrder}>Ohne Auftrag (betriebliche Arbeit)</option>{#each orders as order}<option value={order.id}>{order.name}</option>{/each}</select>{@render fieldError('order')}</div>
-    <div class="field full"><label for="manual-activity">Tätigkeit *</label><select use:searchableSelect={manualActivity} id="manual-activity" bind:value={manualActivity} required aria-invalid={manualErrors.activity?'true':undefined}>{#each activities as item}<option value={item}>{item}</option>{/each}</select>{@render fieldError('activity')}</div>
-    <div class="field full"><label for="manual-note">Anlass *</label><input id="manual-note" bind:value={manualNote} required minlength="3" maxlength="200" autocomplete="off" placeholder="z. B. Vergessen zu stempeln" aria-invalid={manualErrors.reason?'true':undefined} aria-describedby={manualErrors.reason?'manual-reason-error':undefined}/><div class="chips">{#each reasonChoices as reason}<button type="button" class="chip" aria-pressed={manualNote===reason} onclick={()=>manualNote=reason}>{reason}</button>{/each}</div>{@render fieldError('reason')}</div>
-    {#if manualPlan.from&&manualPlan.to&&manualPlan.work>0}<p class="manual-preview full" aria-live="polite">Arbeitszeit <strong>{hoursText(manualPlan.work)}</strong> · {manualClock(manualPlan.from)}–{manualClock(manualPlan.to)}{manualPlan.minutes>0?` · ${manualPlan.minutes} min Pause`:' · ohne Pause'}</p>{/if}
-  </div>
-  {:else}<div class="field-grid"><div class="field"><label for="manual-from">Arbeitsbeginn *</label><input id="manual-from" type="datetime-local" step="1" bind:value={manualFrom} required/></div><div class="field"><label for="manual-to">Arbeitsende *</label><input id="manual-to" type="datetime-local" step="1" bind:value={manualTo} onchange={()=>alignManualEnd(manualTo)} required/></div><div class="field full"><span class="field-label">Tatsächliche Pausen</span><p class="field-help">Geben Sie Beginn und Ende jeder Pause ein. Wenn Sie keine Pause gemacht haben, genügt die Bestätigung.</p>{#each manualPauses as pause,index}<div class="manual-pause"><div class="field"><label for={`pause-from-${pause.id}`}>Pause {index+1} von *</label><input id={`pause-from-${pause.id}`} type="datetime-local" step="1" bind:value={pause.from} required/></div><div class="field"><label for={`pause-to-${pause.id}`}>Bis *</label><input id={`pause-to-${pause.id}`} type="datetime-local" step="1" bind:value={pause.to} required/></div><button class="icon-button" type="button" aria-label={`Pause ${index+1} entfernen`} onclick={()=>manualPauses=manualPauses.filter(p=>p.id!==pause.id)}><Icon name="trash" size={16}/></button></div>{/each}<button type="button" class="btn" style="align-self:flex-start" onclick={()=>manualPauses=[...manualPauses,{id:crypto.randomUUID(),from:'',to:''}]}><Icon name="plus" size={15}/>Pause hinzufügen</button><label class="check-field mt"><input type="checkbox" bind:checked={pausesReviewed} required/><span>Ich habe alle tatsächlich genommenen Pausen vollständig angegeben.</span></label></div>{#if manualAllocations.length}<section class="field full"><h3 style="font-size:16px;margin-top:8px">Arbeitszuordnungen dieser Sitzung</h3><p class="field-help">Die bisherigen Auftragswechsel bleiben einzeln sichtbar. Prüfen Sie die tatsächlichen Intervalle und passen Sie Zuordnungen nur bewusst an. Die Arbeitsintervalle müssen zur Sitzungszeit und zu den angegebenen Pausen passen.</p>{#each manualAllocations as allocation,index}<div class="manual-allocation"><div class="field-grid"><div class="field"><label for={`allocation-from-${allocation.id}`}>Arbeit {index+1} von *</label><input id={`allocation-from-${allocation.id}`} type="datetime-local" step="1" bind:value={allocation.from} required/></div><div class="field"><label for={`allocation-to-${allocation.id}`}>Bis *</label><input id={`allocation-to-${allocation.id}`} type="datetime-local" step="1" bind:value={allocation.to} required/></div><div class="field"><label for={`allocation-order-${allocation.id}`}>Auftrag</label><select use:searchableSelect={allocation.order_id} id={`allocation-order-${allocation.id}`} bind:value={allocation.order_id}><option value="">Zuordnung offen</option>{#each orders as order}<option value={order.id}>{order.name}</option>{/each}</select></div><div class="field"><label for={`allocation-activity-${allocation.id}`}>Tätigkeit *</label><input id={`allocation-activity-${allocation.id}`} bind:value={allocation.activity} required/></div></div><button type="button" class="btn small mt" disabled={manualAllocations.length<=1} onclick={()=>manualAllocations=manualAllocations.filter(a=>a.id!==allocation.id)}>Arbeitsintervall entfernen</button></div>{/each}<button type="button" class="btn" onclick={()=>manualAllocations=[...manualAllocations,{id:crypto.randomUUID(),from:'',to:'',order_id:'',activity:''}]}><Icon name="plus" size={15}/>Arbeitsintervall hinzufügen</button></section>{:else}<div class="field"><label for="manual-order">Auftrag</label><select use:searchableSelect={manualOrderId} id="manual-order" bind:value={manualOrderId}><option value="">Zuordnung offen</option>{#each orders as order}<option value={order.id}>{order.name}</option>{/each}</select></div><div class="field full"><label for="manual-activity">Tätigkeit *</label><input id="manual-activity" bind:value={activity} required maxlength="100" placeholder="Zum Beispiel Montage, Büro oder Fahrt"/></div>{/if}<div class="field full"><label for="manual-note">Anlass der Nacherfassung / Hinweis *</label><textarea id="manual-note" bind:value={manualNote} required minlength="3"></textarea></div><div class="field full"><label for="correction-reason">Begründung *</label><textarea id="correction-reason" bind:value={correctionReason} required minlength="5"></textarea></div></div>{/if}
-</div><footer class="modal-footer"><button type="button" class="btn" onclick={()=>showManual=false} disabled={busy}>Abbrechen</button><button type="submit" class="btn primary" disabled={busy}>{busy?'Wird gespeichert …':showCorrection?'Antrag einreichen':'Zeitraum speichern'}</button></footer></form></div></div>{/if}
 
-{#if submitReview}<div class="modal-backdrop" role="presentation"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="submit-time-title" use:focusTrap tabindex="-1" onkeydown={e=>{if(e.key==='Escape'&&!busy)submitReview=false;}}><header class="modal-header"><div><h2 id="submit-time-title">Arbeitszeit vor der Abgabe prüfen</h2><p>{display(day,'date')} · {submissionIds.length} {submissionIds.length===1?'beendete Sitzung':'beendete Sitzungen'}</p></div><button class="icon-button" aria-label="Schließen" disabled={busy} onclick={()=>submitReview=false}><Icon name="close"/></button></header><div class="modal-body">{#if error}<div class="notice error" role="alert">{error}</div>{/if}<p class="mb">Arbeit: <strong>{durationText(dayWorkSeconds)}</strong> · Pausen: <strong>{durationText(dayBreakSeconds)}</strong></p><TimeSnapshot {data} snapshot={{segments:daySegments.map(s=>({...s,started_at:s.start_at,ended_at:s.end_at})),allocations:dayAllocations}}/><p class="field-help mt">Prüfen Sie die tatsächlichen Zeiten, Pausen und Zuordnungen. Mit der Abgabe wird dieser Stand zur sachlichen Prüfung eingereicht.</p></div><footer class="modal-footer"><button class="btn" disabled={busy} onclick={()=>submitReview=false}>Weiter bearbeiten</button><button class="btn primary" disabled={busy||selectedDayRunning||!submissionIds.length} onclick={submitDay}>{busy?'Wird eingereicht …':'Tag verbindlich einreichen'}</button></footer></div></div>{/if}
+<div class="time-view">
+  <div class="page-heading" data-tour="time-heading"><h1>{reviewing ? 'Teamzeiten prüfen' : 'Meine Arbeitszeit'}</h1>{#if !reviewing}<div class="page-heading-actions"><button class="btn" type="button" aria-label="Zeit nachtragen" onclick={() => openManual(data.summary?.manualAssignment ?? null)}><Icon name="plus" size={16}/><span class="tail"><span class="wide">Zeit&nbsp;</span>nachtragen</span></button></div>{/if}</div>
+  {#if approves}<nav class="tabs" aria-label="Arbeitszeitbereiche"><a class="tab" class:active={!reviewing} aria-current={reviewing ? undefined : 'page'} href="/time">Meine Arbeitszeit</a><a class="tab" class:active={reviewing} aria-current={reviewing ? 'page' : undefined} href="/time?tab=review">Teamzeiten prüfen <span class="count">{(data.related?.review_submissions?.length ?? 0) + (data.related?.review_corrections?.length ?? 0)}</span></a></nav>{/if}
+  {#if error}<div class="notice error" role="alert"><Icon name="alert"/><div>{error}</div></div>{/if}
+  {#if notice}<div class="notice info" role="status"><Icon name={pending.length ? 'clock' : 'check'}/><div>{notice}</div></div>{/if}
+  {#if reviewing}<TimeReview {data}/>
+  {:else}
+    {#if data.connected && data.context?.employeeId === null}<div class="notice warning"><Icon name="users"/><div>Ihr Zugang gehört noch zu keiner Person im Team. Bitten Sie die Verwaltung um die Zuordnung. Was Sie hier erfassen, bleibt bis dahin auf diesem Gerät.</div></div>{/if}
+    <section class="timer-hero" class:quiet={!running} aria-labelledby="timer-title" bind:this={stage}>
+      <div class="watch">
+        <h2 id="timer-title"><span class="status {resting ? 'warning' : running ? 'info' : finished ? 'success' : ''}"><span class="status-dot"></span></span>{!ready ? 'Ihre Zeit wird geladen' : running ? resting ? `Pause seit ${clockTime(phase, clockDay)}` : `Arbeit läuft seit ${clockTime(timer!.started_at, today)}` : finished ? `Feierabend um ${clockTime(timer!.finished_at, today)}` : 'Noch nicht gestartet'}</h2>
+        <p class="readout" role="timer" aria-live="off" aria-label={`${Math.floor(worked.work / 3600)} Stunden ${Math.floor(worked.work % 3600 / 60)} Minuten Arbeitszeit ${clockDay === today ? 'heute' : 'seit gestern'}`}>{Math.floor(worked.work / 3600)}:{String(Math.floor(worked.work % 3600 / 60)).padStart(2, '0')}{#if running && !resting}<span>{String(worked.work % 60).padStart(2, '0')}</span>{/if}</p>
+        <p class="facts">{#if resting}<strong>{durationText(Math.floor((now - phase) / 1000))} Pause</strong>{:else if worked.rest}{durationText(worked.rest)} Pause{:else if worked.work}Noch keine Pause{/if}<span class="saved {saved.tone}" role="status"><Icon name={saved.icon} size={16} class={saved.icon === 'refresh' ? 'spin' : ''}/>{saved.text}</span></p>
+        {#if !online}<p class="offline">Kein Netz. {running ? 'Ihre Zeit läuft weiter und wird' : 'Ihre Einträge werden'} später gesendet.</p>{:else if syncDetail}<p class="offline">{syncDetail}</p>{/if}
+      </div>
+      <div class="beside">
+        {#if choosing}<OrderChoice {data} title={switching ? 'Woran arbeiten Sie weiter?' : finished ? 'Noch etwas anderes angefangen?' : 'Woran arbeiten Sie?'} {choices} bind:orderId bind:activity/>
+        {:else if running}
+          <svelte:element this={timer?.order_id ? 'a' : 'div'} class="job" href={timer?.order_id ? `/orders/${timer.order_id}` : undefined}>
+            {#if timer?.order_id && data.pictures?.[timer.order_id]}<span class="plan"><RecordImage {data} id={timer.order_id} slug="orders" size="l"/></span>{/if}
+            <span class="about"><strong>{timer?.order_id ? orderParts(orderName(timer.order_id)).title || orderName(timer.order_id) : 'Noch kein Auftrag zugeordnet'}</strong><span>{[display(timer?.activity || 'general', 'activity'), timer?.order_id && orderParts(orderName(timer.order_id)).title ? orderParts(orderName(timer.order_id)).number : ''].filter(Boolean).join(', ')}</span>{#if !timer?.order_id && !resting}<button type="button" class="text-link" onclick={() => switching = true}>Auftrag wählen</button>{/if}</span>
+          </svelte:element>{/if}
+      </div>
+      <div class="timer-actions">
+        {#if !ready}<button class="btn primary big" type="button" disabled>Einen Moment</button>
+        {:else if switching}<button class="btn primary big" type="button" disabled={busy} onclick={() => operate('switch')}><Icon name="briefcase" size={24}/>Auftrag wechseln</button><button class="btn big" type="button" onclick={() => switching = false}>Abbrechen</button>
+        {:else if resting}<button class="btn primary big" type="button" disabled={busy} onclick={() => operate('resume')}><Icon name="play" size={24}/>Weiterarbeiten</button><button class="btn big" type="button" disabled={busy} onclick={() => operate('finish')}><Icon name="stop" size={24}/>Feierabend</button>
+        {:else if running}<button class="btn primary big" type="button" disabled={busy} onclick={() => operate('pause')}><Icon name="pause" size={24}/>Pause</button><button class="btn big" type="button" disabled={busy} onclick={() => switching = true}><Icon name="briefcase" size={24}/>Wechseln</button><button class="btn big" type="button" disabled={busy} onclick={() => operate('finish')}><Icon name="stop" size={24}/>Feierabend</button>
+        {:else}<button class="btn big" class:primary={!finished} type="button" disabled={busy} onclick={() => operate('start')}><Icon name="play" size={24}/>Arbeit starten</button>{#if finished}<button class="btn big" type="button" disabled={busy} title="Beginnt eine neue Aufzeichnung mit demselben Auftrag. Die beendete bleibt, wie sie ist." onclick={continueWork}><Icon name="undo" size={24}/>Doch weiterarbeiten</button>{/if}{/if}
+      </div>
+    </section>
+
+    <section class="day" aria-labelledby="day-title">
+      <header>
+        <div class="stepper"><button class="icon-button" type="button" aria-label="Einen Tag zurück" onclick={() => show(shiftDay(day, -1))}><Icon name="chevron" size={20} style="rotate:180deg"/></button><button class="icon-button" type="button" aria-label="Einen Tag vor" disabled={day >= today} onclick={() => show(shiftDay(day, 1))}><Icon name="chevron" size={20}/></button></div>
+        <h2 id="day-title">{dayName}</h2>
+        {#if lines.length}<p class="totals"><strong>{hoursText(totals.work)}</strong> Arbeit, {durationText(totals.rest)} Pause</p>{/if}
+        <input id="time-day" type="date" aria-label="Tag auswählen" max={today} bind:value={day} onchange={() => show(day)}/>
+      </header>
+      <DayBand {data} {day} recordings={ofDay} {now} {today} name={piece => orderName(piece.orderId)} onpick={(id, piece) => correct(id, {piece})} onedge={(id, edge, instant) => correct(id, {edge, instant})} ongap={(from, to) => openManual({day, from: wall.format(from), to: wall.format(to)})}/>
+      {#if lines.length}<PieceList {data} pieces={lines} {day} {now} pictures={false} onpick={(id, piece) => correct(id, {piece})} ongap={(from, to) => openManual({day, from: wall.format(from), to: wall.format(to)})}/>
+      {:else}<p class="nothing">{day === today ? 'Heute ist noch nichts erfasst.' : 'An diesem Tag ist nichts erfasst.'} {day === today ? 'Der Tag füllt sich, sobald Sie starten.' : 'Fehlt etwas, tragen Sie es nach.'}</p>{/if}
+      {#if ofDay.some(item => corrections.has(item.id))}<p class="field-help">Hier steht der freigegebene Stand nach der Korrektur. Die ursprüngliche Aufzeichnung finden Sie weiter unten.</p>{/if}
+      {#if lines.length}<footer>
+        {#if stand}<div class="stand" tabindex="-1" bind:this={badge}><span class="status {stand.tone}"><span class="status-dot"></span>{stand.text}</span>{#if stand.detail}<p>{stand.detail}</p>{/if}</div>{/if}
+        {#if submissionIds.length || !stand}{#if dayRuns}<p>Abgeben können Sie den Tag nach dem Feierabend.</p>{:else if deciding}<p>Abgeben können Sie den Tag, sobald über Ihre Korrektur entschieden ist.</p>{:else if pauseHint(totals)}<p>{pauseHint(totals)}</p>{/if}<button class="btn" class:primary={(finished || day !== today) && !deciding} type="button" disabled={busy || dayRuns || deciding || !submissionIds.length} onclick={() => { problem = ''; submitting = true; }}>Tag prüfen & abgeben<Icon name="arrow" size={16}/></button>{/if}
+      </footer>{/if}
+      <TimeSessionHistory {data} {day} oncorrect={session => correct(session.id)}/>
+    </section>
+
+    <div class="further">
+      <WorkReport {data} initialOrderId={orderId} {activity}/>
+      <div class="stack">
+        {#if days.length}<section class="panel" aria-labelledby="days-title"><header class="panel-header"><h2 id="days-title">Letzte Tage</h2></header><LastDays {days} selected={day} {now}/></section>{/if}
+        <Transfer {receipts} {syncing} {online} {storagePersistent} conflicts={toSettle} {today} onsync={manualSync} onpersist={persist} onsettle={settle}/>
+        <section class="panel" aria-labelledby="account-title"><header class="panel-header"><h2 id="account-title">Zeitkonto</h2></header>
+          <dl>
+            <div><dt>Saldo{data.summary?.timeBalanceAsOf ? ` bis ${display(data.summary.timeBalanceAsOf, 'date')}` : ''}</dt><dd class:missing={!data.summary?.timeBalance}>{data.summary?.timeBalance ?? 'Noch nicht hinterlegt'}</dd></div>
+            <div><dt>Genehmigte Stunden</dt><dd>{data.summary?.approvedHours ?? '—'}</dd></div>
+            <div><dt>Urlaub verfügbar</dt><dd class:missing={data.summary?.leaveBalance == null}>{data.summary?.leaveBalance != null ? `${data.summary.leaveBalance} Tage` : 'Noch nicht hinterlegt'}</dd></div>
+          </dl>
+          {#if data.summary?.timeBalanceMessage}<p class="field-help">{data.summary.timeBalanceMessage}</p>{/if}
+          <a class="text-link" href="/leave">Urlaub und Anträge<Icon name="arrow" size={16}/></a>
+        </section>
+      </div>
+    </div>
+  {/if}
+</div>
+
+{#if manual}<ManualEntry {data} prefill={manual} {choices} {today} {busy} {problem} onsave={saveManual} onclose={() => manual = null}/>{/if}
+{#if correcting}<TimeCorrection {data} original={correcting.original} start={correcting.start} pick={correcting.pick} settling={correcting.settling} {today} {busy} {problem} onsave={saveCorrection} onclose={() => correcting = null}/>{/if}
+{#if submitting}<div class="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="submit-time-title" use:focusTrap tabindex="-1" onkeydown={event => { if (event.key === 'Escape' && !busy) submitting = false; }}>
+  <header class="modal-header"><div><h2 id="submit-time-title">Stimmt der Tag so?</h2><p>{fullDay.format(new Date(day + 'T12:00:00Z'))}</p></div><button class="icon-button" type="button" aria-label="Schließen" disabled={busy} onclick={() => submitting = false}><Icon name="close"/></button></header>
+  <div class="modal-body submit">
+    {#if problem}<div class="notice error" role="alert"><Icon name="alert"/><div>{problem}</div></div>{/if}
+    <p class="sum"><strong>{hoursText(totals.work)}</strong> Arbeit, {durationText(totals.rest)} Pause</p>
+    <MiniBand {day} pieces={lines} {now} height={28} label="Lage am Tag"/>
+    <PieceList {data} pieces={lines} {day} {now}/>
+    {#if pauseHint(totals)}<div class="notice warning"><Icon name="alert"/><div>{pauseHint(totals)}</div></div>{/if}
+    <p class="field-help">Eine andere Person prüft den Tag. Ändern können Sie ihn dann erst wieder, wenn sie ihn zurückgibt.</p>
+  </div>
+  <footer class="modal-footer"><button class="btn" type="button" disabled={busy} onclick={() => submitting = false}>Noch etwas ändern</button><button class="btn primary" type="button" disabled={busy || dayRuns || !submissionIds.length} onclick={submitDay}>{busy ? 'Wird abgegeben …' : 'Tag abgeben'}</button></footer>
+</div></div>{/if}
+
 <style>
-.timer-hero{border-radius:var(--radius-panel);background:var(--paper)}.timer-fields{margin-top:4px}.day-totals{font-size:14px;color:var(--muted);margin-top:6px}.day-totals strong{color:var(--ink);font-weight:550;font-variant-numeric:tabular-nums}
-.timer-actions .btn{white-space:nowrap;word-break:normal;overflow-wrap:normal;min-width:0}.timer-actions{flex-wrap:wrap}
-.timer-topline{flex-wrap:wrap;row-gap:6px}
-/* One compact save state instead of a chip, a banner and a footer line. */
-.sync-line{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;line-height:1.4;color:var(--muted)}
-.sync-line.subtle{color:var(--muted)}.sync-line.warning{color:var(--warning)}.sync-line.danger{color:var(--danger)}
-.sync-line :global(svg){flex:none}
-.sync-detail{margin:6px 0 0;font-size:14px;line-height:1.5;color:var(--warning)}
-.current-assignment{display:flex;flex-direction:column;gap:3px;min-width:0;margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--input-surface)}
-.current-activity{font-size:14px;color:var(--muted)}
-.order-line{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;line-height:1.5}
-.order-line strong{font-weight:600}.order-title{color:var(--muted)}
-.segment-info{min-width:0;flex:1}.segment-orders{display:flex;flex-direction:column;gap:2px}
-.finish-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 20px;padding:18px 20px;border:1px solid color-mix(in srgb,var(--forest) 30%,var(--line));border-radius:var(--radius-panel);background:var(--accent-wash,var(--wash))}
-.finish-card:focus-visible{outline:2px solid var(--forest);outline-offset:3px}
-.finish-card h2{font-size:18px;margin:0}.finish-card p{margin:4px 0 0;font-size:15px}.finish-card strong{font-variant-numeric:tabular-nums}
-.finish-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;max-width:100%}.finish-actions .btn{min-height:44px}
-.finish-card .finish-help{flex-basis:100%;margin:0;font-size:14px;line-height:1.5;color:var(--muted);text-align:right}
-.submission-badge{display:inline-flex;align-items:flex-start;gap:8px;margin:0;padding:8px 12px;border-radius:var(--radius-control);font-size:14px;line-height:1.5;font-weight:550;background:var(--wash);color:var(--ink)}
-.submission-badge :global(svg){flex:none;margin-top:2px}
-.submission-badge small{display:block;font-weight:400;font-size:14px;color:var(--ink)}
-.submission-badge.warning{background:var(--warning-wash);color:var(--warning)}.submission-badge.success{background:var(--success-wash,var(--accent-wash,var(--wash)));color:var(--success,var(--forest))}.submission-badge.danger{background:var(--danger-wash);color:var(--danger)}
-.submission-badge:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
-.day-footer{gap:12px}
-.mobile-manual{display:none}
-/* Simple manual entry */
-.day-pick{display:flex;flex-wrap:wrap;gap:8px}.day-pick input{flex:1 1 120px;min-width:0}.day-pick .chip{padding:8px 12px}
-.field-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.chip-field{border:0;margin:0;padding:0;min-width:0}.chip-field legend{padding:0;margin-bottom:8px;font-size:14px;font-weight:500}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chip-field .chips{margin-top:0}
-.chip{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
-.chip-field .chips{gap:5px}.chip-field .chip{min-width:44px;padding:8px 9px}
-.chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.chip:has(input:checked),.chip[aria-pressed=true]{border-color:var(--forest);background:var(--accent-wash,var(--wash));color:var(--forest);font-weight:600}
-.chip:has(input:focus-visible),.chip:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
-.inline-link{display:inline;min-height:0;padding:0;border:0;background:none;color:var(--forest);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.manual-preview{margin:0;padding:12px 14px;border-radius:var(--radius-control);background:var(--input-surface,var(--wash));font-size:15px}
-@media (max-width:760px){
-  /* Keep the timer and its primary action above the fixed navigation. */
-  .heading-intro,.heading-manual{display:none}
-  .page-heading{margin-bottom:14px}.page-heading h1{font-size:24px}
-  .mobile-manual{display:flex;width:100%}
-  .timer-hero{padding:18px 16px}
-  .timer-hero .timer-readout{margin:10px 0 4px;font-size:58px}
-  .timer-intro{display:none}
-  .timer-hero .timer-description{margin-bottom:0}
-  .timer-fields{margin-top:14px}
-  .timer-actions{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:4;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px -8px -8px;padding:8px;border-radius:var(--radius-panel);background:var(--surface-raised,var(--paper))}
-  /* The day is done: handing it in is the next step, a new start waits in place. */
-  .timer-actions.settled{position:static}
-  .timer-actions .btn{width:100%;min-width:0}
-  .timer-actions{container-type:scroll-state}
-  @container scroll-state(stuck: bottom){.timer-actions::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;box-shadow:0 -10px 22px -12px light-dark(rgb(20 34 56 / .38),rgb(0 0 0 / .7));pointer-events:none}}
-  .timer-actions .btn.primary,.timer-actions .btn:only-child,.timer-actions .btn:last-child:nth-child(2){grid-column:1/-1}
-  .timer-actions .btn:not(.primary){min-height:50px}
-  .finish-card{padding:16px}.finish-card .btn{width:100%}.finish-actions{width:100%}.finish-card .finish-help{text-align:left}
-  .day-footer .btn{width:100%}
-  @media(max-width:760px){:global(.app-shell:has(.time-view) .assistant-trigger){display:none}}
-}
+  .timer-hero { display: grid; grid-template: 'watch beside' auto 'actions beside' 1fr / minmax(0, 1fr) minmax(0, 1.05fr); gap: 26px clamp(28px, 5vw, 72px); padding: 14px 0 44px; }
+  .watch { grid-area: watch; min-width: 0; }
+  .beside { grid-area: beside; min-width: 0; }
+  .watch h2 { display: flex; align-items: center; gap: 4px; font-size: var(--type-section); font-weight: 600; }
+  .watch h2 .status { padding: 0; }
+  /* The one large number of the page. It grows while work runs and rests with the person. */
+  .readout { display: flex; align-items: baseline; margin: 6px 0 2px -.04em; color: var(--ink); font-family: var(--font-display); font-size: clamp(6rem, 3.4rem + 6.4vw, 9.5rem); font-stretch: 104%; font-variant-numeric: tabular-nums; font-weight: 560; letter-spacing: -.045em; line-height: 1; }
+  .readout span { margin-left: .32em; color: var(--muted); font-size: .26em; font-weight: 500; letter-spacing: 0; }
+  .quiet .readout { color: color-mix(in srgb, var(--ink) 62%, var(--canvas)); }
+  .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 20px; font-size: var(--type-card); font-variant-numeric: tabular-nums; }
+  .facts strong { color: var(--ink); font-size: var(--type-section); font-weight: 600; }
+  .saved { display: inline-flex; align-items: center; gap: 6px; font-size: var(--type-note); }
+  .saved.warning { color: var(--warning); } .saved.danger { color: var(--danger); }
+  .offline { margin-top: 8px; color: var(--warning); font-weight: 500; }
+  .timer-actions { grid-area: actions; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 12px; margin: 0; }
+  .big { min-height: 72px; padding-inline: 20px; font-size: 1.125rem; }
+  .big.primary { flex: 1 1 140px; }
+  .job { display: grid; gap: 14px; color: var(--ink); }
+  .plan { display: block; overflow: hidden; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--cast); }
+  .about strong { display: block; font-size: var(--type-record); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+  .about span { color: var(--muted); font-size: var(--type-card); }
+  .about .text-link { display: flex; min-height: 44px; }
+  .job:not(:has(.plan)) { align-content: center; height: 100%; padding-left: clamp(0px, 3vw, 40px); border-left: 1px solid var(--line); }
+  .day { margin-bottom: 52px; }
+  .day header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+  .day h2 { font-size: var(--type-list); }
+  .stepper { display: flex; margin-left: -12px; }
+  .totals { font-size: var(--type-card); font-variant-numeric: tabular-nums; }
+  .totals strong { color: var(--ink); }
+  .day header input { width: 168px; min-height: 44px; margin-left: auto; padding: 8px 12px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); box-shadow: var(--pressed); color: inherit; font: inherit; }
+  .nothing { padding: 18px 0 4px; }
+  .day footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px 20px; padding: 18px 0 6px; }
+  .day footer > p, .stand { flex: 1 1 300px; }
+  .stand p { margin-top: 4px; }
+  .stand .status { white-space: normal; }
+  .further { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 52px clamp(28px, 5vw, 72px); }
+  dl { margin: 0; }
+  dl div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+  dt { color: var(--muted); }
+  dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  dd.missing { color: var(--muted); font-weight: 400; }
+  .panel .field-help, .panel > .text-link { margin-top: 12px; }
+  .submit { display: grid; gap: 14px; }
+  .submit .notice { margin: 0; }
+  .sum { font-size: var(--type-card); font-variant-numeric: tabular-nums; } .sum strong { color: var(--ink); font-size: var(--type-list); }
+  @media (max-width: 1080px) { .further { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 900px) { .timer-hero { grid-template: 'watch' 'beside' 'actions' / minmax(0, 1fr); gap: 20px; padding: 4px 0 30px; } .plan { max-width: 520px; } .job:not(:has(.plan)) { height: auto; padding: 0; border: 0; } }
+  @media (max-width: 760px) {
+    .page-heading { flex-wrap: nowrap; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .page-heading h1 { font-size: 1.375rem; }
+    .page-heading-actions { width: auto; }
+    .page-heading-actions .btn { gap: 6px; padding-inline: 12px; }
+    .page-heading-actions .wide { display: none; }
+    .page-heading-actions .tail::first-letter { text-transform: uppercase; }
+    .page-heading-actions .tail { display: inline-block; }
+    .readout { font-size: clamp(5.5rem, 27vw, 7.5rem); }
+    .job { grid-template-columns: 112px minmax(0, 1fr); align-items: center; }
+    .job:not(:has(.plan)) { grid-template-columns: minmax(0, 1fr); }
+    .about strong { font-size: var(--type-section); }
+    /* The buttons stay under the thumb as long as the clock is in view. */
+    .timer-actions { position: sticky; bottom: calc(65px + env(safe-area-inset-bottom)); z-index: 5; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 0 -16px; padding: 10px 12px 12px; border-top: 1px solid var(--line); background: var(--canvas); }
+    .big { flex-direction: column; gap: 6px; min-height: 96px; padding: 10px 6px; font-size: 1.0625rem; line-height: 1.25; }
+    .day header input { width: 100%; margin: 4px 0 0; }
+    .day footer .btn { width: 100%; }
+    .further { gap: 40px; }
+  }
 </style>

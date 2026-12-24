@@ -21,6 +21,7 @@ const quote:Section[]=[
 ];
 const definitions:Record<string,Section[]>={customers:contact,suppliers:contact,quotes:quote,invoices:sales,
   inquiries:[{title:'Vorhaben',keys:['title','customer_id','business_unit','description']},{title:'Nächste Schritte',keys:['channel','requested_date','next_contact','assigned_to']}],
+  dispatch:[{title:'',keys:['title','order_id','work_package_id','employee_id','starts_at','ends_at']},{title:'Mehr angeben',keys:['equipment_id','location','required_skill','notes'],optional:true}],
   orders:[{title:'Auftrag',keys:['title','customer_id','currency','business_unit']},{title:'Ort & Organisation',keys:['site_id','grave_plot_id','due_date','assigned_to']},{title:'Notizen',keys:['notes'],optional:true}]
 };
 export function formSections(slug:string,fields:Field[]){

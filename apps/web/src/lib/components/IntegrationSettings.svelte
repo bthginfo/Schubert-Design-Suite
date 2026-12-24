@@ -82,7 +82,7 @@
   {#if notice}<div class="notice info" role="status"><Icon name="check"/><div>{notice}</div></div>{/if}
   <section id="smtp-setup" class="panel" hidden={section!=='smtp'}>
     <header class="panel-header"><div><h2>E-Mail-Versand einrichten</h2><p>Die Angaben erhalten Sie von Ihrem E-Mail-Anbieter oder Ihrer IT.</p></div><Status value={config.smtp?.configured?'available':'needs_review'}/></header>
-    <form class="panel-body" onsubmit={event=>save('smtp',event)}>
+    <form method="post" class="panel-body" onsubmit={event=>save('smtp',event)}>
       <div class="field-grid">
         <div class="field"><label for="smtp-host">SMTP-Server *</label><input id="smtp-host" bind:value={smtp.host} required autocomplete="off" placeholder="smtp.ihr-anbieter.de"/><span class="field-help">Den Servernamen genau aus den Versand-Einstellungen Ihres Anbieters übernehmen.</span>{#if fieldErrors.host}<span class="field-error">{fieldErrors.host}</span>{/if}</div>
         <div class="field"><label for="smtp-port">Port *</label><input id="smtp-port" type="number" min="1" max="65535" bind:value={smtp.port} required placeholder="587"/><span class="field-help">Häufig 587 für STARTTLS oder 465 für direktes TLS. Verwenden Sie den Wert Ihres Anbieters.</span></div>
@@ -94,7 +94,7 @@
       </div>
       <button class="btn primary mt" disabled={!!busy}>{busy==='smtp'?'Wird gespeichert …':'E-Mail-Einstellungen speichern'}</button>
     </form>
-    <form class="integration-test" onsubmit={test}><div class="stack" style="flex:1;gap:16px"><div class="field"><label for="smtp-test-recipient">Testmail an Ihre Adresse</label><input id="smtp-test-recipient" type="email" bind:value={recipient} required/><span class="field-help">Versendet genau eine Testmail mit den zuletzt gespeicherten Einstellungen.</span></div><div class="field"><label for="smtp-test-password">Ihr eigenes Suite-Passwort bestätigen *</label><input id="smtp-test-password" type="password" bind:value={ownPassword} autocomplete="current-password" required/></div></div><button class="btn" disabled={!!busy||!config.smtp?.configured}>{busy==='test'?'Wird eingereiht …':'Testmail senden'}<Icon name="mail" size={16}/></button></form>
+    <form method="post" class="integration-test" onsubmit={test}><div class="stack" style="flex:1;gap:16px"><div class="field"><label for="smtp-test-recipient">Testmail an Ihre Adresse</label><input id="smtp-test-recipient" type="email" bind:value={recipient} required/><span class="field-help">Versendet genau eine Testmail mit den zuletzt gespeicherten Einstellungen.</span></div><div class="field"><label for="smtp-test-password">Ihr eigenes Suite-Passwort bestätigen *</label><input id="smtp-test-password" type="password" bind:value={ownPassword} autocomplete="current-password" required/></div></div><button class="btn" disabled={!!busy||!config.smtp?.configured}>{busy==='test'?'Wird eingereiht …':'Testmail senden'}<Icon name="mail" size={16}/></button></form>
   </section>
   <section id="claude-setup" class="panel" hidden={section!=='claude'}>
     <header class="panel-header"><div><h2>Claude verbinden</h2><p>Assistent, Planungsstudio, Unterlagen und Bürohilfe arbeiten mit Claude von Anthropic.</p></div><Status value={config.anthropic?.configured?'available':'needs_review'}/></header>
@@ -103,7 +103,7 @@
       <li><strong>API-Schlüssel erstellen.</strong> In der <a class="text-link" href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">Claude Console unter API Keys</a> in genau dieser Organisation einen Schlüssel für die Schubert Suite anlegen und unten einfügen.</li>
       <li><strong>Speichern und prüfen.</strong> Danach unter „KI-Verbrauch“ die kleine Verbindungsprüfung starten. Credits erscheinen monatlich, verfallen am Monatsende und gelten nicht für Claude Code.</li>
     </ol></div>
-    <form class="panel-body integration-ai-form" onsubmit={event=>save('anthropic',event)}>
+    <form method="post" class="panel-body integration-ai-form" onsubmit={event=>save('anthropic',event)}>
       <div class="field-grid">
         <div class="field full"><label for="claude-api-key">{config.anthropic?.hasApiKey?'Neuer Claude-API-Schlüssel · optional':'Claude-API-Schlüssel *'}</label><input id="claude-api-key" type="password" bind:value={apiKey} required={!config.anthropic?.hasApiKey} autocomplete="new-password" spellcheck="false" placeholder="sk-ant-…"/><span class="field-help">{config.anthropic?.hasApiKey?(config.anthropic?.keySource==='environment'?'Ein geschützter Serverschlüssel ist verfügbar. Leer lassen, um ihn zu verwenden.':'Ein Schlüssel ist verschlüsselt gespeichert. Leer lassen, um ihn zu behalten.'):'Der Schlüssel wird nur verschlüsselt auf dem Server gespeichert und nicht wieder angezeigt.'}</span>{#if fieldErrors.apiKey}<span class="field-error">{fieldErrors.apiKey}</span>{/if}</div>
         <div class="field full"><label for="claude-workspace">Workspace-ID · nur bei organisationsweitem Schlüssel</label><input id="claude-workspace" bind:value={claude.workspaceId} spellcheck="false" autocomplete="off" placeholder="wrkspc_…"/><span class="field-help">Leer lassen, wenn der Schlüssel in einem Workspace erstellt wurde. Die ID steht in der Claude Console unter Settings → Workspaces.</span>{#if fieldErrors.workspaceId}<span class="field-error">{fieldErrors.workspaceId}</span>{/if}</div>
@@ -129,7 +129,7 @@
   </section>
   <section id="media-setup" class="panel" hidden={section!=='media'}>
     <header class="panel-header"><div><h2>Konzeptbilder & Spracheingabe · optional</h2><p>Claude erzeugt keine Bilder und keine Sprachaufnahmen. Dafür kann ein OpenAI-Projekt ergänzt werden.</p></div><Status value={config.openai?.configured?'available':'needs_review'}/></header>
-    <form class="panel-body integration-ai-form" onsubmit={event=>save('openai',event)}>
+    <form method="post" class="panel-body integration-ai-form" onsubmit={event=>save('openai',event)}>
       <div class="field-grid">
         <div class="field full"><label for="media-api-key">{config.openai?.hasApiKey?'Neuer OpenAI-Projektschlüssel · optional':'OpenAI-Projektschlüssel *'}</label><input id="media-api-key" type="password" bind:value={mediaKey} required={!config.openai?.hasApiKey} autocomplete="new-password" spellcheck="false"/><span class="field-help">Nur für fotorealistische Konzeptbilder und das Diktat. Ohne Schlüssel bleiben beide Funktionen sichtbar deaktiviert; alles andere läuft über Claude.</span></div>
         <div class="field"><label for="openai-image-model">Bildmodell</label><input id="openai-image-model" bind:value={media.imageModel} spellcheck="false"/><span class="field-help">Die Auswahl allein startet keine Bilderzeugung.</span></div>

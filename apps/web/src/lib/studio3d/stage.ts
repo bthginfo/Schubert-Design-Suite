@@ -16,9 +16,9 @@ export const surroundings:{key:Surrounding;label:string;hint:string}[]=[
 ];
 export const defaultSurrounding=(kind:string):Surrounding=>kind==='memorial'?'garden':'interior';
 const settings:Record<Surrounding,{environment:number;sun:number;color:number;shadow:number;exposure:number;sky:number;skyColor:number;groundColor:number;bounce:number;softness:number;offset:[number,number,number]}>={
- studio:{environment:.62,sun:1.9,color:0xfff8ee,shadow:.34,exposure:1,sky:.75,skyColor:0xffffff,groundColor:0x8f8d88,bounce:1,softness:.16,offset:[.62,1.25,.95]},
- garden:{environment:.8,sun:4.6,color:0xfff0d8,shadow:.5,exposure:1.16,sky:.5,skyColor:0xe3ecf7,groundColor:0x4c5236,bounce:1,softness:.022,offset:[.7,1.05,.9]},
- interior:{environment:.66,sun:.8,color:0xfffaf3,shadow:.26,exposure:1.13,sky:1.08,skyColor:0xfffdf8,groundColor:0xf0ece4,bounce:1.75,softness:.14,offset:[.35,2.2,.45]},
+ studio:{environment:.62,sun:3.2,color:0xfff8ee,shadow:.42,exposure:1,sky:.75,skyColor:0xffffff,groundColor:0x8f8d88,bounce:1,softness:.09,offset:[-1.05,1.05,.72]},
+ garden:{environment:.8,sun:4.6,color:0xfff0d8,shadow:.5,exposure:1.16,sky:.5,skyColor:0xe3ecf7,groundColor:0x4c5236,bounce:1,softness:.022,offset:[-.7,1.05,.9]},
+ interior:{environment:.66,sun:.8,color:0xfffaf3,shadow:.26,exposure:1.13,sky:1.08,skyColor:0xfffdf8,groundColor:0xf0ece4,bounce:1.75,softness:.14,offset:[-.35,2.2,.45]},
 };
 type Tint=[number,number,number];
 /** Factors on the light of the surroundings. `rise` is the height of the sun, `grade` the colour cast of the finished picture. */
@@ -38,6 +38,21 @@ export type Mood=Pick<PhotoDirection,'light'|'side'|'brightness'>;
 export const plainMood:Mood={light:'day',side:'left',brightness:0};
 /** Polished dark stone mirrors whatever is behind the viewer. A strongly green garden would tint it, so reflections are calmed. */
 function neutralise(data:Float32Array){for(let i=0;i+3<data.length;i+=4){const grey=data[i]!*.2126+data[i+1]!*.7152+data[i+2]!*.0722;for(let c=0;c<3;c++)data[i+c]=data[i+c]!*.35+grey*.65+.14;}}
+/**
+ * What a stone mirrors in the workshop, seen from its front: a tall light on the left and one overhead catch the upper
+ * and left arris, the right side stays quiet. Slanting strips of light pass over a polished face when the view turns.
+ * Honed stone only shows them as a pale area and rough stone not at all; that is how the three are told apart.
+ */
+function lightWorkshop(data:Float32Array,width:number,height:number){
+ const light=library.lights.find(item=>item.id==='studio')!,offset=settings.studio.offset,home=Math.atan2(light.sun[0]!,light.sun[2]!)-Math.atan2(offset[0],offset[2]),deg=180/Math.PI;
+ const between=(value:number,low:number,high:number,soft:number)=>Math.max(0,Math.min(1,(value-low)/soft,(high-value)/soft));
+ for(let row=0;row<height;row++){const rise=(.5-(row+.5)/height)*180;for(let column=0;column<width;column++){
+  const around=((column+.5)/width-.5)*2*Math.PI,turn=((Math.atan2(Math.cos(around),Math.sin(around))-home)*deg%360+540)%360-180,slant=turn-rise*.6,i=(row*width+column)*4;
+  const quiet=(1-.72*between(turn,48,140,14)*between(rise,-60,56,10))*(1-.68*between(turn,-76,58,14)*between(rise,-58,48,14)),strip=Math.max(between(slant,-19,-12,.7),between(slant,-42,-32,.7),between(slant,-68,-54,.8),.45*between(slant,16,28,.8))*between(rise,-42,40,8)*between(turn,-80,44,6);
+  const tall=between(turn,-116,-78,3)*between(rise,-28,60,4),above=between(rise,60,91,5);
+  for(let c=0;c<3;c++)data[i+c]=Math.max(Math.min(data[i+c]!,6)*.72*quiet,strip*1.45,tall*8.5,above*5);
+ }}
+}
 const LAMP_LIGHT=10;
 /** A wall light accents its surroundings; the room stays lit from above. */
 const GLOW_LIGHT=1.6;
@@ -46,7 +61,7 @@ const cache=new Map<Surrounding,Promise<THREE.DataTexture>>();
 export function loadLight(key:Surrounding):Promise<THREE.DataTexture>{
  let entry=cache.get(key);if(entry)return entry;
  const light=library.lights.find(item=>item.id===key)!;
- entry=new HDRLoader().setDataType(THREE.FloatType).loadAsync(light.path).then(texture=>{const data=texture.image.data as Float32Array;const peak=key==='interior'?2.6:18;for(let i=0;i<data.length;i++)if(data[i]!>peak)data[i]=peak;if(key==='garden')neutralise(data);texture.mapping=THREE.EquirectangularReflectionMapping;texture.needsUpdate=true;return texture;});
+ entry=new HDRLoader().setDataType(THREE.FloatType).loadAsync(light.path).then(texture=>{const data=texture.image.data as Float32Array;const peak=key==='interior'?2.6:18;for(let i=0;i<data.length;i++)if(data[i]!>peak)data[i]=peak;if(key==='garden')neutralise(data);if(key==='studio')lightWorkshop(data,texture.image.width,texture.image.height);texture.mapping=THREE.EquirectangularReflectionMapping;texture.needsUpdate=true;return texture;});
  cache.set(key,entry);entry.catch(()=>cache.delete(key));return entry;
 }
 /** Softly blurred surroundings, as with a lens focused on the stone. */
@@ -65,7 +80,7 @@ function contactShade(width:number,depth:number,edge:number){
 /** Light, backdrop and ground around the plan. The plan itself is never changed by it. */
 export class Stage{
  readonly group=new THREE.Group();readonly sun=new THREE.DirectionalLight();private readonly fill=new THREE.HemisphereLight(0xffffff,0xc9c6bd,1);private readonly sky=new THREE.DirectionalLight();private readonly sunHome=new THREE.Vector3();private skyPower=1;private readonly lamps=new THREE.Group();private readonly lamp=new THREE.SpotLight(0xffecd2,0,0,.98,1,2);private lampPlaces:THREE.Vector3[]=[];private readonly glows=new THREE.Group();private reach=1;
- private readonly pmrem:THREE.PMREMGenerator;private readonly fallback:THREE.Texture;private readonly backdrop=gradient([[0,'#f3f5f4'],[.55,'#e9ebe9'],[1,'#d9dcd9']],false);private environment:THREE.Texture|null=null;private picture:THREE.Texture|null=null;private sequence=0;private box=new THREE.Box3();private facing=0;private memorial=false;private room=false;
+ private readonly pmrem:THREE.PMREMGenerator;private readonly fallback:THREE.Texture;private readonly backdrop=gradient([[0,'#f3f1ed'],[.55,'#e9e7e2'],[1,'#dbd8d2']],false);private environment:THREE.Texture|null=null;private picture:THREE.Texture|null=null;private sequence=0;private box=new THREE.Box3();private facing=0;private memorial=false;private room=false;
  private dressing:Dressing|null=null;private plan:{snapshot:DesignSnapshot;root:THREE.Group}|null=null;private groundLevel=0;private furnish=true;readonly small=matchMedia('(max-width: 760px)').matches;
  /** Planting and surroundings around the plan. They are never part of it. */
  dress(plan:{snapshot:DesignSnapshot;root:THREE.Group}|null,furnish:boolean){this.plan=plan;this.furnish=furnish;this.redress();}
@@ -125,7 +140,7 @@ export class Stage{
    const lawn=library.grounds.find(g=>g.id==='lawn')!,repeat=1000/lawn.tileMm*2*size,material=new THREE.MeshStandardMaterial({map:this.stones().texture(lawn.files.color.path,repeat,true),normalMap:this.stones().texture(lawn.files.normal.path,repeat,false),alphaMap:gradient([[0,'#fff'],[.45,'#fff'],[.98,'#000']],true),transparent:true,roughness:1,color:0x8fa878,envMapIntensity:.7});
    material.userData.sharedMaps=true;const ground=new THREE.Mesh(new THREE.CircleGeometry(size,96),material);ground.rotation.x=-Math.PI/2;ground.position.set(center.x,y,center.z);ground.receiveShadow=true;ground.renderOrder=-2;ground.userData.ground=true;this.group.add(ground);
   }else{
-   const floor=new THREE.Mesh(new THREE.CircleGeometry(size,72),new THREE.MeshBasicMaterial({map:gradient([[0,'rgba(206,209,205,.95)'],[.4,'rgba(214,217,213,.6)'],[1,'rgba(226,229,226,0)']],true),transparent:true,depthWrite:false,toneMapped:false}));floor.rotation.x=-Math.PI/2;floor.position.set(center.x,y-.002,center.z);floor.renderOrder=-2;floor.userData.ground=true;
+   const floor=new THREE.Mesh(new THREE.CircleGeometry(size,72),new THREE.MeshBasicMaterial({map:gradient([[0,'rgba(211,208,202,.95)'],[.4,'rgba(218,215,209,.6)'],[1,'rgba(230,227,222,0)']],true),transparent:true,depthWrite:false,toneMapped:false}));floor.rotation.x=-Math.PI/2;floor.position.set(center.x,y-.002,center.z);floor.renderOrder=-2;floor.userData.ground=true;
    const span=box.getSize(new THREE.Vector3()),shadow=this.room?contactShade(span.x,span.z,Math.min(span.x,span.z)*.3):new THREE.Mesh(new THREE.PlaneGeometry(radius*9,radius*9),new THREE.ShadowMaterial({opacity:s.shadow*mood.shadow,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.set(center.x,y,center.z);shadow.receiveShadow=!this.room;shadow.renderOrder=-1;shadow.userData.ground=true;this.group.add(floor,shadow);
   }
   if(mood.glow&&this.memorial)this.lightLanterns(mood.glow);

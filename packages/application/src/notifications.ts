@@ -1,5 +1,5 @@
 import type {ActorContext} from '@schubert/contracts';
-import {jobNames,modules} from '@schubert/contracts';
+import {jobNames,jobTrouble,modules} from '@schubert/contracts';
 import {memberPermissions,requireRule} from '@schubert/domain';
 import {withTenant,rows,one,insert,insertMany,type DbClient} from '@schubert/db';
 import {baseData,register,hash,getRecord} from './core.js';
@@ -80,6 +80,7 @@ export async function dispatchNotifications(ctx:ActorContext,limit=100){return w
    if(table&&rule)record=await one<any>(db,`SELECT * FROM "${table}" WHERE id=$1`,[event.aggregate_id]);
    if(event.aggregate_type==='job_runs'){
     record=event.job_record;
+    if(rule&&record&&/^system\.job\./.test(event.event_type))rule={...rule,title:jobTrouble({...record,status:event.event_type.split('.')[2]})};
     if(record?.status==='completed'){
      if(record.job_type==='invoice.artifacts')rule={pattern:/.*/,title:'Rechnungsoriginal ist versandbereit',category:'finance',permission:'billing',route:'invoices'};
      if(record.job_type==='catalog.price.stage')rule={pattern:/.*/,title:'Preisimport ist zur Prüfung bereit',category:'purchasing',permission:'catalog',route:'price-imports',task:true};

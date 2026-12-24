@@ -29,6 +29,7 @@ export * from './assistant-tools.js';
 export * from './assistant-suite.js';
 export * from './manufacturer-assets.js';
 export * from './customer-workspace.js';
+export * from './history.js';
 export * from './backup.js';
 export * from './workspaces.js';
 export const decimalString=z.union([z.string(),z.number()]).transform(String).refine(v=>/^-?\d+(?:[.,]\d+)?$/.test(v),'Eindeutige Dezimalzahl eingeben.').transform(v=>v.replace(',','.'));

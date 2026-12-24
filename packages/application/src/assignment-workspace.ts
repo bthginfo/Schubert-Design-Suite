@@ -12,6 +12,9 @@ type Assignment = {
   location?: string | null; site_address?: string | null;
   cemetery_location?: string | null; grave_number?: string | null;
   customer_address?: string | null; contact_name?: string | null; contact_phone?: string | null;
+  order_title?: string | null; notes?: string | null;
+  /** The work this visit is for; whoever has it reports it as done from here. */
+  work?: { id: string; name: string; kind: string | null; status: string; version: number; completion_criteria: string | null } | null;
 };
 
 async function getAssignment(db: DbClient, ctx: ActorContext, id: string) {
@@ -22,7 +25,9 @@ async function getAssignment(db: DbClient, ctx: ActorContext, id: string) {
       nullif(concat_ws(', ', s.street, nullif(concat_ws(' ', s.postal_code, s.city), '')), '') site_address,
       nullif(concat_ws(', ', c.name, c.city), '') cemetery_location, g.grave_number,
       nullif(concat_ws(', ', p.street, nullif(concat_ws(' ', p.postal_code, p.city), '')), '') customer_address,
-      p.name contact_name, p.phone contact_phone
+      p.name contact_name, p.phone contact_phone, o.title order_title, a.notes,
+      (SELECT jsonb_build_object('id', w.id, 'name', w.name, 'kind', w.kind, 'status', w.status, 'version', w.version, 'completion_criteria', w.completion_criteria)
+        FROM work_packages w WHERE w.id = a.work_package_id AND w.legal_entity_id = a.legal_entity_id AND w.status <> 'deleted') work
     FROM dispatch_assignments a
     JOIN orders o ON o.id = a.order_id AND o.legal_entity_id = a.legal_entity_id
     JOIN employees e ON e.id = a.employee_id

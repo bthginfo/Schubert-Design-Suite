@@ -56,21 +56,16 @@ export function shiftDay(day: string, days: number) {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
-/** German, employee-facing names for session, submission and correction states. */
-const timeStatuses: Record<string, string> = {
-  working: 'Arbeit läuft', work: 'Arbeit läuft', paused: 'Pause', break: 'Pause', finished: 'Beendet',
-  submitted: 'Eingereicht', approved: 'Genehmigt', rejected: 'Zurückgegeben', returned: 'Zurückgegeben',
-  needs_clarification: 'Zurückgegeben', requested: 'Beantragt', cancelled: 'Zurückgezogen'
-};
-export function timeStatusLabel(status: unknown) {
-  return timeStatuses[String(status ?? '')] ?? 'Unbekannt';
-}
-export function timeStatusTone(status: unknown) {
-  const value = String(status ?? '');
-  if (['approved', 'finished'].includes(value)) return 'success';
-  if (['rejected', 'returned', 'needs_clarification'].includes(value)) return 'danger';
-  if (['submitted', 'requested'].includes(value)) return 'warning';
-  return 'neutral';
+/**
+ * Where a recorded session stands, for the person who recorded it. Rows without a state of their own, such as older or imported ones,
+ * are judged by their times, so nobody ever reads that something is unknown.
+ */
+export function sessionState(session: {status?: unknown; ended_at?: unknown}): {text: string; tone: 'info' | 'success' | 'warning'} {
+  const status = String(session.status ?? '');
+  if (status === 'submitted') return {text: 'Abgegeben', tone: 'warning'};
+  if (status === 'approved') return {text: 'Genehmigt', tone: 'success'};
+  if (session.ended_at || status === 'finished') return {text: 'Beendet', tone: 'success'};
+  return status === 'paused' ? {text: 'Pause', tone: 'warning'} : {text: 'Läuft', tone: 'info'};
 }
 /** Order lookups read "AUF-2026-00050 · Titel"; split them for a one-line display. */
 export function orderParts(name: string) {

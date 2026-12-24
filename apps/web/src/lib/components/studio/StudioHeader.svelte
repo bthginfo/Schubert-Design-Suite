@@ -1,0 +1,108 @@
+<script lang="ts" module>
+  export type SaveState = 'conflict' | 'failed' | 'saving' | 'pending' | 'saved';
+</script>
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import Icon from '../Icon.svelte';
+  /**
+   * The one line above the plan: where you are, how far it is saved, the four steps, and what concerns the whole
+   * plan. Everything about a single part stands beside that part.
+   */
+  let { name, listHref, saveState, lastSaved = '', revision, variantName = '', manyVariants = false, fullscreen = false, readonly = false, busy = false, canUndo, canRedo, canSave, steps, onundo, onredo, onshare, onsave, onretry }: {
+    name: string; listHref: string; saveState: SaveState; lastSaved?: string; revision: string | number;
+    variantName?: string; manyVariants?: boolean; fullscreen?: boolean; readonly?: boolean; busy?: boolean; canUndo: boolean; canRedo: boolean; canSave: boolean;
+    steps: Snippet; onundo: () => void; onredo: () => void; onshare: () => void; onsave: () => void; onretry: () => void;
+  } = $props();
+  const words: Record<SaveState, string> = { conflict: 'Konflikt', failed: 'Erneut speichern', saving: 'Speichert …', pending: 'Ungespeichert', saved: 'Gespeichert' };
+
+  /** The suite keeps its marks at the right end of this line; the header ends where they begin. */
+  function besideSuite(node: HTMLElement) {
+    void fullscreen;
+    const inFullscreen = fullscreen;
+    const measure = () => {
+      const edge = node.getBoundingClientRect().right;
+      const marks = [...(inFullscreen ? [] : [document.querySelector('.topbar .top-actions')]), document.querySelector('.assistant-trigger')];
+      const left = marks.reduce((least, mark) => { const box = mark?.getBoundingClientRect(); return box?.width ? Math.min(least, box.left) : least; }, Infinity);
+      node.style.setProperty('--suite-marks', `${Math.max(0, Math.ceil(edge - left))}px`);
+    };
+    const sizes = new ResizeObserver(measure), host = document.querySelector('.assistant-host'), actions = document.querySelector('.topbar .top-actions');
+    sizes.observe(node); if (actions) sizes.observe(actions);
+    const opened = new MutationObserver(measure); if (host) opened.observe(host, { childList: true });
+    measure();
+    return () => { sizes.disconnect(); opened.disconnect(); };
+  }
+</script>
+
+<header class="studio-heading" {@attach besideSuite}>
+  <div class="studio-title-row">
+    <a class="studio-back" href={listHref} aria-label="Alle Planungen" title="Alle Planungen"><Icon name="back" size={20}/></a>
+    <div class="studio-project-title">
+      <h1 title={name}>{name}</h1>
+      <p>
+        <span class="save-chip" data-state={saveState} aria-live="polite">{#if saveState === 'failed'}<button type="button" onclick={onretry}>{words.failed}</button>{:else}{words[saveState]}{/if}</span>{#if manyVariants}<button id="studio-variant-switch" type="button" class="variant-switch" popovertarget="studio-variants-menu" aria-label={`Variante ${variantName}: wechseln`}><span>{variantName}</span><Icon name="down" size={14}/></button>{/if}<span class="revision-chip" title={lastSaved ? `Gespeichert um ${lastSaved}` : 'Gespeicherter Stand'}>Stand {revision}</span>
+      </p>
+    </div>
+    <div class="heading-steps">{@render steps()}</div>
+    <div class="heading-actions">
+      <div class="header-history">
+        <button type="button" aria-label="Rückgängig" title="Rückgängig · Strg Z" aria-keyshortcuts="Control+Z Meta+Z" onclick={onundo} disabled={!canUndo || busy || readonly}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 4 11l5 5M4.6 11H14a5.5 5.5 0 0 1 0 11h-2"/></svg></button>
+        <button type="button" aria-label="Wiederholen" title="Wiederholen · Strg Umschalt Z" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" onclick={onredo} disabled={!canRedo || busy || readonly}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6 5 5-5 5M19.4 11H10a5.5 5.5 0 0 0 0 11h2"/></svg></button>
+      </div>
+      <button id="studio-share" type="button" class="word share-plan" aria-label="Teilen: Link für Kunden erstellen" title="Link zum Ansehen für Kunden erstellen" onclick={onshare}>Teilen</button>
+      <button id="studio-project-actions" type="button" class="word" popovertarget="studio-project-menu" aria-label="Projekt: Aktionen öffnen"><span class="word-text">Projekt</span><Icon name="down" size={14}/><span class="word-dots" aria-hidden="true"><Icon name="more" size={20}/></span></button>
+      <button type="button" class="save-plan" title="Speichern · Strg S. Änderungen werden auch von selbst gespeichert." aria-keyshortcuts="Control+S Meta+S" onclick={onsave} disabled={!canSave}><svg class="save-mark" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span class="save-label">Speichern</span></button>
+    </div>
+  </div>
+</header>
+
+<style>
+  .studio-heading { --side: 12px; position: relative; z-index: 6; flex: none; box-sizing: border-box; padding: 0 calc(var(--suite-marks, 196px) + 6px) 0 var(--side); color: var(--ink); }
+  .studio-title-row { container: heading / inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 4px; min-height: var(--topbar, 60px); }
+  .studio-back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-control); color: var(--muted); }
+  .studio-project-title { min-width: 0; padding: 0 20px 0 2px; }
+  h1 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 1rem; font-weight: 620; font-stretch: 104%; line-height: 1.18; letter-spacing: -.004em; text-wrap: pretty; overflow-wrap: anywhere; }
+  p { display: flex; align-items: center; gap: 0 12px; height: 20px; overflow: hidden; font-size: var(--type-note); line-height: 20px; white-space: nowrap; }
+  .save-chip { flex: none; color: var(--muted); }
+  .save-chip[data-state=pending] { color: var(--warning); }
+  .save-chip[data-state=conflict], .save-chip[data-state=failed] { color: var(--danger); font-weight: 600; }
+  .save-chip button { position: relative; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  .save-chip button::after { content: ''; position: absolute; inset: -12px -6px; }
+  .revision-chip { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .variant-switch { position: relative; display: inline-flex; align-items: center; gap: 3px; min-width: 0; color: var(--ink); font-size: inherit; font-weight: 500; line-height: 20px; }
+  .variant-switch span { overflow: hidden; text-overflow: ellipsis; }
+  .heading-steps { min-width: 0; }
+  .heading-actions, .header-history { display: flex; align-items: center; }
+  .heading-actions { gap: 2px; justify-self: end; padding-left: 16px; }
+  button svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .header-history button { display: grid; place-items: center; width: 40px; height: 44px; border-radius: var(--radius-control); }
+  .header-history button:disabled { opacity: .28; }
+  .word, .save-plan { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 6px 12px; border-radius: var(--radius-control); font-size: 1rem; font-weight: 550; white-space: nowrap; }
+  .word > :global(svg) { color: var(--muted); }
+  .word-dots { display: none; }
+  .save-plan { min-height: 40px; min-width: 104px; margin-left: 6px; background: var(--forest); color: var(--on-accent); box-shadow: inset 1px 1px 0 #ffffff2e, inset -1px -1px 0 #0000002e, var(--contact); transition: background var(--move-fast) var(--ease), color var(--move-fast) var(--ease), box-shadow var(--move-fast) var(--ease); }
+  .save-mark { display: none; }
+  /* Nothing to save: the button rests in the bench instead of asking for attention. */
+  .save-plan:disabled { background: none; color: var(--muted); box-shadow: none; opacity: .72; }
+  .studio-back:focus-visible, button:focus-visible { outline: 2px solid var(--forest); outline-offset: -1px; }
+  @media (hover: hover) {
+    .studio-back:hover, .word:hover, .header-history button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+    .save-plan:hover:not(:disabled) { background: var(--forest-dark); }
+  }
+
+  /* The row counts its own width: rail, assistant and marks of the suite are already gone. */
+  @container heading (max-width: 1010px) { .word { padding-inline: 9px; } .heading-actions { padding-left: 8px; } .studio-project-title { padding-right: 12px; } }
+  @container heading (max-width: 820px) {
+    /* The steps get a line of their own; the name keeps its room. */
+    .heading-steps { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; }
+  }
+  @container heading (max-width: 640px) {
+    .header-history, .share-plan { display: none; }
+    .word-text, #studio-project-actions > :global(svg) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .word-dots { display: grid; } #studio-project-actions { width: 44px; padding: 0; }
+    .studio-project-title { padding-right: 4px; }
+    .revision-chip { display: none; }
+    .save-plan { width: 44px; min-width: 44px; min-height: 44px; margin-left: 0; padding: 0; }
+    .save-mark { display: block; } .save-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
+  @media (max-width: 760px) { .studio-heading { --side: 2px; padding-right: calc(var(--suite-marks, 96px) + 2px); } }
+</style>

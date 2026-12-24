@@ -74,6 +74,9 @@
   .three-stage { container-type: inline-size; display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; height: 100%; background: #eceeec; }
   .three-canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; }
   .three-footer { flex: none; max-height: 45%; overflow: auto; border-top: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 14px; overscroll-behavior: contain; }
+  /* In the studio the tools of the suite's plan lie below; the scene's own row stands in the upper left corner. */
+  .three-stage:not(.viewer) { position: relative; }
+  .three-stage:not(.viewer) .three-footer { position: absolute; top: 6px; left: 12px; z-index: 2; max-width: calc(100% - 24px); max-height: calc(100% - 120px); border: 0; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
   .three-actions { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 3px 10px; }
   .three-actions button, .camera-tools button { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 0; box-sizing: border-box; min-width: 38px; min-height: 38px; padding: 6px 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; line-height: 1.3; white-space: nowrap; cursor: pointer; }
   .three-actions button > :global(svg) { margin-right: 7px; }

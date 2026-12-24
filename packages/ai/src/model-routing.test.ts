@@ -1,6 +1,6 @@
 import {describe,it,expect}from'vitest';import{routeModel,compactContext,estimatedTextCost}from'./model-routing.js';
 import {assistantModelProfiles,planningVisualizationContext,isQuickQuestion} from './model-routing.js';
-import {planningOperationAllowed} from '@schubert/contracts';
+import {modules,planningOperationAllowed} from '@schubert/contracts';
 import {readFileSync} from 'node:fs';
 import {prompts} from './prompts.js';
 import {taskProfiles,OUTPUT_TOKENS} from './model-routing.js';
@@ -79,11 +79,22 @@ describe('Cost-aware task routing',()=>{
   expect(routeModel({},'standard',{entityType:'orders'},{message:office[17]}).tier).toBe('office');
  });
  it('grounds how-to answers in the navigation the sidebar really shows',()=>{
-  const sidebar=readFileSync('apps/web/src/routes/[...path]/+page.svelte','utf8');
-  const map=prompts.navigation.slice(prompts.navigation.indexOf(':')+1,prompts.navigation.indexOf('Schaltflächen'));
-  const labels=map.replace(/\([^)]*\)/g,'').replace('unten:','').split(/[·→,.]/).map(label=>label.trim()).filter(Boolean);
-  expect(labels.length).toBeGreaterThan(30);
-  for(const label of labels)expect(sidebar.includes(label),label).toBe(true);
+  // The rail builds its departments from navigation.ts; further areas a person may open come from the modules of the server.
+  const source=readFileSync('apps/web/src/lib/client/navigation.ts','utf8'),rail=readFileSync('apps/web/src/lib/components/frame/Rail.svelte','utf8');
+  const labels=(text:string)=>[...text.matchAll(/label:'([^']+)'/g)].map(match=>match[1]!);
+  const departments=new Map([...source.slice(source.indexOf('areaGroups'),source.indexOf('const everyday')).split(/\n \{key:'/).slice(1).map(group=>[group.slice(0,group.indexOf("'")),labels(group)] as const)]);
+  const departmentOf=Object.fromEntries([...source.slice(source.indexOf('permissionGroups')).split('\n')[0]!.matchAll(/(\w+):'(\w+)'/g)].map(match=>[match[1]!,match[2]!]));
+  const map=prompts.navigation.slice(prompts.navigation.indexOf(':')+1,prompts.navigation.indexOf('Schaltflächen')).replace(/\([^)]*\)/g,'');
+  const sections=map.split('·').map(part=>part.split(/→|unten:/)).map(([name,areas])=>({name:name!.trim(),areas:(areas??'').split(/[,.]/).map(area=>area.trim()).filter(Boolean)}));
+  expect(sections.flatMap(section=>[section.name,...section.areas]).filter(Boolean).length).toBeGreaterThan(30);
+  for(const {name,areas} of sections){
+   if(!name){for(const area of areas)expect(rail,area).toContain(`'${area}'`.replace("'Meine Einstellungen'",'"Meine Einstellungen"'));continue;}
+   const [key,listed]=[...departments].find(([,known])=>known[0]===name)??[];expect(listed,name).toBeDefined();
+   for(const area of areas)expect(listed!.includes(area)||modules.some(module=>module.label===area&&departmentOf[module.permission.split('.')[0]!]===key),`${name} → ${area}`).toBe(true);
+   // The other way round: a department or area added to the rail must reach the assistant as well.
+   for(const area of listed!.slice(1))expect(areas,`${name} → ${area}`).toContain(area);
+  }
+  expect(sections.map(section=>section.name).filter(Boolean)).toEqual([...departments.values()].map(known=>known[0]));
   // Office and how-to requests receive the map inside the cached block; the studios keep their own focus.
   expect(routeModel({},'standard',{entityType:'customers'}).stableInstructions).toContain(prompts.navigation);
   expect(routeModel({},'standard',{entityType:'planning',designKind:'memorial'}).instructions).not.toContain('Navigation der Suite');

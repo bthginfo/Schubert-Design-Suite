@@ -1,0 +1,31 @@
+/*
+ * An open plan has one line above it. The suite's own marks (test mode, clock, messages, assistant) keep
+ * their place at the right end of the studio's header; place name and search field step back. Strg K still searches.
+ */
+.app-shell:has(.studio-frame.studio-frame) { --topbar: 60px; }
+.app-shell:has(.studio-frame) .topbar { position: absolute; inset: 0 0 auto; z-index: 26; display: flex; justify-content: flex-end; min-height: var(--topbar); padding: 0 20px; border: 0; background: none; animation: none; pointer-events: none; }
+.app-shell:has(.studio-frame) .topbar :is(.topbar-place, .workspace-search-trigger, .place-label) { display: none; }
+.app-shell:has(.studio-frame) .top-actions { pointer-events: auto; gap: 2px; margin-right: 46px; }
+.app-shell:has(.studio-frame) .training-chip .rest { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.app-shell:has(.studio-frame) .training-chip { position: relative; min-height: 32px; padding-inline: 9px; }
+.app-shell:has(.studio-frame) .assistant-trigger { width: 44px; padding: 0; justify-content: center; }
+.app-shell:has(.studio-frame) .assistant-trigger-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.app-shell:has(.studio-frame) .page-content { max-width: none; padding: 0; }
+
+.studio-frame.is-fullscreen .assistant-trigger.assistant-trigger { position: absolute; top: calc((var(--topbar) - 44px) / 2); right: 14px; bottom: auto; }
+
+@media (max-width: 1180px) {
+  /* „So geht’s“ stands among the studio's own tools. */
+  .app-shell:has(.studio-frame) .top-actions .desktop-only { display: none; }
+  .app-shell:has(.studio-frame) .topbar { padding-right: 14px; }
+}
+@media (max-width: 760px) {
+  /* On a phone the plan needs the whole screen: the suite's bar at the bottom gives way to the tools. */
+  .app-shell:has(.studio-frame.studio-frame) { --topbar: 58px; }
+  .app-shell:has(.studio-frame) .mobile-nav { display: none; }
+  .app-shell:has(.studio-frame) .topbar { padding: 0 6px 0 0; }
+  .app-shell:has(.studio-frame) .top-actions { margin-right: 44px; }
+  .app-shell:has(.studio-frame) .top-actions .icon-button { display: none; }
+  .app-shell:has(.studio-frame.studio-frame) .page-content { padding: 0; }
+  .studio-frame.is-fullscreen .assistant-trigger.assistant-trigger { right: 6px; }
+}

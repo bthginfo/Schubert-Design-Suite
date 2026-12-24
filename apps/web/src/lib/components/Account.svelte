@@ -26,7 +26,7 @@
 <div class="settings-grid">
   <div class="stack">
     <section class="panel"><header class="panel-header"><div><h2>Mein persönliches Profil</h2><p>Ihr eigener Name und Ihre geschäftliche Anmeldung.</p></div><Icon name="users" size={18}/></header>
-      <form class="panel-body" onsubmit={saveProfile}>
+      <form class="panel-body" method="post" onsubmit={saveProfile}>
         <div class="field mb"><label for="profile-name">Vollständiger Name *</label><input id="profile-name" bind:value={name} autocomplete="name" required minlength="2" maxlength="200" aria-invalid={!!errors.name}/><span class="field-help">Dieser Name erscheint bei Ihren Nachrichten, Änderungen und Freigaben.</span>{#if errors.name}<span class="field-error">{errors.name}</span>{/if}</div>
         <div class="field mb"><label for="profile-email">Meine geschäftliche E-Mail *</label><input id="profile-email" type="email" bind:value={email} autocomplete="username" required maxlength="254" aria-invalid={!!errors.email}/><span class="field-help">Verwenden Sie eine Adresse, auf die nur Sie zugreifen. Sie wird für Ihre Anmeldung und Wiederherstellung benötigt.</span>{#if errors.email}<span class="field-error">{errors.email}</span>{/if}</div>
         {#if emailChanged}<div class="notice warning"><Icon name="lock"/><div>Nach dem Ändern der E-Mail werden alle Ihre Geräte abgemeldet. Melden Sie sich danach mit der neuen Adresse und Ihrem bestehenden Passwort an.</div></div><label class="check-field mb"><input type="checkbox" bind:checked={emailConfirmed} required/><span>Diese neue Adresse gehört mir und ist erreichbar. Ich habe sie geprüft.</span></label>{/if}
@@ -35,7 +35,7 @@
       </form>
     </section>
     <section class="panel"><header class="panel-header"><h2>Passwort ändern</h2><Icon name="lock" size={18}/></header>
-      <form class="panel-body" onsubmit={changePassword}>
+      <form class="panel-body" method="post" onsubmit={changePassword}>
         <div class="field mb"><label for="current-password">Aktuelles Passwort *</label><input id="current-password" type="password" autocomplete="current-password" bind:value={currentPassword} required/></div>
         <div class="field mb"><label for="new-password">Neues Passwort *</label><input id="new-password" type="password" autocomplete="new-password" bind:value={newPassword} minlength="15" maxlength="128" required/><span class="field-help">Mindestens 15 Zeichen. Eine lange eigene Wortfolge oder ein Passwortmanager hilft.</span></div>
         <div class="field"><label for="repeat-new-password">Neues Passwort wiederholen *</label><input id="repeat-new-password" type="password" autocomplete="new-password" bind:value={repeatedPassword} minlength="15" maxlength="128" required/><span class="field-help">Andere angemeldete Geräte werden nach der Änderung abgemeldet.</span></div>

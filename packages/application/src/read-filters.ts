@@ -2,6 +2,18 @@ import {customerDocumentScope} from './customer-scope.js';
 import {activeStatusGroups,activeStatusSql,commandNames,jobNames,type ModuleDefinition} from '@schubert/contracts';
 import {requireRule} from '@schubert/domain';
 import {berlinDay} from './business-day.js';
+const berlinDate="(now() AT TIME ZONE 'Europe/Berlin')::date",monday="date_trunc('week',now() AT TIME ZONE 'Europe/Berlin')::date";
+/** Per list the day that counts and the entries for which it still counts. Constants of this file, never input. */
+const dueOn:Record<string,[column:string,open:string]>={
+ orders:['due_date',activeStatusSql('orders')],tasks:['due_date',activeStatusSql('tasks')],quotes:['valid_until',activeStatusSql('quotes')],
+ 'purchase-orders':['delivery_date',activeStatusSql('purchase-orders')],'work-packages':['due_date',"status IN('open','in_progress')"],defects:['due_date',"status IN('open','in_progress')"],
+ inquiries:['next_contact',"status IN('new','qualifying','planning','quoted')"],
+ invoices:['due_date','EXISTS(SELECT 1 FROM receivables r WHERE r.invoice_id=invoices.id AND r.open_amount>0 AND r.transferred_to_id IS NULL)'],
+ 'supplier-invoices':['due_date',"(status IN('received','needs_review') OR EXISTS(SELECT 1 FROM payables p WHERE p.invoice_id=supplier_invoices.id AND p.open_amount>0 AND p.transferred_to_id IS NULL))"],
+ receivables:['due_date','open_amount>0 AND transferred_to_id IS NULL'],payables:['due_date','open_amount>0 AND transferred_to_id IS NULL']
+};
+/** `week` is the running calendar week, `late` everything still open whose day has passed. */
+export function dueWhere(slug:string,when:'week'|'late'){const due=dueOn[slug];if(!due)return null;return `(${due[0]}${when==='late'?`<${berlinDate}`:` BETWEEN ${monday} AND ${monday}+6`} AND ${due[1]})`;}
 export function filteredWhere(m:ModuleDefinition,url:URL,params:any[]){
  let sql='';const add=(value:unknown,clause:(n:number)=>string)=>{params.push(value);sql+=' AND '+clause(params.length);};
  const open=['receivables','payables'].includes(m.slug),q=url.searchParams.get('q')?.trim().slice(0,200);
@@ -23,7 +35,8 @@ export function filteredWhere(m:ModuleDefinition,url:URL,params:any[]){
   else {requireRule(m.fields.some(field=>field.key===key),'FILTER_PARTY','Dieser Bereich kann nicht nach diesem Bezug gefiltert werden.');add(value,n=>`${m.table}.${key}=$${n}`);}
  }
  const employeeId=url.searchParams.get('employee_id');if(employeeId&&m.fields.some(field=>field.key==='employee_id')){requireRule(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(employeeId),'FILTER_EMPLOYEE','Eine gültige Person auswählen.');add(employeeId,n=>`${m.table}.employee_id=$${n}`);}
- const assignedTo=m.slug==='tasks'?url.searchParams.get('assigned_to'):null;if(assignedTo){requireRule(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(assignedTo),'FILTER_EMPLOYEE','Eine gültige Person auswählen.');add(assignedTo,n=>`tasks.assigned_to=$${n}`);}
+ const assignedTo=m.fields.some(field=>field.key==='assigned_to')?url.searchParams.get('assigned_to'):null;if(assignedTo){requireRule(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(assignedTo),'FILTER_EMPLOYEE','Eine gültige Person auswählen.');add(assignedTo,n=>`${m.table}.assigned_to=$${n}`);}
+ const due=url.searchParams.get('due');if(due){requireRule(due==='week'||due==='late','FILTER_DUE','Fälligkeitsfilter prüfen.');const limit=dueWhere(m.slug,due as 'week'|'late');requireRule(!!limit,'FILTER_DUE','Dieser Bereich kennt keine Fälligkeit.');sql+=' AND '+limit;}
  const status=url.searchParams.get('status');if(status){if(open&&status==='open')sql+=' AND open_amount<>0';else if(open&&status==='settled')sql+=' AND open_amount=0';else if(status==='active'&&m.slug in activeStatusGroups)sql+=' AND '+activeStatusSql(m.slug as keyof typeof activeStatusGroups);else add(status,n=>`status=$${n}`);}
  // Archived documents leave the normal list; ?archived=true shows exactly them.
  if(m.slug==='documents')sql+=url.searchParams.get('archived')==='true'?' AND documents.archived IS TRUE':' AND documents.archived IS NOT TRUE';

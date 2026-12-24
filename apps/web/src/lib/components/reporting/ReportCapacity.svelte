@@ -1,17 +1,83 @@
 <script lang="ts">
+  import {amountText} from '#lib/client/amount.ts';
   import {scrollRegion} from '#lib/client/scroll-region.ts';
- import type {AppData} from '#lib/client/types.ts';
- import {sourceHref} from '#lib/client/source-links.ts';
-  import type {Row} from '#lib/client/types.ts';
-  import {display} from '#lib/client/api.ts';
-  import {reportList,reportNumber,reportQuantity} from '#lib/client/reports.ts';
+  import {dayText, hoursText, materialNeeds, materialStatement, teamWeeks, weekStatement, type MaterialNeed} from '#lib/client/report-view.ts';
+  import {reportList} from '#lib/client/reports.ts';
+  import {sourceHref} from '#lib/client/source-links.ts';
+  import type {AppData, Row} from '#lib/client/types.ts';
   import Icon from '../Icon.svelte';
-  import ReportComparison from './ReportComparison.svelte';
-  let {data,capacity,materials,risks,canDispatch=false,period}:{data:AppData;capacity:Row[];materials:Row[];risks:Row[];canDispatch?:boolean;period?:Row}=$props();
-  const unitName=(unit:string)=>({piece:'Stück',m2:'m²',m3:'m³',h:'Std.'} as Record<string,string>)[unit]||unit||'';
+  import TwoLines from './TwoLines.svelte';
+  import WeekLoad from './WeekLoad.svelte';
+  /** Is there time, is there material, and which orders still have an open question. */
+  let {data, capacity, materials, risks, canDispatch = false, period}: {data: AppData; capacity: Row[]; materials: Row[]; risks: Row[]; canDispatch?: boolean; period?: Row} = $props();
+  const view = $derived(teamWeeks(capacity)), drawn = $derived(view.teams.filter(team => team.cells.some(cell => cell.available !== null || cell.planned > 0))), silent = $derived(view.teams.filter(team => !drawn.includes(team)));
+  const reasons = $derived([...new Set(view.teams.flatMap(team => team.cells.map(cell => cell.issue)).filter(Boolean))]);
+  const words: Record<string, string> = {'Bestätigte Beschäftigungs-, Arbeitsmodell- oder Kalendergrundlage fehlt.': 'Es fehlen bestätigte Arbeitszeitmodelle oder der Arbeitskalender.', 'Bestätigte Abwesenheitsstunden fehlen.': 'Bei einer Abwesenheit fehlen die bestätigten Stunden.'};
+  const needs = $derived(materialNeeds(materials)), amount = (value: number, unit: string) => amountText(value, unit);
+  /** What is neither there nor known to be missing stays an empty stretch. */
+  const rest = (need: MaterialNeed) => need.needed === null ? 0 : Math.max(0, need.needed - need.stock - need.supply - (need.short ?? 0));
+  const listed = $derived(data.navigation?.some((item: Row) => item.slug === 'work-schedules'));
+  // Money questions have their own view; here only what holds up the work itself.
+  const waiting = $derived(risks.map(order => ({...order, reasons: reportList(order.reasons).filter(reason => /Materialbedarf|Technische Planung/.test(String(reason.label ?? '')))}) as Row).filter(order => order.reasons.length));
+  const planningOnly = $derived(waiting.every(order => reportList(order.reasons).every(reason => /^Technische/.test(String(reason.label)))));
+  const waitingText = $derived.by(() => {
+    if (!waiting.length) return 'Kein Auftrag wartet auf Material oder eine freigegebene Planung.';
+    const kinds = new Set(waiting.flatMap(order => reportList(order.reasons).map(reason => /^Technische/.test(String(reason.label))))), who = waiting.length === 1 ? 'Ein Auftrag' : `${waiting.length} Aufträge`, one = waiting.length === 1;
+    return kinds.size > 1 ? `${who} ${one ? 'wartet' : 'warten'} auf Material oder eine freigegebene Planung.` : kinds.has(true) ? `${who} ${one ? 'hat' : 'haben'} noch keine freigegebene Planung.` : `${who} ${one ? 'wartet' : 'warten'} auf Material.`;
+  });
+  const FEW = 6;
+  let all = $state(false);
 </script>
-<section class="panel"><header class="panel-header"><div><h2>Verfügbare Kapazität je Team & Woche</h2><p>Vertragliche Stunden, bestätigte Abwesenheiten und Auftragsplanung im Zusammenhang.{#if period?.from&&period?.to}{' '}{display(period.from,'date')} bis {display(period.to,'date')}; bei langen Berichten die letzten zwölf Wochen.{/if}</p></div>{#if canDispatch}<a class="btn small" href={sourceHref(data,'/dispatch')}>Disposition öffnen<Icon name="arrow" size={14}/></a>{/if}</header><div class="panel-body"><p class="small">Die Übersicht dient der Einsatzplanung. Sie enthält keine Rangliste einzelner Mitarbeitender. Ohne bestätigtes Arbeitsmodell bleibt die verfügbare Kapazität unbekannt.</p></div>
-{#if capacity.length}<ReportComparison rows={capacity.map(row=>({...row,label:(row.team_name||'Team')+' · Woche ab '+display(row.week_start,'date')}))} fields={[{key:'contract_hours',label:'Vertraglich',color:'#a6b39b'},{key:'available_hours',label:'Verfügbar',color:'#4b7252'},{key:'planned_hours',label:'Geplant',color:'#b29160'}]} unit="Std." caption="Kapazität und Planung nach Team und Woche"/><div class="table-scroll" use:scrollRegion={'Kapazitätsplanung'}><table class="data-table"><caption class="sr-only">Kapazitätsplanung in Stunden je Team und Woche</caption><thead><tr><th>Team / Woche ab</th><th class="number">Vertraglich</th><th class="number">Verfügbar</th><th class="number">Geplant</th><th>Planungslage</th></tr></thead><tbody>{#each capacity as row}<tr><th scope="row">{row.team_name||'Team'}<span class="record-subtitle">{display(row.week_start,'date')}</span></th><td class="number">{reportQuantity(row.contract_hours,'Std.')}</td><td class="number">{reportQuantity(row.available_hours,'Std.')}</td><td class="number">{reportQuantity(row.planned_hours,'Std.')}</td><td>{#if reportList(row.issues).length}{#each reportList(row.issues) as issue}<p class="capacity-issue">{typeof issue==='string'?issue:issue.message||issue.label||issue.title}</p>{/each}{:else if reportNumber(row.available_hours)===null||reportNumber(row.planned_hours)===null}Planungsgrundlagen unvollständig{:else if Number(row.planned_hours)>Number(row.available_hours)}<span class="capacity-issue">Über der bestätigten Kapazität</span>{:else}Innerhalb der bestätigten Kapazität{/if}{#if row.href}<a class="text-link mt" href={sourceHref(data,row.href)}>Plan öffnen<Icon name="arrow" size={13}/></a>{/if}</td></tr>{/each}</tbody></table></div>{:else}<div class="empty-state compact"><Icon name="calendar" size={27}/><h3>Noch keine bestätigte Kapazitätsreihe</h3><p>Arbeitsmodelle, Beschäftigungszeiträume, Jahreskalender und geplante Einsätze bilden die Grundlage.</p></div>{/if}</section>
-<section class="panel mt"><header class="panel-header"><div><h2>Materialbedarf & erwarteter Bestand</h2><p>Gleichzeitige Bedarfe werden zusammengefasst. Bestand und bestätigte Liefermengen decken jeden Bedarf nur einmal.</p></div></header><div class="panel-body"><p class="small">Die Vorschau verwendet den aktuellen bestätigten Bestand{materials[0]?.stock_as_of?' vom '+display(materials[0].stock_as_of,'date'):''}. Bereits verbrauchte Mengen sind abgezogen. Frühe Bedarfe werden vor späteren gedeckt; diese Vorschau reserviert oder bucht nichts. Bei historischen Zeiträumen ist sie kein historischer Inventurnachweis.</p></div>{#if materials.length}<div class="table-scroll" use:scrollRegion={'Materialbedarf'}><table class="data-table"><caption class="sr-only">Materialbedarf mit Termin, Einheit und bestätigten Zuläufen</caption><thead><tr><th>Material / benötigt am</th><th class="number">Gesamtbedarf</th><th class="number">Noch offen</th><th class="number">Aus Bestand gedeckt</th><th class="number">Bestätigter Zulauf</th><th class="number">Fehlmenge</th><th>Quelle / Klärung</th></tr></thead><tbody>{#each materials as row}<tr><th scope="row">{row.product_name||'Material'}<span class="record-subtitle">{display(row.required_at,'date')}</span></th><td class="number">{reportQuantity(row.required_quantity,unitName(row.unit))}<span class="record-subtitle">Verbraucht: {reportQuantity(row.consumed_quantity,unitName(row.unit))}</span></td><td class="number">{reportQuantity(row.outstanding_quantity,unitName(row.unit))}<span class="record-subtitle">Bis Termin kumuliert: {reportQuantity(row.cumulative_required_quantity,unitName(row.unit))}</span></td><td class="number">{reportQuantity(row.expected_stock,unitName(row.unit))}</td><td class="number">{reportQuantity(row.confirmed_supply,unitName(row.unit))}</td><td class="number capacity-issue">{reportQuantity(row.shortage,unitName(row.unit))}</td><td>{#if row.order_names?.length}<p class="small mb">{row.order_names.join(' · ')}</p>{/if}{#each reportList(row.issues) as issue}<p class="capacity-issue">{typeof issue==='string'?issue:issue.message||issue.label||issue.title}</p>{/each}{#if row.href}<a class="text-link" href={sourceHref(data,row.href)}>Bedarf prüfen<Icon name="arrow" size={13}/></a>{:else}Kein vollständiger Quellennachweis{/if}</td></tr>{/each}</tbody></table></div>{:else}<div class="empty-state compact"><Icon name="box" size={27}/><h3>Materialvorschau noch nicht bestätigt</h3><p>Unbekannte Liefertermine und unbestätigte Liefermengen werden nicht als gesicherter Bestand behandelt.</p></div>{/if}</section>
-<section class="panel mt"><header class="panel-header"><div><h2>Aufträge mit Klärungsbedarf</h2><p>Konkrete Gründe und die nächste mögliche Prüfung.</p></div></header><div class="panel-body">{#each risks as order}<article class="risk-order"><a class="text-link" href={sourceHref(data,`/orders/${order.order_id}`)}>{order.order_number||'Auftrag'} · {order.title||'Stand prüfen'}<Icon name="arrow" size={14}/></a><ul>{#each reportList(order.reasons) as reason}<li>{#if reason.href}<a href={sourceHref(data,reason.href)}>{reason.label||reason.message||reason.title}<Icon name="arrow" size={13}/></a>{:else}{reason.label||reason.message||reason.title||'Grundlage prüfen'}{/if}</li>{/each}</ul></article>{/each}{#if !risks.length}<p class="small">Aktuell sind keine begründeten Risikohinweise gemeldet. Eine leere Liste bestätigt noch keine vollständigen Daten oder gesicherten Liefertermine.</p>{/if}</div></section>
-<style>.capacity-issue{color:var(--warning);font-size:13px}.capacity-issue+.capacity-issue{margin-top:6px}.risk-order+.risk-order{border-top:1px solid var(--line);padding-top:22px;margin-top:22px}.risk-order>.text-link{font-size:15px}.risk-order ul{padding-left:18px;margin-top:12px;font-size:13px;color:var(--muted)}.risk-order li+li{margin-top:8px}.risk-order li a{display:inline-flex;align-items:center;gap:6px;color:var(--forest)}@media(max-width:760px){.panel-header{flex-wrap:wrap}.capacity-issue,.risk-order ul{font-size:14px}.risk-order>.text-link{font-size:16px}}</style>
+
+<section aria-label="Arbeitszeit">
+  <h2>{weekStatement(view)}</h2>
+  <p class="basis">{period?.from && period?.to ? `${dayText(String(period.from))} bis ${dayText(String(period.to))}. ` : ''}{view.known ? 'Das eingelassene Feld ist die Zeit, die nach Urlaub und Feiertagen da ist. Die Füllung ist schon verplant.' : reasons.map(reason => words[reason] ?? reason).join(' ') || 'Sobald Einsätze geplant sind, steht hier, wie voll die Wochen sind.'}</p>
+  {#if drawn.length}<div class="teams">{#each drawn as team (team.name)}<WeekLoad {team} href={canDispatch ? week => sourceHref(data, `/dispatch?mode=week&date=${week.slice(0, 10)}`) : undefined}/>{/each}</div>{/if}
+  {#if silent.length && drawn.length}<p class="note">Ohne Angaben: {silent.map(team => team.name).join(', ')}.</p>{/if}
+  <div class="ways">{#if canDispatch}<a class="btn" href={sourceHref(data, '/dispatch')}>Einsatzplan öffnen<Icon name="arrow" size={16}/></a>{/if}{#if listed && view.known < capacity.length}<a class="text-link" href="/work-schedules">Arbeitszeitmodelle ansehen<Icon name="arrow" size={16}/></a>{/if}</div>
+  {#if drawn.length}<details class="all"><summary>Alle Wochen als Tabelle</summary><div class="table-scroll" use:scrollRegion={'Wochen je Team'}><table class="data-table"><caption class="sr-only">Vorhandene und geplante Stunden je Team und Woche</caption><thead><tr><th scope="col">Woche ab</th><th scope="col">Team</th><th scope="col" class="number">Vorhanden</th><th scope="col" class="number">Geplant</th></tr></thead><tbody>{#each view.weeks as week}{#each drawn as team}{@const cell = team.cells.find(item => item.week === week)!}<tr><td class="date">{dayText(week.slice(0, 10))}</td><td>{team.name}</td><td class="number">{cell.available === null ? 'Offen' : hoursText(cell.available)}</td><td class="number" class:late={cell.available !== null && cell.planned > cell.available + .01}>{hoursText(cell.planned)}</td></tr>{/each}{/each}</tbody></table></div></details>{/if}
+</section>
+
+<section aria-label="Material">
+  <h2>{materialStatement(needs, amount)}</h2>
+  <p class="basis">{needs.length ? 'Verrechnet werden der heutige Bestand und zugesagte Lieferungen, der frühere Termin zuerst. Reserviert wird dadurch nichts.' : 'Material erscheint hier, sobald es in einem Auftrag oder Arbeitspaket mit Termin eingetragen ist.'}</p>
+  {#if needs.length}
+    <ul class="key" aria-hidden="true"><li><i class="stock"></i>Im Lager</li><li><i class="supply"></i>Zugesagt</li><li><i class="short"></i>Fehlt</li></ul>
+    <ul class="needs">{#each needs as need (need.key)}<li>
+      <div class="who">{#if need.href}<a href={sourceHref(data, need.href)}>{need.name}</a>{:else}<strong>{need.name}</strong>{/if}<span>{need.day ? `bis ${dayText(need.day)}` : 'ohne Termin'}{need.orders ? `, ${need.orders}` : ''}</span></div>
+      <div class="bar" aria-hidden="true">{#each [['stock', need.stock], ['supply', need.supply], ['short', need.short ?? 0], ['', rest(need)]] as [kind, value]}{#if Number(value) > 0}<i class={String(kind)} style:flex={`${value} 1 0`}></i>{/if}{/each}</div>
+      <p class:late={(need.short ?? 0) > 0}>{need.needed === null ? 'Menge noch offen' : (need.short ?? 0) > 0 ? `${amount(need.short!, need.unit)} von ${amount(need.needed, need.unit)} fehlen` : need.short === null ? 'Bestand noch offen' : `${amount(need.needed, need.unit)} gedeckt`}</p>
+    </li>{/each}</ul>
+  {/if}
+</section>
+
+<section aria-label="Offene Fragen">
+  <h2>{waitingText}</h2>
+  {#if waiting.length}<ul class="risks" class:single={planningOnly}>{#each all ? waiting : waiting.slice(0, FEW) as order (order.order_id)}<li><TwoLines name={String(order.title || order.order_number || 'Auftrag')} href={sourceHref(data, `/orders/${order.order_id}`)}/><span class="why">{#each reportList(order.reasons) as reason, index}{index ? ', ' : ''}<a href={sourceHref(data, reason.href)}>{#if planningOnly}Planung öffnen<span class="sr-only">, {order.title}</span>{:else}{plain(String(reason.label || reason.message || reason.title || 'Grundlage prüfen'))}{/if}</a>{/each}</span></li>{/each}</ul>
+    {#if waiting.length > FEW}<button type="button" class="btn small" onclick={() => all = !all} aria-expanded={all}>{all ? 'Weniger zeigen' : `Alle ${waiting.length} Aufträge zeigen`}</button>{/if}{/if}
+</section>
+
+<script lang="ts" module>
+  /** The reason in the words people use for it. */
+  const plain = (reason: string) => /^Technische Planung/.test(reason) ? 'Planung nicht freigegeben' : /: (.+)$/.test(reason) ? `${/: (.+)$/.exec(reason)![1]} fehlt oder der Liefertermin ist offen` : reason.replace(/\.$/, '');
+</script>
+
+<style>
+  section { container-type: inline-size; } section + section { margin-top: 56px; }
+  h2 { max-width: 32em; font-size: clamp(1.375rem, 1.1rem + 1.1vw, 1.875rem); line-height: 1.22; text-wrap: balance; }
+  .basis { max-width: 68ch; margin-top: 10px; color: var(--muted); } .note { margin-top: 12px; color: var(--muted); }
+  ul { margin: 0; padding: 0; list-style: none; }
+  .teams { margin-top: 12px; } .ways { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; margin-top: 20px; }
+  details { margin-top: 20px; } details.all.all.all > summary { padding-inline: 0; } details .data-table { max-width: 720px; }
+  .key { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 22px; color: var(--muted); font-size: var(--type-note); } .key li { display: flex; align-items: center; gap: 8px; } i { display: block; } .key i { width: 16px; height: 12px; border-radius: 3px; }
+  .stock { background: var(--forest); } .supply { background: color-mix(in srgb, var(--forest) 16%, var(--canvas)); box-shadow: inset 0 0 0 1.5px var(--forest); } .short { background: color-mix(in srgb, var(--danger) 14%, var(--canvas)); box-shadow: inset 0 0 0 1.5px var(--danger); }
+  .needs { margin-top: 10px; } .needs li { display: grid; grid-template-columns: minmax(200px, 1.1fr) minmax(120px, 1fr) 220px; align-items: center; gap: 6px 28px; min-height: 64px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+  .who { display: grid; min-width: 0; } .who a, .who strong { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; } .who span { color: var(--muted); font-size: var(--type-note); }
+  .bar { display: flex; gap: 2px; height: 16px; } .bar i { min-width: 3px; border-radius: 3px; }
+  .needs p { color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; } .needs p.late, .late { color: var(--danger); font-weight: 600; }
+  .risks { margin-top: 14px; } .risks li { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 1.4fr); align-items: center; gap: 2px 28px; min-height: 60px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); } .risks .why { color: var(--muted); } .risks .why a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+  .risks.single li { grid-template-columns: minmax(0, 1fr) auto; } .risks.single .why a { display: inline-flex; align-items: center; min-height: 44px; color: var(--forest); font-weight: 600; text-decoration: none; }
+  .risks + .btn { margin-top: 16px; }
+  @media (hover: hover) { .risks .why a:hover, .who a:hover { color: var(--forest); } }
+  @container (max-width: 700px) { .needs li, .risks:not(.single) li { grid-template-columns: minmax(0, 1fr); } .needs p { text-align: left; } }
+</style>

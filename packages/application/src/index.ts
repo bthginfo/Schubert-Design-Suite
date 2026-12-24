@@ -44,6 +44,7 @@ export * from './jobs.js';
 export * from './portal.js';
 export {shareToken,sharedImage,sharedSlab,sharedPlan,unlockShare} from './planning-share.js';
 export {materialIds,publicMaterials,publicSnapshot} from './planning-share-view.js';
+export {planCards,planPictureSource} from './plan-pictures.js';
 export * from './render-request.js';
 export * from './render-output.js';
 export * from './planning-artifacts.js';

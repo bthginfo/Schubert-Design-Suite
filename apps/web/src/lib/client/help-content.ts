@@ -19,11 +19,17 @@ export const helpSections:{id:HelpSection;label:string;icon:string}[]=[
 ];
 export const guides:HelpGuide[]=[
  {id:'orientation',section:'start',permission:'',title:'Sich zurechtfinden',intro:'Wo Sie beginnen und wie Sie alles wiederfinden.',href:'/',action:'Heute öffnen',words:'start anfang navigation menü suche übersicht',steps:[
-  '„Heute“ zeigt Ihre Termine, Aufgaben und den nächsten Schritt. Die Arbeitsbereiche stehen links, am Handy unter „Mehr“.',
-  'Mit „Suchen“ finden Sie Kunden, Aufträge und Seiten. Auch Aufgaben wie „Angebot anlegen“ lassen sich dort eingeben.',
-  'Ein Klick auf eine Zeile öffnet die Akte. Oben links führt der Pfeil zurück zur Liste.',
+  '„Heute“ sagt in einem Satz, was auf Sie wartet, und zeigt Ihre Aufgaben und Termine. Die Arbeitsbereiche stehen links, am Handy unter „Mehr“.',
+  'Oben bei „Kunde, Auftrag oder Tätigkeit suchen“ finden Sie alles wieder, am Handy über die Lupe. Auch „Angebot anlegen“ lässt sich dort eingeben.',
+  'Eine Liste nennt zu jedem Eintrag den nächsten Schritt. Ein Klick öffnet die Akte, oben links führt der Pfeil zurück zur Liste.',
   'Das Fragezeichen oben erklärt die Seite, auf der Sie gerade sind.',
  ],tip:'Felder mit Sternchen sind Pflicht. Alles andere können Sie später ergänzen.'},
+ {id:'lists',section:'start',permission:'orders',title:'In Listen schneller finden, was Sie brauchen',intro:'Eingrenzen, vorab ansehen und die eigene Ansicht behalten.',href:'/orders',action:'Aufträge öffnen',words:'filter sortieren ansicht tastatur vorschau tafel kanban bilder mehrere auswählen',steps:[
+  'Die Marken über der Liste grenzen ein, zum Beispiel „Diese Woche fällig“. Die Zahl daneben sagt, wie viele Einträge es sind. Weitere Angaben stehen unter „Filter“.',
+  'Aufträge zeigen Sie als „Liste“, als „Bilder“ mit dem geplanten Stein oder als „Tafel“ nach Stand.',
+  'Für einen kurzen Blick gibt es die „Vorschau“: das Auge am Ende der Zeile oder die Leertaste. Mit den Pfeiltasten gehen Sie zur nächsten Zeile, Escape schließt die Vorschau.',
+  'Brauchen Sie eine Auswahl öfter, „Aktuelle Filter als Ansicht speichern“. Sie steht danach über der Liste.',
+ ]},
  {id:'states',section:'start',permission:'',title:'Entwurf oder verbindlich?',intro:'Woran Sie erkennen, ob ein Schritt noch änderbar ist.',href:'/',action:'Heute öffnen',words:'status speichern freigabe rückgängig ändern',steps:[
   '„Speichern“ sichert einen Entwurf. Entwürfe können Sie jederzeit ändern.',
   'Schritte wie „Version veröffentlichen“ oder „Rechnung ausstellen“ sind verbindlich. Vorher sehen Sie, was genau passiert, und bestätigen es.',
@@ -40,7 +46,7 @@ export const guides:HelpGuide[]=[
   '„Kunde anlegen“ wählen. Name und eine Kontaktmöglichkeit genügen für den Anfang.',
   'In der Kundenakte die Anfrage anlegen. Der Kunde ist dort schon eingetragen; Sie beschreiben nur das Vorhaben.',
   'Aus der Anfrage „Planung beginnen“ oder „Angebot aus Anfrage anlegen“ wählen. Kunde und Vorhaben gehen mit, der Stand der Anfrage läuft von selbst weiter.',
-  'Die Kacheln der Kundenakte führen zu Anfragen, Angeboten, Aufträgen, Planungen, Unterlagen und Rechnungen dieses Kunden.',
+  'In der Kundenakte steht oben, was als Nächstes zu tun ist, darunter die Vorgänge und der Verlauf. Was es noch nicht gibt, steht in einer Zeile unter den Feldern; ein Klick auf das Wort beginnt damit.',
  ]},
  {id:'sales',section:'sales',permission:'sales',title:'Ein Angebot schreiben',intro:'Vom ersten Entwurf bis zur Zusage des Kunden.',href:'/quotes',action:'Angebote öffnen',words:'preis kalkulation position angebot pdf senden annahme zusage',steps:[
   '„Angebot anlegen“ wählen, Kunde und Titel eintragen und die Leistungen als Positionen erfassen. Nach dem Speichern öffnet sich das Angebot.',
@@ -56,7 +62,7 @@ export const guides:HelpGuide[]=[
  {id:'portal',section:'sales',permission:'portal.publish',title:'Dem Kunden etwas im Portal zeigen',intro:'Angebote, Rechnungen und Unterlagen teilen, Fragen beantworten.',href:'/customers',action:'Kunden öffnen',words:'kundenportal zugang teilen freigeben nachricht passwort link widerruf',steps:[
   'In der Kundenakte unter „Kundenportal“ einen „Portalzugang anlegen“. Link und Passwort auf zwei verschiedenen Wegen weitergeben.',
   'Das Angebot oder die Unterlage öffnen und „Für Kunden sichtbar machen“ wählen. Der Kunde sieht nur, was Sie so geteilt haben.',
-  'Schreibt der Kunde oder wünscht er eine Änderung, erscheint eine Aufgabe. Antworten Sie in der Kundenakte unter „Notizen und Nachrichten“ mit „Nachricht im Kundenportal“.',
+  'Schreibt der Kunde oder wünscht er eine Änderung, erscheint eine Aufgabe. Antworten Sie in der Kundenakte unter „Nachrichten und E-Mails“ mit „Nachricht im Kundenportal“.',
   'Mit „Zurückziehen“ nehmen Sie etwas wieder aus dem Portal, mit „Sperren“ beenden Sie den ganzen Zugang.',
  ],tip:'Das Portal verschickt keine E-Mail. Sagen Sie dem Kunden Bescheid, wenn etwas Neues bereitliegt.'},
  {id:'change',section:'sales',permission:'sales',title:'Zusätzliche Leistungen als Nachtrag erfassen',intro:'Damit Mehrarbeit nachvollziehbar abgerechnet werden kann.',href:'/change-orders',action:'Nachträge öffnen',words:'mehrarbeit zusatz änderung',steps:[
@@ -66,15 +72,16 @@ export const guides:HelpGuide[]=[
  ]},
 
  {id:'orders',section:'orders',permission:'orders',title:'Einen Auftrag steuern',intro:'In der Auftragsakte kommt alles zu einem Vorhaben zusammen.',href:'/orders',action:'Aufträge öffnen',words:'baustelle termin zuständig arbeitspaket',steps:[
-  'Auftrag öffnen. Oben steht, was als Nächstes zu tun ist.',
-  'Über „Zuständigkeit & Termin“ festlegen, wer sich kümmert und bis wann der Auftrag fertig sein soll.',
-  'Unter „Planung“, „Leistungen“, „Termine & Team“, „Einkauf & Material“, „Abrechnung“ und „Dokumente“ finden Sie die zugehörigen Einträge und legen neue an.',
-  'Die Arbeit in Arbeitspakete aufteilen, zum Beispiel Aufmaß, Zuschnitt und Montage.',
- ],tip:'„Aktueller Stand“ rechts in der Akte ergibt sich aus Planung, Bestellungen, Arbeitspaketen und Zahlungen. Sie müssen ihn nicht pflegen.'},
+  'Auftrag öffnen. Die Karte oben nennt den nächsten Schritt und führt mit einem Knopf dorthin.',
+  'Über „Zuständigkeit & Termin“ festlegen, wer sich kümmert und bis wann der Auftrag fertig sein soll. Am Handy steht das unter „Weitere Schritte“.',
+  'Sechs Felder zeigen, wie weit der Auftrag ist: „Angebot“, „Planung“, „Material“, „Ausführung“, „Abnahme“ und „Rechnung“. Ein Klick öffnet die Einträge dazu, dort legen Sie auch neue an.',
+  'Der „Verlauf“ sammelt, was geschehen ist, und nennt unter „Demnächst“ Termine und Fristen. Eine Notiz für das Team schreiben Sie direkt darüber.',
+  'Die Arbeit unter „Ausführung“ in Arbeitspakete aufteilen, zum Beispiel Aufmaß, Zuschnitt und Montage.',
+ ],tip:'Die sechs Felder ergeben sich aus Planung, Bestellungen, Arbeitspaketen und Rechnungen. Sie müssen sie nicht pflegen.'},
  {id:'assignment',section:'orders',permission:'time',title:'Mein Einsatz vor Ort',intro:'Adresse, Pläne und Zeit für den heutigen Termin.',href:'/',action:'Heute öffnen',words:'baustelle montage navigation adresse handy',steps:[
-  'Unter „Heute“ den Einsatz antippen. Dort stehen Ort, Termin, Kundenkontakt und freigegebene Pläne.',
-  '„Zur Stoppuhr“ öffnet die Zeiterfassung mit dem passenden Auftrag. Dort „Arbeit starten“ antippen.',
-  'Nach der Arbeit eine kurze Rückmeldung erfassen: Was ist fertig, was fehlt noch?',
+  'Unter „Heute“ steht Ihre nächste Arbeit mit Uhrzeit, Ort und Stein. „Route öffnen“ führt hin, „Plan öffnen“ zeigt die freigegebene Zeichnung.',
+  '„Beginnen“ antippen: Ihre Zeit läuft sofort auf dem richtigen Auftrag, auch ohne Netz. Für die Pause genügt „Pause“.',
+  'Mit „Foto“ legen Sie Bilder direkt beim Auftrag ab. Ist die Arbeit getan, „Fertig“ antippen und bestätigen; das Büro sieht es sofort.',
  ]},
  {id:'dispatch',section:'orders',permission:'dispatch',title:'Einsätze planen',intro:'Wer arbeitet wann an welchem Auftrag?',href:'/dispatch?mode=month',action:'Einsatzplanung öffnen',words:'kalender disposition einteilen team fahrzeug',steps:[
   'Zwischen Tag, Woche und Monat wechseln und bei Bedarf nach Mitarbeiter filtern.',
@@ -83,7 +90,7 @@ export const guides:HelpGuide[]=[
   '„Einsatz bestätigen“, wenn alles passt. Verschiebt sich der Termin, zuerst „Zur Umplanung öffnen“ wählen.',
  ]},
  {id:'handover',section:'orders',permission:'orders',title:'Lieferung, Abnahme und Mängel festhalten',intro:'Was beim Kunden übergeben wurde und was noch offen ist.',href:'/acceptances',action:'Abnahmen öffnen',words:'lieferschein unterschrift reklamation gewährleistung übergabe',steps:[
-  'Lieferschein mit den tatsächlich gelieferten Mengen anlegen und nach der Übergabe „Empfang dokumentieren“ wählen.',
+  'Im Auftrag unter „Abnahme“ den Lieferschein mit den tatsächlich gelieferten Mengen anlegen und nach der Übergabe „Empfang dokumentieren“ wählen.',
   'Bei der Abnahme eintragen, wer abgenommen hat, wann und mit welchen Vorbehalten.',
   'Offene Punkte als Mangel erfassen und einer Person zuordnen. Nach der Behebung „Erledigung bestätigen“ wählen.',
  ]},
@@ -132,7 +139,7 @@ export const guides:HelpGuide[]=[
  ]},
 
  {id:'finance',section:'office',permission:'billing',title:'Eine Rechnung schreiben',intro:'Aus dem Auftrag vorbereiten, prüfen und ausstellen.',href:'/invoices',action:'Rechnungen öffnen',words:'abschlag anzahlung schlussrechnung faktura ausstellen e-rechnung',steps:[
-  'Im Auftrag unter „Abrechnung“ oder mit „Rechnung anlegen“ beginnen. Kunde und Positionen werden aus dem Auftrag übernommen.',
+  'Im Auftrag unter „Rechnung“ oder mit „Rechnung anlegen“ beginnen. Kunde und Positionen werden aus dem Auftrag übernommen.',
   'Rechnungsart und Leistungsdatum prüfen, dann „Entwurf prüfen“ wählen. Die Akte nennt, was noch fehlt.',
   '„Rechnung ausstellen“ vergibt die Nummer und erzeugt den Beleg. Danach ist die Rechnung unveränderlich.',
   'Fehler nach der Ausstellung über „Korrektur erstellen“ berichtigen.',
@@ -201,14 +208,15 @@ export const guides:HelpGuide[]=[
  ]},
 
  {id:'documents',section:'files',permission:'documents',title:'Unterlagen ablegen und wiederfinden',intro:'Pläne, Fotos und Schreiben beim richtigen Vorgang.',href:'/documents',action:'Dokumente öffnen',words:'datei hochladen pdf foto scan upload',steps:[
-  'Am einfachsten direkt im Kunden oder Auftrag unter „Dokumente“ hochladen. Dann stimmt die Zuordnung.',
+  'Am einfachsten direkt beim Kunden oder Auftrag unter „Unterlagen“ mit „Datei hinzufügen“ ablegen. Dann stimmt die Zuordnung.',
   'Nach dem Hochladen wird die Datei auf Viren geprüft. Bis dahin ist sie gesperrt; das dauert meist nur kurz.',
   'Mit der Suche nach Name oder Vorgang wiederfinden. Eine neue Fassung als Version ergänzen, statt die alte zu löschen.',
  ]},
  {id:'reports',section:'files',permission:'reports',title:'Auswertungen lesen',intro:'Zahlen einordnen, bevor Sie entscheiden.',href:'/reports',action:'Auswertungen öffnen',words:'umsatz gewinn kennzahlen bericht',steps:[
   'Zeitraum wählen und „Auswerten“ antippen.',
-  'Auf „Daten & Grundlagen“ achten: Dort steht, was für ein vollständiges Bild noch fehlt.',
-  'Unter „Quellennachweis“ stehen die Aufträge und Belege hinter einer Zahl.',
+  'Jede Seite nennt das Ergebnis zuerst in einem Satz, darunter stehen die Zahlen dazu.',
+  'Unter „Was noch fehlt“ sehen Sie, welche Angaben für ein vollständiges Bild noch einzutragen sind.',
+  'Unter „Belege“ stehen die Aufträge und Rechnungen, aus denen eine Zahl besteht.',
  ],tip:'Eine Lücke ist kein Nullwert. Fehlen zum Beispiel Kostensätze, wird kein Gewinn angezeigt.'},
 
  {id:'assistant',section:'assistant',permission:'',title:'Den Assistenten um etwas bitten',intro:'Fragen, suchen und Entwürfe vorbereiten lassen.',href:'/',action:'Heute öffnen',words:'ki claude chat fragen sprechen diktieren künstliche intelligenz',steps:[
@@ -288,7 +296,7 @@ export const faqs:HelpFaq[]=[
  {section:'office',permission:'billing',q:'Die Schlussrechnung war falsch. Was passiert mit den Anzahlungen?',a:'Nehmen Sie die Schlussrechnung mit „Korrektur erstellen“ vollständig zurück, werden die angerechneten Anzahlungen wieder frei. Die neue Schlussrechnung rechnet sie erneut an.'},
  {section:'office',permission:'finance',q:'Der Kunde bezahlt nicht, weil er etwas beanstandet.',a:'In der offenen Forderung „Als strittig vermerken“ wählen und den Grund notieren. Solange sie strittig ist, wird keine Zahlungserinnerung dafür vorbereitet.'},
  {section:'office',permission:'finance',q:'Kann ich mich auf die Vorschläge zum Kontoauszug verlassen?',a:'Sie sind eine Hilfe. Unter jedem Vorschlag steht, ob Betrag, Belegnummer und Name passen. Ein anderer Name ist oft harmlos, etwa wenn Angehörige zahlen. Prüfen Sie ihn trotzdem.'},
- {section:'sales',permission:'portal.publish',q:'Ein Kunde hat widerrufen. Was nun?',a:'Es entsteht eine Aufgabe mit hoher Priorität, die zum betroffenen Auftrag führt. Dort steht unter „Notizen und Nachrichten“ der genaue Wortlaut. Der Auftrag wird nicht automatisch storniert; das entscheiden Sie nach der Prüfung.'},
+ {section:'sales',permission:'portal.publish',q:'Ein Kunde hat widerrufen. Was nun?',a:'Es entsteht eine Aufgabe mit hoher Priorität, die zum betroffenen Auftrag führt. Dort steht unter „Nachrichten und E-Mails“ der genaue Wortlaut. Der Auftrag wird nicht automatisch storniert; das entscheiden Sie nach der Prüfung.'},
  {section:'time',permission:'time',q:'Ich habe mich bei einer Zeit vertan.',a:'Vor der Abgabe ändern Sie den Eintrag im Tagesverlauf. Danach öffnen Sie die Sitzung und wählen „Korrektur beantragen“. Die ursprüngliche Aufzeichnung bleibt erhalten.'},
  {section:'time',permission:'time',q:'Was passiert mit meinen Zeiten ohne Internet?',a:'Sie bleiben auf dem Gerät und werden übertragen, sobald Sie wieder online sind. Bleiben Sie bis dahin bei demselben Zugang und löschen Sie die Browserdaten nicht.'},
  {section:'files',permission:'documents',q:'Warum kann ich meine Datei noch nicht öffnen?',a:'Neue Dateien werden zuerst auf Viren geprüft. Dauert es länger als einige Minuten, wählen Sie „Prüfstatus aktualisieren“ oder melden Sie es der Verwaltung.'},

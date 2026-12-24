@@ -1,0 +1,91 @@
+import {describe, expect, it} from 'vitest';
+import {activityFor, clockText, daySentence, dayWord, decisionRows, dueWord, greeting, jobsOf, jobSentence, named, nowIndex, planSentence, queueOf, taskSentence, visitsOn, waitingSentence, type Span, type Waiting} from './today.ts';
+
+const today = '2026-12-24', at = (time: string, day = today) => Date.parse(`${day}T${time}:00+01:00`);
+const read = (parts: Span[]) => parts.map(part => part.text).join('');
+const waiting = (kind: string, id: string, extra: Partial<Waiting> = {}): Waiting => ({kind, id, title: 'Anna Beispiel', person: null, due: null, until: null, amount: null, currency: null, days: null, total: 1, ...extra});
+
+describe('Words for days and numbers', () => {
+  it('greets by the clock in Berlin, not by the clock of the server', () => {
+    expect(greeting(Date.parse('2026-12-24T09:59:00Z'))).toBe('Guten Morgen');
+    expect(greeting(Date.parse('2026-12-24T10:00:00Z'))).toBe('Guten Tag');
+    expect(greeting(Date.parse('2026-07-24T16:00:00Z'))).toBe('Guten Abend');
+  });
+  it('names near days in words and others by date', () => {
+    expect(['2026-12-23', today, '2026-12-25', '2026-12-26', '2027-01-08', '2027-11-08'].map(day => dayWord(day, today))).toEqual(['gestern', 'heute', 'morgen', 'Samstag', '8. Januar', '8. November 2027']);
+    expect(['2026-12-20', '2026-12-23', '2026-10-08', '2026-12-25'].map(day => dueWord(day, today))).toEqual(['seit 4 Tagen', 'seit gestern', 'seit 8. Oktober', 'bis morgen']);
+    expect(clockText(at('07:30'))).toBe('7:30');
+  });
+  it('lists names without counting anyone twice', () => {
+    expect(named(['Anna'])).toBe('Anna');
+    expect(named(['Anna', 'Ben', 'Clara'])).toBe('Anna, Ben und Clara');
+    expect(named(['Anna', 'Ben', 'Clara', 'David', 'Eva'])).toBe('Anna, Ben, Clara und 2 weitere');
+    expect(named(['Anna', 'Ben'], 7)).toBe('Anna, Ben und 5 weitere');
+  });
+});
+
+describe('What waits for a person', () => {
+  const leave = ['Anna', 'Ben', 'Clara', 'David', 'Eva'].map((title, index) => waiting('leave', String(index), {title, due: '2026-12-25', until: '2026-12-25', days: 1, total: 5}));
+  it('turns many requests of one kind into one line and keeps single ones', () => {
+    expect(decisionRows(leave, today)).toMatchObject([{title: 'Fünf Urlaubsanträge', note: 'Anna, Ben, Clara und 2 weitere', when: 'ab morgen', href: '/leave?status=requested', urgency: 'soon'}]);
+    const [row] = decisionRows([waiting('leave', 'a1', {due: '2026-12-28', until: '2026-12-30', days: 3})], today);
+    expect(row).toMatchObject({title: 'Anna Beispiel', note: 'Urlaubsantrag für Montag bis Mittwoch, 3 Tage', href: '/leave/a1'});
+  });
+  it('puts what is late first and decisions before tasks', () => {
+    const rows = queueOf([waiting('payment', 'p', {title: 'Rechnung 12', due: '2026-12-20', amount: '500', currency: 'EUR'})], [
+      {id: 't1', title: 'Morgen', due_date: '2026-12-25'}, {id: 't2', title: 'Alt', due_date: '2026-12-20'}, {id: 't3', title: 'Heute', due_date: today}, {id: 't4', title: 'Offen'}
+    ], today);
+    expect(rows.map(row => row.title)).toEqual(['Alt', 'Rechnung 12', 'Heute', 'Morgen', 'Offen']);
+    expect(rows[1]!.note).toMatch(/^Noch keiner Rechnung zugeordnet, 500,00\s€$/);
+    expect(rows[1]!.when).toBe('');
+  });
+  it('says it in one sentence with a way to each matter', () => {
+    const parts = waitingSentence([...leave, waiting('payment', 'p')]);
+    expect(read(parts)).toBe('Fünf Urlaubsanträge und eine Zahlung ohne Rechnung warten auf Sie.');
+    expect(parts.filter(part => part.href).map(part => part.href)).toEqual(['/leave?status=requested', '/payments?status=unallocated']);
+    expect(read(waitingSentence([waiting('inquiry_new', 'i')]))).toBe('Eine neue Anfrage wartet auf Sie.');
+    expect(read(waitingSentence(['inquiry_new', 'payment', 'overdue', 'quote_send'].map(kind => waiting(kind, kind))))).toBe('Eine neue Anfrage, eine Zahlung ohne Rechnung und zwei weitere Sachen warten auf Sie.');
+    expect(waitingSentence([])).toEqual([]);
+  });
+  it('names overdue tasks before those of today and otherwise the next day', () => {
+    expect(read(taskSentence([{due_date: '2026-12-20'}, {due_date: '2026-12-22'}, {due_date: today}], 3, today))).toBe('Zwei Aufgaben sind überfällig, eine ist heute fällig.');
+    expect(read(taskSentence([{due_date: '2026-12-26'}], 1, today))).toBe('Eine Aufgabe ist offen, fällig am Samstag.');
+    expect(read(taskSentence([{due_date: '2026-12-25'}, {}], 5, today))).toBe('Fünf Aufgaben sind offen, die nächste ist morgen fällig.');
+    expect(read(taskSentence([{}], 1, today))).toBe('Eine Aufgabe ist offen.');
+  });
+});
+
+describe('The day in the company', () => {
+  const visit = (id: string, from: string, to: string, extra = {}) => ({id, title: id, starts_at: new Date(at(from)).toISOString(), ends_at: new Date(at(to)).toISOString(), status: 'confirmed', ...extra});
+  it('sorts by the clock and keeps night work of the day before', () => {
+    const night = {...visit('Nacht', '00:00', '05:00'), starts_at: new Date(at('22:00', '2026-12-23')).toISOString()}, next = {...visit('Morgen', '08:00', '09:00'), starts_at: new Date(at('08:00', '2026-12-25')).toISOString(), ends_at: new Date(at('09:00', '2026-12-25')).toISOString()};
+    const visits = visitsOn(today, [visit('Spät', '13:00', '15:00'), next, night, visit('Früh', '07:30', '12:00')]);
+    expect(visits.map(item => item.id)).toEqual(['Nacht', 'Früh', 'Spät']);
+    expect(nowIndex(visits, at('11:12'))).toBe(2); expect(nowIndex(visits, at('16:00'))).toBe(3);
+    // Work that ends at midnight does not belong to the next day.
+    expect(visitsOn('2026-12-25', [{...visit('Bis Mitternacht', '20:00', '23:00'), ends_at: new Date(at('00:00', '2026-12-25')).toISOString()}])).toEqual([]);
+  });
+  it('tells how many visits there are and what still lacks a date', () => {
+    expect(read(daySentence([visit('a', '08:00', '09:00'), visit('b', '08:00', '09:00', {status: 'draft'})] as never, 7))).toBe('Zwei Einsätze heute, einer davon noch nicht bestätigt. Sieben Arbeiten haben noch keinen Termin.');
+    expect(read(daySentence([], 1))).toBe('Heute ist kein Einsatz geplant. Eine Arbeit hat noch keinen Termin.');
+    expect(read(daySentence([]))).toBe('Heute ist kein Einsatz geplant.');
+  });
+  it('speaks about plans only from their real state', () => {
+    expect(read(planSentence([{state: 'draft', total: 9}, {state: 'draft', total: 9}]))).toBe('Neun Planungen sind in Arbeit.');
+    expect(read(planSentence([{state: 'draft', total: 2}, {state: 'changed', total: 2}]))).toBe('Ein Plan wurde nach der Freigabe geändert.');
+  });
+  it('gives a person in the workshop one next piece and never a draft', () => {
+    const packages = [{id: 'w1', name: 'Zuschneiden', status: 'open', order_id: 'o1'}, {id: 'w2', name: 'Polieren', status: 'in_progress', order_id: 'o2'}];
+    const visits = [visit('Entwurf', '08:00', '18:00', {status: 'draft'}), visit('Vorbei', '07:00', '08:00'), visit('Später', '13:00', '15:00', {order_id: 'o1', work_package_id: 'w1'}), visit('Fremd', '08:00', '18:00', {mine: false})];
+    const jobs = jobsOf(visits, packages, [{order_id: 'o1', material: 'Impala'}], at('11:00'));
+    expect(jobs.map(job => job.title)).toEqual(['Polieren', 'Später']);
+    expect(jobs[1]).toMatchObject({work: {id: 'w1'}, piece: {material: 'Impala'}});
+    expect(read(jobSentence(jobs, at('11:00')))).toBe('Als Nächstes: Polieren.');
+    expect(read(jobSentence(jobsOf(visits, [], [], at('13:30')), at('13:30')))).toBe('Seit 13:00 Uhr: Später.');
+    expect(read(jobSentence([], at('11:00')))).toBe('Heute ist nichts für Sie eingeplant.');
+  });
+  it('proposes an ordinary activity for the time record', () => {
+    expect([activityFor('cutting'), activityFor('assembly', 'Platte zuschneiden'), activityFor(null, 'Kanten polieren'), activityFor(null, 'Aufmaß Bad Bergmann'), activityFor('', 'Fundament Grabmal'), activityFor('planning', 'Gespräch')])
+      .toEqual(['Bearbeitung / Werkstatt', 'Montage', 'Bearbeitung / Werkstatt', 'Aufmaß', 'Montage', 'Allgemeines']);
+  });
+});

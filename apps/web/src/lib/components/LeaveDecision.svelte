@@ -28,13 +28,13 @@
 </dl>
 
 <style>
-  .leave-decision { margin: 0; display: grid; gap: 12px; }
-  .leave-decision > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 16px; font-size: 14px; line-height: 1.5; }
+  .leave-decision { display: grid; margin: 0; border-top: 1px solid var(--line-soft); }
+  .leave-decision > div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 4px 18px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); line-height: 1.5; }
   dt { color: var(--muted); }
-  dd { margin: 0; }
+  dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .problem dd { color: var(--danger); }
-  .problem dd :global(a) { color: inherit; text-decoration: underline; }
-  ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
-  p { margin: 3px 0 0; }
+  .problem dd :global(a) { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  p { margin: 4px 0 0; }
   @media (max-width: 600px) { .leave-decision > div { grid-template-columns: 1fr; } }
 </style>

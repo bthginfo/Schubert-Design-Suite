@@ -3,6 +3,7 @@ import {customerPlanningScope,customerDocumentScope} from './customer-scope.js';
 import type {ActorContext, CustomerWorkspace, CustomerWorkspaceSection} from '@schubert/contracts';
 import {rows, ident, type DbClient} from '@schubert/db';
 import {documentReadPredicate} from './document-access.js';
+import {listDetails} from './list-details.js';
 
 const has = (ctx: ActorContext, permission: string) => ctx.permissions.includes(permission) || ctx.permissions.includes(permission + '.read');
 
@@ -18,6 +19,8 @@ export async function customerWorkspace(db: DbClient, ctx: ActorContext, custome
     {key:'documents', label:'Unterlagen', icon:'file', table:'documents', permission:'documents', active:"archived IS NOT TRUE"},
     {key:'invoices', label:'Rechnungen', icon:'file', table:'invoices', permission:'billing', active:"status IN('draft','review','under_review','approved')"},
   ];
+  /** What a row needs to name its next step with the same rule as the list of its area. */
+  const facts: Record<string,string> = {orders:',due_date', quotes:',valid_until', invoices:',due_date,payment_status,legal_status'};
   for (const spec of specs) {
     if (!has(ctx, spec.permission)) continue;
     let scope = 'customer_id=$1';
@@ -26,11 +29,12 @@ export async function customerWorkspace(db: DbClient, ctx: ActorContext, custome
     // Operational roles never gain a wider order scope through this read view.
     if (['Employee','Workshop'].includes(ctx.role) && spec.key === 'orders') scope += ' AND EXISTS(SELECT 1 FROM dispatch_assignments da WHERE da.order_id=orders.id AND da.employee_id=$3 AND da.status NOT IN(\'cancelled\',\'deleted\'))';
     if (['Employee','Workshop'].includes(ctx.role) && spec.key === 'studio') scope += ' AND (order_id IS NULL OR EXISTS(SELECT 1 FROM dispatch_assignments da WHERE da.order_id=planning_projects.order_id AND da.employee_id=$3 AND da.status NOT IN(\'cancelled\',\'deleted\')))';
-    const result = await rows<any>(db, `SELECT id,name,title,number,status,updated_at${spec.key==='orders'?',due_date':''},
+    const result = await rows<any>(db, `SELECT id,name,title,number,status,updated_at${facts[spec.key]??''},
       count(*) OVER()::int total_count, count(*) FILTER(WHERE ${spec.active}) OVER()::int active_count
       FROM ${ident(spec.table)} WHERE legal_entity_id=$2 AND (${scope})
       ORDER BY (${spec.active}) DESC,updated_at DESC,id DESC LIMIT 8`,
       ['Employee','Workshop'].includes(ctx.role) && ['orders','studio'].includes(spec.key) ? [customerId,ctx.legalEntityId,ctx.employeeId] : [customerId,ctx.legalEntityId]);
+    if (spec.key === 'orders') await listDetails(db,ctx,'orders',result);
     const params = new URLSearchParams({customer_id:customerId});
     sections.push({key:spec.key,label:spec.label,icon:spec.icon,slug:spec.key,total:Number(result[0]?.total_count??0),active:Number(result[0]?.active_count??0),
       items:result.map(({total_count,active_count,...item})=>item),href:`/${spec.key}?${params}`});

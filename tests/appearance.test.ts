@@ -11,12 +11,14 @@ describe('Curated personal presentation',()=>{
   for(const color of[p.light,p.hover])for(const surface of['#ffffff',light.canvas,light.wash,mix(p.light,.1,'#ffffff')])expect(contrast(color,surface)).toBeGreaterThanOrEqual(4.5);
   for(const color of[p.dark,p.darkHover])for(const surface of[dark.canvas,dark.paper,dark.raised,mix(p.dark,.14,dark.paper)])expect(contrast(color,surface)).toBeGreaterThanOrEqual(4.5);
  });
- it.each(Object.entries(accentPalette))('keeps the navigation readable on the %s rail, also for the open area',(_,p)=>{
-  const rail=mix(p.hover,.48,'#0f1413');
-  for(const surface of[rail,mix('#ffffff',.08,rail),mix('#ffffff',.15,rail)])for(const color of[railPalette.ink,railPalette.muted])expect(contrast(color,surface)).toBeGreaterThanOrEqual(4.5);
+ it('keeps the navigation readable on the granite rail, also under the pointer and in the open area',()=>{
+  // The slab never takes the accent; its lightest grain is the hardest case for the dimmed entries.
+  for(const surface of[railPalette.stone,railPalette.grain,mix('#ffffff',.07,railPalette.grain),mix('#000000',.34,railPalette.grain)])for(const color of[railPalette.ink,railPalette.muted])expect(contrast(color,surface)).toBeGreaterThanOrEqual(4.5);
  });
  it('keeps text readable on every surface of both modes',()=>{
-  for(const mode of[light,dark])for(const surface of[mode.canvas,mode.paper,mode.wash,mode.input,mode.raised])for(const color of[mode.ink,mode.muted])expect(contrast(color,surface)).toBeGreaterThanOrEqual(4.5);
+  for(const mode of[light,dark])for(const surface of[mode.canvas,mode.paper,mode.wash,mode.well,mode.input,mode.raised])for(const color of[mode.ink,mode.muted])expect(contrast(color,surface)).toBeGreaterThanOrEqual(4.5);
+  // The edge of a field is its only outline, so it has to be visible against the field and against the page.
+  for(const mode of[light,dark])for(const surface of[mode.canvas,mode.paper,mode.input])expect(contrast(mode.fieldEdge,surface)).toBeGreaterThanOrEqual(3);
   expect(appearanceStyle({accent:'ocean',mode:'dark'})).toContain(`--canvas:light-dark(${light.canvas},${dark.canvas})`);
  });
  it('rejects arbitrary CSS and safely falls back for corrupt preferences',()=>{const invalid={accent:'red;display:none',mode:'dark'};expect(appearanceSchema.safeParse(invalid).success).toBe(false);expect(appearanceStyle(invalid)).toBe(appearanceStyle(defaultAppearance));expect(appearanceStyle({accent:'ocean',mode:'system'})).toContain('color-scheme:light dark');});

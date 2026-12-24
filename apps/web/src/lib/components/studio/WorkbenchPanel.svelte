@@ -2,11 +2,13 @@
   import { onMount, onDestroy, tick, type Snippet } from 'svelte';
   import Icon from '../Icon.svelte';
 
-  let { id, side, title, overlay, closeLabel, returnFocusId, onclose, children }: {
+  /** A sheet laid beside the plan. It is as tall as its content and ends above the tools; on a phone it comes up from the bottom edge. */
+  let { id, side, title, overlay, width = 340, closeLabel, returnFocusId, onclose, children }: {
     id: string;
     side: 'left' | 'right';
     title: string;
     overlay: boolean;
+    width?: number;
     closeLabel: string;
     returnFocusId: string;
     onclose: () => void;
@@ -51,7 +53,7 @@
 {#snippet content()}
   <header class="panel-heading">
     <h2>{title}</h2>
-    <button type="button" class="panel-close" aria-label={closeLabel} onclick={onclose}><Icon name="close" size={17}/></button>
+    <button type="button" class="panel-close" aria-label={closeLabel} onclick={onclose}><Icon name="close" size={20}/></button>
   </header>
   <div class="panel-content">{@render children()}</div>
 {/snippet}
@@ -63,27 +65,26 @@
     {@render content()}
   </dialog>
 {:else}
-  <aside {id} class="workbench-panel" data-workbench-side={side} aria-label={title} bind:this={panel}>
+  <aside {id} class="workbench-panel" data-workbench-side={side} style:width={width + 'px'} aria-label={title} bind:this={panel}>
     {@render content()}
   </aside>
 {/if}
 
 <style>
-  .workbench-panel,.workbench-drawer{box-sizing:border-box;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--paper);color:var(--ink)}
-  .workbench-panel{height:100%;overflow:hidden}
-  .workbench-panel[data-workbench-side=left]{border-right:1px solid var(--line)}
-  .workbench-panel[data-workbench-side=right]{border-left:1px solid var(--line)}
-  .panel-heading{display:flex;flex:none;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px 6px 16px;min-height:49px;box-sizing:border-box;border-bottom:1px solid var(--line)}
-  .panel-heading h2{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;line-height:1.5;font-weight:650}
-  .panel-close{display:grid;place-items:center;flex:none;width:36px;height:36px;min-width:36px;padding:0;border:0;border-radius:var(--radius-control);background:transparent;color:var(--muted);cursor:pointer}
-  .panel-close:hover{background:var(--wash);color:var(--ink)}
-  .panel-close:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
-  .panel-content{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
-  .workbench-drawer{position:fixed;inset:12px;margin:0 0 0 auto;width:min(420px,calc(100% - 24px));height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);max-width:calc(100% - 24px);padding:0;border:1px solid var(--line);border-radius:var(--radius-dialog);box-shadow:var(--overlay-shadow);overscroll-behavior:contain}
-  .workbench-drawer.left{margin:0 auto 0 0}
-  .workbench-drawer:not([open]){display:none}
-  
-  .workbench-drawer .panel-heading{padding:4px 6px 4px 18px}
-  .workbench-drawer .panel-heading h2{font-size:17px}
-  .workbench-drawer .panel-close{width:48px;height:48px;min-width:48px}
+  .workbench-panel, .workbench-drawer { box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface-raised); color: var(--ink); }
+  .workbench-panel { position: absolute; top: 4px; z-index: 4; max-width: calc(100% - 24px); max-height: calc(100% - 4px - var(--dock, 84px)); overflow: hidden; border-radius: var(--radius-panel); box-shadow: var(--bevel), var(--cast); animation: sheet-in var(--move) var(--ease); }
+  .workbench-panel[data-workbench-side=left] { left: 12px; --from: -18px; }
+  .workbench-panel[data-workbench-side=right] { right: 12px; --from: 18px; }
+  @keyframes sheet-in { from { opacity: 0; transform: translateX(var(--from)); } }
+  .panel-heading { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 8px; box-sizing: border-box; min-height: 52px; padding: 5px 6px 5px 20px; }
+  .panel-heading h2 { min-width: 0; padding: 9px 0; font-size: var(--type-card); line-height: 1.35; overflow-wrap: anywhere; }
+  .panel-close { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: var(--radius-control); color: var(--muted); }
+  .panel-close:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; }
+  @media (hover: hover) { .panel-close:hover { background: var(--wash); color: var(--ink); } }
+  .panel-content { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+  .workbench-drawer { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: min(82dvh, calc(100dvh - 60px)); margin: 0; padding: 0 0 env(safe-area-inset-bottom); border: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--overlay-shadow); overscroll-behavior: contain; }
+  .workbench-drawer:not([open]) { display: none; }
+  .workbench-drawer[open] { animation: sheet-up var(--move-slow) var(--ease); }
+  .workbench-drawer::backdrop { background: rgb(24 25 24 / .28); }
+  @keyframes sheet-up { from { transform: translateY(60%); opacity: .4; } }
 </style>

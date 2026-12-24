@@ -8,6 +8,9 @@
   import { page } from "$app/state";
   import DraftReview from "./DraftReview.svelte";
   import DocumentTotals from "./DocumentTotals.svelte";
+  import DocumentSheet from "./record/DocumentSheet.svelte";
+  import FormOutline, { type OutlineItem } from "./record/FormOutline.svelte";
+  import { enteredWord, problemPlace, sectionState } from "#lib/client/form-summary.ts";
   import { assistantDraftModules } from "@schubert/contracts";
   import { dec, statutoryHolidays } from "@schubert/domain";
   import { formSections } from "#lib/client/form-sections.ts";
@@ -51,6 +54,7 @@
     record = null,
     initialValues = {},
     planChanges = null,
+    startAt = "",
     returnTo,
     onclose,
     onsaved,
@@ -60,6 +64,8 @@
     initialValues?: Row;
     /** Takes the current plan over into the open form, where a draft saves itself as with any other edit. */
     planChanges?: PlanChanges | null;
+    /** The field a person tapped to fill in; the form opens right there. */
+    startAt?: string;
     /** Where the work goes on after creating, for example the delivery the new slab belongs to. */
     returnTo?: (id: string) => string;
     onclose: () => void;
@@ -311,6 +317,76 @@
       data.module?.slug || "",
     ),
   );
+  /** Names of what was chosen by searching; the form itself only keeps the identity. */
+  let chosenNames: Record<string, string> = $state({});
+  function rememberChoice(event: Event) {
+    const select = event.target as HTMLSelectElement;
+    if (select.tagName !== "SELECT" || !select.id.startsWith("field-")) return;
+    chosenNames[select.id.slice(6)] = select.value ? (select.selectedOptions[0]?.textContent?.trim() ?? "") : "";
+  }
+  type FormField = import("#lib/client/types.ts").Field;
+  function referenceName(field: FormField) {
+    const value = values[field.key];
+    if (!value) return "";
+    const known = editorLookups[field.reference || field.key.replace(/_id$/, "")]?.find((item) => item.id === value)?.name;
+    if (known || chosenNames[field.key]) return known || chosenNames[field.key]!;
+    const shown = record && record[field.key] === value ? String(display(value, field.key, data)) : "";
+    return shown === value ? "" : shown;
+  }
+  const missingKeys = $derived(new Set(missingRequired.map((field) => field.key)));
+  const headed = $derived(sections.filter((section) => section.title).length);
+  /** Longer forms get the whole page: their parts on the left, the emerging document on the right. Short ones slide in from the side. */
+  const paged = $derived(headed > 1 || hasLines);
+  const outline = $derived.by((): OutlineItem[] => {
+    const parts = sections.flatMap((section, index) => {
+      if (!section.title) return [];
+      const { mark, words, missing } = sectionState(section.fields, values, missingKeys, referenceName);
+      return [{ key: String(index), title: section.title, mark, words, missing, index }];
+    });
+    if (!hasLines) return parts;
+    const items = lines.filter((line) => (line.line_type ?? "item") === "item").length;
+    const positions: OutlineItem = {
+      key: "lines", title: "Positionen", mark: items ? "filled" : "empty",
+      words: items ? (items === 1 ? "Eine Position" : `${items} Positionen`) : "",
+    };
+    return [...parts.filter((part) => part.index < leadingSections), positions, ...parts.filter((part) => part.index >= leadingSections)];
+  });
+  /** Documents this company writes itself. What a supplier sends, or what only counts goods, has no sheet of its own. */
+  const sheetKind = $derived(isDelivery ? "" : ({
+    quotes: "Angebot", orders: "Auftrag", "purchase-orders": "Bestellung", "change-orders": "Nachtrag",
+    invoices: ({ advance: "Abschlagsrechnung", final: "Schlussrechnung", credit: "Gutschrift", correction: "Rechnungskorrektur" } as Record<string, string>)[values.kind] ?? "Rechnung",
+  } as Record<string, string>)[data.module?.slug || ""] ?? "");
+  const sheetDates = $derived.by(() => {
+    const fields = data.module?.fields || [];
+    const wanted: Record<string, [string, string][]> = {
+      quotes: [["valid_until", "Gültig bis"]],
+      invoices: [["invoice_date", "Datum"], ["service_date", "Leistung"], ["due_date", "Zahlbar bis"]],
+      orders: [["due_date", "Fertig bis"]],
+      "purchase-orders": [["due_date", "Lieferung bis"], ["expected_on", "Lieferung bis"], ["delivery_date", "Lieferung bis"]],
+    };
+    return (wanted[data.module?.slug || ""] ?? []).flatMap(([key, label]) => {
+      const field = fields.find((item) => item.key === key);
+      return field ? [{ key, label, value: enteredWord(field, values[key]) }] : [];
+    });
+  });
+  const recipientField = $derived((data.module?.fields || []).find((field) => ["customer_id", "supplier_id"].includes(field.key)));
+  /** On narrow screens the document takes the place of the form for a moment. */
+  let viewing = $state(false);
+  let cursorAt = $state("");
+  function followCursor(event: FocusEvent) {
+    const id = (event.target as HTMLElement).id ?? "";
+    const line = id.match(/^line-[a-z]+-(\d+)/);
+    cursorAt = line ? `line-${line[1]}` : id.startsWith("field-") ? id.slice(6).replace(/-.*$/, "") : cursorAt;
+  }
+  /** Everything that has to be looked at once more, each one a way to its field. */
+  const problems = $derived(Object.entries(fieldErrors).map(([key, message]) => ({ key, message, place: problemPlace(key, data.module?.fields || []) })));
+  const lineControls: Record<string, string> = { unit_price: "price", tax_rate: "tax", discount_percent: "discount", cost_unit: "cost", line_type: "type" };
+  function focusProblem(key: string) {
+    const line = key.match(/^lines\.(\d+)\.(.+)$/);
+    const control = document.getElementById(line ? `line-${lineControls[line[2]!] ?? line[2]}-${line[1]}` : "field-" + key);
+    revealField(control);
+    visibleFieldControl(control)?.focus();
+  }
   const contextReferences = $derived(
     !record
       ? (data.module?.fields || [])
@@ -624,7 +700,13 @@
     }
     savedFingerprint = JSON.stringify(lastSavedInput);
     initialized = true;
-    visibleFieldControl(
+    if (startAt) void tick().then(() => {
+      const field = document.getElementById("field-" + startAt);
+      revealField(field);
+      // The dialog itself puts the focus: on an explicit first field before any other, on touch devices too.
+      visibleFieldControl(field)?.setAttribute("autofocus", "");
+    });
+    else visibleFieldControl(
       form?.querySelector<HTMLElement>("input,select,textarea"),
     )?.focus();
     if (
@@ -754,7 +836,7 @@
       !discardRequested &&
       fingerprint !== savedFingerprint
     ) {
-      saveLabel = "Änderungen ausstehend";
+      saveLabel = "Wird gleich gespeichert";
       debounce = setTimeout(() => {
         if (form?.checkValidity()) persist(false);
       }, 1400);
@@ -765,7 +847,7 @@
       untrack(() => saveLabel.startsWith("Noch nicht gespeichert"))
     )
       // A corrected value equal to the saved draft leaves nothing to save.
-      saveLabel = "Vom Server bestätigt gespeichert";
+      saveLabel = "Gespeichert";
     return () => clearTimeout(debounce);
   });
   function addLine() {
@@ -816,7 +898,7 @@
       const first = problems[0];
       if (!close) {
         // Autosave never interrupts typing; the status names the value to check.
-        saveLabel = `Noch nicht gespeichert · ${first.summary}`;
+        saveLabel = `Noch nicht gespeichert: ${first.summary}`;
         return;
       }
       for (const problem of problems) setClientError(problem.key, problem.message);
@@ -860,7 +942,7 @@
         ];
       lastSavedInput = serverIdentities(result, input, submittedKeys);
       savedFingerprint = JSON.stringify(lastSavedInput);
-      saveLabel = "Vom Server bestätigt gespeichert";
+      saveLabel = "Gespeichert";
       autosavePaused = false;
       savedInSession = true;
       onsaved?.(result);
@@ -880,7 +962,7 @@
     } catch (e) {
       error = e instanceof Error ? e.message : "Speichern fehlgeschlagen.";
       if (e instanceof RequestError) fieldErrors = e.fields;
-      saveLabel = "Speichern fehlgeschlagen · Eingaben erhalten";
+      saveLabel = "Speichern hat nicht geklappt, Ihre Eingaben bleiben stehen";
       autosavePaused = true;
     } finally {
       busy = false;
@@ -953,8 +1035,8 @@
       savedFingerprint = JSON.stringify(lastSavedInput);
       previousInputs = previousInputs.slice(0, -1);
       saveLabel = restored
-        ? "Rücknahme gespeichert · wiederhergestellte Positionen und interne Kosten prüfen"
-        : "Letztes Autospeichern nachvollziehbar zurückgenommen";
+        ? "Zurückgenommen. Bitte die wiederhergestellten Positionen und internen Kosten prüfen"
+        : "Letzte Änderung zurückgenommen";
       autosavePaused = false;
     } catch (e) {
       error =
@@ -1010,14 +1092,17 @@
 
 <div
   class="modal-backdrop"
+  class:page={paged}
+  class:side={!paged}
   role="presentation"
   onclick={(e) => {
     if (e.target === e.currentTarget && !busy) closeEditor();
   }}
 >
   <div
-    class:wide={hasLines}
     class="modal"
+    class:with-sheet={!!sheetKind}
+    class:viewing={!!sheetKind && viewing}
     role="dialog"
     use:focusTrap
     aria-modal="true"
@@ -1033,17 +1118,13 @@
           {data.module?.singular}
           {record ? "bearbeiten" : "anlegen"}
         </h2>
-        <p>
-          {autosave
-            ? "Dieser Entwurf speichert automatisch. Pflichtfelder sind mit * gekennzeichnet."
-            : "Pflichtfelder sind mit * gekennzeichnet."}
-        </p>
         {#if contextReferences.length}<p class="create-context">
             {contextReferences
               .map((item) => item.label + ": " + item.name)
-              .join(" · ")}
-          </p>{/if}
+              .join(", ")}
+          </p>{:else if record?.number}<p class="create-context">{record.number}</p>{/if}
       </div>
+      {#if sheetKind}<button type="button" class="btn sheet-switch" aria-pressed={viewing} onclick={() => (viewing = !viewing)}><Icon name={viewing ? "edit" : "file"} size={18} />{viewing ? "Weiter ausfüllen" : "Blatt ansehen"}</button>{/if}
       <button
         class="icon-button"
         aria-label="Schließen"
@@ -1051,30 +1132,7 @@
         onclick={closeEditor}><Icon name="close" /></button
       >
     </header>
-    {#if sections.filter((section) => section.title).length > 1 || hasLines}<div class="editor-outline">
-        <nav aria-label="Abschnitte im Formular">
-          {#snippet jump(section: EditorSection, index: number)}{#if section.title}<button
-                type="button"
-                aria-current={activeSection === String(index) ? 'location' : undefined}
-                onclick={() => jumpToSection(index)}>{section.title}</button
-              >{/if}{/snippet}
-          {#each sections.slice(0, leadingSections) as section, index}{@render jump(section, index)}{/each}{#if hasLines}<button
-              type="button"
-              aria-current={activeSection === 'lines' ? 'location' : undefined}
-              onclick={jumpToLines}>Positionen</button
-            >{/if}{#each sections.slice(leadingSections) as section, index}{@render jump(section, leadingSections + index)}{/each}
-        </nav>
-        {#if missingRequired.length}<button
-            type="button"
-            class="required-progress"
-            onclick={focusMissing}
-            >{missingRequired.length} Grundangabe{missingRequired.length === 1
-              ? ""
-              : "n"} offen<Icon name="chevron" size={13} /></button
-          >{:else}<span class="required-complete"
-            ><Icon name="check" size={13} />Grundangaben ausgefüllt</span
-          >{/if}
-      </div>{/if}
+    {#if paged}<FormOutline items={outline} active={activeSection} onjump={(key) => { viewing = false; if (key === "lines") jumpToLines(); else jumpToSection(Number(key)); }} />{/if}
     <form
       bind:this={form!}
       onsubmit={save}
@@ -1093,11 +1151,13 @@
           if (!Object.keys(next).length) error = "";
         }
       }}
+      onfocusin={followCursor}
       onfocusout={validateOnBlur}
+      onchange={rememberChoice}
       oninvalidcapture={(event) => revealField(event.target as HTMLElement)}
       style="display:contents"
     >
-      <div class="modal-body" use:trackSections inert={busy && closingSave}>
+      <div class="modal-body" use:trackSections inert={busy && closingSave}><div class="editor-column">
         {#if discardRequested}<section
             class="discard-confirmation"
             bind:this={discardPanel!}
@@ -1122,7 +1182,7 @@
           </section>{/if}
         {#if error}<div class="notice error" role="alert">
             <Icon name="alert" />
-            <div>{error}</div>
+            <div>{error}{#if problems.length > 1}<ul class="problems">{#each problems as problem (problem.key)}<li><button type="button" class="text-link" onclick={() => focusProblem(problem.key)}>{problem.place}</button> {problem.message}</li>{/each}</ul>{/if}</div>
           </div>{/if}
         {#if record&&planChanges}<div class="notice info"><Icon name="file"/><div><strong>Stand der Planung eingesetzt</strong><p class="field-help">Geänderte Mengen und Texte stehen schon in den Positionen. Bitte Preise prüfen.</p></div></div>{/if}
         {#if !record&&data.module?.slug==='quotes'&&data.summary?.createSource?.kind==='planning'}{@const plan=data.summary.createSource}<div class="notice info"><Icon name="file"/><div><strong>{plan.lines.length?`${plan.lines.length-plan.services.length} ${plan.lines.length-plan.services.length===1?'Position':'Positionen'} aus der Planung übernommen`:'Die Planung enthält noch keine Leistungen'}</strong><p class="field-help"><a class="text-link" href={plan.href} target="_blank" rel="noreferrer">{plan.title}, {plan.state}</a></p><p class="field-help">{plan.lines.length?`Mengen und Maße stammen aus dem gespeicherten Plan${plan.waste?plan.waste.percent?`, Beläge mit ${String(plan.waste.percent).replace('.',',')} % Verschnitt`:', Beläge ohne Verschnitt':''}. ${plan.priced?`${plan.priced===1?'Ein Preis stammt':plan.priced+' Preise stammen'} aus Ihrem Preisverzeichnis. `:''}${plan.services.length?`${plan.services.map((item:string)=>item==='delivery'?'Lieferung':'Montage').join(' und ')} ${plan.services.length===1?'ist':'sind'} am Ende vorgeschlagen. `:''}${plan.skipped.length?`Nicht vorgeschlagen, ${plan.skipped.join(', ')}. `:''}${plan.priced<plan.lines.length?'Bitte die offenen Preise ergänzen.':''}`:'Erfassen Sie die Leistungen selbst oder ergänzen Sie zuerst den Plan.'}</p>{#if permitted(data,'admin')}<p class="field-help"><a class="text-link" href="/settings?tab=planning-quotes" target="_blank" rel="noreferrer">Vorgaben für Lieferung, Montage und Verschnitt</a></p>{/if}</div></div>{:else if !record&&data.module?.slug==='quotes'&&data.summary?.createSource}<div class="notice info"><Icon name="file"/><div><strong>Aus Anfrage übernommen</strong><p class="field-help"><a class="text-link" href={data.summary.createSource.href}>{data.summary.createSource.number?data.summary.createSource.number+' · ':''}{data.summary.createSource.title}</a></p><p class="field-help">Titel, Kunde und Kundenwunsch sind vorbelegt und bearbeitbar. Ergänzen Sie die tatsächlichen Leistungen und Preise.</p>{#if data.summary.createSource.truncated}<p class="field-help">Die lange Beschreibung ist im Entwurf gekürzt. Den vollständigen Text finden Sie in der verknüpften Anfrage.</p>{/if}</div></div>{/if}
@@ -1511,14 +1571,15 @@
             {values}
             {lines}
           />{/if}
-      </div>
+      </div></div>
+      {#if sheetKind}<DocumentSheet kind={sheetKind} number={record?.number || ""} title={values.title || ""} recipient={recipientField ? referenceName(recipientField) : ""} recipientHint={buying ? "Lieferant" : "Kunde"} dates={sheetDates} {lines} currency={values.currency || record?.currency || "EUR"} terms={values.terms || ""} mark={cursorAt} />{/if}
       <footer class="modal-footer record-editor-footer">
-        {#if autosave}<span
-            class="field-help"
-            style="margin-right:auto"
-            aria-live="polite"
-            >{saveLabel || "Bestehender Entwurf · automatisch speichern"}</span
-          >{/if}<button
+        <div class="standing">
+          {#if autosave}<span class="saving" aria-live="polite">{saveLabel || "Entwurf, speichert sich selbst"}</span>{/if}
+          {#if missingRequired.length}<button type="button" class="text-link required-progress" onclick={() => { viewing = false; tick().then(focusMissing); }}>{missingRequired.length === 1 ? `Noch offen: ${missingRequired[0]!.label}` : `Noch ${missingRequired.length} Angaben mit * offen`}<Icon name="chevron" size={16} /></button>
+          {:else if !autosave}<span class="required-complete"><Icon name="check" size={18} />Alles Nötige ist ausgefüllt</span>{/if}
+        </div>
+        <button
           type="button"
           class="btn"
           disabled={busy}
@@ -1546,155 +1607,106 @@
 </div>
 
 <style>
-  .editor-outline {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 9px 24px;
-    border-bottom: 1px solid var(--line);
-    background: var(--input-surface);
-    min-width: 0;
-  }
-  .editor-outline nav {
-    display: flex;
-    gap: 4px;
-    min-width: 0;
-    overflow: auto;
-    scrollbar-width: thin;
-  }
-  .editor-outline nav button {
-    flex: none;
-    min-height: 44px;
-    border-radius:var(--radius-control);
-    padding: 8px 12px;
-    color: var(--muted);
-    font-size:14px;
-  }
-  .editor-outline nav button:hover {
-    background: var(--paper);
-    color: var(--forest);
-  }
-  .editor-outline nav button[aria-current="location"] {
-    background: var(--paper);
-    color: var(--forest);
-    box-shadow: var(--surface-shadow);
-    font-weight: 550;
-  }
-  .required-progress,
-  .required-complete {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 34px;
-    font-size:14px;
-    line-height: 1.5;
-    color: var(--muted);
-  }
-  .required-progress {
-    color: var(--forest);
-    text-align: right;
-  }
-  .required-complete {
-    color: var(--success);
-  }
-  /* What is delivered, then the calculation in one row, then the rarely used details. */
-  .line-fields { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px 12px; }
-  .line-fields > .field { grid-column: 1 / -1; }
-  .line-fields > .description { grid-column: span 9; }
-  .line-fields > .line-type { grid-column: span 3; }
-  .line-fields > .line-quantity, .line-fields > .line-tax { grid-column: span 2; }
-  .line-fields > .line-unit, .line-fields > .line-price { grid-column: span 3; }
-  .line-net { display: flex; flex-direction: column; grid-column: span 2; align-items: flex-end; gap: 8px; min-width: 0; font-size: 14px; }
-  .line-net span { color: var(--muted); }
-  .line-net strong { padding-top: 11px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .line-fields > details.field { grid-column: span 6; padding: 0; border: 0; background: none; }
-  .line-fields > details.field[open] { grid-column: 1 / -1; }
-  .line-fields > details > summary { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 0; border: 0; background: none; color: var(--forest); font-size: 14px; font-weight: 550; cursor: pointer; }
-  .line-fields > details[open] > :global(:not(summary)) { margin-top: 8px; }
-  @media (max-width: 700px) {
-    .line-fields > .description, .line-fields > .line-type, .line-fields > details.field { grid-column: 1 / -1; }
-    .line-fields > .line-quantity, .line-fields > .line-unit, .line-fields > .line-price, .line-fields > .line-tax { grid-column: span 6; align-self: end; }
-    .line-net { flex-direction: row; grid-column: 1 / -1; align-items: baseline; justify-content: space-between; }
-    .line-net strong { padding-top: 0; }
-  }
-  [data-editor-section],
-  [data-editor-lines],
-  .form-section {
-    scroll-margin-top: 16px;
-  }
-  @media (max-width: 760px) {
-    .editor-outline {
-      padding: 7px 14px;
-      flex-wrap: wrap;
-      gap: 0;
-    }
-    .editor-outline nav {
-      width: 100%;
-    }
-    .editor-outline nav button {
-      min-height: 44px;
-    }
-    .required-progress,
-    .required-complete {
-      min-height: 28px;
-      font-size:14px;
-    }
-  }
-  .discard-confirmation {
-    border: 1px solid var(--line);
-    border-radius:var(--radius-control);
-    padding: 18px;
-    margin-bottom: 20px;
-    background: var(--wash);
-  }
-  .discard-confirmation h3 {
-    font-size: 16px;
-    margin: 0 0 8px;
-  }
-  .discard-confirmation p {
-    font-size: 15px;
-    line-height: 1.6;
-    margin: 0 0 16px;
-  }
-  .discard-confirmation:focus {
-    outline: 2px solid var(--forest);
-    outline-offset: 3px;
-  }
+  /* A form is a place of work, not a window: longer ones take the whole page, short ones come in from the side. */
+  .modal-backdrop.page { place-items: stretch; padding: 0; background: var(--canvas); }
+  .page > .modal { display: grid; grid-template: "head head head" auto "parts body rest" minmax(0, 1fr) "foot foot foot" auto / minmax(264px, 1fr) minmax(0, 840px) minmax(0, 1fr); max-width: none; max-height: none; height: 100dvh; border-radius: 0; background: var(--canvas); box-shadow: none; }
+  .page > .modal.with-sheet { grid-template: "head head head" auto "parts body sheet" minmax(0, 1fr) "foot foot foot" auto / 252px minmax(0, 1fr) clamp(380px, 31vw, 580px); }
+  .page .modal-header { grid-area: head; align-items: center; padding: 16px 20px 16px 38px; border-bottom: 1px solid var(--line); }
+  .modal-header > div { flex: 1; min-width: 0; } .page .modal-header h2 { font-size: var(--type-list); line-height: 1.2; }
+  .modal-header .icon-button { margin: 0; }
+  .create-context { margin-top: 2px !important; overflow-wrap: anywhere; }
+  .page > .modal > :global(.editor-outline) { grid-area: parts; }
+  .page .modal-body { grid-area: body; padding: 34px 40px 72px; }
+  .page .modal-body > .editor-column { width: 100%; max-width: 760px; margin-inline: auto; }
+  .page > .modal :global(.document-sheet) { grid-area: sheet; }
+  .page .modal-footer { grid-area: foot; padding: 14px 28px 14px 38px; }
+  .sheet-switch { display: none; flex: none; }
 
-  .editor-sections.trailing { margin-top: 28px; }
+  .modal-backdrop.side { place-items: stretch end; padding: 0; }
+  .side > .modal { max-width: 640px; max-height: none; height: 100dvh; border-radius: var(--radius-sheet) 0 0 var(--radius-sheet); background: var(--canvas); }
+  .side .modal-header { padding: 26px 24px 18px 32px; } .side .modal-header h2 { font-size: var(--type-list); }
+  .side .modal-body { flex: 1; padding: 10px 32px 40px; } .side .modal-footer { padding: 16px 32px; }
+  .side :global(.field-grid) { grid-template-columns: minmax(0, 1fr); }
+
+  /* Large, calm fields: one thought per part. */
+  .modal :global(.field-grid) { gap: 26px 24px; }
+  .modal :global(.field input:not([type=checkbox], [type=radio])), .modal :global(.field select) { min-height: 52px; font-size: 1.0625rem; }
+  .modal :global(.searchable-select) { --choice-min-height: 52px; }
+  .editor-sections { gap: 48px; }
+  .editor-section + .editor-section { padding-top: 0; border-top: 0; }
+  .editor-section-heading { margin-bottom: 20px; }
+  .editor-section-heading h3, .form-section > h3 { margin: 0; font-family: var(--font-display); font-size: 1.5rem; font-stretch: 106%; font-weight: 620; line-height: 1.25; }
+  .editor-section-heading p { margin-top: 6px; color: var(--muted); }
+  .form-section { margin-top: 48px; padding-top: 0; border-top: 0; } .form-section > h3 { margin-bottom: 14px; }
+  .editor-sections.trailing { gap: 28px; margin-top: 40px; }
+  [data-editor-section], [data-editor-lines], .form-section { scroll-margin-top: 24px; }
+
+  /* Positions lie flush on the page; a line parts one from the next. */
+  .line-items { container-type: inline-size; gap: 0; border-bottom: 1px solid var(--line); }
+  .line-items:empty { border: 0; }
+  .line-item { padding: 20px 0 14px; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+  .line-item-header { margin-bottom: 8px; color: var(--ink); font-size: var(--type-card); font-weight: 600; }
+  .line-item-header .icon-button { margin-right: -10px; color: var(--muted); }
+  /* What is delivered, then the calculation in one row, then the rarely used details. */
+  .line-fields { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px 14px; align-items: end; }
+  .line-fields > .field { grid-column: 1 / -1; }
+  .line-fields > .description { grid-column: span 9; align-self: start; }
+  .line-fields > .line-type { grid-column: span 3; align-self: start; }
+  .line-fields > .line-quantity, .line-fields > .line-tax { grid-column: span 2; align-self: start; }
+  .line-fields > .line-unit, .line-fields > .line-price { grid-column: span 3; align-self: start; }
+  .line-net { display: grid; grid-column: span 2; justify-items: end; align-self: start; gap: 7px; min-width: 0; }
+  .line-net span { color: var(--muted); }
+  .line-net strong { display: flex; align-items: center; min-height: 52px; font-size: var(--type-card); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .line-fields > details.field { grid-column: span 6; align-self: start; padding: 0; border: 0; background: none; }
+  .line-fields > details.field[open] { grid-column: 1 / -1; }
+  .line-fields > details > summary { display: inline-flex; align-items: center; width: fit-content; min-height: 44px; padding: 4px 0; border: 0; background: none; color: var(--forest); font-size: 1rem; font-weight: 550; cursor: pointer; }
+  .line-fields > details[open] > :global(:not(summary)) { margin-top: 8px; }
+  @container (max-width: 660px) {
+    .line-fields > .description, .line-fields > .line-type { grid-column: 1 / -1; }
+    .line-fields > .line-quantity, .line-fields > .line-unit, .line-fields > .line-price, .line-fields > .line-tax { grid-column: span 6; align-self: end; }
+    .line-net { grid-template-columns: 1fr auto; grid-column: 1 / -1; align-items: baseline; justify-items: start; padding-top: 4px; }
+    .line-net strong { min-height: 0; }
+  }
+  @container (max-width: 480px) { .line-fields > details.field { grid-column: 1 / -1; } }
+
+  .problems { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; } .problems button { min-height: 32px; font-weight: 600; }
+  .discard-confirmation { margin-bottom: 26px; padding: 20px 22px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--cast); }
+  .discard-confirmation h3 { margin: 0 0 6px; font-size: var(--type-card); }
+  .discard-confirmation p { margin: 0 0 16px; font-size: 1rem; line-height: 1.55; }
+  .discard-confirmation:focus { outline: 2px solid var(--forest); outline-offset: 3px; }
   .field-with-action { display: grid; align-content: start; gap: 6px; min-width: 0; }
   .field-with-action:has(:global(fieldset)) { grid-column: 1 / -1; }
-  .record-editor-footer > .btn {
-    flex-shrink: 0;
-    overflow-wrap: normal;
-    word-break: normal;
-    white-space: normal;
-    min-width: 90px;
-  }
-  .record-editor-footer > .field-help {
-    flex: 1 1 180px;
-    min-width: 0;
-  }
-  @media (max-width: 600px) {
-    .record-editor-footer {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .record-editor-footer > .field-help {
-      flex-basis: 100%;
-      margin: 0 !important;
-    }
-    .record-editor-footer > .btn {
-      flex: 1 1 110px;
-      min-height: 48px;
-    }
-    .record-editor-footer > .btn.primary {
-      flex: 2 1 170px;
-    }
-  }
   :global(#field-holiday_dates) { min-height: 90px; max-height: 340px; field-sizing: content; }
+
+  .standing { display: flex; flex: 1 1 200px; flex-wrap: wrap; align-items: center; gap: 2px 20px; min-width: 0; line-height: 1.4; }
+  .saving { color: var(--muted); }
+  .required-progress { min-height: 44px; text-align: left; }
+  .required-complete { display: flex; align-items: center; gap: 8px; color: var(--success); font-weight: 550; }
+  .record-editor-footer > .btn { flex-shrink: 0; min-width: 104px; min-height: 48px; white-space: normal; overflow-wrap: normal; word-break: normal; }
+
+  @media (min-width: 1000px) and (max-width: 1360px) {
+    .page > .modal { grid-template-columns: 248px minmax(0, 1fr) 0; }
+    .page > .modal.with-sheet { grid-template: "head head" auto "parts parts" auto "body sheet" minmax(0, 1fr) "foot foot" auto / minmax(0, 1fr) clamp(360px, 34vw, 440px); }
+    .page .modal-header { padding: 12px 16px 12px 30px; } .page .modal-body { padding: 30px 30px 60px; } .page .modal-footer { padding-inline: 30px 20px; }
+  }
+  /* Less room: the document takes the place of the form on demand. */
+  @media (max-width: 999px) {
+    .page > .modal, .page > .modal.with-sheet { grid-template: "head" auto "parts" auto "body" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); }
+    .page .modal-header { gap: 10px; padding: 12px 10px 12px 24px; border-bottom: 0; }
+    .page .modal-body { padding: 26px 24px 56px; } .page .modal-footer { padding: 12px 24px; }
+    .sheet-switch { display: inline-flex; }
+    .page > .modal :global(.document-sheet) { display: none; grid-area: body; }
+    .page > .modal.viewing :global(.document-sheet) { display: block; } .page > .modal.viewing .modal-body { visibility: hidden; }
+  }
+  @media (max-width: 760px) {
+    .page .modal-header { padding: 8px 6px 8px 16px; } .page .modal-header h2, .side .modal-header h2 { font-size: 1.375rem; }
+    .page .modal-body { padding: 20px 16px 48px; }
+    .sheet-switch { padding-inline: 12px; }
+    .editor-sections { gap: 40px; } .form-section { margin-top: 40px; }
+    .side > .modal { align-self: end; max-width: none; height: auto; max-height: 94dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
+    .side .modal-header { padding: 18px 10px 8px 16px; } .side .modal-body { padding: 10px 16px 28px; }
+    .page .modal-footer, .side .modal-footer { gap: 4px 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+    .standing { flex-basis: 100%; }
+    .record-editor-footer > .btn { flex: 1 1 110px; min-width: 0; } .record-editor-footer > .btn.primary { flex-grow: 2; }
+  }
 </style>

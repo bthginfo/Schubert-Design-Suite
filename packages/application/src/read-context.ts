@@ -1,5 +1,5 @@
 import type {ActorContext,ModuleDefinition} from '@schubert/contracts';
-import {commandName,mayRead,moduleBySlug} from '@schubert/contracts';
+import {commandName,mayRead,moduleBySlug,jobTrouble} from '@schubert/contracts';
 import {ident,one,rows,type DbClient} from '@schubert/db';
 import {referenceNames} from './reference-names.js';
 import {documentReadPredicate} from './document-access.js';
@@ -43,6 +43,8 @@ export async function recordRelations(db:DbClient,ctx:ActorContext,m:ModuleDefin
   {slug:'inquiries',key:'inquiries',where:'customer_id',columns:'id,title,status,created_at'},
   {slug:'quotes',key:'quotes',where:'customer_id',columns:'id,number,title,status,created_at'},
   {slug:'orders',key:'orders',where:'customer_id',columns:'id,number,title,status,due_date'},
+  {slug:'sites',key:'sites',where:'customer_id',columns:"id,name,status,concat_ws(', ',nullif(street,''),nullif(concat_ws(' ',postal_code,city),'')) address"},
+  {slug:'graves',key:'grave_plots',where:'customer_id',columns:"id,name,status,grave_number,permit_required,(SELECT concat_ws(', ',c.name,c.city) FROM cemeteries c WHERE c.id=grave_plots.cemetery_id) cemetery_name"},
  );
  if(slug==='inquiries')specs.push(
   {slug:'studio',key:'planning_projects',where:'inquiry_id',columns:'id,number,name,status,updated_at'},
@@ -64,6 +66,8 @@ export async function recordRelations(db:DbClient,ctx:ActorContext,m:ModuleDefin
    {slug:'change-orders',key:'change_orders',where:'order_id',columns:'id,number,title,status,amount_net,currency'},
    {slug:'purchase-orders',key:'purchase_orders',where:'order_id',columns:'id,number,title,status,gross_total,delivery_date,currency'},
    {slug:'invoices',key:'invoices',where:'order_id',columns:'id,number,title,status,payment_status,gross_total,due_date,currency'},
+   {slug:'deliveries',key:'delivery_notes',where:'order_id',columns:'id,number,title,status,delivery_date'},
+   {slug:'acceptances',key:'acceptance_reports',where:'order_id',columns:'id,number,title,status,acceptance_date'},
   );
   if(has(ctx,'orders'))related.work_reports=await rows(db,'SELECT id,order_id,work_package_id,employee_id,description,performed_on,status FROM work_reports WHERE order_id=$1 AND legal_entity_id=$2 ORDER BY created_at DESC LIMIT 50',[orderId,ctx.legalEntityId]);
 
@@ -79,7 +83,7 @@ export async function recordRelations(db:DbClient,ctx:ActorContext,m:ModuleDefin
   related.stock_movements=await rows(db,`SELECT m.id,m.kind,m.quantity,m.unit,m.order_id,m.reason,m.created_at,o.number order_number,source.name source_location,target.name target_location,u.name actor_name FROM stock_movements m LEFT JOIN orders o ON o.id=m.order_id LEFT JOIN stock_locations source ON source.id=m.source_location_id LEFT JOIN stock_locations target ON target.id=m.target_location_id LEFT JOIN "user" u ON u.id=m.created_by WHERE m.stock_item_id=$1 ORDER BY m.created_at DESC,m.id LIMIT 50`,[id]);
  }
  for(const spec of specs){const target=spec.slug==='studio'?{table:'planning_projects',permission:'planning'}:moduleBySlug(spec.slug);if(!target||!has(ctx,target.permission))continue;related[spec.key]=await rows(db,`SELECT ${spec.columns} FROM ${ident(target.table)} WHERE ${ident(spec.where)}=$1 AND legal_entity_id=$2 ORDER BY created_at DESC LIMIT 50`,[spec.value??id,ctx.legalEntityId]);}
- related.audit_events=(await rows<any>(db,'SELECT a.action,a.aggregate_version,a.created_at,u.name actor_name FROM audit_events a LEFT JOIN "user" u ON u.id=a.actor_id WHERE a.aggregate_id=$1 AND(a.legal_entity_id=$2 OR a.legal_entity_id IS NULL) ORDER BY a.created_at DESC,a.audit_sequence DESC LIMIT 50',[id,ctx.legalEntityId])).map(event=>({...event,label:commandName(event.action)??'Vorgang aktualisiert'}));
+ related.audit_events=(await rows<any>(db,'SELECT a.action,a.aggregate_version,a.created_at,COALESCE(u.name,CASE WHEN a.actor_type=\'employee\' THEN \'Ehemaliges Teammitglied\' END) actor_name FROM audit_events a LEFT JOIN "user" u ON u.id=a.actor_id WHERE a.aggregate_id=$1 AND(a.legal_entity_id=$2 OR a.legal_entity_id IS NULL) ORDER BY a.created_at DESC,a.audit_sequence DESC LIMIT 50',[id,ctx.legalEntityId])).map(event=>({...event,label:commandName(event.action)??'Vorgang aktualisiert'}));
 }
 
 /** Field view of an order: customer contact, the place of work and the reader's own
@@ -137,8 +141,9 @@ export async function taskContexts(db:DbClient,ctx:ActorContext,data:any){
  const ids=[...new Set(tasks.map((task:any)=>task.id).filter(uuid))];
  const contexts=await rows<any>(db,`SELECT t.id,t.assigned_to,t.action_link,t.due_date,t.priority,e.aggregate_type,e.aggregate_id,
  i.id source_inquiry_exists,q.id source_quote_exists,o.id source_order_exists,COALESCE(i.title,q.title,o.title) source_title,COALESCE(q.number,o.number) source_number,
- COALESCE(t.order_id,qa.order_id) source_order_id
+ COALESCE(t.order_id,qa.order_id) source_order_id,j.job_type,j.name job_name,j.status job_status
  FROM tasks t LEFT JOIN outbox_events e ON e.id=t.source_event_id
+ LEFT JOIN job_runs j ON e.aggregate_type='job_runs' AND j.id=e.aggregate_id
  LEFT JOIN inquiries i ON e.aggregate_type='inquiries' AND i.id=e.aggregate_id
  LEFT JOIN quotes q ON e.aggregate_type='quotes' AND q.id=e.aggregate_id
  LEFT JOIN LATERAL(SELECT order_id FROM quote_acceptances a WHERE a.quote_id=q.id AND a.status='accepted' ORDER BY a.created_at DESC LIMIT 1)qa ON TRUE
@@ -156,6 +161,8 @@ export async function taskContexts(db:DbClient,ctx:ActorContext,data:any){
   const target=candidate(context);
   const module=typeof target==='string'?moduleBySlug(target.split('/')[1]):null;
   task.assigned_to=context.assigned_to;
+  // Tasks written before failed work had words of its own still carry the old technical title.
+  if(context.job_type&&task.title==='Hintergrundverarbeitung benötigt Prüfung')task.title=jobTrouble({job_type:context.job_type,name:context.job_name,status:context.job_status});
   task.source_label=[context.source_number,context.source_title||validLinks.get(target?.split('?')[0])].filter(Boolean).join(' · ')
    // Something concrete was linked but is gone or not visible for this role; background work has no record of its own and is described instead.
    ||((context.aggregate_type&&context.aggregate_type!=='job_runs'||uuid(target?.split(/[/?]/)[2]))?'Der zugehörige Vorgang fehlt oder ist für Sie nicht sichtbar':String(task.description??'').split('\n')[0].replace(/(^| · )Originalstand prüfen und nächsten Schritt festhalten\.$/,'').slice(0,120)||'Ohne Bezug zu einem Vorgang');

@@ -176,7 +176,7 @@
           >
         </div>{/each}{#if !members.length}<p class="small">
           Noch keine verwaltbaren Mitgliedschaften geladen.
-        </p>{/if}{#if editing}<div class="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="member-edit-title" use:focusTrap tabindex="-1" onkeydown={e=>{if(e.key==='Escape'&&!busy)editing=null;}}><header class="modal-header"><h2 id="member-edit-title">Rolle & Fähigkeiten prüfen</h2><button class="icon-button" aria-label="Schließen" disabled={busy} onclick={()=>editing=null}><Icon name="close"/></button></header><form class="modal-body" onsubmit={update}>{#if error}<div class="notice error" role="alert">{error}</div>{/if}
+        </p>{/if}{#if editing}<div class="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="member-edit-title" use:focusTrap tabindex="-1" onkeydown={e=>{if(e.key==='Escape'&&!busy)editing=null;}}><header class="modal-header"><h2 id="member-edit-title">Rolle & Fähigkeiten prüfen</h2><button class="icon-button" aria-label="Schließen" disabled={busy} onclick={()=>editing=null}><Icon name="close"/></button></header><form method="post" class="modal-body" onsubmit={update}>{#if error}<div class="notice error" role="alert">{error}</div>{/if}
           <h3>
             Rollenänderung für {editing.name ||
               editing.email ||
@@ -252,7 +252,7 @@
   </section>
 </div>
 {#if creating}<div class="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="member-create-title" use:focusTrap tabindex="-1" onkeydown={e=>{if(e.key==='Escape'&&!busy)creating=false;}}><header class="modal-header"><h2 id="member-create-title">Persönlichen Zugang anlegen</h2><button class="icon-button" aria-label="Schließen" disabled={busy} onclick={()=>creating=false}><Icon name="close"/></button></header>
-    <form class="modal-body" onsubmit={create}>{#if error}<div class="notice error" role="alert">{error}</div>{/if}
+    <form method="post" class="modal-body" onsubmit={create}>{#if error}<div class="notice error" role="alert">{error}</div>{/if}
       <div class="field mb">
         <label for="new-user-name">Vollständiger Name *</label><input
           id="new-user-name"

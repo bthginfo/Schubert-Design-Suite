@@ -3,6 +3,7 @@ import {searchManufacturerProducts} from '#lib/server/manufacturer-lookup.ts';
 import {availableManufacturerCatalog,reconcileManufacturerCatalog,searchManufacturerCatalog,searchManufacturerCatalogOnline} from '#lib/server/manufacturer-catalog.ts';
 import {completeFirstSetup,materialIds,databaseErrorAnswer,inputErrorDetails} from '@schubert/application';
 import {assistantAttachmentStatus} from '@schubert/application';
+import {planPictureSource} from '@schubert/application';
 import {applyAIProposal,assistantProposalPlan} from '@schubert/application';
 import {feedbackReport,feedbackPacket,feedbackMarkdown,timeSyncFailure,assistantInputSchema,redactAssistantText,prepareAssistantContext,createAssistantReadTools,searchPlanningProducts,searchPlanningReference,searchManufacturerAssets} from '@schubert/application';
 import {personnelDocumentTypes,reconcileWork,readBackupChunk,exportTable,referenceSearch,approvedAssignmentPlan} from '@schubert/application';
@@ -134,6 +135,7 @@ const download=path.match(/^documents\/([\w-]+)\/download$/);if(download){const 
 const ctx=context(e);
 const documentState=path.match(/^documents\/([\w-]+)\/state$/);if(documentState)return success(await withTenant(ctx,async db=>{const doc=await getRecord(db,'documents',documentState[1]);await assertDocumentAccess(db,ctx,doc);const job=await one<any>(db,"SELECT status FROM job_runs WHERE job_type='document.ingest' AND payload->>'documentId'=$1 ORDER BY created_at DESC LIMIT 1",[doc.id]);return{status:doc.status,version_id:doc.current_version_id,check_unavailable:doc.status!=='available'&&['unavailable','failed'].includes(job?.status)};}));
 const versionImage=path.match(/^document-versions\/([\w-]+)\/image$/);if(versionImage){const file=await withTenant(ctx,async db=>{const version=await getRecord(db,'document_versions',versionImage[1]),doc=await getRecord(db,'documents',version.document_id);await assertDocumentAccess(db,ctx,doc,version.id);requireRule((!doc.legal_entity_id||doc.legal_entity_id===ctx.legalEntityId)&&doc.status==='available'&&version.status==='available'&&['image/jpeg','image/png','image/webp'].includes(doc.mime_type),'NOT_FOUND','Dieses Bild ist nicht verfügbar.',404);if(['order','orders','operations.order'].includes(doc.entity_type))await assertOrderScope(db,ctx,doc.entity_id);return{mime:doc.mime_type,blob:await getRecord(db,'blob_objects',version.blob_object_id)};}),stored=await readPrivate(file.blob.storage_key,undefined,ctx);return new Response(stored.stream,{headers:{'Content-Type':file.mime,'Content-Disposition':'inline','Cache-Control':'private, max-age=3600'}});}
+const planPicture=path.match(/^plan-pictures\/([\w-]+)$/);if(planPicture)return success(await planPictureSource(ctx,planPicture[1]!,e.url.searchParams.get('assignment')));
 const assignmentPlan=path.match(/^assignments\/([\w-]+)\/plans\/([\w-]+)$/);
 if(assignmentPlan){
   const data=await withTenant(ctx,async db=>{

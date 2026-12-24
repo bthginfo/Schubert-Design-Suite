@@ -8,7 +8,6 @@ export function workbenchViewport(node: HTMLElement, active: boolean) {
     frame = requestAnimationFrame(() => {
       if (!enabled || !node.isConnected || node.classList.contains('is-fullscreen')) return;
       const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-      const bottom = window.matchMedia('(max-width:760px)').matches ? 64 : 0;
       const bounds = node.getBoundingClientRect();
       const nextPaper = node.querySelector('.drawing-area');
       if (nextPaper !== paper) {
@@ -17,7 +16,7 @@ export function workbenchViewport(node: HTMLElement, active: boolean) {
         if (paper) observer.observe(paper);
       }
       const controlsHeight = paper ? bounds.height - paper.getBoundingClientRect().height : 0;
-      const available = Math.max(320, controlsHeight + 240, viewportHeight - Math.max(0, bounds.top) - bottom);
+      const available = Math.max(320, controlsHeight + 200, viewportHeight - Math.max(0, bounds.top));
       const height = Math.ceil(available) + 'px';
       if (node.style.getPropertyValue('--workbench-height') !== height) node.style.setProperty('--workbench-height', height);
     });
@@ -53,7 +52,7 @@ export function workbenchPopover(node: HTMLElement, anchorId: string) {
     const gap = 8;
     const roomBelow = window.innerHeight - bounds.bottom - gap - 12;
     const roomAbove = bounds.top - gap - 12;
-    const below = roomBelow >= 250 || roomBelow >= roomAbove;
+    const below = roomBelow >= 250 && bounds.top < window.innerHeight / 2 || roomBelow >= roomAbove;
     node.style.width = `${width}px`;
     node.style.maxHeight = `${Math.max(120, below ? roomBelow : roomAbove)}px`;
     node.style.left = `${Math.max(12, Math.min(bounds.left, window.innerWidth - width - 12))}px`;

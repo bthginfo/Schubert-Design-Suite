@@ -9,6 +9,8 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
 looks=json.load(open(sys.argv[1]));base=sys.argv[2];SIZE=320
+# Plans without a chosen stone: the same neutral grey as in the 3D view (UNKNOWN_LOOK_COLOR), no trade stone.
+looks['open']={'structure':'stone-pore','scale':1,'ramp':'919391 0 a5a7a4 .2 b4b6b3 .55 b7b9b6 .82 bbbdba 1'}
 def build(item):
     key,look=item;grey=Image.open(f"{base}/structure/{look['structure']}.webp").convert('L');parts=look['ramp'].split();pos=[float(p) for p in parts[1::2]]
     rgb=np.array([[int(h[i:i+2],16) for i in (0,2,4)] for h in parts[0::2]],float);v=np.asarray(grey,float)/255

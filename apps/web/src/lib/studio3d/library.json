@@ -328,7 +328,14 @@
    "source": "scripts/assets/build_stone_structures.py",
    "license": "own-work",
    "sha256": "ffbbc52255d7c5165813c21c936ef7c3f617d8683604c580ef005aff1e501096",
-   "bytes": 333858
+   "bytes": 333858,
+   "light": {
+    "path": "/planning-materials/relief-light/flamed.webp",
+    "source": "scripts/assets/build_relief_light.py",
+    "license": "own-work",
+    "sha256": "deeba5420437580e230ebf1fdcc8ce5b226249bb9d4d190282dd322bf0f2b0ab",
+    "bytes": 24870
+   }
   },
   {
    "id": "bush-hammered",
@@ -338,7 +345,14 @@
    "source": "scripts/assets/build_stone_structures.py",
    "license": "own-work",
    "sha256": "936ce73978fa7cf2507c6e49ef724f937bda61dfc98c7684b47d6471991ee928",
-   "bytes": 258478
+   "bytes": 258478,
+   "light": {
+    "path": "/planning-materials/relief-light/bush-hammered.webp",
+    "source": "scripts/assets/build_relief_light.py",
+    "license": "own-work",
+    "sha256": "322086c3005f755bcf3484f968f11d285ec43d6261c0296f7c0dc87d5c016ea8",
+    "bytes": 30912
+   }
   },
   {
    "id": "sandblasted",
@@ -348,7 +362,14 @@
    "source": "scripts/assets/build_stone_structures.py",
    "license": "own-work",
    "sha256": "112eac1f1ab7eeac4d40e35c5eeb357aae2089a0dc043d16b1d4fc3f6b3850bb",
-   "bytes": 477662
+   "bytes": 477662,
+   "light": {
+    "path": "/planning-materials/relief-light/sandblasted.webp",
+    "source": "scripts/assets/build_relief_light.py",
+    "license": "own-work",
+    "sha256": "c48640324deb7b793d125e109a845b132252542746384f5f545453e8783d4c24",
+    "bytes": 36440
+   }
   },
   {
    "id": "chiselled",
@@ -358,7 +379,14 @@
    "source": "scripts/assets/build_stone_structures.py",
    "license": "own-work",
    "sha256": "0db3a817debdb2d3c7d971e05ab3d5f7bd76fb7846c2ccecb18928a4f95bb30e",
-   "bytes": 189558
+   "bytes": 189558,
+   "light": {
+    "path": "/planning-materials/relief-light/chiselled.webp",
+    "source": "scripts/assets/build_relief_light.py",
+    "license": "own-work",
+    "sha256": "e8845b65e445c32baa770e42fbec0f4092e891556912db7af0e25a73edd88360",
+    "bytes": 20370
+   }
   },
   {
    "id": "pointed",
@@ -368,7 +396,14 @@
    "source": "scripts/assets/build_stone_structures.py",
    "license": "own-work",
    "sha256": "354b00853c28d8b1f4c2c4629b6df1571270d6a8fadd3dbaa8c67291f86cdba3",
-   "bytes": 187606
+   "bytes": 187606,
+   "light": {
+    "path": "/planning-materials/relief-light/pointed.webp",
+    "source": "scripts/assets/build_relief_light.py",
+    "license": "own-work",
+    "sha256": "33db3b362dbd47b617986aec8c20e3437afb5cfd6139e0e763fd0283be92f052",
+    "bytes": 22242
+   }
   },
   {
    "id": "cleft",
@@ -378,7 +413,14 @@
    "source": "scripts/assets/build_stone_structures.py",
    "license": "own-work",
    "sha256": "f79c234fff9647dd21f03d088f9d15bdefce268ffe29776a6f696f47434c6755",
-   "bytes": 217580
+   "bytes": 217580,
+   "light": {
+    "path": "/planning-materials/relief-light/cleft.webp",
+    "source": "scripts/assets/build_relief_light.py",
+    "license": "own-work",
+    "sha256": "b965dfe006aaa74fd5f68d16483f0c351fa19b41e9323f534fe8e0248f4b488f",
+    "bytes": 21084
+   }
   },
   {
    "id": "rock-face",
@@ -388,7 +430,14 @@
    "source": "scripts/assets/build_stone_structures.py",
    "license": "own-work",
    "sha256": "dca9cf31a0040b89ca1b27913192c0677719c424440ce7ea17287440c0b6dd5b",
-   "bytes": 213302
+   "bytes": 213302,
+   "light": {
+    "path": "/planning-materials/relief-light/rock-face.webp",
+    "source": "scripts/assets/build_relief_light.py",
+    "license": "own-work",
+    "sha256": "369b12544b7ca947ea0c59dbd86d129a87674c72bfbdc57552fe80021e257f71",
+    "bytes": 23458
+   }
   },
   {
    "id": "leathered",
@@ -398,7 +447,14 @@
    "source": "scripts/assets/build_stone_structures.py",
    "license": "own-work",
    "sha256": "1199c4e1cc8845cbf5d8fa2064ce4217b210c653e6db07f968e986a1db475930",
-   "bytes": 98496
+   "bytes": 98496,
+   "light": {
+    "path": "/planning-materials/relief-light/leathered.webp",
+    "source": "scripts/assets/build_relief_light.py",
+    "license": "own-work",
+    "sha256": "aa9adac874b657ff1d2cce7391a80269c9c669612d336630c349bf0cff321d6c",
+    "bytes": 17472
+   }
   },
   {
    "id": "sawn",
@@ -408,7 +464,14 @@
    "source": "scripts/assets/build_stone_structures.py",
    "license": "own-work",
    "sha256": "894230fc8ac4a82fc9f97b38ee8f483f4614485fc22e10f9ef6b24cfe48c27bf",
-   "bytes": 76880
+   "bytes": 76880,
+   "light": {
+    "path": "/planning-materials/relief-light/sawn.webp",
+    "source": "scripts/assets/build_relief_light.py",
+    "license": "own-work",
+    "sha256": "54b20a832856cc0d181b70ca0970600ba84069540d0fc9f67566514b762c65c9",
+    "bytes": 7702
+   }
   },
   {
    "id": "honed",
@@ -418,7 +481,14 @@
    "source": "scripts/assets/build_stone_structures.py",
    "license": "own-work",
    "sha256": "6bc20dbdbae23a55e7e1d0f6540d90774b3dbb15bef030a74bcae5d59d79c3d6",
-   "bytes": 145580
+   "bytes": 145580,
+   "light": {
+    "path": "/planning-materials/relief-light/honed.webp",
+    "source": "scripts/assets/build_relief_light.py",
+    "license": "own-work",
+    "sha256": "a626f51833a4048e1c438f7623ed5cfe2e96cbadbdfc5664d9d3d90b28b5dc50",
+    "bytes": 396
+   }
   }
  ],
  "grounds": [

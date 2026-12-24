@@ -24,6 +24,8 @@
   import BoundaryFields from './BoundaryFields.svelte';
   import{usualHeight}from'#lib/studio3d/usual-height.ts';
   import{brandNote,frozenProductVersion,productShape}from'./catalog-reference.ts';
+  import type{StartValues}from'./start-draft.ts';
+  import{usualCornerRooms,usualMemorials,usualPieces,usualRooms,type UsualSize}from'./usual-sizes.ts';
   let resolvedProducts:any[]=$state([]),productBusy=$state(false);let productRequest=0;
   let suggestedLabel='Ausstattung';
   /** Neutral shape for equipment without a chosen product; usual size and height above the floor are only a start. */
@@ -62,7 +64,7 @@
   import type{DesignSnapshot,DesignElement,DesignOperation,Measure,Contour}from'@schubert/contracts';
   import{objectShape,objectShapes}from'@schubert/contracts';
   import{ceilingFaces,ceilingHeightAt,roomClearPoints,applyOperations,parseMillimetres,rectangularRoomAxisPoints,lShapedRoomAxisPoints,type RoomNotchCorner,rectangleContour,rectangularBorderParts,targetMeasure,IDENTITY_TRANSFORM,mm,miterCut,machiningNames,worldPoint,worldMatrix,inverseRigidMatrix,applyMatrix,innerCornerAllowance,assemblyPlace,contourBounds,measureValue,roomContour}from'@schubert/geometry';
-  let{kind,snapshot,data,selectedId,onadd,onclose,onprerequisite,initialPurpose=null,initialPhase='planned'}:{kind:string;snapshot:DesignSnapshot;initialPurpose?:string|null;initialPhase?:'existing'|'planned';data:any;selectedId:string|null;onadd:(ops:DesignOperation[],id:string)=>void;onclose:()=>void;onprerequisite?:(kind:'stone_piece'|'wall',oncreated:(id:string)=>void)=>void}=$props();
+  let{kind,snapshot,data,selectedId,onadd,onclose,onprerequisite,initialPurpose=null,initialPhase='planned',initial=null}:{kind:string;snapshot:DesignSnapshot;/** Shape and measures from the start page. */initial?:StartValues|null;initialPurpose?:string|null;initialPhase?:'existing'|'planned';data:any;selectedId:string|null;onadd:(ops:DesignOperation[],id:string)=>void;onclose:()=>void;onprerequisite?:(kind:'stone_piece'|'wall',oncreated:(id:string)=>void)=>void}=$props();
   const dialogId=$props.id();
   let dialog:HTMLDialogElement;let label=$state(''),width=$state(''),height=$state(''),depth=$state(''),thickness=$state(''),x=$state('0'),y=$state('0'),z=$state('0'),text=$state(''),gap=$state(''),maxWidth=$state(''),material=$state(''),font=$state(''),parent=$state(''),host=$state(''),wall=$state(''),product=$state(''),supply=$state('individual_letters'),purpose=$state('countertop'),phase=$state<'existing'|'demolition'|'planned'>('planned'),error=$state(''),openingType=$state('door'),hinge=$state('left'),direction=$state('inward'),connectionType=$state('water'),category=$state('information'),article=$state('');
   const stoneLibrary=useStoneLibrary(),stoneMaterials=$derived(stoneLibrary.merged(data.related?.materials??[]));
@@ -103,25 +105,14 @@
   $effect(()=>{if(presetUV){x=presetUV.uMm;z=presetUV.vMm;}});
   /** Stone and room start with their measures; naming and special cases follow below. */
   const essentialsFirst=$derived(kind==='stone_piece'||kind==='room'||kind==='opening');
-  type SizePreset={name:string;detail?:string;width:string;height:string;depth?:string;thickness?:string;sill?:string;notch?:[string,string]};
+  type SizePreset=UsualSize;
   const cm=(value:number)=>String(value/10).replace('.',',');
   /** Common starting sizes. They only fill the fields; every value stays editable and unconfirmed. */
   const sizePresets=$derived.by(():SizePreset[]=>{
-    if(kind==='room'&&roomMode==='rectangle'&&roomShape==='l')return [
-      {name:'Bad 4,00 × 3,00 m',detail:'ohne Ecke 1,50 × 1,20 m · Wand 11,5 cm',width:'4000',depth:'3000',height:'2500',thickness:'115',notch:['1500','1200']},
-      {name:'Küche 5,00 × 4,00 m',detail:'ohne Ecke 2,00 × 1,50 m · Wand 11,5 cm',width:'5000',depth:'4000',height:'2500',thickness:'115',notch:['2000','1500']}];
-    if(kind==='room'&&roomMode==='rectangle')return [
-      {name:'Bad 3,00 × 2,40 m',detail:'Höhe 2,50 m · Wand 11,5 cm',width:'3000',depth:'2400',height:'2500',thickness:'115'},
-      {name:'Gäste-WC 1,80 × 1,20 m',detail:'Höhe 2,50 m · Wand 11,5 cm',width:'1800',depth:'1200',height:'2500',thickness:'115'},
-      {name:'Küche 4,00 × 3,00 m',detail:'Höhe 2,50 m · Wand 11,5 cm',width:'4000',depth:'3000',height:'2500',thickness:'115'}];
+    if(kind==='room'&&roomMode==='rectangle')return roomShape==='l'?usualCornerRooms:usualRooms;
     if(kind==='opening'&&openingType==='door')return [{name:'Tür 88,5 × 200,5 cm',width:'885',height:'2005',sill:'0'},{name:'Tür 101 × 200,5 cm',width:'1010',height:'2005',sill:'0'},{name:'Tür 76 × 200,5 cm',width:'760',height:'2005',sill:'0'}];
     if(kind==='opening'&&openingType==='window')return [{name:'Fenster 101 × 126 cm',detail:'Brüstung 90 cm',width:'1010',height:'1260',sill:'900'},{name:'Fenster 76 × 63,5 cm',detail:'Brüstung 150 cm',width:'760',height:'635',sill:'1500'}];
-    if(kind==='stone_piece'&&!memorialPiece)return ({
-      countertop:[{name:'Arbeitsplatte 240 × 60 × 3 cm',detail:'Oberkante 90 cm',width:'2400',height:'600',thickness:'30',sill:'900'},{name:'Waschtisch 120 × 50 × 3 cm',detail:'Oberkante 85 cm',width:'1200',height:'500',thickness:'30',sill:'850'}],
-      sill:[{name:'Fensterbank 101 × 20 × 2 cm',detail:'Oberkante 90 cm',width:'1010',height:'200',thickness:'20',sill:'900'}],
-      step:[{name:'Stufe 100 × 30 × 3 cm',detail:'Oberkante 17 cm',width:'1000',height:'300',thickness:'30',sill:'170'}],
-      floor:[{name:'Bodenplatte 60 × 60 × 2 cm',width:'600',height:'600',thickness:'20',sill:'0'}],
-    } as Record<string,SizePreset[]>)[purpose]??[];
+    if(kind==='stone_piece'&&!memorialPiece)return usualPieces[purpose]??[];
     if(!memorialPiece)return [];
     if(purpose==='base'){
       const stone=snapshot.elements.find(e=>e.id===stackPartner);
@@ -130,7 +121,7 @@
       const width=Math.ceil((stoneWidth+150)/10)*10,depth=Math.ceil((stoneDepth+140)/10)*10;
       return [{name:`${cm(width)} × 15 × ${cm(depth)} cm`,detail:`Passend zu „${stone.label}“`,width:String(width),height:'150',thickness:String(depth)}];
     }
-    return [[500,800,140],[600,900,160],[700,1000,160],[1000,1100,180]].map(([w,h,t])=>({name:`${cm(w)} × ${cm(h)} × ${cm(t)} cm`,width:String(w),height:String(h),thickness:String(t)}));
+    return usualMemorials;
   });
   function applyPreset(preset:SizePreset){width=preset.width;height=preset.height;if(preset.depth!==undefined)depth=preset.depth;if(preset.thickness!==undefined)thickness=preset.thickness;if(preset.sill!==undefined){z=preset.sill;presetHeight=preset.sill;}if(preset.notch)[notchWidth,notchDepth]=preset.notch;error='';}
   /** The height of a preset belongs to its type: a door does not keep the sill of the window chosen before. */
@@ -163,10 +154,18 @@
     const preferred=purpose==='base'?options.find(e=>e.id===selectedId)??options[0]:options.find(e=>e.id===selectedId&&isBaseStone(snapshot,e))??options.find(e=>isBaseStone(snapshot,e));
     stackPartner=preferred?.id??options[0]?.id??'';stackEnabled=!!preferred;
   }
-  onMount(()=>{dialog.showModal();if(kind==='catalog_object')suggestedLabel=snapshot.kind==='memorial'?'Zubehör':'Ausstattung';purpose=kind==='surface'?'floor':initialPurpose??(snapshot.kind==='memorial'?'memorial':'countertop');phase=kind==='stone_piece'?initialPhase:'planned';label=titles[kind]?.replace(/ ergänzen| anlegen| platzieren/g,'')??'Element';if(kind==='stone_piece')purposeChanged();if(kind==='opening')openingTypeChanged();const selected=snapshot.elements.find(e=>e.id===selectedId);parent=selected?.kind==='group'&&kind!=='catalog_object'?selected.id:'';host=initialElementTarget(snapshot.elements,kind,selectedId);if(kind==='inscription'){height='40';gap='12';}if(kind==='connection'||kind==='clearance')host=selected&&['stone_piece','surface','catalog_object','wall'].includes(selected.kind)?selected.id:'';wall=kind==='opening'?initialElementTarget(snapshot.elements,kind,selectedId):'';return()=>{dialog?.close();};});
+  onMount(()=>{if(kind==='catalog_object')suggestedLabel=snapshot.kind==='memorial'?'Zubehör':'Ausstattung';purpose=kind==='surface'?'floor':initialPurpose??(snapshot.kind==='memorial'?'memorial':'countertop');phase=kind==='stone_piece'?initialPhase:'planned';label=titles[kind]?.replace(/ ergänzen| anlegen| platzieren/g,'')??'Element';if(kind==='stone_piece')purposeChanged();if(kind==='opening')openingTypeChanged();const selected=snapshot.elements.find(e=>e.id===selectedId);parent=selected?.kind==='group'&&kind!=='catalog_object'?selected.id:'';host=initialElementTarget(snapshot.elements,kind,selectedId);if(kind==='inscription'){height='40';gap='12';}if(kind==='connection'||kind==='clearance')host=selected&&['stone_piece','surface','catalog_object','wall'].includes(selected.kind)?selected.id:'';wall=kind==='opening'?initialElementTarget(snapshot.elements,kind,selectedId):'';if(!placeFromStart())dialog.showModal();return()=>{dialog?.close();};});
+  /** What was entered on the start page is not asked again: a complete part goes straight into the plan. */
+  function placeFromStart(){
+    if(!initial)return false;
+    if(initial.shape)shape=initial.shape;if(initial.roomShape)roomShape=initial.roomShape;if(initial.label)label=initial.label;
+    width=initial.width??'';height=initial.height??'';depth=initial.depth??'';thickness=initial.thickness??'';notchWidth=initial.notchWidth??'';notchDepth=initial.notchDepth??'';if(initial.sill)z=initial.sill;
+    if(!initial.complete)return false;
+    add();return !error;
+  }
   function value(raw:string,required=false){const v=raw.trim()?parseMillimetres(raw):null;if((required&&v===null)||(raw.trim()&&v===null))throw new Error(`Maße bitte eindeutig in ${unitNames[units.unit]} (${units.unit}) angeben. Sie können die Einheit auch direkt ergänzen.`);return v;}
   function positive(raw:string){const v=value(raw,true)!;if(Number(v)<=0)throw new Error('Breite und Länge müssen positiv sein.');return v;}
-  function add(event:SubmitEvent){event.preventDefault();error='';try{
+  function add(event?:SubmitEvent){event?.preventDefault();error='';try{
     if(requiresTarget&&!targets.some(target=>target.id===(kind==='opening'?wall:host)))throw new Error(kind==='opening'?'Wählen Sie die Wand, in der die Öffnung liegen soll.':'Wählen Sie das Bauteil, auf das sich dieses Element bezieht.');
     const id=crypto.randomUUID(),measurements:Record<string,Measure>={},ops:DesignOperation[]=[];
     const measure=(key:string,raw:string)=>{const measureId=`${id}:${key}`;measurements[measureId]=targetMeasure(value(raw));return measureId;};

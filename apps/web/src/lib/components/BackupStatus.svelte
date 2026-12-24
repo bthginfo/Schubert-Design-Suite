@@ -48,7 +48,7 @@
       </dl>
       {#if notice}<div class="notice info mt" role="status"><Icon name="check" /><div>{notice}</div></div>{/if}
       {#if asking}
-        <form class="mt" onsubmit={start}>
+        <form method="post" class="mt" onsubmit={start}>
           <div class="field"><label for="backup-password">Eigenes Passwort bestätigen *</label><input id="backup-password" type="password" autocomplete="current-password" bind:value={password} required aria-describedby={error ? "backup-error" : undefined} /></div>
           {#if error}<p class="field-error" id="backup-error" role="alert">{error}</p>{/if}
           <div class="buttons"><button class="btn" type="button" disabled={busy} onclick={() => { asking = false; error = ""; password = ""; }}>Abbrechen</button><button class="btn primary" disabled={busy}>{busy ? "Wird angestoßen …" : "Sicherung starten"}</button></div>

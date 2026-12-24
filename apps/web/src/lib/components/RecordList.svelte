@@ -1,225 +1,332 @@
 <script lang="ts">
-  import {searchableSelect} from '#lib/client/searchable-select.ts';
-import CatalogReferenceBanner from './CatalogReferenceBanner.svelte';
-  import {showSavedToast} from '#lib/client/saved-toast.ts';import {actionDoneText} from '#lib/client/action-done.ts';import {scrollRegion} from '#lib/client/scroll-region.ts';
-  import {page} from '$app/state';import {goto,replaceState,afterNavigate} from '$app/navigation';import {onMount,untrack} from 'svelte';
+  import {onMount,untrack,type Component} from 'svelte';
+  import {afterNavigate,goto,replaceState} from '$app/navigation';
+  import {page} from '$app/state';
+  import {activeStatusGroup,isActiveStatus} from '@schubert/contracts';
+  import {ownTaskRoles} from '@schubert/domain';
+  import {actionDoneText} from '#lib/client/action-done.ts';
+  import {display,label,permitted} from '#lib/client/api.ts';
   import {dispatchCreateContext} from '#lib/client/create-context.ts';
-  import {listColumns,activeStatusGroup,isActiveStatus} from '@schubert/contracts';import {ownTaskRoles} from '@schubert/domain';
-  import type {AppData,Action,Row} from '#lib/client/types.ts';import {display,label,recordName,permitted} from '#lib/client/api.ts';import {currencyAmount} from '#lib/client/finance.ts';import Icon from './Icon.svelte';import Status from './Status.svelte';import RecordEditor from './RecordEditor.svelte';import ActionDialog from './ActionDialog.svelte';import UploadPanel from './UploadPanel.svelte';import DispatchCalendar from './DispatchCalendar.svelte';import WorkflowGuide from './WorkflowGuide.svelte';import CreditOffset from './CreditOffset.svelte';import ExportDialog from './ExportDialog.svelte';
-  let {data}:{data:AppData}=$props();let query=$state('');let status=$state('');let selected:string[]=$state([]);let editor=$state(false);let editorInitial:Row=$state({});let activeAction:Action|null=$state(null);let savedViews:{name:string;q:string;status:string;filters?:Record<string,string>}[]=$state([]);let viewName=$state('');let viewError=$state('');let viewMessage=$state('');let exporting=$state(false);
-  let filtersOpen=$state(false),selectionMode=$state(false);
+  import {commonStatus,dueWordsFor,looksFor,lookNames,resultSentence,stateNames,visibleColumns,type Look} from '#lib/client/list-view.ts';
+  import {showSavedToast} from '#lib/client/saved-toast.ts';
+  import {searchableSelect} from '#lib/client/searchable-select.ts';
+  import {dayOf} from '#lib/client/today.ts';
+  import type {Action,AppData,Row} from '#lib/client/types.ts';
+  import ActionDialog from './ActionDialog.svelte';
+  import CatalogReferenceBanner from './CatalogReferenceBanner.svelte';
+  import CreditOffset from './CreditOffset.svelte';
+  import DispatchCalendar from './DispatchCalendar.svelte';
+  import ExportDialog from './ExportDialog.svelte';
+  import Icon from './Icon.svelte';
+  import RecordEditor from './RecordEditor.svelte';
+  import UploadPanel from './UploadPanel.svelte';
+  import WorkflowGuide from './WorkflowGuide.svelte';
+  import ListFilters,{type Mark} from './list/ListFilters.svelte';
+  import RecordBoard from './list/RecordBoard.svelte';
+  import RecordCards from './list/RecordCards.svelte';
+  import RecordPictures from './list/RecordPictures.svelte';
+  import RecordPreview from './list/RecordPreview.svelte';
+  import RecordTable from './list/RecordTable.svelte';
+  import ViewSwitch from './ui/ViewSwitch.svelte';
+  /** Areas with their own picture of the work; the plain list stays one click away. */
+  const docks=import.meta.glob('./stock/SlabStore.svelte',{eager:true,import:'default'}) as Record<string,Component<{data:AppData;oncreate?:()=>void}>>;
+  const SlabStore=docks['./stock/SlabStore.svelte'];
+  type View={name:string;q:string;status:string;filters?:Record<string,string>};
+  let {data}:{data:AppData}=$props();
+  let query=$state(''),status=$state(''),selected:string[]=$state([]),editor=$state(false),editorInitial:Row=$state({}),activeAction:Action|null=$state(null),actionRows:Row[]=$state([]);
+  let savedViews:View[]=$state([]),viewName=$state(''),viewError=$state(''),viewMessage=$state(''),exporting=$state(false),filtersOpen=$state(false),selecting=$state(false),uploading=$state(false);
+  const module=$derived(data.module!),slug=$derived(module.slug),rows=$derived(data.records||[]),role=$derived(data.context?.role??'');
+  const today=dayOf(Date.now());
+  const may=(permission:string)=>permitted(data,permission);
+
+  // --- What may be done here
   // The server rejects commercial order changes for field and dispatch roles, so no create button there.
   // Office follow-ups that field roles may still create stay available as a secondary action.
-  const createBlocked=$derived(data.module?.slug==='orders'&&['Employee','Workshop','Dispatcher'].includes(data.context?.role??''));
+  const createBlocked=$derived(slug==='orders'&&['Employee','Workshop','Dispatcher'].includes(role));
+  const createSecondary=$derived(['Employee','Workshop'].includes(role)&&['tasks','work-packages'].includes(slug));
+  const createLabels:Record<string,string>={'bank-imports':'Kontoauszug hinzufügen',dunning:'Zahlungserinnerung vorbereiten',datev:'DATEV-Übergabe vorbereiten','accounting-periods':'Buchungsperiode anlegen','cost-estimates':'Restschätzung vorbereiten','performance-valuations':'Leistungsbewertung vorbereiten','liquidity-openings':'Anfangsbestand vorbereiten'};
+  const createLabel=$derived(createLabels[slug]||module.singular+' anlegen');
+  const canCreate=$derived(slug!=='documents'&&!module.readOnly&&!module.readonly&&permitted(data,module.permission||`${module.commandPrefix}.create`)&&!createBlocked);
+  const canExport=$derived((permitted(data,'finance')||permitted(data,'finance.read'))&&(permitted(data,module.permission||'')||permitted(data,(module.permission||'')+'.read')));
+  const canUpload=$derived(['documents','imports','price-imports'].includes(slug)&&!module.readOnly&&!module.readonly);
   // Without a create button the empty list says where its entries come from.
-  const emptyHint=$derived(data.module?.slug==='orders'&&['Employee','Workshop'].includes(data.context?.role??'')
-    ?'Aufträge erscheinen hier, sobald Sie eingeplant sind.'
-    :'Einträge entstehen hier aus dem zugehörigen Vorgang.');
-  const createSecondary=$derived(['Employee','Workshop'].includes(data.context?.role??'')&&['tasks','work-packages'].includes(data.module?.slug??''));
-  const module=$derived(data.module!);const rows=$derived(data.records||[]);const moneyKey=/amount|price|total|value_net|budget_net/;const columns=$derived((listColumns[module?.slug]||module?.columns?.filter(c=>c!=='id')||['name','status']).filter(key=>!moneyKey.test(key)||!rows.length||rows.some(row=>key in row)));const createLabels:Record<string,string>={'bank-imports':'Kontoauszug hinzufügen',dunning:'Zahlungserinnerung vorbereiten',datev:'DATEV-Übergabe vorbereiten','accounting-periods':'Buchungsperiode anlegen','cost-estimates':'Restschätzung vorbereiten','performance-valuations':'Leistungsbewertung vorbereiten','liquidity-openings':'Anfangsbestand vorbereiten'};const createLabel=$derived(createLabels[module.slug]||module.singular+' anlegen');const canExport=$derived((permitted(data,'finance')||permitted(data,'finance.read'))&&(permitted(data,module.permission||'')||permitted(data,(module.permission||'')+'.read')));const exportFilters=$derived(new URLSearchParams({kind:module.slug,...Object.fromEntries([...normalizedFilters()].filter(([key])=>filterKeys.includes(key)))}));const canCreate=$derived(module.slug!=='documents'&&!module?.readOnly&&!module?.readonly&&permitted(data,module?.permission||`${module?.commandPrefix}.create`)&&!createBlocked);const availableStatuses=$derived([...new Set([...[page.url.searchParams.get('status')].filter(Boolean),...(module.states||[]),...module.actions.flatMap(a=>[...(a.statuses||[]),...(a.targetStatus?[a.targetStatus]:[])]),...rows.map(r=>r.status||r.legal_status).filter(Boolean),...(module?.fields.find(f=>f.key==='status')?.options||[]).map(o=>o.value)])]);
-  /** Status filters with the number of matches, in the order the work moves through them. */
-  const statusCounts=$derived((data.summary?.statusCounts??{}) as Record<string,number>);
-  const quickStatuses=$derived.by(()=>{
-    const order=[...(module.states||[]),...module.actions.flatMap(a=>[...(a.statuses||[]),...(a.targetStatus?[a.targetStatus]:[])])];
-    const position=(value:string)=>{const index=order.indexOf(value);return index<0?99:index;};
-    const entries=Object.keys(statusCounts).sort((a,b)=>position(a)-position(b)||statusCounts[b]-statusCounts[a]);
-    const active=page.url.searchParams.get('status');if(active&&active!=='active'&&!entries.includes(active))entries.push(active);
-    // One entry for everything still being worked on – the same definition the dashboard figures count.
-    if(activeStatusGroup(module.slug)&&(active==='active'||entries.filter(entry=>isActiveStatus(module.slug,entry)).length>1))entries.unshift('active');
-    return entries;
-  });
-  const allCount=$derived(Object.values(statusCounts).reduce((sum,count)=>sum+count,0));
-  const shownTotal=$derived(data.summary?.total as number|null|undefined);
-  function statusName(value:string){return value==='active'&&activeStatusGroup(module.slug)?module.slug==='tasks'?'Alle offenen':'Alle laufenden':display(value,'status');}
-  const activeCount=$derived(Object.entries(statusCounts).reduce((sum,[value,count])=>sum+(isActiveStatus(module.slug,value)?count:0),0));
-  function statusHref(value:string){const params=listParams();params.delete('status');if(value)params.set('status',value);return `/${module.slug}${params.size?'?'+params:''}`;}
-  const showsArchive=$derived(module.slug==='documents'&&page.url.searchParams.get('archived')==='true');
-  /** Everybody with office rights sees all tasks; this keeps the own ones one click away. */
-  const ownTasks=$derived(module.slug==='tasks'&&!!data.context?.employeeId&&!ownTaskRoles.includes(data.context?.role??''));
-  const onlyMine=$derived(ownTasks&&page.url.searchParams.get('assigned_to')===data.context?.employeeId);
-  function mineHref(){const params=listParams();if(onlyMine)params.delete('assigned_to');else params.set('assigned_to',data.context!.employeeId!);return `/${module.slug}${params.size?'?'+params:''}`;}
-  function archiveHref(){const params=listParams();params.delete('status');if(showsArchive)params.delete('archived');else params.set('archived','true');return `/${module.slug}${params.size?'?'+params:''}`;}
-  const filterKeys=['archived','q','status','from','to','business_unit','bucket','currency','disputed','as_of','product_id','required_on','unallocated','direction','order_id','metric','mode','date','employee_id','customer_id','supplier_id','assigned_to'];
-  const contextFilters=$derived([...normalizedFilters()].filter(([key])=>filterKeys.includes(key)&&!['archived','q','status','mode','date','employee_id','assigned_to'].includes(key)));
-  const contextCustomer=$derived((permitted(data,'crm')||permitted(data,'crm.read'))?data.lookups?.customers?.find(item=>item.id===page.url.searchParams.get('customer_id')?.toLowerCase()):undefined);
-  const uploadCustomer=$derived(module.slug==='documents'&&permitted(data,'crm')&&data.summary?.customerContext?.id===contextCustomer?.id?data.summary.customerContext:undefined);
-  const filterNames:Record<string,string>={customer_id:'Kunde',supplier_id:'Lieferant',metric:'Kennzahl',from:'Von',to:'Bis',business_unit:'Geschäftsbereich',bucket:'Fälligkeitsgruppe',currency:'Währung',disputed:'Strittig',as_of:'Stichtag',product_id:'Material',required_on:'Bedarf am',unallocated:'Ohne Zuordnung',direction:'Zahlungsrichtung',order_id:'Auftrag'};
+  const emptyHint=$derived(slug==='orders'&&['Employee','Workshop'].includes(role)?'Aufträge erscheinen hier, sobald Sie eingeplant sind.':'Einträge entstehen hier aus dem zugehörigen Vorgang.');
+  /** The next steps a row offers, without the ones that end or undo it. */
+  const ending=/cancel|reject|lost|withdraw|close|archive|block|dispute|draft|revise|correct|rollback/;
+  const allowed=(action:Action)=>action.permission?permitted(data,action.permission):permitted(data,module.permission||'');
+  const fits=(action:Action,row:Row)=>!action.statuses?.length||action.statuses.includes(row.status||row.legal_status);
+  const actionsFor=(row:Row)=>module.actions.filter(action=>allowed(action)&&!!action.statuses?.length&&fits(action,row)&&!ending.test(action.name.split('.').at(-1)??''));
+  const bulkActions=$derived(module.actions.filter(action=>allowed(action)&&rows.filter(row=>selected.includes(row.id)).every(row=>fits(action,row))));
+  function start(action:Action,records:Row[]){actionRows=records;activeAction=action;}
+
+  // --- The address holds every filter, so a list can be shared, saved and restored
+  const filterKeys=['archived','q','status','from','to','business_unit','bucket','currency','disputed','as_of','product_id','required_on','unallocated','direction','order_id','metric','mode','date','employee_id','customer_id','supplier_id','assigned_to','due','waiting'];
+  const param=(key:string)=>page.url.searchParams.get(key);
   function normalizedFilters(){const params=new URLSearchParams([...page.url.searchParams]),legacy=params.get('order');if(legacy&&!params.has('order_id'))params.set('order_id',legacy);params.delete('order');return params;}
   function listParams(){return new URLSearchParams([...normalizedFilters()].filter(([key])=>filterKeys.includes(key)));}
-  function nextHref(){const params=listParams();params.set('cursor',String(data.summary?.nextCursor||''));return `/${module.slug}?${params}`;}
-  function filterHref(params:URLSearchParams){const applied=new URLSearchParams([...params].filter(([key,value])=>filterKeys.includes(key)&&value!==''));applied.sort();return '/'+module.slug+(applied.size?'?'+applied:'');}
-  function viewHref(view:{q:string;status:string;filters?:Record<string,string>}){return filterHref(new URLSearchParams(view.filters??{q:view.q,status:view.status}));}
+  /** The calendar keeps its list open while filters change. */
+  const listHref=(params:URLSearchParams)=>{if(slug==='dispatch'&&param('view')==='list')params.set('view','list');return `/${slug}${params.size?'?'+params:''}`;};
+  function hrefWith(changes:Record<string,string|null|undefined>){const params=listParams();for(const [key,value] of Object.entries(changes)){if(value)params.set(key,value);else params.delete(key);}return listHref(params);}
+  function filterHref(params:URLSearchParams){const applied=new URLSearchParams([...params].filter(([key,value])=>filterKeys.includes(key)&&value!==''));applied.sort();return '/'+slug+(applied.size?'?'+applied:'');}
+  const viewHref=(view:View)=>filterHref(new URLSearchParams(view.filters??{q:view.q,status:view.status}));
   const currentViewHref=$derived(filterHref(listParams()));
-  const appliedQuery=$derived(page.url.searchParams.get('q')||page.url.searchParams.get('status'));
+  function nextHref(){const params=listParams();params.set('cursor',String(data.summary?.nextCursor||''));return listHref(params);}
+  /** Everything off; the calendar keeps its period and person. */
+  function resetHref(){const params=new URLSearchParams();if(slug==='dispatch')for(const key of ['mode','date','employee_id']){const value=param(key);if(value)params.set(key,value);}return listHref(params);}
+  const exportFilters=$derived(new URLSearchParams({kind:slug,...Object.fromEntries([...normalizedFilters()].filter(([key])=>filterKeys.includes(key)))}));
 
-  function contextLabel(key:string,value:string){if(['customer_id','supplier_id'].includes(key))return data.lookups?.[key==='customer_id'?'customers':'suppliers']?.find(item=>item.id===value.toLowerCase())?.name||'Ausgewählt';if(key==='metric')return ({ordered_net:'Beauftragter Nettowert',invoiced_net:'Fakturierter Nettowert',performance_value:'Bewertete Leistung',received_payments:'Zahlungseingänge'} as Record<string,string>)[value]||value;if(['product_id','order_id'].includes(key)){const ref=key==='product_id'?'products':'orders';return data.lookups?.[ref]?.find(item=>item.id===value)?.name||'Gezielt ausgewählt';}if(['from','to','as_of','required_on'].includes(key))return display(value,'date');if(value==='true')return 'Ja';if(value==='false')return 'Nein';return display(value,key);}
+  // --- Marks
+  const statusCounts=$derived((data.summary?.statusCounts??{}) as Record<string,number>),quick=$derived((data.summary?.quick??{}) as {mine?:number;week?:number;late?:number;waiting?:number});
+  const workflow=$derived([...(module.states||[]),...module.actions.flatMap(action=>[...(action.statuses||[]),...(action.targetStatus?[action.targetStatus]:[])])]);
+  /** Status filters with the number of matches, in the order the work moves through them. */
+  const quickStatuses=$derived.by(()=>{
+    const position=(value:string)=>{const index=workflow.indexOf(value);return index<0?99:index;};
+    const entries=Object.keys(statusCounts).sort((a,b)=>position(a)-position(b)||statusCounts[b]!-statusCounts[a]!);
+    const active=param('status');if(active&&active!=='active'&&!entries.includes(active))entries.push(active);
+    // One entry for everything still being worked on – the same definition the start page counts.
+    if(activeStatusGroup(slug)&&(active==='active'||entries.filter(entry=>isActiveStatus(slug,entry)).length>1))entries.unshift('active');
+    return entries;
+  });
+  const availableStatuses=$derived([...new Set([...[param('status')].filter((value):value is string=>!!value),...workflow,...rows.map(row=>row.status||row.legal_status).filter(Boolean),...(module.fields.find(field=>field.key==='status')?.options||[]).map(option=>option.value)])]);
+  const names=$derived(stateNames(slug,[...new Set([...workflow,...quickStatuses,...availableStatuses])]));
+  const statusName=(value:string)=>names[value]??display(value,'status');
+  const allCount=$derived(Object.values(statusCounts).reduce((sum,count)=>sum+count,0));
+  const activeCount=$derived(Object.entries(statusCounts).reduce((sum,[value,count])=>sum+(isActiveStatus(slug,value)?count:0),0));
+  const stateMarks=$derived<Mark[]>(quickStatuses.length>1||param('status')?[{key:'',name:'Alle',href:hrefWith({status:null}),active:!param('status'),count:allCount},...quickStatuses.map(value=>({key:value,name:statusName(value),href:hrefWith({status:value}),active:param('status')===value,count:value==='active'&&activeStatusGroup(slug)?activeCount:statusCounts[value]??0}))]:[]);
+  const own=$derived(data.context?.employeeId??null),onlyMine=$derived(!!own&&param('assigned_to')===own);
+  const showsArchive=$derived(slug==='documents'&&param('archived')==='true');
+  const quickMarks=$derived.by<Mark[]>(()=>{
+    const marks:Mark[]=[],toggle=(key:string,value:string,name:string,count:number|undefined,icon?:string)=>{const active=param(key)===value;if(active||count)marks.push({key:key+value,name,href:hrefWith({[key]:active?null:value}),active,count,icon,removes:true});};
+    // Everybody with office rights sees all entries; this keeps the own ones one click away.
+    if(own&&(slug==='tasks'?!ownTaskRoles.includes(role):!['Employee','Workshop'].includes(role)))toggle('assigned_to',own,'Meine',quick.mine,'user');
+    const due=dueWordsFor(slug);toggle('due','late',due.late.mark,quick.late);toggle('due','week',due.week.mark,quick.week);
+    if(slug!=='quotes')toggle('waiting','customer','Wartet auf Kunden',quick.waiting);
+    if(slug==='documents')marks.push({key:'archive',name:showsArchive?'Archiv verlassen':'Archiv',href:hrefWith({status:null,archived:showsArchive?null:'true'}),active:showsArchive,icon:'briefcase'});
+    return marks;
+  });
+  const filterNames:Record<string,string>={customer_id:'Kunde',supplier_id:'Lieferant',metric:'Kennzahl',from:'Von',to:'Bis',business_unit:'Geschäftsbereich',bucket:'Fälligkeitsgruppe',currency:'Währung',disputed:'Strittig',as_of:'Stichtag',product_id:'Material',required_on:'Bedarf am',unallocated:'Ohne Zuordnung',direction:'Zahlungsrichtung',order_id:'Auftrag',assigned_to:'Zuständig',employee_id:'Person'};
+  const contextFilters=$derived([...normalizedFilters()].filter(([key,value])=>filterKeys.includes(key)&&!['archived','q','status','mode','date','due','waiting',...(slug==='dispatch'?['employee_id']:[])].includes(key)&&!(key==='assigned_to'&&value===own)));
+  const metrics:Record<string,string>={ordered_net:'Beauftragter Nettowert',invoiced_net:'Fakturierter Nettowert',performance_value:'Bewertete Leistung',received_payments:'Zahlungseingänge'};
+  function contextLabel(key:string,value:string){
+    const look=(reference:string)=>data.lookups?.[reference]?.find(item=>item.id===value.toLowerCase())?.name;
+    if(key==='customer_id')return look('customers')||'Ausgewählt';if(key==='supplier_id')return look('suppliers')||'Ausgewählt';if(['assigned_to','employee_id'].includes(key))return look('employees')||'Ausgewählte Person';
+    if(key==='metric')return metrics[value]||value;if(key==='product_id')return look('products')||'Gezielt ausgewählt';if(key==='order_id')return look('orders')||'Gezielt ausgewählt';
+    if(['from','to','as_of','required_on'].includes(key))return display(value,'date');if(value==='true')return 'Ja';if(value==='false')return 'Nein';return display(value,key);
+  }
+  const chosenMarks=$derived<Mark[]>(slug==='dispatch'&&contextFilters.every(([key])=>key==='order_id')?[]:contextFilters.map(([key,value])=>({key,name:`${filterNames[key]||label(key)}: ${contextLabel(key,value)}`,href:hrefWith({[key]:null}),active:true,removes:true})));
+  const viewMarks=$derived<Mark[]>(savedViews.map(view=>({key:'view-'+view.name,name:view.name,href:viewHref(view),active:currentViewHref===viewHref(view)})));
+  const filtered=$derived(!!(param('q')||param('status')||param('due')||param('waiting')||onlyMine||contextFilters.length));
+  const contextCustomer=$derived((permitted(data,'crm')||permitted(data,'crm.read'))?data.lookups?.customers?.find(item=>item.id===param('customer_id')?.toLowerCase()):undefined);
+  const uploadCustomer=$derived(slug==='documents'&&permitted(data,'crm')&&data.summary?.customerContext?.id===contextCustomer?.id?data.summary.customerContext:undefined);
+  const metricHelp:Record<string,string>={performance_value:'Gezeigt wird je Auftrag der letzte bestätigte Leistungsstand bis zum Stichtag. Er kann vor Beginn des gewählten Zeitraums liegen.',ordered_net:'Diese Aufträge haben im gewählten Zeitraum eine Annahme oder einen wirksamen Nachtrag. Der Auftragsgesamtwert kann mehrere Ereignisse enthalten.',received_payments:'Eingänge und belegte Kundenerstattungen bilden die Kennzahl. Bei einem Geschäftsbereich zählt nur die zugeordnete Teilmenge; die Belegliste zeigt jeweils die vollständige Zahlung.'};
+  const shownTotal=$derived(data.summary?.total as number|null|undefined);
+  const sentence=$derived(resultSentence(slug,shownTotal,rows.length,!!data.summary?.hasMore,{status:param('status')??(data.summary?.hasMore?null:commonStatus(rows)),due:param('due'),mine:onlyMine,waiting:param('waiting')==='customer',query:param('q'),archived:showsArchive,other:contextFilters.length>0,quick}));
+
+  // --- Looks
+  const looks=$derived(looksFor(slug));
+  let preferred=$state<Look>('list');
+  const look=$derived.by<Look>(()=>{const asked=param('view') as Look;return looks.includes(asked)?asked:looks.includes(preferred)?preferred:'list';});
+  const docked=$derived(slug==='dispatch'||slug==='stock'&&!!SlabStore),plainList=$derived(!docked||param('view')==='list');
+  function show(value:Look){
+    preferred=value;try{localStorage.setItem(`schubert-look:${data.user?.id}:${slug}`,value);}catch{/* the choice then lasts until the page is left */}
+    selecting=false;selected=[];previewId='';
+    if(value==='board'||param('view')){const params=listParams();if(value==='board')params.set('view','board');void goto(`/${slug}${params.size?'?'+params:''}`,{reset:false,replace:true});}
+  }
+  $effect(()=>{const area=slug;untrack(()=>{let stored:string|null=null;try{stored=localStorage.getItem(`schubert-look:${data.user?.id}:${area}`);}catch{/* plain list */}preferred=looksFor(area).includes(stored as Look)?stored as Look:'list';});});
+  // A board needs more than the first page of a list to show its trays side by side.
+  $effect(()=>{if(look==='board'&&param('view')!=='board'&&data.summary?.hasMore){const params=untrack(listParams);params.set('view','board');void goto(`/${slug}?${params}`,{reset:false,replace:true});}});
+  const columns=$derived(visibleColumns(module,rows,data,param('status')??''));
+  /** With a filter for the day the nearest one comes first, as long as everything fits on this page. */
+  const dueKey=$derived(({quotes:'valid_until',inquiries:'next_contact','purchase-orders':'delivery_date'} as Record<string,string>)[slug]??'due_date');
+  const ordered=$derived(param('due')&&!data.summary?.hasMore?rows.toSorted((a,b)=>String(a[dueKey]??'9').localeCompare(String(b[dueKey]??'9'))):rows);
+  let previewId=$state('');
+  const preview=$derived(look==='list'&&!selecting?rows.find(row=>row.id===previewId):undefined);
+  const previewable=$derived(!module.financial&&!['audit','jobs','document-versions'].includes(slug));
+  function closePreview(){const id=previewId;previewId='';requestAnimationFrame(()=>document.querySelector<HTMLElement>(`.record-title[data-id="${id}"]`)?.focus());}
+
+  // --- Search
   let searchTimer:ReturnType<typeof setTimeout>|undefined,liveHref='',shownHref='',requestedHref='';
-  $effect(()=>{const applied=page.url.searchParams.get('q')||'';const here=page.url.pathname+page.url.search;untrack(()=>{if(here!==liveHref){clearTimeout(searchTimer);query=applied;}});status=page.url.searchParams.get('status')||'';if(here!==shownHref){shownHref=here;selected=[];}});
+  $effect(()=>{const applied=param('q')||'',here=page.url.pathname+page.url.search;untrack(()=>{if(here!==liveHref){clearTimeout(searchTimer);query=applied;}});status=param('status')||'';if(here!==shownHref){shownHref=here;selected=[];}});
   /** Results follow the typing; Enter searches at once. The address keeps the search so it can be shared and restored. */
   function typed(){clearTimeout(searchTimer);searchTimer=setTimeout(()=>void apply(true),350);}
   $effect(()=>()=>clearTimeout(searchTimer));
+  function search(event?:SubmitEvent){event?.preventDefault();clearTimeout(searchTimer);void apply(false);}
+  async function apply(live:boolean,changes:Record<string,string|null>={}){
+    const href=hrefWith({q:query.trim()||null,status:status||null,...changes});if(live&&href===(requestedHref||listHref(listParams())))return;
+    liveHref=live?href:'';requestedHref=href;try{await goto(href,{reset:false,replace:live});}finally{if(requestedHref===href)requestedHref='';}
+  }
+
+  // --- Creating
   let shownModule=$state('');
-  $effect(()=>{if(module.slug!==shownModule){shownModule=module.slug;editor=false;editorInitial={};activeAction=null;}});
+  $effect(()=>{if(slug!==shownModule){shownModule=slug;editor=false;editorInitial={};activeAction=null;selecting=false;filtersOpen=false;uploading=false;previewId='';readViews();}});
   // Kit 3 shallow replacement changes page.state/page.shallow, not page.url.
   // Consume a create request once per completed navigation, never on data refresh.
-  afterNavigate(()=>untrack(()=>{
+  afterNavigate(({from,type})=>untrack(()=>{
+    // Back from a file, the row that was opened has the focus again: the next arrow key goes on from there.
+    if(type!=='enter'&&from?.url.pathname.startsWith(`/${slug}/`))requestAnimationFrame(()=>{if(!document.activeElement||document.activeElement===document.body)[...document.querySelectorAll<HTMLElement>(`#main-content a[href="${CSS.escape(from.url.pathname)}"]`)].find(link=>link.getClientRects().length)?.focus({preventScroll:true});});
     const requested=new URL(window.location.href);
-    if(requested.pathname.replace(/\/$/,'')!==`/${module.slug}`||requested.searchParams.get('create')!=='1')return;
+    if(requested.pathname.replace(/\/$/,'')!==`/${slug}`||requested.searchParams.get('create')!=='1')return;
     const consumed=new URL(requested.href);consumed.searchParams.delete('create');
-    const order=requested.searchParams.get('purchase_order_id')??'';receivingOrder=module.slug==='stock'&&/^[a-f0-9-]{36}$/i.test(order)?order:'';
-    if(canCreate)openEditor(data.summary?.createInitialValues||{});
+    const order=requested.searchParams.get('purchase_order_id')??'';receivingOrder=slug==='stock'&&/^[a-f0-9-]{36}$/i.test(order)?order:'';
+    if(canCreate)openEditor(data.summary?.createInitialValues||{});else if(canUpload)uploading=true;
     // History availability must not prevent working in the already opened editor.
     void replaceState(consumed,page.state).catch(()=>{});
   }));
   /** Set while a slab is created from a delivery that is being booked. */
   let receivingOrder=$state('');
   function openEditor(initial:Row=data.summary?.createInitialValues||{}){editorInitial=initial;editor=true;}
-  function createDispatch({day,employeeId}:{day:string;employeeId?:string}){if(canCreate)openEditor(dispatchCreateContext(day,employeeId));}
-  function resetHref(clearContext=false){const params=clearContext?new URLSearchParams():listParams();params.delete('q');params.delete('status');if(clearContext&&module.slug==='dispatch')for(const key of ['mode','date','employee_id']){const value=page.url.searchParams.get(key);if(value)params.set(key,value);}return `/${module.slug}${params.size?'?'+params:''}`;}
-  onMount(()=>{try{const stored=JSON.parse(localStorage.getItem(`schubert-views:${data.user?.id}:${module.slug}`)||'[]');savedViews=Array.isArray(stored)?stored.filter(v=>v&&typeof v.name==='string'&&typeof v.q==='string'&&typeof v.status==='string'):[];}catch{savedViews=[];}});
-  function search(event?:SubmitEvent){event?.preventDefault();clearTimeout(searchTimer);void apply(false);}
-  async function apply(live:boolean){
-    const params=listParams(),text=query.trim();if(text)params.set('q',text);else params.delete('q');if(status)params.set('status',status);else params.delete('status');
-    const href=`/${module.slug}${params.size?'?'+params:''}`;if(live&&href===(requestedHref||`/${module.slug}${listParams().size?'?'+listParams():''}`))return;
-    liveHref=live?href:'';requestedHref=href;try{await goto(href,{reset:false,replace:live});}finally{if(requestedHref===href)requestedHref='';}
-  }
-  function saveView(){
-    viewError='';viewMessage='';const name=viewName.trim();
-    if(!name){viewError='Bitte geben Sie einen Namen für die Ansicht ein.';return;}
-    const next=[...savedViews.filter(v=>v.name!==name),{name,q:query,status,filters:{...Object.fromEntries(listParams()),q:query,status}}];
-    try{localStorage.setItem(`schubert-views:${data.user?.id}:${module.slug}`,JSON.stringify(next));savedViews=next;viewName='';viewMessage='Ansicht „'+name+'“ auf diesem Gerät gespeichert.';}
-    catch{viewError='Die Ansicht konnte auf diesem Gerät nicht gespeichert werden.';}
-  }
-  function toggle(id:string,checked:boolean){selected=checked?[...new Set([...selected,id])]:selected.filter(v=>v!==id);}
-  /** Lists name the person or company; the number stays searchable and visible in the record. */
-  function partyName(value:string){return value.replace(/^\S*\d\S* · /,'');}
-  function cellValue(record:Row,key:string){
-    if(key==='amount_net'||isMoney(key))return currencyAmount(record[key],record.currency);
-    if(key==='invoice_number')return record.invoice_number||record.document_number||'Beleg';
-    if(['party_name','customer_name','supplier_name'].includes(key)){const id=key.replace(/_name$/,'_id');return partyName(record[key]||display(record[id],id,data));}
-    if(key.endsWith('_name')&&record[key]===undefined)return display(record[key.replace(/_name$/,'_id')],key.replace(/_name$/,'_id'),data);
-    if(key==='quantity'&&record.unit)return display(record.quantity,'quantity')+' '+display(record.unit);
-    return display(record[key],module.fields.find(f=>f.key===key)?.type==='date'?'date':key,data);
-  }
-  function isMoney(key:string){return moneyKey.test(key);}
-  const isNumeric=(key:string)=>isMoney(key)||['quantity','days','weekly_hours','days_effect'].includes(key);
-  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date());
-  const settledStatuses=['done','completed','cancelled','closed','paid','won','lost','accepted','rejected','archived','superseded','expired','consumed','received'];
-  function overdue(record:Row,key:string){
-    if(!['due_date','next_contact','inspection_due','next_due_date','required_on'].includes(key)||!record[key]||settledStatuses.includes(record.status)||record.payment_status==='paid'||(record.open_amount!==undefined&&Number(record.open_amount)===0))return false;
-    if(module.slug==='invoices'&&record.status==='draft')return false;
-    return String(record[key]).slice(0,10)<today;
-  }
-  const columnLabel=(key:string)=>({customer_name:'Kunde',supplier_name:'Lieferant',party_name:'Geschäftspartner',valid_until:'Gültig bis',net_total:'Netto',gross_total:'Brutto',budget_net:'Auftragswert netto'} as Record<string,string>)[key]||module.fields.find(f=>f.key===key)?.label||label(key);
-  /** The whole row opens the record; controls, links and text selection keep their own behaviour. */
-  function openRow(event:MouseEvent,record:Row){
-    if(event.defaultPrevented||(event.target as HTMLElement).closest('a,button,input,label')||window.getSelection()?.toString())return;
-    if(selectionMode){toggle(record.id,!selected.includes(record.id));return;}
-    const href=`/${module.slug}/${record.id}`;
-    if(event.metaKey||event.ctrlKey||event.button===1)window.open(href,'_blank','noopener');else void goto(href);
-  }
-</script>
-<div class="page-heading" data-tour="records-heading"><h1>{module.label}</h1><div class="page-heading-actions">{#if canExport}<button class="btn" onclick={()=>exporting=true}><Icon name="download" size={17}/>Export</button>{/if}{#if canCreate}<button class="btn" class:primary={!createSecondary} onclick={()=>openEditor()}><Icon name="plus" size={17}/>{createLabel}</button>{/if}</div></div>
-{#if module.slug==='products'}<CatalogReferenceBanner {data}/>{/if}{#if !rows.length&&!appliedQuery&&!contextFilters.length&&!createBlocked}<WorkflowGuide {data}/>{/if}{#if module.slug==='credit-offsets'}<CreditOffset {data}/>{/if}{#if ['documents','imports','price-imports'].includes(module.slug)&&!module.readOnly&&!module.readonly}<UploadPanel {data} importMode={module.slug!=='documents'} entityType={uploadCustomer?'customers':undefined} entityId={uploadCustomer?.id} entityName={uploadCustomer?.name}/>{/if}
-{#if module.slug==='dispatch'}<DispatchCalendar {data} oncreate={canCreate?createDispatch:undefined}/>{/if}
-<section class="panel records-workspace" aria-label={module.label}>
-  <form class="record-toolbar" onsubmit={search} role="search">
-      <div class="search-field">
-        <Icon name="search" size={18}/>
-        <label class="sr-only" for="record-search">{module.label} durchsuchen</label>
-        <input id="record-search" type="search" autocomplete="off" enterkeyhint="search" bind:value={query} oninput={typed} placeholder={['customers','suppliers'].includes(module.slug)?'Name, Ort, Telefon oder E-Mail':columns.includes('customer_name')?'Bezeichnung, Nummer oder Kunde':'Suchen'}/>
-      </div>
-      <button type="button" class="btn record-filter-toggle" aria-expanded={filtersOpen} aria-controls="record-filters" onclick={()=>filtersOpen=!filtersOpen}>
-        <Icon name="filter" size={17}/>Filter{#if page.url.searchParams.get('status')||contextFilters.length}<span class="record-filter-active">aktiv</span>{/if}
-      </button>
-      {#if rows.length&&module.actions.length}<button type="button" class="btn record-select-toggle" aria-pressed={selectionMode}
-        onclick={()=>{selectionMode=!selectionMode;if(!selectionMode)selected=[];}}>{selectionMode?'Fertig':'Auswählen'}</button>{/if}
-      <p class="record-result-count" role="status">{#if shownTotal===undefined&&data.summary?.hasMore}{rows.length} Einträge je Seite{:else}{shownTotal??rows.length} {(shownTotal??rows.length)===1?'Eintrag':'Einträge'}{/if}</p>
-  </form>
-  <div id="record-filters" class="record-filters" hidden={!filtersOpen}>
-    <form class="record-filter-form" onsubmit={search}>
-      <div class="field">
-        <label for="record-status">Status filtern</label>
-        <select use:searchableSelect={status} id="record-status" class="field-control filter-select" bind:value={status}>
-          <option value="">Alle Status</option>
-          {#each availableStatuses as item}<option value={item}>{statusName(item)}</option>{/each}
-        </select>
-      </div>
-      <button type="submit" class="btn">Anwenden</button>
-      {#if appliedQuery}<a class="text-link" href={resetHref()}>Suche und Status zurücksetzen</a>{/if}
-    </form>
-    <details class="record-save-view"><summary>Aktuelle Filter als Ansicht speichern</summary><div class="toolbar"><div class="field"><label for="view-name">Name der Ansicht</label><input id="view-name" bind:value={viewName} placeholder="Zum Beispiel Offene Vorgänge"/></div><button class="btn" onclick={saveView}>Ansicht speichern</button></div>{#if viewError}<p class="field-error" role="alert">{viewError}</p>{:else if viewMessage}<p class="field-help" role="status">{viewMessage}</p>{/if}</details>
-  </div>
-  {#if quickStatuses.length>1||module.slug==='documents'||ownTasks||page.url.searchParams.get('status')}<nav class="status-filters" aria-label="Nach Status filtern">
-    <a href={statusHref('')} class:active={!page.url.searchParams.get('status')} aria-current={!page.url.searchParams.get('status')?'true':undefined}>Alle <span>{allCount}</span></a>
-    {#each quickStatuses as item}<a href={statusHref(item)} class:active={page.url.searchParams.get('status')===item} aria-current={page.url.searchParams.get('status')===item?'true':undefined}>{statusName(item)} <span>{item==='active'&&activeStatusGroup(module.slug)?activeCount:statusCounts[item]??0}</span></a>{/each}{#if ownTasks}<a class="archive-switch" href={mineHref()} class:active={onlyMine} aria-current={onlyMine?'true':undefined}><Icon name="user" size={15}/>Nur meine Aufgaben</a>{/if}{#if module.slug==='documents'}<a class="archive-switch" href={archiveHref()} class:active={showsArchive} aria-current={showsArchive?'true':undefined}><Icon name="briefcase" size={15}/>{showsArchive?'Archiv verlassen':'Archiv'}</a>{/if}
-  </nav>{/if}
-{#if contextFilters.length&&!(module.slug==='dispatch'&&contextFilters.every(([key])=>key==='order_id'))}<div class="notice info"><Icon name="filter" size={17}/><div><strong class="small">{page.url.searchParams.has('metric')?'Aus der Auswertung übernommene Auswahl':contextFilters.some(([key])=>key==='order_id')?'Auswahl für diesen Auftrag':'Aktive Auswahl'}</strong><p class="field-help">{contextFilters.map(([key,value])=>(filterNames[key]||label(key))+': '+contextLabel(key,value)).join(' · ')}</p>{#if page.url.searchParams.get('metric')==='performance_value'}<p class="field-help mt">Gezeigt wird je Auftrag der letzte bestätigte Leistungsstand bis zum Stichtag. Er kann vor Beginn des gewählten Zeitraums liegen.</p>{:else if page.url.searchParams.get('metric')==='ordered_net'}<p class="field-help mt">Diese Aufträge haben im gewählten Zeitraum eine Annahme oder einen wirksamen Nachtrag. Der Auftragsgesamtwert kann mehrere Ereignisse enthalten.</p>{:else if page.url.searchParams.get('metric')==='received_payments'}<p class="field-help mt">Eingänge und belegte Kundenerstattungen bilden die Kennzahl. Bei einem Geschäftsbereich zählt nur die zugeordnete Teilmenge; die Belegliste zeigt jeweils die vollständige Zahlung.</p>{/if}{#if contextCustomer}<a class="btn small mt" href={`/customers/${contextCustomer.id}`}><Icon name="arrow" size={14}/>Zur Kundenübersicht</a>{/if}<a class="text-link mt" href={resetHref(true)}>Alle Filter aufheben<Icon name="close" size={12}/></a></div></div>{/if}
-{#if savedViews.length}<div class="subnav" aria-label="Gespeicherte Ansichten">{#each savedViews as view}<a class:active={currentViewHref===viewHref(view)} aria-current={currentViewHref===viewHref(view)?'true':undefined} href={viewHref(view)}>{view.name}</a>{/each}</div>{/if}
-{#if selected.length}<div class="notice info"><Icon name="check"/><div class="notice-content">{selected.length} {selected.length===1?'Eintrag':'Einträge'} ausgewählt<div class="inline-actions mt">{#each module.actions.filter(a=>(a.permission?permitted(data,a.permission):permitted(data,module.permission||''))&&rows.filter(r=>selected.includes(r.id)).every(r=>!a.statuses?.length||a.statuses.includes(r.status||r.legal_status))) as action}<button class="btn small" onclick={()=>activeAction=action}>{action.label}</button>{/each}<button class="btn small ghost" onclick={()=>selected=[]} style="white-space:nowrap">Auswahl aufheben</button></div></div></div>{/if}
-{#if rows.length}<div class="record-rows"><div class="table-scroll records-table" use:scrollRegion={module.label}><table class="data-table"><thead><tr>{#if selectionMode}<th style="width:44px"><input type="checkbox" aria-label="Alle sichtbaren Einträge auswählen" indeterminate={selected.length>0&&selected.length<rows.length} checked={rows.length>0&&selected.length===rows.length} onchange={(e)=>selected=e.currentTarget.checked?rows.map(r=>r.id):[]}/></th>{/if}{#each columns as key}<th class:number={isNumeric(key)}>{columnLabel(key)}</th>{/each}</tr></thead>
-<tbody>{#each rows as record (record.id)}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions --><tr class:selected={selected.includes(record.id)} onclick={(event)=>openRow(event,record)}>{#if selectionMode}<td><input type="checkbox" checked={selected.includes(record.id)} aria-label={`${recordName(record,data)} auswählen`} onchange={(e)=>toggle(record.id,e.currentTarget.checked)}/></td>{/if}{#each columns as key,index}<td class:number={isNumeric(key)} class:date={/_at$|_date$|date$|_until$|_on$|_due$|^next_/.test(key)} class:overdue={overdue(record,key)}>{#if key.includes('status')}<Status value={record[key]}/>{:else if index===0}<a class="record-title" href={`/${module.slug}/${record.id}`}>{cellValue(record,key)}</a>{#if module.slug==='tasks'&&record.source_label}<span class="record-subtitle">{record.source_label}</span>{:else if record.number&&record.number!==record[key]}<span class="record-subtitle">{record.number}</span>{:else if record.original_name&&record.original_name!==record[key]}<span class="record-subtitle">{record.original_name}</span>{/if}{:else if record[key]===null||cellValue(record,key)==='—'}<span class="empty-value">–</span>{:else}{cellValue(record,key)}{#if overdue(record,key)}<span class="record-subtitle">überfällig</span>{/if}{/if}</td>{/each}</tr>{/each}</tbody></table></div>
-<ul class="mobile-records">{#each rows as record (record.id)}<li class="mobile-record">{#if selectionMode}<label class="mobile-select"><input type="checkbox" checked={selected.includes(record.id)} aria-label={`${recordName(record,data)} auswählen`} onchange={(e)=>toggle(record.id,e.currentTarget.checked)}/></label>{/if}<div class="mobile-record-body"><span class="mobile-record-head"><a href={`/${module.slug}/${record.id}`}>{recordName(record,data)}{#if module.slug==='tasks'&&record.source_label}<span class="record-subtitle">{record.source_label}</span>{/if}</a>{#if module.slug!=='audit'&&(record.status||record.legal_status)}<Status value={record.status||record.legal_status}/>{/if}</span><span class="mobile-record-details">{#each columns.filter(k=>!k.includes('status')&&!['title','name'].includes(k)&&!['—',recordName(record,data)].includes(cellValue(record,k))) as key}<span class:strong={isMoney(key)} class:overdue={overdue(record,key)}>{#if !isMoney(key)&&!key.endsWith('_name')&&!/city|phone|email|number|sku|kind|business_unit/.test(key)}{columnLabel(key)}:&nbsp;{/if}{cellValue(record,key)}{#if overdue(record,key)}, überfällig{/if}</span>{/each}</span></div></li>{/each}</ul></div>{/if}{#if !rows.length}<div class="empty-state"><div class="empty-icon"><Icon name={module.slug==='documents'?'file':'briefcase'} size={25}/></div><h3>{appliedQuery||contextFilters.length?'Keine passenden Einträge':showsArchive?'Das Archiv ist leer':'Hier sind noch keine Einträge'}</h3><p>{appliedQuery||contextFilters.length?'Passen Sie Ihre Suche oder die angezeigten Filter an.':canCreate?`Noch keine Einträge in „${module.label}“. Mit „${createLabel}“ legen Sie den ersten an.`:emptyHint}</p>{#if appliedQuery||contextFilters.length}<a class="btn" href={resetHref(!appliedQuery)}>Filter zurücksetzen</a>{/if}</div>{/if}{#if page.url.searchParams.has('cursor')||data.summary?.hasMore}<footer class="panel-footer">{#if page.url.searchParams.has('cursor')}<a class="text-link" href={currentViewHref}>Zur ersten Seite</a>{/if}{#if data.summary?.hasMore}<span class="small muted">Weitere Einträge sind verfügbar.</span><a class="btn small" href={nextHref()}>Nächste Seite<Icon name="arrow" size={14}/></a>{/if}</footer>{/if}</section>
-{#if editor}<RecordEditor {data} initialValues={editorInitial} returnTo={receivingOrder?id=>`/purchase-orders/${receivingOrder}?receive=${id}`:undefined} onclose={()=>{editor=false;receivingOrder='';}}/>{/if}{#if activeAction}<ActionDialog {data} action={activeAction} records={rows.filter(r=>selected.includes(r.id))} onclose={()=>activeAction=null} onsaved={()=>{showSavedToast(selected.length>1?`${activeAction?.label}: ${selected.length} Einträge erledigt.`:actionDoneText(activeAction!));selected=[];}}/>{/if}
+  function createDispatch(context:{day:string;employeeId?:string;from?:number;to?:number}){if(canCreate)openEditor(dispatchCreateContext(context.day,context.employeeId,context.from,context.to));}
 
+  // --- Own views, kept on this device
+  function readViews(){try{const stored=JSON.parse(localStorage.getItem(`schubert-views:${data.user?.id}:${slug}`)||'[]');savedViews=Array.isArray(stored)?stored.filter(view=>view&&typeof view.name==='string'&&typeof view.q==='string'&&typeof view.status==='string'):[];}catch{savedViews=[];}viewName=viewError=viewMessage='';}
+  onMount(readViews);
+  function storeViews(next:View[]){try{localStorage.setItem(`schubert-views:${data.user?.id}:${slug}`,JSON.stringify(next));savedViews=next;return true;}catch{viewError='Die Ansicht konnte auf diesem Gerät nicht gespeichert werden.';return false;}}
+  function saveView(event?:SubmitEvent){
+    event?.preventDefault();viewError=viewMessage='';const name=viewName.trim();
+    if(!name){viewError='Bitte geben Sie einen Namen für die Ansicht ein.';return;}
+    if(storeViews([...savedViews.filter(view=>view.name!==name),{name,q:query,status,filters:{...Object.fromEntries(listParams()),q:query,status}}])){viewName='';viewMessage='Ansicht „'+name+'“ auf diesem Gerät gespeichert.';}
+  }
+  const currentView=$derived(savedViews.find(view=>viewHref(view)===currentViewHref));
+  function removeView(){const gone=currentView;if(gone&&storeViews(savedViews.filter(view=>view!==gone)))viewMessage='Ansicht „'+gone.name+'“ entfernt.';}
+
+  function toggle(id:string,checked:boolean){selected=checked?[...new Set([...selected,id])]:selected.filter(value=>value!==id);}
+  const units=$derived(['orders','invoices','supplier-invoices'].includes(slug)?['bath','stone','memorial','service']:[]);
+  const people=$derived(module.fields.some(field=>field.key==='assigned_to')&&!['Employee','Workshop'].includes(role)?data.lookups?.employees??[]:[]);
+  const period=$derived(({invoices:'Ausgestellt',payments:'Gebucht','bank-transactions':'Gebucht','supplier-invoices':'Rechnungsdatum'} as Record<string,string>)[slug]??'Angelegt');
+</script>
+<svelte:window onkeydown={event=>{if(event.key==='Escape'&&preview&&!event.defaultPrevented&&!document.querySelector('[aria-modal="true"]')&&!(event.target as HTMLElement).closest?.('input,select,textarea'))closePreview();}}/>
+<div class="page-heading list-heading" data-tour="records-heading">
+  <div><h1>{module.label}</h1>{#if plainList&&!docked}<p class="result" role="status">{sentence}</p>{/if}</div>
+  <div class="page-heading-actions">
+    {#if canExport}<button class="btn export" aria-label="Export" title="Liste exportieren" onclick={()=>exporting=true}><Icon name="download" size={18}/><span>Export</span></button>{/if}
+    {#if canUpload&&(rows.length||filtered)}<button class="btn" class:primary={!canCreate} aria-expanded={uploading} onclick={()=>uploading=!uploading}><Icon name={uploading?'close':'upload'} size={18}/>{uploading?'Aufnahme schließen':slug==='documents'?'Dokument hochladen':'Datei einlesen'}</button>{/if}
+    {#if canCreate}<button class="btn" class:primary={!createSecondary} onclick={()=>openEditor()}><Icon name="plus" size={18}/>{createLabel}</button>{/if}
+  </div>
+</div>
+{#if slug==='products'}<CatalogReferenceBanner {data}/>{/if}
+{#if !rows.length&&!filtered&&!createBlocked}<WorkflowGuide {data}/>{/if}
+{#if slug==='credit-offsets'}<CreditOffset {data}/>{/if}
+{#if canUpload&&(uploading||!rows.length&&!filtered)}<UploadPanel {data} importMode={slug!=='documents'} entityType={uploadCustomer?'customers':undefined} entityId={uploadCustomer?.id} entityName={uploadCustomer?.name}/>{/if}
+{#if slug==='dispatch'}<DispatchCalendar {data} oncreate={canCreate?createDispatch:undefined}/>{:else if slug==='stock'&&SlabStore}<SlabStore {data} oncreate={canCreate?()=>openEditor():undefined}/>{/if}
+{#if plainList}<section class="records-workspace" aria-label={module.label}>
+  <div class="tools">
+    <form class="find" onsubmit={search} role="search">
+      <div class="search-field">
+        <Icon name="search" size={19}/>
+        <label class="sr-only" for="record-search">{module.label} durchsuchen</label>
+        <input id="record-search" type="search" autocomplete="off" enterkeyhint="search" bind:value={query} oninput={typed} placeholder={['customers','suppliers'].includes(slug)?'Name, Ort, Telefon oder E-Mail':module.fields.some(field=>field.key==='customer_id')?'Bezeichnung, Nummer oder Kunde':'Suchen'}/>
+      </div>
+    </form>
+    <button type="button" class="btn ghost record-filter-toggle" aria-expanded={filtersOpen} aria-controls="record-filters" onclick={()=>filtersOpen=!filtersOpen}><Icon name="filter" size={18}/><span>Filter</span></button>
+    <div class="looks wide">{@render looksAndSelection()}</div>
+  </div>
+  <ListFilters states={stateMarks} quick={quickMarks} chosen={chosenMarks} views={viewMarks}/>
+  <div id="record-filters" class="record-filters well" hidden={!filtersOpen}>
+    <div class="looks narrow">{@render looksAndSelection()}</div>
+    <div class="choices">
+      <div class="field"><label for="record-status">Status filtern</label>
+        <select use:searchableSelect={status} id="record-status" class="field-control" bind:value={status} onchange={()=>void apply(false)}><option value="">Alle Status</option>{#each availableStatuses as item}<option value={item}>{statusName(item)}</option>{/each}</select></div>
+      {#if people.length>1}<div class="field"><label for="record-person">Zuständig</label>
+        <select use:searchableSelect={param('assigned_to')} id="record-person" class="field-control" value={param('assigned_to')??''} onchange={event=>void apply(false,{assigned_to:event.currentTarget.value||null})}><option value="">Alle Personen</option>{#each people as person (person.id)}<option value={person.id}>{person.name}</option>{/each}</select></div>{/if}
+      {#if units.length}<div class="field"><label for="record-unit">Geschäftsbereich</label>
+        <select use:searchableSelect={param('business_unit')} id="record-unit" class="field-control" value={param('business_unit')??''} onchange={event=>void apply(false,{business_unit:event.currentTarget.value||null})}><option value="">Alle Bereiche</option>{#each units as unit}<option value={unit}>{display(unit,'business_unit')}</option>{/each}</select></div>{/if}
+      {#if slug!=='dispatch'}<div class="field"><label for="record-from">{period} ab</label><input id="record-from" type="date" value={param('from')??''} max={param('to')??undefined} onchange={event=>{if(event.currentTarget.validity.valid)void apply(false,{from:event.currentTarget.value||null});}}/></div>
+      <div class="field"><label for="record-to">{period} bis</label><input id="record-to" type="date" value={param('to')??''} min={param('from')??undefined} onchange={event=>{if(event.currentTarget.validity.valid)void apply(false,{to:event.currentTarget.value||null});}}/></div>{/if}
+    </div>
+    <div class="own-view">
+      <details><summary>Aktuelle Filter als Ansicht speichern</summary><form class="name-view" onsubmit={saveView}><div class="field"><label for="view-name">Name der Ansicht</label><input id="view-name" bind:value={viewName} placeholder="Zum Beispiel Offene Vorgänge"/></div><button class="btn">Ansicht speichern</button></form></details>
+      {#if viewError}<p class="field-error" role="alert">{viewError}</p>{:else if viewMessage}<p role="status">{viewMessage}</p>{/if}
+      {#if currentView}<button type="button" class="text-link" onclick={removeView}>Ansicht „{currentView.name}“ entfernen</button>{/if}
+      {#if filtered}<a class="text-link" href={resetHref()}>Alle Filter aufheben</a>{/if}
+    </div>
+  </div>
+  {#if contextCustomer||param('metric')}<div class="about">
+    {#if param('metric')}<p>{metricHelp[param('metric')??'']??'Diese Auswahl stammt aus der Auswertung.'}</p>{/if}
+    {#if contextCustomer}<a class="text-link" href={`/customers/${contextCustomer.id}`}><Icon name="back" size={16}/>Zur Kundenübersicht</a>{/if}
+  </div>{/if}
+  {#if rows.length}
+    {#if look==='pictures'}<RecordPictures {data} {module} rows={ordered} {today} {may}/>
+    {:else if look==='board'}<RecordBoard {data} {module} rows={ordered} states={[...new Set([...workflow,...Object.keys(statusCounts)])]} counts={statusCounts} {today} {may} {actionsFor} onaction={(action,row)=>start(action,[row])} statusHref={value=>hrefWith({status:value})}/>
+    {:else}<div class="layout" class:previewing={!!preview}>
+      <div class="record-rows">
+        <RecordTable {data} {module} rows={ordered} {columns} {today} {may} {selecting} {selected} previewId={preview?.id??''} ontoggle={toggle} onall={checked=>selected=checked?rows.map(row=>row.id):[]} onpreview={previewable&&!selecting?row=>previewId=row?.id??'':undefined}/>
+        <RecordCards {data} {module} rows={ordered} {columns} {today} {may} {selecting} {selected} ontoggle={toggle}/>
+      </div>
+      {#if preview}<div class="aside"><RecordPreview {data} {module} row={preview} {columns} {today} {may} onclose={closePreview}/></div>{/if}
+    </div>{/if}
+  {:else}<div class="empty-state">
+    <h3>{filtered?'Dazu gibt es keinen Eintrag':showsArchive?'Das Archiv ist leer':'Hier ist noch nichts angelegt'}</h3>
+    <p>{filtered?'Vielleicht ist das Wort anders geschrieben, oder ein Filter ist zu eng.':canCreate?`Mit „${createLabel}“ legen Sie den ersten Eintrag an.`:canUpload?'Laden Sie oben die erste Datei hoch.':emptyHint}</p>
+    {#if filtered}<a class="btn" href={resetHref()}>Alle Filter aufheben</a>{:else if canCreate}<button class="btn primary" onclick={()=>openEditor()}><Icon name="plus" size={18}/>{createLabel}</button>{/if}
+  </div>{/if}
+  {#if param('cursor')||data.summary?.hasMore}<nav class="pages" aria-label="Weitere Seiten">
+    {#if param('cursor')}<a class="btn" href={currentViewHref}>Zum Anfang</a>{/if}
+    {#if data.summary?.hasMore}<a class="btn" href={nextHref()}>{look==='board'?'Weitere Einträge':'Nächste 25 Einträge'}<Icon name="chevron" size={17}/></a>{/if}
+  </nav>{/if}
+  {#if selecting}<div class="notice selection raised" role="region" aria-label="Auswahl bearbeiten">
+    <p aria-live="polite">{selected.length?`${selected.length} ${selected.length===1?'Eintrag':'Einträge'} ausgewählt`:'Einträge antippen, um sie auszuwählen'}</p>
+    {#if selected.length}<div class="bulk">{#each bulkActions as action (action.name)}<button class="btn small" onclick={()=>start(action,rows.filter(row=>selected.includes(row.id)))}>{action.label}</button>{:else}<span>Für diese Auswahl gibt es keinen gemeinsamen Schritt.</span>{/each}<button class="btn small ghost" onclick={()=>selected=[]}>Auswahl aufheben</button></div>{/if}
+  </div>{/if}
+</section>{/if}
+{#if editor}<RecordEditor {data} initialValues={editorInitial} returnTo={receivingOrder?id=>`/purchase-orders/${receivingOrder}?receive=${id}`:undefined} onclose={()=>{editor=false;receivingOrder='';}}/>{/if}
+{#if activeAction}<ActionDialog {data} action={activeAction} records={actionRows} onclose={()=>activeAction=null} onsaved={()=>{showSavedToast(actionRows.length>1?`${activeAction?.label}: ${actionRows.length} Einträge erledigt.`:actionDoneText(activeAction!));selected=[];}}/>{/if}
 {#if exporting}<ExportDialog {data} filters={exportFilters} onclose={()=>exporting=false}/>{/if}
 
+{#snippet looksAndSelection()}
+  {#if rows.length&&module.actions.length&&look==='list'}<button type="button" class="btn ghost" aria-pressed={selecting} onclick={()=>{selecting=!selecting;previewId='';if(!selecting)selected=[];}}>{selecting?'Fertig':'Auswählen'}</button>{/if}
+  {#if looks.length>1&&!docked}<ViewSwitch label="Darstellung" value={look} options={looks.map(value=>({value,...lookNames[value]}))} onchange={show}/>{/if}
+{/snippet}
 
 <style>
-  .record-toolbar { display: flex; align-items: center; gap: 8px; padding: 12px 14px; }
-  .record-toolbar .search-field { flex: 1 1 260px; max-width: 460px; }
-  .record-filter-toggle[aria-expanded=true], .record-select-toggle[aria-pressed=true] { background: var(--accent-wash); color: var(--forest); border-color: color-mix(in srgb, var(--forest) 40%, var(--line)); }
-  .record-filter-active { padding: 0 7px; border-radius: 99px; background: var(--forest); color: var(--on-accent); font-size:14px; font-weight: 600; }
-  .record-result-count { margin-left: auto; padding-right: 4px; color: var(--muted); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .record-filters { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px 28px; padding: 4px 14px 16px; }
+  .list-heading { align-items: flex-start; }
+  .result { margin-top: 6px; color: var(--ink); font-size: 1.125rem; }
+  .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 8px; margin-bottom: 14px; }
+  .find { flex: 1 1 260px; max-width: 520px; }
+  .looks { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .looks.narrow { display: none; }
+  .record-filter-toggle[aria-expanded=true], .looks .btn[aria-pressed=true] { background: var(--well); box-shadow: var(--pressed); font-weight: 600; }
+  .record-filters { display: grid; gap: 18px; margin-top: 12px; padding: 18px; border-radius: var(--radius-panel); }
   .record-filters[hidden] { display: none; }
-  .record-filter-form { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; }
-  .record-filter-form .field { width: 16rem; }
-  .record-filter-form .text-link { min-height: 44px; }
-  .record-save-view { flex: 0 1 26rem; align-self: flex-end; }
-  .record-save-view .toolbar { align-items: flex-end; margin: 0; }
-  .record-save-view .field { flex: 1 1 12rem; }
-  .status-filters { display: flex; gap: 4px; padding: 0 14px 12px; overflow: auto hidden; scrollbar-width: none; }
-  .status-filters a { display: flex; align-items: center; gap: 7px; flex: none; min-height: 34px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); font-size: 14px; font-weight: 550; }
-  .status-filters a:hover { border-color: var(--muted); color: var(--ink); }
-  .status-filters a.active { border-color: var(--forest); background: var(--accent-wash); color: var(--forest); }
-  .status-filters a:focus-visible { outline-offset: -2px; }
-  .archive-switch { margin-left: auto; }
-  .status-filters span { font-variant-numeric: tabular-nums; font-weight: 500; }
-  .table-scroll { border-top: 1px solid var(--line); }
-  tbody tr { cursor: pointer; }
-  tbody tr.selected { background: var(--accent-wash); }
-  .empty-value { color: var(--muted); }
-  .overdue, .overdue .record-subtitle { color: var(--danger); font-weight: 600; }
-  .overdue .record-subtitle { display: block; font-weight: 500; }
-  /* The space decides, not the device: with the navigation or the assistant open a tablet reads the compact list. */
-  .record-rows { container: records / inline-size; }
-  @container records (max-width: 779.9px) { .records-table { display: none; } }
-  @container records (min-width: 780px) { .mobile-records { display: none; } }
-  .data-table td:first-child, .data-table th:first-child { min-width: 13rem; }
-  .mobile-records { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-  .mobile-record { display: flex; align-items: stretch; padding: 0; border-bottom: 1px solid var(--line-soft); }
-  .mobile-record:last-child { border-bottom: 0; }
-  .mobile-record-body { position: relative; flex: 1; min-width: 0; padding: 14px; }
-  .mobile-record-body:has(a:active) { background: var(--wash); }
-  /* The title is the link; its hit area covers the whole entry. */
-  .mobile-record-head a::after { content: ''; position: absolute; inset: 0; }
-  .mobile-record-head a:focus-visible { outline: none; }
-  .mobile-record-head a:focus-visible::after { outline: 2px solid var(--forest); outline-offset: -3px; border-radius: var(--radius-control); }
-  .mobile-select { display: grid; place-items: center; width: 48px; }
-  .mobile-select input { width: 22px; height: 22px; }
-  .mobile-record-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0; }
-  .mobile-record-head a { min-width: 0; color: var(--ink); font-weight: 600; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
-  .mobile-record-head .record-subtitle { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; font-weight: 400; }
-  .mobile-record-details { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 5px; color: var(--muted); font-size: 15px; }
-  .mobile-record-details .strong { color: var(--ink); font-weight: 600; }
+  .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px 16px; }
+  .own-view { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
+  .own-view summary { min-height: 44px; align-content: center; font-weight: 550; }
+  .own-view details[open] { flex: 1 1 100%; }
+  .name-view { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; padding: 6px 0; }
+  .name-view .field { flex: 0 1 20rem; }
+  .about { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 24px; margin-top: 12px; }
+  .about p { max-width: 80ch; }
+  .layout { margin-top: 14px; }
+  .record-rows { container: records / inline-size; min-width: 0; }
+  .pages { display: flex; justify-content: center; gap: 10px; padding: 26px 0 0; }
+  .selection { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; margin: 18px 0 0; padding: 12px 16px; background: var(--surface-raised); box-shadow: var(--bevel), var(--overlay-shadow); }
+  .selection p { color: var(--ink); font-weight: 600; }
+  .bulk { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .aside :global(.preview) { max-height: calc(100dvh - var(--topbar) - 36px); }
+  @media (min-width: 1360px) {
+    .layout.previewing { display: grid; grid-template-columns: minmax(0, 1fr) 400px; align-items: start; gap: 32px; }
+    .aside { position: sticky; top: calc(var(--topbar) + 18px); }
+  }
+  @media (max-width: 1359.9px) {
+    .aside { position: fixed; inset: calc(var(--topbar) + 10px) 14px auto auto; z-index: 28; width: min(400px, calc(100vw - 28px)); }
+    .aside :global(.preview) { box-shadow: var(--bevel), var(--overlay-shadow); }
+  }
   @media (max-width: 760px) {
-    .record-toolbar { flex-wrap: wrap; padding: 12px; }
-    .record-toolbar .search-field { flex-basis: 100%; max-width: none; }
-    .record-toolbar :global(.btn) { min-height: 44px; }
-    .record-filters { padding-inline: 12px; }
-    .record-filter-form, .record-filter-form .field { width: 100%; }
-    .status-filters { padding-inline: 12px; }
-    .status-filters a { min-height: 40px; font-size: 15px; }
+    .list-heading { position: relative; }
+    .page-heading-actions .export { position: absolute; top: 0; right: 0; flex: none; width: 44px; padding: 0; justify-content: center; }
+    .export span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    /* The export symbol sits beside the title and never reaches the button below, also without a second line. */
+    .list-heading:has(.export) > div:first-child { min-height: 48px; align-content: center; padding-right: 58px; }
+    .result { font-size: 1.0625rem; }
+    .tools { gap: 10px; margin-bottom: 8px; }
+    .tools { flex-wrap: nowrap; }
+    .find { flex: 1; max-width: none; min-width: 0; }
+    .record-filter-toggle { flex: none; width: 48px; min-height: 48px; padding: 0; justify-content: center; }
+    .record-filter-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    /* On the phone the looks move into the panel; the first entries belong on the first screen. */
+    .looks.wide { display: none; }
+    .looks.narrow { display: flex; margin: 0; justify-content: space-between; flex-direction: row-reverse; }
+    .looks.narrow:not(:has(*)) { display: none; }
+    .record-filters { padding: 14px; }
+    .selection { bottom: calc(74px + env(safe-area-inset-bottom)); }
   }
 </style>

@@ -21,7 +21,12 @@
   import{isStackConstraint,stackFollowUps,stackLinks,isBaseStone}from'./studio/memorial-stack.ts';
   import StackOption from './studio/StackOption.svelte';
   import Icon from './Icon.svelte';
+  import StudioHeader from './studio/StudioHeader.svelte';
+  import StudioTools from './studio/StudioTools.svelte';
   import StudioWorkflow from './studio/StudioWorkflow.svelte';
+  import {stepQuestion} from './studio/step-guidance.ts';
+  import {endGlide,freeArea,glide,panForZoom,placeFrame,type Placement} from './studio/plan-frame.ts';
+  import './studio/frame.css';
   import SelectionBar from './studio/SelectionBar.svelte';
   import type {Box} from '#lib/client/card-place.ts';
   import StoneWorkEditor from './studio/StoneWorkEditor.svelte';
@@ -45,8 +50,8 @@
     librarySourceVersion=asset.document_version_id;librarySourceUnit=asset.source_unit??'';
     if(action==='outline'){libraryTargetId=selected?.id??'';libraryOutlineOpen=true;}else{sourceReferenceId='';sourcePlanOpen=true;}
   }
-  import {planningStepSchema,type PlanningStep} from '@schubert/contracts';
-  import {studioAssistantContext,registerStudioAssistant,type StudioAssistantContext} from '#lib/client/studio-assistant.ts';
+  import {planningProgress,planningStepSchema,type PlanningStep} from '@schubert/contracts';
+  import {studioAssistantContext,studioAssistantReply,registerStudioAssistant,type StudioAssistantContext} from '#lib/client/studio-assistant.ts';
   let planningStep=$state<PlanningStep>('geometry');
   let stepVariant='';
   function studioContext():StudioAssistantContext{
@@ -59,11 +64,17 @@
     if(next==='output'){openInspector('images');return;}
     const current=snapshot;if(!current)return;
     const candidate=current.elements.find(e=>next==='geometry'?(current.kind==='memorial'||selectedPreset.firstElement==='stone_piece'?e.kind==='stone_piece':e.kind==='wall'):(current.kind==='memorial'?e.kind==='inscription':e.kind==='stone_piece'||e.kind==='surface'));
-    if(candidate)selectedIds=[candidate.id];
-    openInspector('properties');
+    if(candidate){selectedIds=[candidate.id];openInspector('properties');return;}
+    // Nothing there yet: the step begins with the part that is missing. Without a stone or room that is always the first piece.
+    selectedIds=[];tab='properties';
+    if(!canEdit||isHistoric)return;
+    const hasBase=planningProgress(current,data.detail?.workflow_preset).hasBase;
+    chooseAdd(!hasBase?selectedPreset.firstElement:current.kind==='memorial'?'inscription':'stone_piece');
   }
   function readStepPreference(id:string){try{return sessionStorage.getItem('schubert:studio-step:'+id);}catch{return null;}}
-  function askForStep(prompt:string){window.dispatchEvent(new CustomEvent('schubert:assistant:open',{detail:{prompt}}));}
+  function askForStep(){if(!snapshot)return;studioAssistantReply.set(null);window.dispatchEvent(new CustomEvent('schubert:assistant:open',{detail:{prompt:stepQuestion(snapshot,data.detail?.workflow_preset??null,planningStep)}}));}
+  /** What the assistant's last answer offers for this step; stated over the drawing until it is dismissed. */
+  const assistantReply=$derived($studioAssistantReply&&snapshot&&$studioAssistantReply.variantId===snapshot.variantId&&$studioAssistantReply.step===planningStep?$studioAssistantReply:null);
   $effect(()=>{if(!mounted||!snapshot)return;if(stepVariant!==snapshot.variantId){stepVariant=snapshot.variantId;
     // The step survives reloads, new tabs and shared links (?step=), with the tab's last choice as fallback.
     const linked=planningStepSchema.safeParse(untrack(()=>page.url.searchParams.get('step'))),saved=planningStepSchema.safeParse(readStepPreference(stepVariant));planningStep=linked.success?linked.data:saved.success?saved.data:'geometry';
@@ -73,7 +84,7 @@
   import {searchableSelect} from '#lib/client/searchable-select.ts';
   import WorkbenchPanel from './studio/WorkbenchPanel.svelte';
   import {workbenchViewport,workbenchPopover} from './studio/workbench.ts';
-  import {displayGridStep,centeredZoom} from './studio/viewport.ts';
+  import {displayGridStep} from './studio/viewport.ts';
   import {hiddenWallIds} from './studio/wall-visibility.ts';
   let showWalls=$state(true),showDimensions=$state(true),axisDimensions=$state(false),pdfAxes=$state(false);
   let canvasWidth=$state(800),canvasHeight=$state(600);
@@ -85,6 +96,9 @@
   import{brandNote,frozenProductVersion,productShape}from'./studio/catalog-reference.ts';
   let resolvedProducts:any[]=$state([]);
   import AddElementDialog from './studio/AddElementDialog.svelte';
+  import StudioStart from './studio/StudioStart.svelte';
+  import PlanGallery from './studio/PlanGallery.svelte';
+  import type {StartValues} from './studio/start-draft.ts';
   import MeasurementField from './studio/MeasurementField.svelte';
   import LetteringPreview from './studio/LetteringPreview.svelte';
   import {planningFonts}from'./studio/planning-fonts.ts';
@@ -159,11 +173,14 @@
   let sheetPanels=$state(false);
   // Phone: no room for a floating card next to the selection; its actions move into the toolbar row.
   const phoneLayout=$derived(compactWorkbench&&!sheetPanels);
-  let displayOptionsOpen=$state(false);
-  let projectMenu=$state<HTMLDivElement>(),displayMenu=$state<HTMLDivElement>(),addMenu=$state<HTMLDivElement>();
+  const sheetWidth=340,elementsWidth=288;
+  /** The sheet speaks about the selected part, or about what a step or the project menu opened. Nothing selected: the whole surface is the plan's. */
+  const sheetOpen=$derived(rightPanel&&(tab!=='properties'||!!selected));
+  let moreOpen=$state(false);
+  let projectMenu=$state<HTMLDivElement>(),moreMenu=$state<HTMLDivElement>(),helpMenu=$state<HTMLDivElement>(),addMenu=$state<HTMLDivElement>();
+  function moreAction(action:()=>void){moreMenu?.hidePopover();action();}
   function openInspector(next='properties'){if(next==='checks')planningStep='review';else if(next==='images')planningStep='output';else if(next==='properties'&&['review','output'].includes(planningStep))planningStep='geometry';tab=next;rightPanel=true;if(compactWorkbench)leftPanel=false;}
   function toggleElementPanel(){leftPanel=!leftPanel;if(compactWorkbench&&leftPanel)rightPanel=false;}
-  function togglePropertiesPanel(){rightPanel=!rightPanel;if(rightPanel){tab='properties';if(compactWorkbench)leftPanel=false;}}
   function projectAction(action:()=>void){projectMenu?.hidePopover();action();}
   let addPurpose=$state<string|null>(null);
   function chooseAdd(kind:string){addMenu?.hidePopover();/* On a phone the form replaces an open sheet instead of stacking on it. */if(compactWorkbench&&!sheetPanels){leftPanel=false;rightPanel=false;}const[base,purpose]=kind.split(':');addPurpose=purpose??null;addKind=base;}
@@ -180,6 +197,8 @@
   let projectPresetId:PlanningPreset=$state('memorial_new');
   let projectName=$state(''),projectKind:'memorial'|'room_plan'=$state('memorial'),orderId=$state(''),customerId=$state(''),siteId=$state(''),gravePlotId=$state(''),creating=$state(false);
   let startMethod=$state<'dimensions'|'source'>('dimensions');
+  /** Measures typed on the start page wait here until the new plan is open. */
+  let startWith=$state.raw<{projectId:string;values:StartValues}|null>(null),openingPlan=$state<string|null>(null);
   let sourceOpenedFor='';
   $effect(()=>{
     if(!mounted||!snapshot||!data.detail||sourceOpenedFor===snapshot.planningProjectId)return;
@@ -195,6 +214,8 @@
   const projectInquiry=$derived(data.summary?.projectInquiry as {id:string;title:string;number?:string;business_unit?:string}|null|undefined);
   const projectOrder=$derived((data.lookups?.orders??[]).find(order=>order.id===data.summary?.projectOrderId)??null);
   const projectListHref=$derived(data.detail?.order_id?`/studio?order=${encodeURIComponent(data.detail.order_id)}`:projectOrder?`/studio?order=${encodeURIComponent(projectOrder.id)}`:projectCustomer?`/studio?customer_id=${encodeURIComponent(projectCustomer.id)}`:'/studio');
+  /** Coming from a customer, order or inquiry a new plan is the reason for being here; otherwise the last plans are. */
+  const createFirst=$derived(!!projectCustomer||!!projectOrder||!data.records?.length&&!data.summary?.projectSearch);
   const canQuote=$derived(['sales','planning'].every(needed=>data.context?.permissions?.some(permission=>permission==='*'||permission===needed)));
   const canViewCustomers=$derived(!!data.context?.permissions?.some(permission=>['*','crm','crm.read'].includes(permission)));
   const canViewOrders=$derived(!!data.context?.permissions?.some(permission=>permission==='*'||permission==='orders'||permission.startsWith('orders.')));
@@ -253,9 +274,22 @@
   const elements=$derived((activeSnapshot?.elements??[]).filter(e=>(showTechnicalElements||!!treeFilter||selectedIds.includes(e.id)||!['node','dimension'].includes(e.kind))&&(!treeFilter||e.label.toLocaleLowerCase('de').includes(treeFilter.toLocaleLowerCase('de')))&&(selectedPhase==='all'||e.phase===selectedPhase)));
   const bounds=$derived(projection?.bounds??{minX:0,minY:0,maxX:1000,maxY:1000,width:1000,height:1000});
   const compactDimensions=$derived(canvasWidth<440);
-  const padding=$derived(planningPadding(bounds,canvasWidth,canvasHeight,showDimensions,compactDimensions));
-  const vb=$derived({x:bounds.minX-padding.x+panX,y:-bounds.maxY-padding.y+panY,width:(bounds.width+padding.x*2)/zoom,height:(bounds.height+padding.y*2)/zoom});
-  const pixelScale=$derived(Math.max(vb.width/Math.max(1,canvasWidth),vb.height/Math.max(1,canvasHeight)));
+  // The drawing fills the whole surface; sheets and tools lie on top. These are the strips they take.
+  let dockHeight=$state(84);
+  const insets=$derived({left:leftPanel&&!phoneLayout?elementsWidth+24:0,top:0,right:sheetOpen&&!phoneLayout?sheetWidth+24:0,bottom:phoneLayout?0:dockHeight});
+  const free=$derived(freeArea({width:canvasWidth,height:canvasHeight},insets));
+  /** Room for measures around the plan. A sheet only counts once the plan no longer fits beside it at its size. */
+  const padding=$derived.by(()=>{
+    const open=planningPadding(bounds,canvasWidth,free.height,showDimensions,compactDimensions);
+    const scale=Math.max((bounds.width+open.x*2)/Math.max(1,canvasWidth),(bounds.height+open.y*2)/free.height);
+    return (bounds.width+open.x*2)/scale<=free.width?open:planningPadding(bounds,free.width,free.height,showDimensions,compactDimensions);
+  });
+  const extent=$derived({width:bounds.width+padding.x*2,height:bounds.height+padding.y*2});
+  const vb=$derived<Placement>(placeFrame({x:bounds.minX-padding.x+panX,y:-bounds.maxY-padding.y+panY,width:extent.width/zoom,height:extent.height/zoom},{width:canvasWidth,height:canvasHeight},insets));
+  const pixelScale=$derived(vb.scale);
+  /** Jumps of the view (fit, a sheet, another size) travel; what a hand moves follows it at once. */
+  let shownView:{placement:Placement;view:string;size:string}|null=null,byHand=false;
+  $effect(()=>{const next={placement:vb,view,size:canvasWidth+'x'+canvasHeight},before=shownView;shownView=next;const direct=byHand||!!untrack(()=>drag);byHand=false;if(canvas&&view!=='3d'&&before&&!direct&&before.view===next.view&&before.size===next.size)glide(canvas,before.placement,next.placement);});
   const visibleGridStep=$derived(displayGridStep(Number(parseMillimetres(gridSize)??'10'),pixelScale));
   // The room floor lies under its walls, so a wall shows its full thickness up to the inner face and can always be
   // clicked. A selected room gets its outline back on top.
@@ -279,10 +313,9 @@
       if(cancelled||!canvas||!drawingArea)return;
       const nodes=[...canvas.querySelectorAll<SVGGraphicsElement>('.plan-shape[aria-pressed="true"],.lettering-preview[aria-pressed="true"]')];
       if(!nodes.length){selectionAnchor=null;return;}
-      const host=drawingArea.getBoundingClientRect(),boxes=nodes.map(node=>node.getBoundingClientRect());
-      const within=(b:DOMRect):Box=>({left:Math.round(b.left-host.left),top:Math.round(b.top-host.top),right:Math.round(b.right-host.left),bottom:Math.round(b.bottom-host.top)});
-      const measures=[...canvas.querySelectorAll<SVGGraphicsElement>('.dimension-annotation text')].map(node=>{const box=within(node.getBoundingClientRect());return{left:box.left-5,top:box.top-5,right:box.right+5,bottom:box.bottom+5};});
-      const next={left:Math.round(Math.min(...boxes.map(b=>b.left))-host.left),right:Math.round(Math.max(...boxes.map(b=>b.right))-host.left),top:Math.round(Math.min(...boxes.map(b=>b.top))-host.top),bottom:Math.round(Math.max(...boxes.map(b=>b.bottom))-host.top),hostWidth:Math.round(host.width),hostHeight:Math.round(host.height),measures};
+      const within=(node:SVGGraphicsElement):Box=>{const b=node.getBBox(),m=node.getCTM();if(!m)return{left:0,top:0,right:0,bottom:0};const points=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(m));return{left:Math.round(Math.min(...points.map(p=>p.x)))-insets.left,top:Math.round(Math.min(...points.map(p=>p.y)))-insets.top,right:Math.round(Math.max(...points.map(p=>p.x)))-insets.left,bottom:Math.round(Math.max(...points.map(p=>p.y)))-insets.top};};
+      const boxes=nodes.map(within),measures=[...canvas.querySelectorAll<SVGGraphicsElement>('.dimension-annotation text')].map(node=>{const box=within(node);return{left:box.left-5,top:box.top-5,right:box.right+5,bottom:box.bottom+5};});
+      const next={left:Math.min(...boxes.map(b=>b.left)),right:Math.max(...boxes.map(b=>b.right)),top:Math.min(...boxes.map(b=>b.top)),bottom:Math.max(...boxes.map(b=>b.bottom)),hostWidth:Math.round(free.width),hostHeight:Math.round(free.height),measures};
       if(JSON.stringify(next)!==JSON.stringify(selectionAnchor))selectionAnchor=next;
     });
     return()=>{cancelled=true;};
@@ -339,7 +372,7 @@
   function storeLocal(){if(!mounted||!snapshot)return;const payload={baseRevisionId,operations:pending,savedAt:new Date().toISOString()};try{if(pending.length)sessionStorage.setItem(storageKey,JSON.stringify(payload));else sessionStorage.removeItem(storageKey);}catch{localAvailable=false;}}
   $effect(()=>{storeLocal();});
   $effect(()=>{if(mounted&&pending.length&&!saving&&!conflict&&!error&&!leaveOpen&&!navigationBusy&&data.connected){const timeout=setTimeout(()=>void save(),1600);return()=>clearTimeout(timeout);}});
-  async function createProject(event:SubmitEvent){event.preventDefault();creating=true;error='';try{const result=await command('planning.project.create',undefined,{name:projectName,kind:projectKind,workflow_preset:selectedPreset.id,...(projectCustomer?.id||customerId?{customer_id:projectCustomer?.id??customerId}:{}),...(projectInquiry?{inquiry_id:projectInquiry.id}:{}),...(orderId?{order_id:orderId}:{}),...(projectKind==='room_plan'&&siteId?{site_id:siteId}:{}),...(projectKind==='memorial'&&gravePlotId?{grave_plot_id:gravePlotId}:{})});await goto(`/studio/${result.project.id}?variant=${result.variant.id}${startMethod==='source'?'&source=1':'&start=1'}`);await invalidateAll();}catch(e){error=(e as Error).message;}finally{creating=false;}}
+  async function createProject(values:StartValues|null){creating=true;error='';try{const result=await command('planning.project.create',undefined,{name:projectName,kind:projectKind,workflow_preset:selectedPreset.id,...(projectCustomer?.id||customerId?{customer_id:projectCustomer?.id??customerId}:{}),...(projectInquiry?{inquiry_id:projectInquiry.id}:{}),...(orderId?{order_id:orderId}:{}),...(projectKind==='room_plan'&&siteId?{site_id:siteId}:{}),...(projectKind==='memorial'&&gravePlotId?{grave_plot_id:gravePlotId}:{})});startWith=values?{projectId:result.project.id,values}:null;openingPlan=`/studio/${result.project.id}`;await tick();await goto(`/studio/${result.project.id}?variant=${result.variant.id}${startMethod==='source'?'&source=1':'&start=1'}`);await invalidateAll();}catch(e){error=(e as Error).message;}finally{creating=false;openingPlan=null;}}
   /** Consecutive keyboard nudges of one selection form a single undo step. */
   let lastCoalesce:{key:string;at:number;length:number}|null=null;
   /** What follows from a change by itself: stones on their base, and coverings that fill a wall side or a slope. */
@@ -382,20 +415,14 @@
   function fit(){zoom=1;panX=0;panY=0;threeReset++;}
   function fitSelection(){
     if(!canvas||view==='3d')return;
-    const inverse=canvas.getScreenCTM()?.inverse();
-    if(!inverse)return;
-    const selectedNodes=canvas.querySelectorAll<SVGGraphicsElement>('.plan-shape[aria-pressed="true"],.lettering-preview[aria-pressed="true"]');
-    const points=[...selectedNodes].flatMap(node=>{
-      const box=node.getBoundingClientRect();
-      return [new DOMPoint(box.left,box.top).matrixTransform(inverse),new DOMPoint(box.right,box.bottom).matrixTransform(inverse)];
-    });
+    const nodes=[...canvas.querySelectorAll<SVGGraphicsElement>('.plan-shape[aria-pressed="true"],.lettering-preview[aria-pressed="true"]')];
+    const points=nodes.flatMap(node=>{const b=node.getBBox(),m=node.getCTM();return m?[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(m);return{x:vb.x+p.x*vb.scale,y:vb.y+p.y*vb.scale};}):[];});
     if(!points.length)return;
     const minX=Math.min(...points.map(point=>point.x)),maxX=Math.max(...points.map(point=>point.x));
     const minY=Math.min(...points.map(point=>point.y)),maxY=Math.max(...points.map(point=>point.y));
-    const width=bounds.width+padding.x*2,height=bounds.height+padding.y*2;
-    const next=Math.max(.15,Math.min(12,width/Math.max(1,(maxX-minX)*1.5),height/Math.max(1,(maxY-minY)*1.5)));
-    panX=(minX+maxX)/2-(bounds.minX-padding.x)-width/next/2;
-    panY=(minY+maxY)/2-(-bounds.maxY-padding.y)-height/next/2;
+    const next=Math.max(.15,Math.min(12,extent.width/Math.max(1,(maxX-minX)*1.5),extent.height/Math.max(1,(maxY-minY)*1.5)));
+    panX=(minX+maxX)/2-(bounds.minX-padding.x)-extent.width/next/2;
+    panY=(minY+maxY)/2-(-bounds.maxY-padding.y)-extent.height/next/2;
     zoom=next;
   }
   async function editSelection(){
@@ -407,7 +434,9 @@
     control?.scrollIntoView({block:'nearest'});
   }
   function navigateCamera(action:CameraAction){threeCameraCommand={id:++cameraCommandNumber,action};}
-  function changeZoom(larger:boolean){if(view==='3d')navigateCamera(larger?'zoom_in':'zoom_out');else {const next=larger?Math.min(12,zoom*1.25):Math.max(.15,zoom/1.25);panX=centeredZoom(panX,bounds.width+padding.x*2,zoom,next);panY=centeredZoom(panY,bounds.height+padding.y*2,zoom,next);zoom=next;}}
+  function changeZoom(larger:boolean){if(view==='3d')navigateCamera(larger?'zoom_in':'zoom_out');else zoomTo(larger?zoom*1.25:zoom/1.25,{x:vb.middleX,y:vb.middleY});}
+  /** Changes the zoom around a pixel of the surface; the plan under it stays where it is. */
+  function zoomTo(wanted:number,at:{x:number;y:number}){const next=Math.max(.15,Math.min(12,wanted)),pan=panForZoom({x:panX,y:panY},extent,vb,zoom,next,at);panX=pan.x;panY=pan.y;zoom=next;}
   async function setView(next:DesignView|'3d'){if(view!==next){zoom=1;panX=0;panY=0;}if(view!==next&&next==='3d'){threeCameraCommand=null;threeZoom=1;}view=next;if(next==='3d'&&!ThreePreview){threeLoading=true;try{ThreePreview=(await import('./studio/ThreePreview.svelte')).default;}catch(e){error='Die 3D-Ansicht konnte nicht geladen werden.';}finally{threeLoading=false;}}}
   function parentDelta(e:DesignElement,dx:number,dy:number):Point3{const world=view==='top'?[dx,dy,0]:view==='side'?[0,dx,dy]:[dx,0,dy];const matrix=worldMatrix(snapshot!,e.kind==='inscription'?e.surfaceElementId:e.kind==='machining'||e.kind==='slope'?e.hostElementId:e.parentId);const local=[0,1,2].map(col=>matrix[col]*world[0]+matrix[4+col]*world[1]+matrix[8+col]*world[2]);return e.kind==='inscription'?{xMm:mm(local[0]),yMm:'0',zMm:mm(local[1])}:{xMm:mm(local[0]),yMm:mm(local[1]),zMm:mm(local[2])};}
   function worldDelta(dx:number,dy:number):Point3{return view==='top'?{xMm:mm(dx),yMm:mm(dy),zMm:'0'}:view==='side'?{xMm:'0',yMm:mm(dx),zMm:mm(dy)}:{xMm:mm(dx),yMm:'0',zMm:mm(dy)};}
@@ -415,8 +444,8 @@
   function reflectCanvasSelection(showDetails:boolean){if(selected?.kind==='inscription')planningStep='design';else if(['review','output'].includes(planningStep))planningStep='geometry';tab='properties';if(showDetails&&!compactWorkbench)rightPanel=true;}
   /** True while the last press began beside every element. After a drag the browser reports the click on the plan itself. */
   let pressedBeside=false;
-  function startPointer(event:PointerEvent,id:string|null=null){if(event.button!==0)return;if(mode==='move'&&id){if(event.shiftKey)select(id,event as unknown as MouseEvent);else if(!selectedIds.includes(id))selectedIds=multiSelect?[...selectedIds,id]:[id];tab='properties';if(isHistoric||!canEdit||activeSnapshot?.elements.find(e=>e.id===id)?.locked){reflectCanvasSelection(true);return;}}if(mode==='pan'||(mode==='move'&&id&&selectedIds.includes(id)&&!isHistoric&&canEdit&&!activeSnapshot?.elements.find(e=>e.id===id)?.locked)){canvas.setPointerCapture(event.pointerId);const matrix=canvas.getScreenCTM(),at=matrix?new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse()):null,origin=id&&at?designSnapOrigin(snapTargets,id,{xMm:mm(at.x),yMm:mm(-at.y)})??projection?.shapes.find(shape=>shape.elementId===id)?.points[0]??null:null;snapMarker=null;snapLabel='';drag={id:mode==='pan'?null:id,ids:mode==='pan'?[]:[...selectedIds],origin,startX:event.clientX,startY:event.clientY,dx:0,dy:0,originalPanX:panX,originalPanY:panY};event.preventDefault();event.stopPropagation();}}
-  function movePointer(event:PointerEvent){if(!drag||!canvas)return;const rect=canvas.getBoundingClientRect(),scale=Math.max(vb.width/rect.width,vb.height/rect.height);let dx=(event.clientX-drag.startX)*scale,dy=-(event.clientY-drag.startY)*scale;if(!drag.id){panX=drag.originalPanX-dx;panY=drag.originalPanY+dy;return;}snapLabel='';snapMarker=null;if((snap||gridSnap)&&!event.altKey&&activeSnapshot&&drag.origin){const excluded=new Set(drag.ids.flatMap(id=>[...movingSnapElementIds(activeSnapshot!,id)])),result=findDesignSnap(snap?snapTargets:[],{xMm:mm(Number(drag.origin.xMm)+dx),yMm:mm(Number(drag.origin.yMm)+dy)},8*scale,excluded,gridSnap?Number(parseMillimetres(gridSize)??'10'):null);if(result){dx=Number(result.point.xMm)-Number(drag.origin.xMm);dy=Number(result.point.yMm)-Number(drag.origin.yMm);snapLabel=result.label;snapMarker={point:result.point,radius:6*scale};}}drag={...drag,dx,dy};}
+  function startPointer(event:PointerEvent,id:string|null=null){if(event.button!==0)return;endGlide(canvas);if(mode==='move'&&id){if(event.shiftKey)select(id,event as unknown as MouseEvent);else if(!selectedIds.includes(id))selectedIds=multiSelect?[...selectedIds,id]:[id];tab='properties';if(isHistoric||!canEdit||activeSnapshot?.elements.find(e=>e.id===id)?.locked){reflectCanvasSelection(true);return;}}if(mode==='pan'||(mode==='move'&&id&&selectedIds.includes(id)&&!isHistoric&&canEdit&&!activeSnapshot?.elements.find(e=>e.id===id)?.locked)){canvas.setPointerCapture(event.pointerId);const matrix=canvas.getScreenCTM(),at=matrix?new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse()):null,origin=id&&at?designSnapOrigin(snapTargets,id,{xMm:mm(at.x),yMm:mm(-at.y)})??projection?.shapes.find(shape=>shape.elementId===id)?.points[0]??null:null;snapMarker=null;snapLabel='';drag={id:mode==='pan'?null:id,ids:mode==='pan'?[]:[...selectedIds],origin,startX:event.clientX,startY:event.clientY,dx:0,dy:0,originalPanX:panX,originalPanY:panY};event.preventDefault();event.stopPropagation();}}
+  function movePointer(event:PointerEvent){if(!drag||!canvas)return;const scale=vb.scale;let dx=(event.clientX-drag.startX)*scale,dy=-(event.clientY-drag.startY)*scale;if(!drag.id){byHand=true;panX=drag.originalPanX-dx;panY=drag.originalPanY+dy;return;}snapLabel='';snapMarker=null;if((snap||gridSnap)&&!event.altKey&&activeSnapshot&&drag.origin){const excluded=new Set(drag.ids.flatMap(id=>[...movingSnapElementIds(activeSnapshot!,id)])),result=findDesignSnap(snap?snapTargets:[],{xMm:mm(Number(drag.origin.xMm)+dx),yMm:mm(Number(drag.origin.yMm)+dy)},8*scale,excluded,gridSnap?Number(parseMillimetres(gridSize)??'10'):null);if(result){dx=Number(result.point.xMm)-Number(drag.origin.xMm);dy=Number(result.point.yMm)-Number(drag.origin.yMm);snapLabel=result.label;snapMarker={point:result.point,radius:6*scale};}}drag={...drag,dx,dy};}
   function endPointer(event:PointerEvent){if(!drag)return;const current=drag;drag=null;snapLabel='';snapMarker=null;if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);if(event.type==='pointercancel')return;if(current.id){const clicked=Math.hypot(event.clientX-current.startX,event.clientY-current.startY)<=4;reflectCanvasSelection(clicked);if(!clicked&&(current.dx||current.dy))moveSelection(current.dx,current.dy,current.ids);}}
   function onKeys(event:KeyboardEvent){
     const target=event.target instanceof Element?event.target:null;
@@ -430,13 +459,40 @@
       if(event.key==='Enter'&&selected){event.preventDefault();void editSelection();}
       if(event.key.toLowerCase()==='f'&&selected&&view!=='3d'){event.preventDefault();fitSelection();}
       if(event.key==='0'){event.preventDefault();fit();}
-      if(event.key.toLowerCase()==='v'){event.preventDefault();mode='move';}
-      if(event.key.toLowerCase()==='h'){event.preventDefault();mode='pan';}
+      const key=event.key.toLowerCase();
+      if(key==='v'){event.preventDefault();mode='move';}
+      if(key==='h'){event.preventDefault();mode='pan';}
+      if(key==='t'){event.preventDefault();if(snapshot?.kind==='memorial')openLettering();else openMaterial();}
+      if(key==='m'){event.preventDefault();openMeasures();}
+      if(key==='a'&&canEdit&&!isHistoric){event.preventDefault();document.getElementById('studio-add-element')?.click();}
+      if(key==='+'||key==='='){event.preventDefault();changeZoom(true);}
+      if(key==='-'){event.preventDefault();changeZoom(false);}
+      const nextView=({'1':'front','2':'side','3':'top','4':'3d'} as const)[key as '1'];if(nextView){event.preventDefault();void setView(nextView);}
     }
     if(event.key==='Escape'&&(selectedIds.length||addKind)){event.preventDefault();selectedIds=[];addKind='';}
     if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)&&view!=='3d'&&!target?.closest('button,a,summary')&&selected&&!selected.locked&&!isHistoric){event.preventDefault();const amount=event.shiftKey?10:1;moveSelection(event.key==='ArrowLeft'?-amount:event.key==='ArrowRight'?amount:0,event.key==='ArrowDown'?-amount:event.key==='ArrowUp'?amount:0,selectedIds,`nudge:${view}:${selectedIds.join(',')}`);}
   }
   function changePosition(axis:'xMm'|'yMm'|'zMm',value:string){if(!selected)return;const n=parseMillimetres(value);if(n===null){error='Position bitte eindeutig in mm eingeben.';return;}const position='transform'in selected?selected.transform.position:'point'in selected?selected.point:null;if(position)edit([{type:'set_element_position',elementId:selected.id,position:{...position,[axis]:n}}]);}
+  /** „Inschrift“ goes to the lettering on the stone, or begins one. */
+  function openLettering(){
+    const found=snapshot?.elements.filter(e=>e.kind==='inscription'&&e.phase!=='demolition')??[];
+    if(!found.length){if(canEdit&&!isHistoric)chooseAdd('inscription');return;}
+    if(view==='side'||view==='top')void setView('front');
+    // A second press goes on to the next text of the stone.
+    const at=found.findIndex(e=>e.id===selectedIds[0]);selectedIds=[found[(at+1)%found.length]!.id];planningStep='design';void editSelection();
+  }
+  /** „Material“ opens the stones for the selected part, or for the first one that has a stone. */
+  function openMaterial(){
+    const fits=(e:DesignElement)=>e.kind==='stone_piece'||e.kind==='surface'||e.kind==='grave_border';
+    const part=selectedElements.find(fits)??activeSnapshot?.elements.find(e=>fits(e)&&e.phase!=='demolition');
+    if(!part){if(canEdit&&!isHistoric)chooseAdd(selectedPreset.firstElement==='room'&&!activeSnapshot?.elements.some(e=>e.kind==='room')?'room':'stone_piece');return;}
+    selectedIds=[part.id];planningStep='design';void editMaterial();
+  }
+  /** „Maß“ opens the measures of the selected part, otherwise those of the stone or room itself. */
+  function openMeasures(){
+    if(!selected||selected.kind==='inscription'){const main=activeSnapshot?.elements.find(e=>activeSnapshot!.kind==='memorial'||selectedPreset.firstElement==='stone_piece'?e.kind==='stone_piece':e.kind==='room');if(!main){if(canEdit&&!isHistoric)chooseAdd(selectedPreset.firstElement);return;}selectedIds=[main.id];}
+    void editSelection();
+  }
   /** Opens the properties at the stone's material choice. */
   async function editMaterial(){
     openInspector('properties');
@@ -465,6 +521,8 @@
   async function repairIssue(raw:string,override?:{elementId:string|null;measureId:string|null}){const described=describeStudioIssue(activeSnapshot,raw),issue=override?.elementId?{...described,...override}:described;if(!issue.elementId)return;selectedIds=[issue.elementId];openInspector('properties');const binding=activeSnapshot?.constraints.find(c=>raw.includes(c.id)||!!issue.measureId&&c.measureId===issue.measureId);if(binding)constraintOpen=true;await tick();const target=issue.measureId?document.querySelector<HTMLElement>(`[data-measure-id="${CSS.escape(issue.measureId)}"]`):binding?document.querySelector<HTMLElement>(`[data-constraint-id="${CSS.escape(binding.id)}"]`):document.querySelector<HTMLElement>('.inspector-body');if(target){let ancestor=target.parentElement;while(ancestor){if(ancestor instanceof HTMLDetailsElement)ancestor.open=true;ancestor=ancestor.parentElement;}await tick();}target?.scrollIntoView({block:'center',behavior:'smooth'});target?.querySelector<HTMLElement>('input:not(:disabled),select:not(:disabled),textarea:not(:disabled),button:not(:disabled)')?.focus();}
   const checkGroups=$derived(groupStudioIssues(activeSnapshot,validation,releaseValidation)),confirmIds=$derived(confirmableMeasureIds(checkGroups));
   const checkSummary=$derived.by(()=>{const items=checkGroups.flatMap(g=>g.items),presentation=items.filter(i=>i.gate==='presentation').length,production=items.filter(i=>i.gate!=='note').length;return `${presentation?`${presentation} ${presentation===1?'Punkt blockiert':'Punkte blockieren'} die Kundenpräsentation.`:'Die Kundenpräsentation ist möglich.'} ${production?`${production} ${production===1?'Punkt verhindert':'Punkte verhindern'} die Fertigungsfreigabe.`:'Keine Punkte verhindern die Fertigungsfreigabe.'}`;});
+  /** What the step „Prüfen“ counts: everything that has to be settled before production, no mere notes. */
+  const openPoints=$derived(checkGroups.flatMap(g=>g.items).filter(i=>i.gate!=='note').length);
   let bulkConfirmOpen=$state(false);
   /** Uses the existing server-authorised confirm_design_target command for each listed Wunschmaß. */
   function confirmAllMeasures(){const actor=data.user?.id;if(!actor||!confirmIds.length)return;bulkConfirmOpen=false;const at=new Date().toISOString();edit(confirmIds.map(measureId=>({type:'confirm_design_target' as const,measureId,confirmedBy:actor,confirmedAt:at})));}
@@ -523,30 +581,21 @@
 </script>
 
 <svelte:window onkeydown={onKeys} onbeforeunload={beforeUnload}/><svelte:document onfullscreenchange={syncFullscreen}/>
-<div class="studio-root" class:workbench={!!snapshot&&!!data.detail} class:is-fullscreen={fullscreen} data-compact={compactWorkbench} data-sheet={sheetPanels} data-fullscreen-mode={fullscreenMode} bind:this={studioRoot} use:workbenchViewport={!!snapshot&&!!data.detail}>
+<div class="studio-root" class:workbench={!!snapshot&&!!data.detail} class:studio-frame={!!snapshot&&!!data.detail} class:is-fullscreen={fullscreen} data-compact={compactWorkbench} data-sheet={sheetPanels} data-fullscreen-mode={fullscreenMode} bind:this={studioRoot} use:workbenchViewport={!!snapshot&&!!data.detail}>
 {#if !data.detail}
-  <div class="page-heading"><div><h1>Planungsstudio</h1><p>Grabmale und Räume. Eine Planung verbindet Maße, Gestaltung, Stückliste und Freigaben.</p></div></div>
+  <div class="page-heading"><h1>Planungsstudio</h1></div>
   {#if projectCustomer}<div class="order-context"><span>{#if projectInquiry}Zur Anfrage <strong>{projectInquiry.title}</strong> von <strong>{projectCustomer.name}</strong>{:else}Planungen für <strong>{projectCustomer.name}</strong>{/if}</span>{#if projectInquiry}<a class="text-link" href={`/inquiries/${projectInquiry.id}`}>Zur Anfrage<Icon name="arrow" size={14}/></a>{/if}<a class="text-link" href={`/customers/${projectCustomer.id}`}>Zur Kundenübersicht<Icon name="arrow" size={14}/></a><a class="text-link" href="/studio">Alle Planungen</a></div>{/if}{#if projectOrder}<div class="order-context"><span>Planungen zu <strong>{projectOrder.name}</strong></span>{#if canViewOrders}<a class="text-link" href={`/orders/${projectOrder.id}`}>Zum Auftrag<Icon name="arrow" size={14}/></a>{/if}<a class="text-link" href="/studio">Alle Planungen</a></div>{/if}
   {#if error}<div class="notice danger" role="alert">{error}</div>{/if}
-  <div class="studio-start"><section class="studio-entry"><div class="entry-intro"><h2>Was möchten Sie planen?</h2><div class="entry-types" data-tour="studio-types"><button type="button" aria-pressed={projectKind==='memorial'} class:chosen={projectKind==='memorial'} onclick={()=>projectKind='memorial'}><Icon name="pen" size={23}/><span>Grabmalstudio<small>Stein, Inschrift & Erinnerung</small></span></button><button type="button" aria-pressed={projectKind==='room_plan'} class:chosen={projectKind==='room_plan'} onclick={()=>projectKind='room_plan'}><Icon name="box" size={23}/><span>Raum & Naturstein<small>Aufmaß, Bauteile & Material</small></span></button></div></div><form class="project-form" onsubmit={createProject}><label>Projektname<input bind:value={projectName} required placeholder={projectKind==='memorial'?'Zum Beispiel Grabmal Familie Weber':'Zum Beispiel Bad Erdgeschoss'}/></label><label>Vorhaben<select use:searchableSelect={selectedPreset.id} value={selectedPreset.id} onchange={event=>projectPresetId=event.currentTarget.value as PlanningPreset}>{#each planningPresets.filter(preset=>preset.kind===projectKind) as preset}<option value={preset.id}>{preset.label}</option>{/each}</select><small>{selectedPreset.hint}. Maße werden nicht vorgegeben.</small></label><details class="project-associations" open={!!projectCustomer||!!projectOrder}><summary>{projectCustomer?'Auftrag oder Objekt zuordnen':'Kunde & Auftrag zuordnen'}<span>{orderId||siteId||gravePlotId?'Zugeordnet':projectCustomer?projectCustomer.name:'Optional'}</span></summary>{#if !projectCustomer&&canViewCustomers}<label>Kunde<ReferencePicker id="planning-project-customer" reference="customers" bind:value={customerId}/></label>{/if}<label>Auftragsbezug<ReferencePicker id="planning-project-order" reference="orders" bind:value={orderId} initial={data.lookups?.orders??[]} parentId={projectCustomer?.id??(customerId||undefined)}/></label><label>{projectKind==='memorial'?'Grabstätte':'Objekt / Baustelle'}<ReferencePicker id="planning-project-object" reference={projectKind==='memorial'?'graves':'sites'} value={projectKind==='memorial'?gravePlotId:siteId} initial={projectKind==='memorial'?(data.lookups?.grave_plots??[]):(data.lookups?.sites??[])} parentId={projectCustomer?.id??(customerId||undefined)} onchange={id=>{if(projectKind==='memorial')gravePlotId=id;else siteId=id;}}/></label></details><fieldset class="start-method"><legend>Wie möchten Sie beginnen?</legend><button type="button" aria-pressed={startMethod==='dimensions'} onclick={()=>startMethod='dimensions'}><Icon name="pen" size={17}/>Mit Maßen</button><button type="button" aria-pressed={startMethod==='source'} onclick={()=>startMethod='source'}><Icon name="upload" size={17}/>Mit Plan / Foto</button></fieldset><button class="btn primary" type="submit" disabled={creating||!canEdit}><Icon name="plus" size={17}/>{creating?'Wird angelegt …':'Planung beginnen'}</button><p class="start-hint">{startMethod==='source'?'Nach dem Anlegen wählen Sie Ihren Plan oder Ihr Foto aus und legen den Maßstab fest.':'Im nächsten Schritt geben Sie Form und Grundmaße ein.'}</p></form></section>
-  <section class="project-list"><header><h2>{projectOrder?'Planungen zu diesem Auftrag':'Ihre Planungen'}</h2><span>{data.records.length} angezeigt</span></header><form class="project-search" action="/studio" method="GET">{#if projectCustomer}<input type="hidden" name="customer_id" value={projectCustomer.id}/>{/if}{#if projectOrder}<input type="hidden" name="order" value={projectOrder.id}/>{/if}<label class="sr-only" for="studio-project-search">Planung suchen</label><input id="studio-project-search" type="search" name="q" maxlength="120" value={data.summary?.projectSearch??''} placeholder="Projektname suchen …"/><button class="btn" type="submit"><Icon name="search" size={16}/>Suchen</button>{#if data.summary?.projectSearch}<a class="btn" href={projectListHref}>Zurücksetzen</a>{/if}</form>{#each data.records as project}<a href={`/studio/${project.id}`}><span class="project-icon"><Icon name={project.kind==='memorial'?'pen':'box'} size={20}/></span><span><strong>{recordName(project)}</strong><small>{project.kind==='memorial'?'Grabmalstudio':'Raum & Naturstein'} · {statuses[project.status]??'Entwurf'}</small></span><Icon name="arrow" size={18}/></a>{:else}<p class="empty-projects">{data.summary?.projectSearch?'Keine Planung zu diesem Namen gefunden. Ändern Sie den Suchbegriff.':projectOrder?'Zu diesem Auftrag gibt es noch keine Planung. Beginnen Sie oben mit dem ersten Entwurf.':'Hier erscheinen Ihre ersten Planungen. Legen Sie oben ein Projekt an.'}</p>{/each}{#if data.summary?.projectNext}<footer><a class="btn" href={data.summary.projectNext}>Weitere Planungen<Icon name="arrow" size={15}/></a></footer>{/if}</section></div>
+  {#snippet start()}<StudioStart bind:name={projectName} bind:kind={projectKind} bind:presetId={projectPresetId} bind:method={startMethod} bind:orderId bind:customerId bind:siteId bind:gravePlotId customer={projectCustomer} order={projectOrder} lookups={data.lookups} {canViewCustomers} {canEdit} {creating} morph={openingPlan} onstart={createProject}/>{/snippet}
+  {#snippet plans()}<PlanGallery whole={createFirst||!!page.url.searchParams.get('after')} records={data.records} pictures={data.pictures} title={projectOrder?'Planungen zu diesem Auftrag':'Ihre Planungen'} search={data.summary?.projectSearch??''} hidden={{customer_id:projectCustomer?.id,order:projectOrder?.id}} reset={projectListHref} more={data.summary?.projectNext??null} empty={data.summary?.projectSearch?'Keine Planung zu diesem Namen gefunden. Ändern Sie den Suchbegriff.':projectOrder?'Zu diesem Auftrag gibt es noch keine Planung. Beginnen Sie oben mit dem ersten Entwurf.':'Hier erscheinen Ihre ersten Planungen. Legen Sie oben ein Projekt an.'}/>{/snippet}
+  {#if createFirst}{@render start()}{@render plans()}{:else}{@render plans()}{@render start()}{/if}
   <section class="library-section"><h2>Objekte & Planungsbibliotheken</h2>{#if data.context?.permissions?.some(p=>p==='*'||p==='catalog'||p==='catalog.*')}<button class="btn" onclick={importStoneLibrary}>Steinbibliothek ergänzen</button>{/if}<p>Eigene Quellen, geprüfte Materialien und reale Herstellerfassungen vorbereiten.</p><div>{#each [['buildings','Gebäude'],['floors','Geschosse'],['rooms','Räume'],['materials','Materialien'],['material-versions','Materialstände'],['product-variants','Produktausführungen'],['product-versions','Produktstände'],['product-availability','Verfügbarkeitsauskünfte'],['product-assets','Herstellerdateien'],['fonts','80 Schriftreferenzen'],['glyph-library','Originalzeichen'],['edge-treatments','Kantenprofile'],['material-boards','Materialboards']] as [href,label]}<a href={`/${href}`}>{label}<Icon name="arrow" size={13}/></a>{/each}</div></section>
 {:else if !snapshot}
   <div class="studio-loading"><Icon name="pen" size={32}/><h2>Planstand wird geladen</h2><p>{error||'Eine gültige, kanonische Planrevision ist Voraussetzung für die Bearbeitung.'}</p><a class="btn" href={projectListHref}>Zur Projektübersicht</a></div>
 {:else}
-  <header class="studio-heading">
-    <div class="studio-title-row">
-      <a class="studio-back" href={projectListHref} aria-label="Alle Planungen" title="Alle Planungen"><Icon name="back" size={18}/></a>
-      <div class="studio-project-title"><h1 title={data.detail.name??data.detail.title??'Planung'}>{data.detail.name??data.detail.title??'Planung'}</h1><p aria-live="polite"><span class="save-chip" data-state={saveState}>{#if saveState==='failed'}<button type="button" onclick={()=>{saveFailed=false;error='';void save();}}><Icon name="refresh" size={13}/><span class="chip-full">Speichern fehlgeschlagen – erneut versuchen</span><span class="chip-short" aria-hidden="true">Erneut speichern</span></button>{:else}<span class="sync-dot" class:unsaved={saveState==='pending'||saveState==='saving'} class:has-conflict={saveState==='conflict'}></span><span class="sync-label"><span class="chip-full">{saveState==='conflict'?'Konflikt prüfen':saveState==='saving'?'Wird gespeichert …':saveState==='pending'?'Ungespeichert':'Gespeichert'}{saveState==='saved'&&lastSaved?' · '+lastSaved:''}</span><span class="chip-short" aria-hidden="true">{saveState==='conflict'?'Konflikt':saveState==='saving'?'Speichert …':saveState==='pending'?'Ungespeichert':'Gespeichert'}</span></span>{/if}</span><span class="compact-variant-name">{variant?.name??'Variante'}</span><span class="revision-chip" title="Gespeicherter Stand (Revision)">Stand {sourceRevision?.revision_number??sourceRevision?.version??baseVersion}</span></p></div>
-      <StudioWorkflow {snapshot} presetId={data.detail?.workflow_preset} step={planningStep} onstep={choosePlanningStep} onadd={chooseAdd} oninspect={openInspector} onai={askForStep} readonly={!canEdit||isHistoric}/>
-      <div class="heading-actions"><div class="header-history"><button aria-label="Rückgängig" title="Rückgängig · Strg/⌘ Z" onclick={undo} disabled={!history.length||saving||!!outgoing||isHistoric}><Icon name="rotate-ccw" size={17}/></button><button aria-label="Wiederholen" title="Wiederholen · Strg/⌘ Umschalt Z" onclick={redoAction} disabled={!redo.length||saving||!!outgoing||isHistoric}><Icon name="refresh" size={17}/></button></div>
-        <button id="studio-project-actions" class="btn" popovertarget="studio-project-menu" aria-label="Projekt: Aktionen öffnen"><Icon name="file" size={15}/><span>Projekt</span><Icon name="down" size={12}/></button>
-        <button id="studio-share" class="btn share-plan" aria-label="Planung zeigen: Link für Kunden" title="Link zum Ansehen erstellen" onclick={()=>shareOpen=true}><Icon name="link" size={16}/><span>Teilen</span></button>
-        <button class="btn fullscreen-button" aria-label={fullscreen?'Vollbild beenden':'Vollbild'} aria-pressed={fullscreen} onclick={toggleFullscreen}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d={fullscreen?"M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5":"M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"}/></svg><span>{fullscreen?'Vollbild beenden':'Vollbild'}</span></button>
-        <button class="btn primary save-plan" onclick={()=>{saveFailed=false;void save();}} disabled={saving||!pending.length||!!conflict||isHistoric}><Icon name="check" size={16}/><span class="save-label">{saving?'Speichert …':'Speichern'}</span></button>
-      </div>
-    </div>
-  </header>
+  <StudioHeader name={data.detail.name??data.detail.title??'Planung'} listHref={projectListHref} {saveState} {lastSaved} revision={sourceRevision?.revision_number??sourceRevision?.version??baseVersion} variantName={variant?.name??'Variante'} manyVariants={variants.length>1} {fullscreen} readonly={isHistoric} busy={saving||!!outgoing} canUndo={!!history.length} canRedo={!!redo.length} canSave={!saving&&!!pending.length&&!conflict&&!isHistoric} onundo={undo} onredo={redoAction} onshare={()=>shareOpen=true} onsave={()=>{saveFailed=false;void save();}} onretry={()=>{saveFailed=false;error='';void save();}}>
+    {#snippet steps()}<StudioWorkflow snapshot={snapshot!} presetId={data.detail?.workflow_preset} step={planningStep} openPoints={openPoints} onstep={choosePlanningStep}/>{/snippet}
+  </StudioHeader>
   <div id="studio-project-menu" class="workbench-popover project-menu" popover="auto" data-workbench-popover bind:this={projectMenu} use:workbenchPopover={'studio-project-actions'}><div class="mobile-history"><button onclick={undo} disabled={!history.length||saving||!!outgoing||isHistoric}><Icon name="rotate-ccw" size={15}/>Rückgängig</button><button onclick={redoAction} disabled={!redo.length||saving||!!outgoing||isHistoric}><Icon name="refresh" size={15}/>Wiederholen</button></div>
     <h2>Projekt & Unterlagen</h2>
     <p class="project-menu-title">{data.detail.name??data.detail.title??'Planung'}</p>
@@ -570,41 +619,33 @@
     <button onclick={()=>projectAction(()=>openInspector('checks'))}><Icon name="check" size={17}/><span>Prüfung & Freigaben</span></button>
     <details class="project-variants"><summary>Varianten & Revisionen</summary><nav aria-label="Projektvarianten">{#each variants as v}<a class:active={v.id===snapshot.variantId} href={'/studio/'+snapshot.planningProjectId+'?variant='+v.id}>{v.name??'Variante'}<small>{statuses[v.status]??'Entwurf'}</small></a>{/each}</nav><button onclick={()=>projectAction(()=>{variantName='Variante '+(variants.length+1);openInspector('versions');})} disabled={!canEdit}><Icon name="plus" size={16}/>Neue Variante anlegen</button><button onclick={()=>projectAction(()=>openInspector('versions'))}><Icon name="clock" size={16}/>Revisionen anzeigen</button></details>
   </div>
-  {#if error}<div class="studio-notice danger" role="alert"><Icon name="alert" size={18}/><span>{describeStudioIssue(activeSnapshot,error).message}</span><button aria-label="Fehlermeldung schließen" onclick={()=>error=''}>×</button></div>{/if}
-  {#if notice}<div class="studio-notice info" role="status"><Icon name="check" size={18}/><span>{notice}</span><button aria-label="Hinweis schließen" onclick={()=>notice=''}>×</button></div>{/if}
-  {#if !localAvailable}<div class="studio-notice warning">Dieser Browser erlaubt keine Sitzungssicherung. Änderungen vor dem Schließen manuell synchronisieren.</div>{/if}
-  {#if conflict}<div class="conflict-panel"><h3>Änderungen sicher erhalten</h3><p>{conflict.message??'Der Server enthält eine neuere Revision. Ihr Entwurf wurde nicht überschrieben.'}</p><div><button class="btn" onclick={downloadLocal}>Lokalen Entwurf herunterladen</button><button class="btn" onclick={()=>{variantName='Konfliktkopie';void createVariant(baseRevisionId);}}>Getrennte Variante anlegen</button><button class="btn" onclick={()=>location.reload()}>Aktuellen Serverstand öffnen</button></div></div>{/if}
-  {#if variants.length>1}<nav class="variant-bar" aria-label="Planvarianten"><div class="variant-tabs">{#each variants as v}<a class:active={v.id===snapshot.variantId} href={'/studio/'+snapshot.planningProjectId+'?variant='+v.id}>{v.name??'Variante'}<small>{statuses[v.status]??'Entwurf'}</small></a>{/each}</div><button class="text-button" onclick={()=>{variantName='Variante '+(variants.length+1);openInspector('versions');}}><Icon name="plus" size={14}/>Variante</button><span class="variant-divider"></span><button class="text-button check-count" onclick={()=>openInspector('checks')}><Icon name="alert" size={14}/>{validation.blocking.length+validation.warnings.length} Prüfpunkte</button></nav>{/if}
   <div id="studio-add-menu" class="workbench-popover add-menu" popover="auto" data-workbench-popover bind:this={addMenu} use:workbenchPopover={'studio-add-element'}><h2>Was möchten Sie hinzufügen?</h2><div>{#each snapshot.kind==='memorial'?[['stone_piece','Stein / Sockel','Stele oder Sockel: Form, Außenmaße und Material'],['inscription','Inschrift','Wortlaut, Schrift und Platz auf dem Stein'],['grave_border','Einfassung','Die Begrenzung der Grabfläche'],['assembly','Baugruppe','Grababdeckung, Treppe oder Mauerabdeckung aus wenigen Maßen'],['catalog_object','Zubehör','Laterne, Vase, Kreuz oder ein Herstellerprodukt']]:[['room','Raum','Mit Innenmaßen oder vorhandenen Wänden'],['opening','Tür / Fenster','An eine vorhandene Wand setzen'],['bath_set','Bad einrichten','Gäste-WC, Duschbad oder Wannenbad mit einem Klick'],['assembly','Baugruppe','Treppe, Fensterbank, Arbeitsplatte oder Sockelleisten aus wenigen Maßen'],['stone_piece','Steinbauteil','Eine einzelne Platte frei anlegen'],['catalog_object','Ausstattung','Wanne, Becken, Armatur oder ein Herstellerprodukt'],['surface','Belagsfläche','Boden- oder Wandfläche mit Aufbau']] as [kind,name,hint]}<button aria-label={name+' '+hint} onclick={()=>chooseAdd(kind)} disabled={!canEdit||isHistoric}><Icon name="plus" size={17}/><span><strong>{name}</strong>{' '}<small>{hint}</small></span><Icon name="chevron" size={14}/></button>{/each}</div><details class="advanced-tools"><summary>Weitere Werkzeuge</summary><div>{#each snapshot.kind==='memorial'?[['group','Gruppe','Mehrere Bauteile gemeinsam ordnen'],['technical_note','Hinweis','Einen Ausführungshinweis ergänzen']]:[['wall','Wand','Eine zusätzliche Wand mit ihren Maßen'],['connection','Anschluss','Fuge, Anschluss oder technischer Bezug'],['machining','Bearbeitung','Bohrung, Ausschnitt, Nut oder Gehrung'],['clearance','Freifläche','Einen benötigten Abstand freihalten'],['slope','Gefälle','Höhenunterschied und Richtung festlegen'],['group','Gruppe','Mehrere Bauteile gemeinsam ordnen'],['technical_note','Hinweis','Einen Ausführungshinweis ergänzen']] as [kind,name,hint]}<button aria-label={name+' '+hint} onclick={()=>chooseAdd(kind)} disabled={!canEdit||isHistoric}><Icon name="plus" size={16}/><span><strong>{name}</strong>{' '}<small>{hint}</small></span></button>{/each}</div></details><button type="button" class="from-manufacturer" onclick={()=>{addMenu?.hidePopover();manufacturerOpen=true;}}><Icon name="file" size={17}/><span><strong>Aus Herstellerbibliothek</strong></span><Icon name="chevron" size={14}/></button></div>
-  <div id="studio-help-menu" class="workbench-popover studio-help-menu" popover="auto" data-workbench-popover use:workbenchPopover={'studio-help-toggle'} aria-label="Bedienhilfe"><h2>In drei Schritten zum Entwurf</h2><ol><li><strong>Etwas hinzufügen</strong><p>„Hinzufügen“ öffnet passende Bauteile. Geben Sie bekannte Maße ein; offene Angaben können später ergänzt werden.</p></li><li><strong>Im Plan auswählen</strong><p>Ein Bauteil anklicken. „Eigenschaften“ (mobil „Details“) öffnet seine Angaben. Unter „Bauteile“ gibt es dieselbe Auswahl als Liste.</p></li><li><strong>Maße und Gestaltung ändern</strong><p>Maße in den Eigenschaften eingeben oder das Bauteil ziehen. „Plan bewegen“ verschiebt nur Ihren Blick. „Rückgängig“ nimmt die letzte Änderung zurück.</p></li></ol><p class="popover-hint">Oben führen vier Schritte von den Maßen bis zur Präsentation. Die KI-Hilfe bezieht sich immer auf den gewählten Schritt.</p><button class="text-button" onclick={()=>{mode='select';document.getElementById('studio-help-menu')?.hidePopover();}}>Nur auswählen, ohne zu verschieben</button></div>
-  <div id="studio-display-menu" class="workbench-popover display-menu" popover="auto" data-workbench-popover bind:this={displayMenu} ontoggle={(event)=>displayOptionsOpen=event.newState==='open'} use:workbenchPopover={'studio-display-options'} aria-label="Darstellung"><h2>Darstellung</h2><p class="popover-hint">Die Anzeige verändert keine Maße oder Bauteile.</p><label class="compact-check"><input type="checkbox" bind:checked={snap} disabled={view==='3d'}/><span>An Objekten fangen<small>Kanten und Bezugspunkte beim Ziehen treffen</small></span></label><label class="compact-check"><input type="checkbox" bind:checked={gridSnap} disabled={view==='3d'}/><span>Am Raster einrasten<small>Unabhängig vom sichtbaren Raster</small></span></label><label class="compact-check"><input type="checkbox" bind:checked={grid} disabled={view==='3d'}/><span>Raster anzeigen</span></label><label class="inspector-label grid-width">Rasterweite ({units.unit})<LengthInput bind:value={gridSize} inputmode="decimal" disabled={view==='3d'}/></label><label class="compact-check"><input type="checkbox" bind:checked={showDimensions} disabled={view==='3d'}/><span>Maße</span></label>{#if activeSnapshot?.kind==='room_plan'}<label class="compact-check"><input type="checkbox" bind:checked={axisDimensions} disabled={view==='3d'||!showDimensions}/><span>Achsmaße der Wände<small>Zusätzlich von Wandmitte zu Wandmitte, wie im Bauplan</small></span></label><label class="compact-check"><input type="checkbox" bind:checked={showWalls}/><span>Wände anzeigen</span></label>{/if}<div class="popover-divider"></div><h3>Bedienung</h3><p class="popover-hint">„Bearbeiten“ wählt ein Bauteil aus und verschiebt es beim Ziehen. „Plan bewegen“ verschiebt nur die Ansicht.</p><div class="canvas-disclaimer">{snapshot.kind==='memorial'?'Entwurfsansicht · Text und Bauteile im Plan auswählen und bearbeiten.':'Planmaße und Aufmaß werden getrennt geführt. Katalogobjekte ohne Originaldaten sind vereinfacht.'}<span class="editing-hint keyboard-only">Ziehen oder Pfeiltasten: 1 mm · Umschalt: 10 mm · Alt beim Ziehen: ohne Einrasten.</span></div><p class="popover-hint">Fangradius: 8 Bildschirmpixel. Zoom ändert keine realen Maße.</p></div>
-  {#if isHistoric}<div class="historic-bar">Historische Revision · unveränderliche Ansicht<button onclick={()=>{variantName='Fortschreibung';void createVariant(historicalId);}}>Als neue Variante bearbeiten</button><button onclick={()=>historicalId=''}>Zum aktuellen Stand</button></div>{/if}
-  {#snippet selectionBar(inline:boolean)}{#if selected}<SelectionBar {inline} label={selected.label} count={selectedIds.length} kind={selected.kind} locked={selected.locked} editable={canEdit&&!isHistoric&&!selected.locked} canFit={view!=='3d'} canMove={view!=='3d'&&canEdit&&!isHistoric&&!selected.locked} hasMaterial={selectedIds.length===1&&selected.kind==='stone_piece'} anchor={view==='3d'?null:selectionAnchor} dragging={!!drag?.id} onedit={()=>void editSelection()} onmaterial={()=>void editMaterial()} onnudge={(dx,dy)=>moveSelection(dx,dy,selectedIds,`nudge:${view}:${selectedIds.join(',')}`)} onremove={removeFromBar} onfit={fitSelection} onduplicate={duplicate} onclear={()=>selectedIds=[]}/>{/if}{/snippet}
-  <div class="studio-workspace" class:left-hidden={!leftPanel} class:right-hidden={!rightPanel}>
-    {#if leftPanel}<WorkbenchPanel id="studio-elements-panel" side="left" title="Elemente" overlay={compactWorkbench&&!sheetPanels} closeLabel="Elementliste schließen" returnFocusId="studio-elements-toggle" onclose={()=>leftPanel=false}><div class="element-panel"><div class="tree-tools"><input aria-label="Elemente suchen" bind:value={treeFilter} placeholder="Im Plan suchen …"/><select use:searchableSelect={selectedPhase} aria-label="Phase filtern" bind:value={selectedPhase}><option value="all">Alle Phasen</option><option value="existing">Bestand</option><option value="planned">Geplant</option><option value="demolition">Rückbau</option></select></div><div class="selection-tools"><label><input type="checkbox" bind:checked={multiSelect}/>Mehrfachauswahl</label><button type="button" onclick={()=>selectedIds=[]} disabled={!selectedIds.length}>Auswahl aufheben</button></div>{#if technicalElementCount}<label class="technical-elements-toggle"><input type="checkbox" bind:checked={showTechnicalElements}/>Technische Hilfselemente ({technicalElementCount})</label>{/if}<!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable plan elements must be reachable with the keyboard in Safari.) --><div class="element-tree" role="list" tabindex="0" aria-label="Elemente der Planung">{#each elements as element}<div role="listitem"><button class:selected={selectedIds.includes(element.id)} class:child={element.parentId!==snapshot.frames[0].id} class:subtle={element.kind==='dimension'||element.kind==='node'} onclick={(event)=>selectFromTree(element.id,event)}><Icon name={element.kind==='inscription'?'pen':element.kind==='group'?'box':element.kind==='technical_note'?'file':element.kind==='node'?'plus':'box'} size={15}/><span>{element.label}<small>{kindLabels[element.kind]}{element.phase==='existing'?' · Bestand':element.phase==='demolition'?' · Rückbau':''}</small></span>{#if element.locked}<Icon name="lock" size={12}/>{/if}</button></div>{:else}<div class="tree-empty" role="listitem"><p>{treeFilter?'Keine passenden Elemente.':'Dieser Plan ist noch offen.'}</p><span>Beginnen Sie mit einem Stein oder einem bemaßten Raum.</span></div>{/each}</div></div></WorkbenchPanel>{/if}
-    <section class="canvas-panel" aria-label="Planansicht"><div class="canvas-grid">
-  <div class="editor-toolbar" role="group" aria-label="Planungswerkzeuge">
-    <div class="main-tools">
-      <button id="studio-add-element" class="add-tool" aria-label="Hinzufügen" popovertarget="studio-add-menu" disabled={!canEdit||isHistoric}><Icon name="plus" size={19}/><span>Hinzufügen</span></button>
-      {#if view!=='3d'}<div class="tool-group tool-modes" role="group" aria-label="Bearbeitung wählen">
-          <button aria-label="Bearbeiten" aria-pressed={mode!=='pan'} class:active={mode!=='pan'} title="Bauteil anklicken und bei Bedarf direkt ziehen" onclick={()=>mode='move'}><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 16 10 10 11 7 17Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Bearbeiten</span></button>
-          <button aria-label="Plan bewegen" aria-pressed={mode==='pan'} class:active={mode==='pan'} title="Nur den Blick auf den Plan verschieben; Bauteile bleiben stehen" onclick={()=>mode='pan'}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7c0 4-2 6-6 6h-1c-2 0-3-1-4-2l-5-6a1.5 1.5 0 0 1 2-2l3 2"/></svg><span>Bewegen</span></button>
-        
-      </div>{/if}
-      <div class="panel-tools">
-        <button id="studio-elements-toggle" aria-expanded={leftPanel} aria-controls="studio-elements-panel" class:active={leftPanel} onclick={toggleElementPanel}><Icon name="menu" size={17}/><span>Bauteile</span></button>
-        <button id="studio-properties-toggle" aria-expanded={rightPanel} aria-controls="studio-properties-panel" class:active={rightPanel} onclick={togglePropertiesPanel}><Icon name="settings" size={17}/><span class="desktop-panel-label">Eigenschaften</span><span class="mobile-panel-label">Details</span></button>
-      </div>
-
+  <div id="studio-variants-menu" class="workbench-popover variants-menu" popover="auto" data-workbench-popover use:workbenchPopover={'studio-variant-switch'} aria-label="Planvarianten"><h2>Varianten</h2><nav aria-label="Planvarianten">{#each variants as v}<a aria-current={v.id===snapshot.variantId?'page':undefined} href={'/studio/'+snapshot.planningProjectId+'?variant='+v.id}><span>{v.name??'Variante'}</span><small>{statuses[v.status]??'Entwurf'}</small></a>{/each}</nav><div class="popover-divider"></div><button type="button" onclick={()=>{document.getElementById('studio-variants-menu')?.hidePopover();openInspector('compare');}}>Varianten vergleichen</button>{#if canEdit}<button type="button" onclick={()=>{document.getElementById('studio-variants-menu')?.hidePopover();variantName='Variante '+(variants.length+1);openInspector('versions');}}>Neue Variante anlegen</button>{/if}</div>
+  <div id="studio-help-menu" class="workbench-popover studio-help-menu" popover="auto" data-workbench-popover bind:this={helpMenu} use:workbenchPopover={'studio-more'} aria-label="Bedienhilfe"><h2>So geht’s</h2><ol><li><strong>Etwas hinzufügen</strong><p>„Hinzufügen“ in der Leiste unten zeigt die passenden Bauteile. Geben Sie bekannte Maße ein; offene Angaben lassen sich später ergänzen.</p></li><li><strong>Ein Teil antippen</strong><p>Seine Angaben öffnen sich rechts, am Handy über „Maße“, „Text“ oder „Angaben“. Ein Tipp daneben schließt sie wieder. „Bauteile“ unter „Mehr“ zeigt alles als Liste.</p></li><li><strong>Ändern und ansehen</strong><p>Maße eintippen oder das Teil ziehen. Neben dem Teil ziehen verschiebt nur Ihren Blick, das Mausrad oder zwei Finger vergrößern. „Rückgängig“ nimmt die letzte Änderung zurück.</p></li></ol><div class="keyboard-only"><h3>Tasten</h3><dl class="key-list">{#each [['V','Auswählen'],['H','Plan bewegen'],['A','Hinzufügen'],['T',snapshot.kind==='memorial'?'Inschrift':'Material'],['M','Maß'],['1 bis 4','Ansicht wechseln'],['+ und −','Vergrößern, verkleinern'],['0','Ganzen Plan zeigen'],['F','Auswahl groß zeigen'],['Eingabe','Angaben der Auswahl'],['Pfeile','1 mm verschieben, mit Umschalt 10 mm'],['Alt beim Ziehen','Ohne Einrasten'],['Strg Z','Rückgängig'],['Strg D','Auswahl duplizieren'],['Entf','Auswahl löschen'],['Strg S','Speichern'],['Strg K','Suite durchsuchen']] as [key,meaning]}<div><dt>{key}</dt><dd>{meaning}</dd></div>{/each}</dl></div></div>
+  <div id="studio-more-menu" class="workbench-popover more-menu" popover="auto" data-workbench-popover bind:this={moreMenu} ontoggle={(event)=>moreOpen=event.newState==='open'} use:workbenchPopover={'studio-more'} aria-label="Mehr">
+    <button id="studio-elements-toggle" type="button" aria-expanded={leftPanel} aria-controls="studio-elements-panel" onclick={()=>moreAction(toggleElementPanel)}><Icon name="list" size={20}/><span>Bauteile<small>Alles im Plan als Liste</small></span></button>
+    <button type="button" aria-pressed={mode==='pan'} disabled={view==='3d'} onclick={()=>moreAction(()=>mode=mode==='pan'?'move':'pan')}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7c0 4-2 6-6 6h-1c-2 0-3-1-4-2l-5-6a1.5 1.5 0 0 1 2-2l3 2"/></svg><span>Plan bewegen<small>Bauteile bleiben stehen, nur der Blick wandert</small></span></button>
+    <button type="button" aria-pressed={mode==='select'} disabled={view==='3d'} onclick={()=>moreAction(()=>mode=mode==='select'?'move':'select')}><Icon name="lock" size={20}/><span>Nur auswählen<small>Schutz vor versehentlichem Verschieben</small></span></button>
+    <button type="button" onclick={()=>moreAction(askForStep)}><Icon name="spark" size={20}/><span>KI für diesen Schritt<small>Schlägt nur vor, Sie entscheiden</small></span></button>
+    <button type="button" aria-label={fullscreen?'Vollbild beenden':'Vollbild'} aria-pressed={fullscreen} onclick={()=>moreAction(()=>void toggleFullscreen())}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d={fullscreen?"M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5":"M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"}/></svg><span>{fullscreen?'Vollbild beenden':'Vollbild'}</span></button>
+    <button id="studio-help-toggle" type="button" aria-label="So geht's: Bedienhilfe öffnen" onclick={()=>moreAction(()=>helpMenu?.showPopover())}><Icon name="help" size={20}/><span>So geht’s<small>Bedienung und Tasten</small></span></button>
+    <div class="popover-divider"></div>
+    <label class="unit-choice"><span>Maßeinheit</span><select aria-label="Maßeinheit" value={units.unit} onchange={switchUnit}>{#each units.choices as unit}<option value={unit}>{unit}</option>{/each}</select></label>
+    <h2 id="studio-display-title">Darstellung</h2><div role="group" aria-labelledby="studio-display-title">
+      <label class="compact-check"><input type="checkbox" bind:checked={showDimensions} disabled={view==='3d'}/><span>Maße</span></label>
+      {#if activeSnapshot?.kind==='room_plan'}<label class="compact-check"><input type="checkbox" bind:checked={axisDimensions} disabled={view==='3d'||!showDimensions}/><span>Achsmaße der Wände<small>Zusätzlich von Wandmitte zu Wandmitte, wie im Bauplan</small></span></label><label class="compact-check"><input type="checkbox" bind:checked={showWalls}/><span>Wände anzeigen</span></label>{/if}
+      <label class="compact-check"><input type="checkbox" bind:checked={snap} disabled={view==='3d'}/><span>An Objekten fangen<small>Kanten und Bezugspunkte beim Ziehen treffen</small></span></label>
+      <label class="compact-check"><input type="checkbox" bind:checked={gridSnap} disabled={view==='3d'}/><span>Am Raster einrasten<small>Unabhängig vom sichtbaren Raster</small></span></label>
+      <label class="compact-check"><input type="checkbox" bind:checked={grid} disabled={view==='3d'}/><span>Raster anzeigen</span></label>
+      <label class="inspector-label grid-width">Rasterweite ({units.unit})<LengthInput bind:value={gridSize} inputmode="decimal" disabled={view==='3d'}/></label>
     </div>
-    <div class="tool-hint" class:with-actions={!!selected&&phoneLayout} class:in-3d={view==='3d'}>{#if selected&&phoneLayout}{@render selectionBar(true)}{/if}<button id="studio-help-toggle" class="studio-help-tool" popovertarget="studio-help-menu" aria-label="So geht's: Bedienhilfe öffnen"><Icon name="help" size={18}/><span>So geht’s</span></button></div>
+    <p class="popover-hint">Die Anzeige ändert keine Maße.{#if activeSnapshot?.kind==='room_plan'}{' '}Planmaße und Aufmaß werden getrennt geführt, Objekte ohne Originaldaten vereinfacht gezeigt.{/if}</p>
   </div>
-      <div class="canvas-bottom view-dock">    <div class="view-tools">
-      <div class="view-toggle" aria-label="Ansicht wählen">{#each [['front','Front'],['side','Seite'],['top',snapshot.kind==='memorial'?'Draufsicht':'Grundriss'],['3d','3D']] as [key,name]}<button class:active={view===key} aria-pressed={view===key} onclick={()=>setView(key as any)}>{name}</button>{/each}</div>
-      <label class="studio-unit-control"><span>Einheit</span><select aria-label="Maßeinheit" value={units.unit} onchange={switchUnit}>{#each units.choices as unit}<option value={unit}>{unit}</option>{/each}</select></label><span class="view-caption">{view==='3d'?'Modellvorschau':'Maßhaltige Ansicht'}</span>
-      <button id="studio-display-options" class="display-tool" aria-label="Darstellung" title="Darstellung und Raster" popovertarget="studio-display-menu" aria-expanded={displayOptionsOpen} aria-controls="studio-display-menu"><Icon name="settings" size={16}/><span>Darstellung</span><Icon name="down" size={12}/></button><button class="fit-button" aria-label="Einpassen" title="Gesamten Plan in die Ansicht einpassen" onclick={fit}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M8 8h8v8H8z"/></svg><span>Einpassen</span></button>
-    </div><div class="zoom-control"><button aria-label="Verkleinern" onclick={()=>changeZoom(false)}>−</button><span>{Math.round((view==='3d'?threeZoom:zoom)*100)} %</span><button aria-label="Vergrößern" onclick={()=>changeZoom(true)}>+</button></div></div>
-      <div class="drawing-area" bind:this={drawingArea}>{#if selected&&!phoneLayout}{@render selectionBar(false)}{/if}{#if view==='3d'}{#if ThreePreview}<ThreePreview {slabPhoto} name={data.detail?.name??data.detail?.title??'Planung'} onkeepphoto={canEdit?keepPhoto:null} assistant={{available:!!data.integrations?.ai?.available}} materials={stoneMaterials} {showWalls} snapshot={activeSnapshot!} {selectedIds} resetKey={threeReset} assets={data.related?.assets??[]} glyphs={data.related?.glyphs??[]} navigationCommand={threeCameraCommand} onzoomchange={(value:number)=>threeZoom=value} onselect={(id:string)=>{select(id);if(!compactWorkbench)rightPanel=true;}}>{#snippet children()}{#if snapshot?.kind==='room_plan'}<button class="wall-visibility-tool" role="switch" aria-checked={showWalls} aria-label="Wände in 3D anzeigen" title={showWalls?'Wände ausblenden und in den Raum sehen':'Wände wieder einblenden'} onclick={()=>showWalls=!showWalls}><Icon name="box" size={17}/><span>Wände</span><span class="wall-visibility-state" aria-hidden="true">{showWalls?'Ein':'Aus'}</span></button>{/if}{/snippet}</ThreePreview>{:else}<div class="canvas-empty"><div class="canvas-empty-content"><Icon name="box" size={30}/><h3>{threeLoading?'3D wird geladen …':'3D-Ansicht nicht verfügbar'}</h3><p>Die übrigen Ansichten bleiben bearbeitbar.</p></div></div>{/if}
+  {#snippet selectionBar(inline:boolean)}{#if selected}<SelectionBar {inline} label={selected.label} count={selectedIds.length} kind={selected.kind} locked={selected.locked} editable={canEdit&&!isHistoric&&!selected.locked} canFit={view!=='3d'} canMove={view!=='3d'&&canEdit&&!isHistoric&&!selected.locked} hasMaterial={selectedIds.length===1&&selected.kind==='stone_piece'} anchor={view==='3d'?null:selectionAnchor} dragging={!!drag?.id} onedit={()=>void editSelection()} onmaterial={()=>void editMaterial()} onnudge={(dx,dy)=>moveSelection(dx,dy,selectedIds,`nudge:${view}:${selectedIds.join(',')}`)} onremove={removeFromBar} onfit={fitSelection} onduplicate={duplicate} onclear={()=>selectedIds=[]}/>{/if}{/snippet}
+  <div class="studio-workspace" style={`--dock:${dockHeight}px;--free-left:${insets.left}px;--free-right:${insets.right}px`}>
+    {#if leftPanel}<WorkbenchPanel id="studio-elements-panel" side="left" title="Bauteile" overlay={phoneLayout} width={elementsWidth} closeLabel="Bauteile schließen" returnFocusId="studio-more" onclose={()=>leftPanel=false}><div class="element-panel"><div class="tree-tools"><input aria-label="Elemente suchen" bind:value={treeFilter} placeholder="Im Plan suchen …"/><select use:searchableSelect={selectedPhase} aria-label="Phase filtern" bind:value={selectedPhase}><option value="all">Alle Phasen</option><option value="existing">Bestand</option><option value="planned">Geplant</option><option value="demolition">Rückbau</option></select></div><div class="selection-tools"><label><input type="checkbox" bind:checked={multiSelect}/>Mehrfachauswahl</label><button type="button" onclick={()=>selectedIds=[]} disabled={!selectedIds.length}>Auswahl aufheben</button></div>{#if technicalElementCount}<label class="technical-elements-toggle"><input type="checkbox" bind:checked={showTechnicalElements}/>Technische Hilfselemente ({technicalElementCount})</label>{/if}<!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable plan elements must be reachable with the keyboard in Safari.) --><div class="element-tree" role="list" tabindex="0" aria-label="Elemente der Planung">{#each elements as element}<div role="listitem"><button class:selected={selectedIds.includes(element.id)} class:child={element.parentId!==snapshot.frames[0].id} class:subtle={element.kind==='dimension'||element.kind==='node'} onclick={(event)=>selectFromTree(element.id,event)}><Icon name={element.kind==='inscription'?'pen':element.kind==='group'?'box':element.kind==='technical_note'?'file':element.kind==='node'?'plus':'box'} size={15}/><span>{element.label}<small>{kindLabels[element.kind]}{element.phase==='existing'?' · Bestand':element.phase==='demolition'?' · Rückbau':''}</small></span>{#if element.locked}<Icon name="lock" size={12}/>{/if}</button></div>{:else}<div class="tree-empty" role="listitem"><p>{treeFilter?'Keine passenden Elemente.':'Dieser Plan ist noch offen.'}</p><span>Beginnen Sie mit einem Stein oder einem bemaßten Raum.</span></div>{/each}</div></div></WorkbenchPanel>{/if}
+    <section class="canvas-panel" aria-label="Planansicht">
+      <div class="drawing-area" bind:this={drawingArea}>{#if view==='3d'}{#if ThreePreview}<ThreePreview {slabPhoto} name={data.detail?.name??data.detail?.title??'Planung'} onkeepphoto={canEdit?keepPhoto:null} assistant={{available:!!data.integrations?.ai?.available}} materials={stoneMaterials} {showWalls} snapshot={activeSnapshot!} {selectedIds} resetKey={threeReset} assets={data.related?.assets??[]} glyphs={data.related?.glyphs??[]} navigationCommand={threeCameraCommand} onzoomchange={(value:number)=>threeZoom=value} onselect={(id:string)=>{select(id);if(!compactWorkbench)rightPanel=true;}}>{#snippet children()}{#if snapshot?.kind==='room_plan'}<button class="wall-visibility-tool" role="switch" aria-checked={showWalls} aria-label="Wände in 3D anzeigen" title={showWalls?'Wände ausblenden und in den Raum sehen':'Wände wieder einblenden'} onclick={()=>showWalls=!showWalls}><Icon name="box" size={17}/><span>Wände</span><span class="wall-visibility-state" aria-hidden="true">{showWalls?'Ein':'Aus'}</span></button>{/if}{/snippet}</ThreePreview>{:else}<div class="canvas-empty"><div class="canvas-empty-content"><Icon name="box" size={30}/><h3>{threeLoading?'3D wird geladen …':'3D-Ansicht nicht verfügbar'}</h3><p>Die übrigen Ansichten bleiben bearbeitbar.</p></div></div>{/if}
 
       {:else}<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (The focusable planning application implements canvas keyboard commands through onKeys; every element also has equivalent list and form access.) --><svg bind:this={canvas} bind:clientWidth={canvasWidth} bind:clientHeight={canvasHeight} class:move-mode={mode==='move'} class:pan-mode={mode==='pan'} tabindex="0" viewBox={`${vb.x} ${vb.y} ${vb.width} ${vb.height}`} role="application" aria-label="Maßhaltiger Plan. Elemente auch in der Liste auswählen und im Formular bearbeiten." onkeydown={onKeys} onclick={event=>{if(pressedBeside&&event.target===event.currentTarget&&mode!=='pan'&&!multiSelect&&!event.shiftKey)selectedIds=[];}} onpointerdown={(event)=>{pressedBeside=event.target===event.currentTarget;startPointer(event);}} onpointermove={movePointer} onpointerup={endPointer} onpointercancel={()=>{drag=null;snapLabel='';snapMarker=null;}} onlostpointercapture={()=>{drag=null;snapLabel='';snapMarker=null;}}>
         <defs>{#each activeSnapshot!.elements.filter(e=>e.kind==='stone_piece'||e.kind==='surface'||e.kind==='room') as element}{@const material=shapeMaterial(element.id)}{#if material}{@const appearance=stoneAppearance(material)}<pattern id={`material-${element.id}`} patternUnits="userSpaceOnUse" width={appearance.tileMm} height={appearance.tileMm}><rect width={appearance.tileMm} height={appearance.tileMm} fill={appearance.color}/>{#if appearance.path}<image href={appearance.path} width={appearance.tileMm} height={appearance.tileMm} preserveAspectRatio="none"/>{/if}</pattern>{/if}{/each}<pattern id="studio-grid" patternUnits="userSpaceOnUse" width={visibleGridStep} height={visibleGridStep}><circle cx="0" cy="0" r={pixelScale*.8} fill="#a5b1a8"/></pattern><pattern id="stone-hatch" patternUnits="userSpaceOnUse" width="16" height="16" patternTransform="rotate(28)"><line x1="0" x2="0" y1="0" y2="16" stroke="#c4c7bf" stroke-width=".6"/></pattern></defs>
@@ -636,11 +677,22 @@
         {#each (projection?.texts??[]).filter(item=>activeSnapshot?.elements.find(e=>e.id===item.elementId)?.kind!=='inscription') as item,index}<g transform={drag?.ids.includes(item.elementId)?`translate(${drag.dx} ${-drag.dy})`:undefined} role="button" tabindex="0" aria-label={`Inschrift / Hinweis ${index+1}: ${item.text}`} onclick={(event)=>{if(mode==='select'){select(item.elementId,event);if(!compactWorkbench)rightPanel=true;}}} onkeydown={(event)=>{if(event.key==='Enter'){select(item.elementId,event);if(!compactWorkbench)rightPanel=true;}}} onpointerdown={(event)=>startPointer(event,item.elementId)} class="text-anchor"><circle cx={item.point.xMm} cy={-Number(item.point.yMm)} r={vb.width/100} fill={selectedIds.includes(item.elementId)?'#315c4c':'#fff'} stroke="#315c4c" stroke-width={vb.width/900}/><text x={item.point.xMm} y={-Number(item.point.yMm)+vb.width/320} text-anchor="middle" font-size={vb.width/110} fill={selectedIds.includes(item.elementId)?'#fff':'#315c4c'}>{index+1}</text></g>{/each}
         {#if snapMarker}<g class="snap-marker" pointer-events="none" aria-hidden="true"><circle cx={snapMarker.point.xMm} cy={-Number(snapMarker.point.yMm)} r={snapMarker.radius} fill="#fff" stroke="#315c4c" stroke-width="2" vector-effect="non-scaling-stroke"/><path d={`M${Number(snapMarker.point.xMm)-snapMarker.radius*1.5} ${-Number(snapMarker.point.yMm)}h${snapMarker.radius*3}M${snapMarker.point.xMm} ${-Number(snapMarker.point.yMm)-snapMarker.radius*1.5}v${snapMarker.radius*3}`} fill="none" stroke="#315c4c" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>{/if}
       </svg>
-      {#if !snapshot.elements.length}<div class="canvas-empty"><div class="canvas-empty-content"><div class="plan-mark"><Icon name={snapshot.kind==='memorial'?'pen':'box'} size={30}/></div><h3>{selectedPreset.id==='memorial_existing'?'Den vorhandenen Stein erfassen':snapshot.kind==='memorial'?'In drei Schritten zum Grabmal':selectedPreset.firstElement==='room'?'In drei Schritten zum Raumplan':'In drei Schritten zum Bauteil'}</h3><p>{selectedPreset.id==='memorial_existing'?'Erfassen Sie den vorhandenen Stein mit seinen bekannten Maßen und hinterlegen Sie Bestandsunterlagen. Neue Inschrift und bestehende Schrift bleiben getrennt.':snapshot.kind==='memorial'?'Beginnen Sie mit Breite, Höhe und Stärke des Steins. Alles lässt sich später ändern.':selectedPreset.firstElement==='room'?'Beginnen Sie mit den Innenmaßen des Raums. Alles lässt sich später ändern.':selectedPreset.hint+'. Unbekannte Maße bleiben offen.'}</p><ol class="start-steps" aria-label="So gehen Sie vor">{#each selectedPreset.id==='memorial_existing'?['Bestand erfassen','Neue Inschrift','Prüfen']:snapshot.kind==='memorial'?['Maße eingeben','Inschrift','Prüfen']:selectedPreset.firstElement==='room'?['Raummaße eingeben','Türen & Naturstein','Prüfen']:['Maße eingeben','Material & Kanten','Prüfen'] as name,index}<li class:current={index===0}><span aria-hidden="true">{index+1}</span>{name}</li>{/each}</ol><button class="btn primary" onclick={()=>addKind=selectedPreset.firstElement} disabled={!canEdit}><Icon name="plus" size={16}/>{selectedPreset.id==='memorial_existing'?'Bestand erfassen':snapshot.kind==='memorial'?'Ersten Stein anlegen':selectedPreset.firstElement==='room'?'Raum anlegen':'Steinbauteil anlegen'}</button></div></div>{/if}
+      {#if !snapshot.elements.length}<div class="canvas-empty"><div class="canvas-empty-content"><h2>{selectedPreset.id==='memorial_existing'?'Den vorhandenen Stein erfassen':snapshot.kind==='memorial'?'Welche Maße hat der Stein?':selectedPreset.firstElement==='room'?'Welche Maße hat der Raum?':'Welche Maße hat das Bauteil?'}</h2><p>{selectedPreset.id==='memorial_existing'?'Beginnen Sie mit den bekannten Maßen. Neue Inschrift und bestehende Schrift bleiben getrennt.':snapshot.kind==='memorial'?'Breite, Höhe und Stärke genügen für den Anfang. Alles lässt sich später ändern.':selectedPreset.firstElement==='room'?'Die Innenmaße genügen für den Anfang. Alles lässt sich später ändern.':selectedPreset.hint+'. Unbekannte Maße bleiben offen.'}</p><button class="btn primary" onclick={()=>addKind=selectedPreset.firstElement} disabled={!canEdit}><Icon name="plus" size={16}/>{selectedPreset.id==='memorial_existing'?'Bestand erfassen':snapshot.kind==='memorial'?'Ersten Stein anlegen':selectedPreset.firstElement==='room'?'Raum anlegen':'Steinbauteil anlegen'}</button></div></div>{/if}
       {/if}
-      </div></div>
+      {#if selected&&!phoneLayout}<div class="beside-part">{@render selectionBar(false)}</div>{/if}
+      </div>
+      <div class="stage-messages">
+        {#if isHistoric}<div class="stage-message history" role="status"><Icon name="clock" size={20}/><p><strong>Früherer Stand.</strong> Diese Ansicht lässt sich nicht verändern.</p><div class="message-actions"><button type="button" onclick={()=>{variantName='Fortschreibung';void createVariant(historicalId);}}>Als neue Variante bearbeiten</button><button type="button" onclick={()=>historicalId=''}>Zum aktuellen Stand</button></div></div>{/if}
+        {#if conflict}<div class="stage-message danger" role="alert"><Icon name="alert" size={20}/><p><strong>Es gibt einen neueren Stand.</strong> {conflict.message??'Ihr Entwurf wurde nicht überschrieben.'}</p><div class="message-actions"><button type="button" onclick={()=>{variantName='Konfliktkopie';void createVariant(baseRevisionId);}}>Getrennte Variante anlegen</button><button type="button" onclick={downloadLocal}>Lokalen Entwurf herunterladen</button><button type="button" onclick={()=>location.reload()}>Aktuellen Serverstand öffnen</button></div></div>{/if}
+        {#if error}<div class="stage-message danger" role="alert"><Icon name="alert" size={20}/><p>{describeStudioIssue(activeSnapshot,error).message}</p><button type="button" class="dismiss" aria-label="Fehlermeldung schließen" onclick={()=>error=''}><Icon name="close" size={18}/></button></div>{/if}
+        {#if notice}<div class="stage-message" role="status"><Icon name="check" size={20}/><p>{notice}</p><button type="button" class="dismiss" aria-label="Hinweis schließen" onclick={()=>notice=''}><Icon name="close" size={18}/></button></div>{/if}
+        {#if !localAvailable}<div class="stage-message warning" role="status"><Icon name="alert" size={20}/><p>Dieser Browser sichert keine Zwischenstände. Bitte vor dem Schließen speichern.</p></div>{/if}
+        {#if assistantReply}<div class="stage-message" role="status"><Icon name="spark" size={20}/><p><strong>{assistantReply.kind==='proposal'?'Änderungsvorschlag liegt vor':'Kein Änderungsvorschlag – nur Hinweise'}</strong> {assistantReply.kind==='proposal'?'Im Assistenten ansehen und dann übernehmen oder verwerfen. Bis dahin bleibt der Plan unverändert.':'Die Antwort ändert nichts am Plan.'}</p><button type="button" class="dismiss" aria-label="Hinweis zur KI-Antwort ausblenden" onclick={()=>studioAssistantReply.set(null)}><Icon name="close" size={18}/></button></div>{/if}
+      </div>
     </section>
-    {#if rightPanel}<WorkbenchPanel id="studio-properties-panel" side="right" title={inspectorTitle} overlay={compactWorkbench&&!sheetPanels} closeLabel="Eigenschaften schließen" returnFocusId="studio-properties-toggle" onclose={()=>rightPanel=false}><div class="inspector"><nav aria-label="Eigenschaftenbereiche"><button class:active={tab==='properties'} onclick={()=>tab='properties'}>Eigenschaften</button><button class:active={tab==='checks'} onclick={()=>openInspector('checks')}>Prüfen</button><button id="studio-inspector-more" class:active={!['properties','checks'].includes(tab)} aria-label="Mehr Eigenschaftenbereiche" popovertarget="studio-inspector-menu"><Icon name="more" size={18}/><span>Mehr</span></button></nav><div id="studio-inspector-menu" class="workbench-popover inspector-menu" popover="auto" use:workbenchPopover={'studio-inspector-more'} aria-label="Mehr Eigenschaftenbereiche">{#each [['versions','Stände','Varianten und gespeicherte Revisionen'],['images','Bilder','Präsentation, Visualisierung und Exporte'],...(snapshot.kind==='memorial'?[['text','Text','Alle Namen und Inschriften im Überblick']]:[]),['bom','Stückliste','Werkliste mit Maßen, Kanten und Gewicht']] as [key,name,hint]}<button onclick={()=>{document.getElementById('studio-inspector-menu')?.hidePopover();if(key==='images')openInspector('images');else tab=key;}}><span><strong>{name}</strong>{' '}<small>{hint}</small></span><Icon name="chevron" size={14}/></button>{/each}</div>
+    {#if selected&&phoneLayout}<div class="phone-selection">{@render selectionBar(true)}</div>{/if}
+    <StudioTools memorial={snapshot.kind==='memorial'} {view} tool={mode==='pan'?'pan':'select'} zoom={view==='3d'?threeZoom:zoom} editable={canEdit&&!isHistoric} {moreOpen} bind:height={dockHeight} letteringActive={false} canUndo={!!history.length&&!saving&&!outgoing&&!isHistoric} onview={next=>void setView(next)} onselect={()=>mode=mode==='select'?'select':'move'} onlettering={snapshot.kind==='memorial'?openLettering:openMaterial} onmeasure={openMeasures} onzoom={changeZoom} onfit={fit} onundo={undo}/>
+    {#if sheetOpen}<WorkbenchPanel id="studio-properties-panel" side="right" title={inspectorTitle} overlay={phoneLayout} width={sheetWidth} closeLabel="Eigenschaften schließen" returnFocusId="studio-more" onclose={()=>rightPanel=false}><div class="inspector">
       {#if tab==='properties'}{#if selected}{#key selected.id}<div class="inspector-body"><h2>{selected.label}</h2>{#if kindLabels[selected.kind]!==selected.label||selected.phase==='existing'}<p class="inspector-kind">{kindLabels[selected.kind]}{selected.phase==='existing'?' · Bestand':''}</p>{/if}{#if selectedIds.length>1}<p class="field-hint">{selectedIds.length} Elemente ausgewählt. Gemeinsame Aktionen betreffen die gesamte Auswahl; Einzelangaben unten gelten für {selected.label}.</p>{/if}{#if selectedIds.length>1}<SelectionMoveEditor snapshot={activeSnapshot!} {selectedIds} disabled={!canEdit||isHistoric||selectedElements.some(e=>e.locked)} onchange={edit}/>{/if}{#if selected.kind==='room'}<RoomSizeEditor snapshot={activeSnapshot!} room={selected} onchange={edit} actorId={data.user?.id??''} canConfirm={canRelease} evidence={data.related?.documents??[]} disabled={!canEdit||isHistoric||selected.locked}/><CeilingSlopeEditor snapshot={activeSnapshot!} room={selected} disabled={!canEdit||isHistoric||selected.locked} onchange={edit} onselect={id=>{selectedIds=[id];}}/>{#if selectedIds.length===1}<details class="placement-details"><summary>Raum versetzen</summary><SelectionMoveEditor snapshot={activeSnapshot!} {selectedIds} disabled={!canEdit||isHistoric||selected.locked} onchange={edit}/></details>{/if}{/if}{#if selected.locked}<div class="inspector-info"><Icon name="lock" size={15}/>Dieses Element ist gesperrt.{selected.kind==='inscription'?' Bestehende Schrift bleibt geschützt.':''}</div>{/if}
         <fieldset disabled={!canEdit||isHistoric||selected.locked}>{#if selected.kind==='dimension'}<div class="inspector-section"><h3>Bauteilmaß und Quellenbezug</h3><MeasurementField snapshot={activeSnapshot!} measureId={selected.measureId} label={selected.label} elementId={selected.id} field="measureId" evidence={data.related?.documents??[]} onchange={edit} actorId={data.user?.id??''} canConfirm={canRelease} disabled={!canEdit||isHistoric}/><p class="field-hint">{selected.mode==='reference'?'Dieses Referenzmaß stammt aus der Geometrie.':'Ein treibendes Maß bindet die zugeordneten Bauteilbezüge.'}</p></div>{/if}{#if selected.kind==='plan_reference'}<div class="inspector-section"><h3>Versionierter Quellplan</h3><p class="field-hint">Seite {selected.pageIndex+1} · {selected.sourceKind} · {selected.sourceHash.slice(0,16)}…</p><button class="btn small" onclick={()=>{sourceReferenceId=selected.id;sourcePlanOpen=true;}}>Quelle und Kalibrierung öffnen</button></div>{/if}{#if selected.kind==='stone_piece'}<div class="inspector-section"><h3>Außenmaße & Material</h3>{#each activeSnapshot!.elements.filter(e=>e.kind==='dimension'&&e.mode==='driving'&&e.refs.some(r=>r.elementId===selected!.id)) as dim}{#if dim.kind==='dimension'}<MeasurementField snapshot={activeSnapshot!} measureId={dim.measureId} label={dim.refs[0]?.feature==='width'?(selected.purpose==='memorial'||selected.purpose==='base'?'Breite':'Länge'):(selected.purpose==='memorial'||selected.purpose==='base'||selected.purpose==='wall'?'Höhe':'Tiefe')} elementId={dim.id} field="measureId" evidence={data.related?.documents??[]} onchange={edit} actorId={data.user?.id??''} canConfirm={canRelease} disabled={!canEdit||isHistoric}/>{/if}{/each}<MeasurementField snapshot={activeSnapshot!} measureId={selected.thicknessMeasureId} label={isBaseStone(activeSnapshot!,selected)?'Tiefe':'Materialstärke'} elementId={selected.id} field="thicknessMeasureId" onchange={edit} actorId={data.user?.id??''} canConfirm={canRelease} evidence={data.related?.documents??[]} disabled={!canEdit||isHistoric}/>{#if activeSnapshot!.kind==='memorial'&&(selected.purpose==='memorial'||selected.purpose==='base')}<StackOption snapshot={activeSnapshot!} elementId={selected.id} disabled={!canEdit||isHistoric} onchange={edit}/>{/if}<label class="inspector-label" for="stone-material">Naturstein / Material</label><MaterialPicker id="stone-material" materials={stoneMaterials} value={selected.materialSpecVersionId.startsWith('unassigned')?'':selected.materialSpecVersionId} onchange={value=>edit([{type:'set_stone_spec',elementId:selected!.id,materialSpecVersionId:value||'unassigned:material'}])}/></div><div class="inspector-section">{#key selected.id}<StoneWorkEditor stone={selected} material={(stoneMaterials).find((m:any)=>m.id===(selected?.kind==='stone_piece'?selected.materialSpecVersionId:null))} disabled={!canEdit||isHistoric||selected.locked} onchange={edit}/>{/key}</div><div class="inspector-section"><details class="placement-details"><summary>Fertigung: Maserung, Rohplatte & Freigabeprofile</summary><label class="inspector-label">Maserungsrichtung (Grad)<input inputmode="decimal" value={selected.grainDirectionDeg??''} onchange={(event)=>edit([{type:'set_stone_spec',elementId:selected!.id,grainDirectionDeg:event.currentTarget.value?event.currentTarget.value.replace(',','.'):null}])}/></label><label class="inspector-label">Rohplatte / Charge<select use:searchableSelect={selected.stockItemId??''} value={selected.stockItemId??''} onchange={(event)=>edit([{type:'set_stone_spec',elementId:selected!.id,stockItemId:event.currentTarget.value||null}])}><option value="">Nicht zugeordnet</option>{#each stockItems as stock}<option value={stock.id}>{stock.name}</option>{/each}</select></label><h3>Freigegebene Kantenprofile</h3>{#key selected.id}<EdgeTreatmentEditor stone={selected} treatments={edgeTreatments} onchange={edit}/>{/key}</details><div class="inspector-actions"><button class="btn small" onclick={()=>addKind='machining'}>Ausschnitt / Bearbeitung ergänzen</button>{#if snapshot.kind==='memorial'}<button class="btn small" onclick={()=>addKind='inscription'}>Inschrift ergänzen</button>{/if}</div></div>{/if}
           {#if selected.kind==='inscription'}<div class="inspector-section"><h3>Namen &amp; Daten</h3><label class="inspector-label">Originaltext<textarea rows="5" value={selected.exactText} onchange={(event)=>edit([{type:'set_inscription_text',elementId:selected!.id,exactText:event.currentTarget.value}])}></textarea></label><p class="field-hint">Namen, Daten und Sonderzeichen werden unverändert gespeichert. Keine automatische Großschreibung.</p><h3>Inschrift gestalten</h3><p class="field-hint">Ziehen Sie den Text auf dem Stein an die gewünschte Stelle.<span class="keyboard-only">{' '}Mit den Pfeiltasten verschieben Sie um 1 mm, mit Umschalt um 10 mm. Alt hält das Einrasten kurz aus.</span></p><label class="inspector-label" for="inscription-design-font">Entwurfsschrift</label><select use:searchableSelect={selected.previewFontKey??'notoserif'} class="inscription-font-select" id="inscription-design-font" value={selected.previewFontKey??'notoserif'} onchange={event=>edit([{type:'set_inscription_layout',elementId:selected!.id,previewFontKey:event.currentTarget.value as any}])}>{#each planningFonts as entry}<option value={entry.key}>{entry.label}</option>{/each}</select><label class="inspector-label">Schriftfarbe<input type="color" value={selected.previewColor??'#c6a56d'} onchange={event=>edit([{type:'set_inscription_layout',elementId:selected!.id,previewColor:event.currentTarget.value}])}/></label><label class="inspector-label">Ausführung der Schrift<select value={selected.previewFinish??(selected.supplyForm==='engraved'?'paint':'metal')} onchange={event=>edit([{type:'set_inscription_layout',elementId:selected!.id,previewFinish:event.currentTarget.value as any}])}>{#each letteringFinishes as item}<option value={item.key}>{item.label}</option>{/each}</select></label><p class="field-hint">{letteringFinishes.find(item=>item.key===(selected?.kind==='inscription'?selected.previewFinish??(selected.supplyForm==='engraved'?'paint':'metal'):''))?.hint}</p><div class="inspector-actions" role="group" aria-label="Lage auf dem Stein">{#each inscriptionPresets as [key,name]}<button class="btn small" onclick={()=>placeInscription(key)}>{name}</button>{/each}</div><label class="inspector-label">Drehung (Grad)<input inputmode="decimal" value={selected.rotationDeg} onchange={event=>edit([{type:'set_inscription_layout',elementId:selected!.id,rotationDeg:event.currentTarget.value.replace(',','.') }])}/></label><details class="supplier-details"><summary>Hersteller, Ausführung und Originaldaten</summary><p class="field-hint">Die sichtbare Entwurfsschrift ist eine lizenzierte Gestaltungsvorschau. Eine gewählte Herstellerschrift wird über die Originalreferenz bestellt und gesondert geprüft.</p><label class="inspector-label">Herstellerschrift<select use:searchableSelect={selected.fontVariantVersionId} value={selected.fontVariantVersionId} onchange={(event)=>changeFont(event.currentTarget.value)}><option value="unassigned:font">Noch nicht zugeordnet</option>{#each fonts as entry}<option value={entry.version_id??entry.id}>{entry.name} · {entry.selection_ref} · {entry.supply_form==='wording'?'Schriftzug':'Einzelbuchstaben'}</option>{/each}</select></label>{#if font&&imageUrl(font)}<figure class="font-reference"><img src={imageUrl(font)!} alt={`Originale Strassacker-Bildreferenz ${font.name} ${font.selection_ref}`} loading="lazy" referrerpolicy="no-referrer"/><figcaption>{font.name} · Auswahl {font.selection_ref}<br/>Originalbild · {font.thumbnail_material==='bronze'?'Bronze':font.thumbnail_material==='aluminium'?'Aluminium':font.thumbnail_material??'Quellmaterial'} · Bildreferenz</figcaption></figure>{/if}<p class="font-warning">Keine belegten Zeichenbreiten oder Bohrpunkte. Benötigte Glyphen und der Satz werden vom Lieferanten bestätigt.</p></details><MeasurementField snapshot={activeSnapshot!} measureId={selected.requestedHeightMeasureId} label="Gewünschte Zeichenhöhe" onchange={edit} actorId={data.user?.id??''} canConfirm={canRelease} disabled={!canEdit||isHistoric}/><MeasurementField snapshot={activeSnapshot!} measureId={selected.requestedMaxWidthMeasureId} label="Maximale Schriftbreite" elementId={selected.id} field="requestedMaxWidthMeasureId" onchange={edit} actorId={data.user?.id??''} canConfirm={canRelease} disabled={!canEdit||isHistoric}/><MeasurementField snapshot={activeSnapshot!} measureId={selected.requestedLowercaseHeightMeasureId} label="Gewünschte Kleinbuchstabenhöhe" elementId={selected.id} field="requestedLowercaseHeightMeasureId" onchange={edit} actorId={data.user?.id??''} canConfirm={canRelease} disabled={!canEdit||isHistoric}/><MeasurementField snapshot={activeSnapshot!} measureId={selected.lineGapMeasureId} label="Zeilenabstand" onchange={edit} actorId={data.user?.id??''} canConfirm={canRelease} disabled={!canEdit||isHistoric}/><div class="xyz-fields two"><label>Abstand von links ({units.unit})<LengthInput inputmode="decimal" roundMm value={selected.originUV.uMm} aria-describedby="inscription-distance-hint" onchange={(e)=>changeUV('uMm',e.currentTarget.value)}/></label><label>Abstand von unten ({units.unit})<LengthInput inputmode="decimal" roundMm value={selected.originUV.vMm} aria-describedby="inscription-distance-hint" onchange={(e)=>changeUV('vMm',e.currentTarget.value)}/></label></div><p class="field-hint" id="inscription-distance-hint">Von der linken Steinkante bis zum Textbezug ({selected.alignment==='center'?'Textmitte':selected.alignment==='right'?'rechter Textrand':'linker Textrand'}) und von der Unterkante bis zur Grundlinie der letzten Zeile. Auf 1 mm gerundet angezeigt.</p><label class="inspector-label">Ausrichtung<select use:searchableSelect={selected.alignment} value={selected.alignment} onchange={(event)=>edit([{type:'set_inscription_layout',elementId:selected!.id,alignment:event.currentTarget.value as any}])}><option value="left">Links</option><option value="center">Zentriert</option><option value="right">Rechts</option></select></label><label class="inspector-label">Belegte Materialausführung<select use:searchableSelect={selected.materialArticleReference??''} value={selected.materialArticleReference??''} onchange={(event)=>edit([{type:'set_inscription_layout',elementId:selected!.id,materialArticleReference:event.currentTarget.value||null}])}><option value="">Ausführung noch offen</option>{#each fontArticles as article}<option value={article.value}>{article.label}</option>{/each}</select></label><label class="inspector-label" for="inscription-material">Konkreter Materialstand</label><ReferencePicker id="inscription-material" reference="material-versions" initial={materials} value={selected.materialSpecVersionId??''} onchange={value=>edit([{type:'set_inscription_layout',elementId:selected!.id,materialSpecVersionId:value||null}])}/><label class="inspector-label">Bestätigtes Finish<select use:searchableSelect={selected.finishSpecVersionId??''} value={selected.finishSpecVersionId??''} onchange={(event)=>edit([{type:'set_inscription_layout',elementId:selected!.id,finishSpecVersionId:event.currentTarget.value||null}])}><option value="">Noch nicht festgelegt</option>{#each finishes as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label><p class="field-hint">Nutzungsrechte und Variantenverträglichkeit müssen aus den zugehörigen Herstellerunterlagen hervorgehen.</p><a class="text-button" href="/glyph-library">Originaldaten & Befestigung verwalten</a><button class="btn small" disabled={isHistoric||selected.phase==='existing'&&!canRelease} onclick={()=>glyphLayoutOpen=true}>Geprüfte Originalzeichen zuordnen</button>{#if font?.material_references}<p class="field-hint">Belegte Quellreferenzen: {Object.entries(font.material_references).map(([key,value])=>`${key}: ${Array.isArray(value)?value.join(', '):value}`).join(' · ')}</p>{/if}</div>{/if}
@@ -678,9 +730,7 @@
       {:else}<div class="inspector-body"><h2>Varianten & Revisionen</h2><label class="inspector-label">Neue Variante<input bind:value={variantName} placeholder="Zum Beispiel Heller Naturstein"/></label><button class="btn small primary" onclick={()=>createVariant(historicalId||baseRevisionId)} disabled={!canEdit}>Aus diesem Stand anlegen</button><form class="inspector-section" onsubmit={nameRevision}><h3>Aktuellen Stand benennen</h3><label class="inspector-label">Revisionsbezeichnung<input bind:value={revisionName} maxlength="150" required placeholder="Zum Beispiel Abstimmung vom 17. Oktober" disabled={!canEdit||isHistoric||saving}/></label><button class="btn small" type="submit" disabled={!canEdit||isHistoric||saving||!revisionName.trim()}>Als benannte Revision speichern</button><p class="field-hint">Speichert einen neuen unveränderlichen Planstand. Freigaben bleiben an der jeweils geprüften ursprünglichen Revision.</p></form><div class="inspector-section"><h3>Gespeicherte Revisionen</h3>{#each revisions.filter((r:any)=>r.variant_id===snapshot!.variantId) as revision}<button class="revision-row" class:active={(historicalId||baseRevisionId)===revision.id} onclick={()=>historicalId=revision.id===baseRevisionId?'':revision.id}><strong>{revision.name??revision.label??`Revision ${revision.revision_number??revision.version??revision.id.slice(0,8)}`}</strong><small>{revision.created_at?new Date(revision.created_at).toLocaleString('de-DE'):'Unveränderlicher Planstand'}</small></button>{/each}</div></div>{/if}
     </div></WorkbenchPanel>{/if}
   </div>
-  <footer class="workbench-status"><span>{#if selected}{#if selected.locked}<Icon name="lock" size={13}/>{/if}Ausgewählt: <strong>{selectedIds.length>1?selectedIds.length+' Elemente':selected.label}</strong>{:else}{view==='3d'?'Ziehen dreht das Modell. Anklicken wählt ein Bauteil.':mode==='pan'?'Ziehen bewegt die Ansicht.':'Anklicken zum Auswählen · Ziehen zum Verschieben'}{#if !selected&&mode==='pan'&&view!=='3d'}<span class="keyboard-only"> Mit V wieder bearbeiten.</span>{/if}{/if}</span><span class="keyboard-hint">{isHistoric?'Historischer Stand · ':''}Pfeiltasten: 1 mm · Umschalt: 10 mm · Strg/⌘ S: speichern</span></footer>
-
-  {#if addKind==='bath_set'}<BathDialog snapshot={activeSnapshot!} selectedId={selectedIds[0]??null} onclose={()=>addKind=''} onadd={(ops,id)=>{applyBatch(ops,id);addKind='';}}/>{:else if addKind==='assembly'}<AssemblyDialog snapshot={activeSnapshot!} materials={stoneMaterials} selectedId={selectedIds[0]??null} onclose={()=>{addKind='';addPurpose=null;}} onadd={(ops,id)=>{applyBatch(ops,id);addKind='';addPurpose=null;}}/>{:else if addKind}<AddElementDialog initialPurpose={addPurpose??selectedPreset.purpose} initialPhase={selectedPreset.id==='memorial_existing'&&addKind==='stone_piece'&&!snapshot.elements.some(e=>e.kind==='stone_piece'&&e.phase!=='demolition')?'existing':'planned'} kind={addKind} {snapshot} {data} selectedId={selectedIds[0]??null} onprerequisite={(kind,done)=>{prerequisiteKind=kind;prerequisiteDone=done;}} onclose={()=>{addKind='';addPurpose=null;prerequisiteKind='';}} onadd={(ops,id)=>{applyBatch(ops,id);addKind='';addPurpose=null;}}/>{/if}
+  {#if addKind==='bath_set'}<BathDialog snapshot={activeSnapshot!} selectedId={selectedIds[0]??null} onclose={()=>addKind=''} onadd={(ops,id)=>{applyBatch(ops,id);addKind='';}}/>{:else if addKind==='assembly'}<AssemblyDialog snapshot={activeSnapshot!} materials={stoneMaterials} selectedId={selectedIds[0]??null} onclose={()=>{addKind='';addPurpose=null;}} onadd={(ops,id)=>{applyBatch(ops,id);addKind='';addPurpose=null;}}/>{:else if addKind}<AddElementDialog initial={startWith?.projectId===snapshot.planningProjectId?startWith.values:null} initialPurpose={addPurpose??selectedPreset.purpose} initialPhase={selectedPreset.id==='memorial_existing'&&addKind==='stone_piece'&&!snapshot.elements.some(e=>e.kind==='stone_piece'&&e.phase!=='demolition')?'existing':'planned'} kind={addKind} {snapshot} {data} selectedId={selectedIds[0]??null} onprerequisite={(kind,done)=>{prerequisiteKind=kind;prerequisiteDone=done;}} onclose={()=>{addKind='';addPurpose=null;prerequisiteKind='';startWith=null;}} onadd={(ops,id)=>{applyBatch(ops,id);addKind='';addPurpose=null;startWith=null;}}/>{/if}
   {#if prerequisiteKind}<AddElementDialog kind={prerequisiteKind} {snapshot} {data} selectedId={null} onclose={()=>prerequisiteKind=''} onadd={(ops,id)=>{applyBatch(ops,id);prerequisiteDone(id);prerequisiteKind='';}}/>{/if}
 {/if}
 
@@ -704,254 +754,69 @@
 </dialog>
 </div>
 <style>
-/* Frame: one header, one tool row, the drawing, one status line. The drawing gets the rest. */
-.studio-root { container-type:inline-size; min-width:0; color:var(--ink); --studio-ink:var(--ink); --studio-green:var(--forest); --studio-muted:var(--muted); --studio-border:var(--line) }
-.studio-root.workbench { display:flex; flex-direction:column; box-sizing:border-box; height:var(--workbench-height,calc(100dvh - 60px)); min-height:320px; overflow:hidden; overflow:clip; background:var(--paper) }
+/*
+ * The work surface: one line above, one bar of tools below, the bench in between belongs to the stone.
+ * Sheets and messages lie on top of the bench and never change its size.
+ */
+.studio-root { container-type:inline-size; min-width:0; color:var(--ink) }
+.studio-root.workbench { position:relative; display:flex; flex-direction:column; box-sizing:border-box; height:var(--workbench-height,100dvh); min-height:320px; overflow:hidden; overflow:clip; background:var(--canvas) }
 .studio-root.workbench.is-fullscreen, .studio-root.workbench:fullscreen { position:fixed; inset:0; z-index:180; width:100%; height:100dvh; min-height:0; max-height:100dvh; max-width:none; margin:0; padding:0; overscroll-behavior:contain }
-.studio-heading { flex:none; min-width:0; border-bottom:1px solid var(--line); background:var(--paper) }
-.studio-title-row { display:flex; flex-wrap:wrap; align-items:center; gap:0 6px; min-width:0; padding:5px 14px 5px 8px }
-.studio-back { display:grid; place-items:center; flex:none; width:38px; height:42px; border-radius:var(--radius-control); color:var(--muted) }
-.studio-back:hover { background:var(--wash); color:var(--ink) }
-.studio-project-title { flex:1 1 150px; min-width:0 }
-.studio-project-title h1 { margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px; font-weight:650; line-height:1.35; letter-spacing:0 }
-/* The version moves to a hidden second line where it would be cut off. */
-.studio-project-title p { display:flex; flex-wrap:wrap; align-items:center; gap:0 9px; min-width:0; height:20px; margin:0; overflow:hidden; color:var(--muted); font-size:14px; line-height:1.4; white-space:nowrap }
-.save-chip { display:inline-flex; align-items:center; gap:6px; flex:none; color:var(--muted) }
-.save-chip[data-state=conflict], .save-chip[data-state=failed] { color:var(--danger); font-weight:600 }
-.save-chip button { display:inline-flex; align-items:center; gap:5px; min-height:24px; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-decoration:underline; text-underline-offset:2px; cursor:pointer }
-.save-chip .chip-short { display:none }
-.sync-dot { flex:none; width:8px; height:8px; border-radius:50%; background:var(--success) }
-.sync-dot.unsaved { background:var(--warning) }
-.sync-dot.has-conflict { background:var(--danger) }
-.compact-variant-name { min-width:0; overflow:hidden; text-overflow:ellipsis }
-.revision-chip { flex:none; font-variant-numeric:tabular-nums }
-.heading-actions { display:flex; flex:none; align-items:center; gap:6px }
-.heading-actions .btn { min-height:40px; padding:7px 12px; font-size:14px; white-space:nowrap }
-.heading-actions .fullscreen-button { padding-inline:11px }
-@container (max-width:1330px) { .heading-actions .share-plan { padding-inline:11px } .heading-actions .share-plan span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap } }
-.heading-actions .fullscreen-button:not([aria-pressed=true]) span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-.header-history { display:flex }
-.header-history button { display:grid; place-items:center; width:36px; height:40px; padding:0; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); cursor:pointer }
-.header-history button:hover:not(:disabled) { background:var(--wash) }
-.header-history button:disabled { opacity:.35; cursor:default }
-/* Steps sit in the header when it is wide enough, otherwise on their own row below. */
-.studio-title-row > :global(.planning-flow) { order:3; flex:1 0 100% }
-/* The title gives way first, so the header stays one line; only an AI reply opens a second one. */
-@container (min-width:1090px) { .studio-project-title { flex-basis:0 } .studio-title-row > :global(.planning-flow) { order:0; flex:none } }
-@container (min-width:1090px) and (max-width:1330px) { .heading-actions .save-plan>:global(svg), .heading-actions #studio-project-actions>:global(svg:first-child) { display:none } }
+.studio-workspace { position:relative; flex:1; min-width:0; min-height:0; overflow:hidden; overflow:clip }
+.canvas-panel { container:drawing / inline-size; position:absolute; inset:0; min-width:0; overflow:hidden; overflow:clip }
+.drawing-area { position:absolute; inset:0; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; overflow:clip }
+/* What stands beside a part keeps to the free strip between open sheets and above the tools. */
+.beside-part { position:absolute; inset:0 var(--free-right,0px) var(--dock,84px) var(--free-left,0px); pointer-events:none }
+.beside-part>:global(*) { pointer-events:auto }
+.phone-selection { flex:none; padding:4px 6px; background:var(--surface-raised); box-shadow:0 -1px 0 var(--line) }
 
-.variant-bar { display:flex; flex:none; align-items:center; gap:16px; min-height:40px; padding:0 16px; overflow:auto; border-bottom:1px solid var(--line); background:var(--input-surface,var(--paper)) }
-.variant-bar>.text-button { flex:none; white-space:nowrap }
-.variant-tabs { display:flex; flex:none; align-self:stretch; gap:18px; white-space:nowrap }
-.variant-tabs a { display:flex; flex:none; align-items:center; gap:7px; min-height:40px; border-bottom:2px solid transparent; color:var(--muted); font-size:14px; font-weight:500; text-decoration:none }
-.variant-tabs a.active { border-bottom-color:var(--forest); color:var(--forest) }
-.variant-tabs small { color:var(--muted); font-size:14px; font-weight:400 }
-.variant-divider { flex:none; width:1px; height:17px; background:var(--line) }
-
-.studio-workspace { position:relative; display:grid; flex:1; grid-template-columns:248px minmax(0,1fr) 324px; min-width:0; min-height:0; overflow:hidden; overflow:clip }
-.studio-workspace.left-hidden { grid-template-columns:minmax(0,1fr) 324px }
-.studio-workspace.right-hidden { grid-template-columns:248px minmax(0,1fr) }
-.studio-workspace.left-hidden.right-hidden, .studio-root[data-compact=true] .studio-workspace { grid-template-columns:minmax(0,1fr) }
-.studio-root[data-compact=true][data-sheet=true] .studio-workspace.left-hidden:not(.right-hidden) { grid-template-columns:minmax(0,1fr) minmax(260px,min(340px,42%)) }
-.studio-root[data-compact=true][data-sheet=true] .studio-workspace.right-hidden:not(.left-hidden) { grid-template-columns:minmax(220px,min(280px,36%)) minmax(0,1fr) }
-
-.canvas-panel { container:drawing / inline-size; position:relative; min-width:0; min-height:0; height:100%; overflow:hidden; overflow:clip; background:var(--paper) }
-.canvas-grid { display:grid; grid-template:"tools" auto "paper" minmax(0,1fr) "views" auto / minmax(0,1fr); height:100% }
-.drawing-area { grid-area:paper; position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; overflow:clip }
-.editor-toolbar { grid-area:tools; display:flex; align-items:center; gap:4px; min-width:0; padding:5px 10px; border-bottom:1px solid var(--line) }
-.main-tools { display:flex; align-items:center; gap:4px; min-width:0 }
-.editor-toolbar button, .view-dock button { display:inline-flex; align-items:center; justify-content:center; flex:none; gap:7px; min-width:38px; min-height:38px; padding:6px 10px; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); font:inherit; font-size:14px; font-weight:500; line-height:1.3; white-space:nowrap; cursor:pointer }
-.editor-toolbar button :global(svg), .view-dock button :global(svg) { flex:none }
-.editor-toolbar button:hover:not(:disabled), .view-dock button:hover:not(:disabled) { background:var(--wash) }
-.editor-toolbar button:disabled, .view-dock button:disabled { opacity:.5; cursor:default }
-.editor-toolbar button:focus-visible, .view-dock button:focus-visible { outline:2px solid var(--forest); outline-offset:-2px }
-.editor-toolbar .add-tool { background:var(--forest); color:var(--on-accent); font-weight:600 }
-.editor-toolbar .add-tool:hover:not(:disabled) { background:var(--forest-dark) }
-.tool-modes, .panel-tools { display:flex; align-items:center; gap:2px }
-.tool-modes, .panel-tools { margin-left:6px; padding-left:9px; border-left:1px solid var(--line) }
-.editor-toolbar .tool-modes button.active, .editor-toolbar .panel-tools button.active { background:var(--accent-wash); color:var(--forest) }
-.mobile-panel-label { display:none }
-.tool-hint { display:flex; align-items:center; min-width:0; margin-left:auto }
-.tool-hint.with-actions { flex:1 }
-.editor-toolbar .studio-help-tool { color:var(--forest) }
-.studio-help-tool>span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-
-.view-dock { grid-area:views; display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; padding:5px 10px; border-top:1px solid var(--line); color:var(--ink); font-size:14px }
-.view-tools { display:flex; flex:none; align-items:center; gap:4px }
-.view-toggle { display:flex; flex:none; gap:2px; margin-right:4px; padding:2px; border-radius:var(--radius-control); background:var(--wash) }
-.view-dock .view-toggle button { min-height:34px; padding:5px 10px; border-radius:6px; color:color-mix(in srgb,var(--ink) 78%,var(--muted)) }
-.view-dock .view-toggle button.active { background:var(--paper); color:var(--forest); font-weight:650; box-shadow:var(--surface-shadow) }
-.studio-unit-control select { min-height:36px; min-width:60px; padding:5px 8px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); font:inherit; font-size:14px }
-.studio-unit-control>span, .view-caption { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-.view-dock .display-tool>span, .view-dock .fit-button>span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-.zoom-control { display:flex; flex:none; align-items:center; gap:0; font-variant-numeric:tabular-nums }
-.zoom-control span { min-width:46px; text-align:center }
-.zoom-control button { font-size:18px }
-
-/* Wide drawing: tools on the left and views on the right share one row. */
-@container drawing (min-width:1000px) {
-  .canvas-grid { grid-template:"tools views" auto "paper paper" minmax(0,1fr) / minmax(0,1fr) auto }
-  .view-dock { padding-left:0; border-top:0; border-bottom:1px solid var(--line) }
-}
-@container drawing (min-width:1000px) and (max-width:1270px) {
-  .editor-toolbar button, .view-dock button { padding-inline:8px }
-  .tool-modes, .panel-tools { margin-left:2px; padding-left:5px }
-  .view-dock .display-tool>:global(svg:last-child) { display:none }
-}
-@container drawing (min-width:1000px) and (max-width:1130px) {
-  .tool-modes button>span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-}
-/* Below that the views keep their own row. Tool names give way to symbols with accessible names. */
-@container drawing (max-width:700px) {
-  .tool-modes button>span, .panel-tools button>span:not(.mobile-panel-label) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-}
-.wall-visibility-tool { position:absolute; top:12px; right:12px; z-index:2; display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:7px 11px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); font:inherit; font-size:14px; cursor:pointer }
-.wall-visibility-tool:hover { border-color:var(--forest) }
-.wall-visibility-state { color:var(--muted) }
-.wall-visibility-tool[aria-checked="true"] .wall-visibility-state { color:var(--forest); font-weight:650 }
-
-.workbench-status { display:flex; flex:none; align-items:center; justify-content:space-between; gap:20px; box-sizing:border-box; min-height:30px; padding:3px 16px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; line-height:1.4 }
-.workbench-status>span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.workbench-status strong { color:var(--ink); font-weight:600 }
-.workbench-status :global(svg) { margin-right:5px; vertical-align:-2px }
-.workbench.is-fullscreen .workbench-status { min-height:44px; padding-right:150px }
-.workbench.is-fullscreen :global(.assistant-trigger) { top:auto; right:12px; bottom:3px }
-.workbench.is-fullscreen :global(.assistant-drawer) { right:12px; bottom:12px; max-height:calc(100dvh - 24px) }
-@container (max-width:1000px) { .keyboard-hint { display:none } }
-@media(pointer:coarse),(hover:none) { .keyboard-hint { display:none!important } }
-
-/* 3D: the model, and one row of camera tools below it that never covers it. */
-.canvas-panel :global(.three-stage) { flex:1; min-height:0; height:0 }
-
-.inspector>nav { display:flex; flex:none; gap:2px; padding:6px 10px; border-bottom:1px solid var(--line) }
-.inspector>nav button { display:flex; align-items:center; justify-content:center; gap:5px; min-height:38px; padding:6px 11px; border:0; border-radius:var(--radius-control); background:transparent; color:var(--muted); font:inherit; font-size:14px; font-weight:500; white-space:nowrap; cursor:pointer }
-.inspector>nav button:last-of-type { margin-left:auto }
-.inspector>nav button:hover { background:var(--wash) }
-.inspector>nav button.active { background:var(--accent-wash); color:var(--forest); font-weight:600 }
-.inspector>nav button:focus-visible { outline:2px solid var(--forest); outline-offset:-2px }
-
-.workbench-popover { position:fixed; inset:auto; box-sizing:border-box; width:min(340px,calc(100% - 24px)); max-width:calc(100% - 24px); max-height:calc(100dvh - 24px); margin:0; padding:12px; overflow:auto; border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--paper); color:var(--ink); box-shadow:var(--overlay-shadow); overscroll-behavior:contain }
-.workbench-popover h2 { margin:3px 4px 10px; font-size:16px; font-weight:650; line-height:1.4 }
-.workbench-popover h3 { margin:13px 4px 7px; font-size:14px; font-weight:600; line-height:1.5 }
-.studio-help-menu ol { display:grid; gap:16px; margin:14px 0; padding-left:24px }
-.studio-help-menu li { padding-left:4px; color:var(--ink); font-size:14px }
-.studio-help-menu li p { margin:4px 0 0; color:var(--muted); font-size:14px; line-height:1.6 }
-.studio-help-menu>button { margin-top:6px }
-
-/* Overview: existing plans first, starting a new one beside them. */
-.studio-start { display:grid; gap:20px; min-width:0 }
-.studio-entry { min-width:0; padding:20px; border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--paper) }
-.start-hint { margin-top:10px; color:var(--muted); font-size:14px; line-height:1.5 }
-.entry-intro h2 { margin:0 0 14px; font-size:19px; font-weight:650; line-height:1.3 }
-.entry-types { display:grid; grid-template-columns:1fr 1fr; gap:8px }
-.entry-types>button { display:grid; justify-items:start; align-content:start; gap:8px; min-width:0; padding:13px; border:1px solid color-mix(in srgb,var(--muted) 34%,var(--line)); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); text-align:left; cursor:pointer }
-.entry-types>button:hover { background:var(--wash) }
-.entry-types>button.chosen { border-color:var(--forest); background:var(--accent-wash); box-shadow:inset 0 0 0 1px var(--forest) }
-.entry-types button>span { min-width:0; font-size:15px; font-weight:600; line-height:1.35 }
-.entry-types button small { display:block; margin-top:3px; color:var(--muted); font-size:14px; font-weight:400; line-height:1.45 }
-.entry-types button :global(svg) { color:var(--forest) }
-.project-form { margin-top:20px }
-.project-form label { display:block; margin-bottom:16px; color:var(--ink); font-size:14px; font-weight:500 }
-.project-form label small { display:block; margin-top:6px; color:var(--muted); font-size:14px; font-weight:400; line-height:1.5 }
-.project-form :global(input), .project-form :global(select) { display:block; box-sizing:border-box; width:100%; min-height:44px; margin-top:6px; padding:9px 12px; border:1px solid color-mix(in srgb,var(--muted) 42%,var(--line)); border-radius:var(--radius-control); background:var(--input-surface,var(--paper)); color:var(--ink); font:inherit; font-size:15px; font-weight:400 }
-.project-form>.btn { width:100%; justify-content:center }
-.project-associations { margin:0 0 16px }
-.project-associations>summary { min-height:44px; padding:9px 12px }
-.project-associations>summary span { margin-left:auto; color:var(--muted); font-size:14px; font-weight:400 }
-.project-associations>label { margin-top:14px }
-.project-associations>label:last-child { margin-bottom:4px }
-.start-method { display:flex; gap:2px; min-width:0; margin:0 0 16px; padding:3px; border:0; border-radius:var(--radius-control); background:var(--wash) }
-.start-method legend { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-.start-method button { display:flex; align-items:center; justify-content:center; flex:1; gap:7px; min-width:0; min-height:40px; padding:7px 8px; border-radius:6px; color:color-mix(in srgb,var(--ink) 78%,var(--muted)); font:inherit; font-size:14px }
-.start-method button[aria-pressed=true] { background:var(--paper); color:var(--forest); font-weight:600; box-shadow:var(--surface-shadow) }
-.project-list { min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--paper) }
-.project-list>header { display:flex; align-items:baseline; justify-content:space-between; gap:15px; padding:16px 20px 0 }
-.project-list h2 { margin:0; font-size:17px; font-weight:650 }
-.project-list>header>span { color:var(--muted); font-size:14px }
-.project-search { display:flex; flex-wrap:wrap; gap:8px; padding:12px 20px 16px; border-bottom:1px solid var(--line) }
-.project-search :global(input) { flex:1; box-sizing:border-box; min-width:160px; min-height:42px; padding:8px 12px; border:1px solid color-mix(in srgb,var(--muted) 42%,var(--line)); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); font:inherit; font-size:15px }
-.project-list>a { display:flex; align-items:center; gap:14px; padding:11px 20px; border-bottom:1px solid var(--line-soft,var(--line)); color:var(--muted); text-decoration:none }
-.project-list>a:last-of-type { border-bottom:0 }
-.project-list>a:hover { background:var(--wash) }
-.project-icon { display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:var(--radius-control); background:var(--accent-wash); color:var(--forest) }
-.project-list a>span:nth-child(2) { flex:1; min-width:0 }
-.project-list strong { color:var(--ink); font-size:15px; font-weight:600; overflow-wrap:anywhere }
-.project-list small { display:block; margin-top:1px; color:var(--muted); font-size:14px; line-height:1.5 }
-.empty-projects { margin:0; padding:22px 20px; color:var(--muted); font-size:14px; line-height:1.6 }
-.project-list>footer { padding:14px 20px; border-top:1px solid var(--line); text-align:right }
-@container (min-width:980px) {
-  .studio-start { grid-template-columns:minmax(0,1fr) 400px; align-items:start }
-  .studio-start>.studio-entry { grid-column:2; grid-row:1 }
-  .studio-start>.project-list { grid-column:1; grid-row:1 }
-}
+/* Messages: over the plan, in the middle of the free strip. The drawing below stays where it is. */
+.stage-messages { position:absolute; top:6px; left:calc(var(--free-left,0px) + 12px); right:calc(var(--free-right,0px) + 12px); z-index:5; display:grid; justify-items:center; gap:8px; pointer-events:none }
+.stage-message { display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; box-sizing:border-box; max-width:min(680px,100%); padding:6px 8px 6px 14px; border-radius:var(--radius-panel); background:var(--surface-raised); color:var(--ink); box-shadow:var(--bevel),var(--cast); font-size:1rem; line-height:1.45; pointer-events:auto; animation:message-in var(--move) var(--ease) }
+@keyframes message-in { from { opacity:0; transform:translateY(-10px) } }
+.stage-message>:global(svg) { flex:none; color:var(--muted) }
+.stage-message p { flex:1 1 0; min-width:min(210px,60%); margin:0; padding:6px 0; color:inherit; white-space:pre-line; overflow-wrap:anywhere }
+.stage-message.danger { box-shadow:inset 4px 0 0 var(--danger),var(--bevel),var(--cast) } .stage-message.danger>:global(svg) { color:var(--danger) }
+.stage-message.warning, .stage-message.history { box-shadow:inset 4px 0 0 var(--warning),var(--bevel),var(--cast) } .stage-message:is(.warning,.history)>:global(svg) { color:var(--warning) }
+.message-actions { display:flex; flex-wrap:wrap; gap:0 4px }
+.message-actions button { min-height:44px; padding:6px 10px; border-radius:var(--radius-control); color:var(--forest); font-weight:600; text-align:left }
+.dismiss { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:var(--radius-control); color:var(--muted) }
+@media(hover:hover) { .message-actions button:hover, .dismiss:hover { background:var(--wash) } }
 
 @media(max-width:760px) {
-  .studio-title-row { padding:4px 8px }
-  .studio-back, .header-history { display:none }
-  .studio-project-title { flex-basis:96px; padding-left:4px }
-  /* Nothing to save: the state beside the name says so, and the name gets the room. */
-  .heading-actions .save-plan:disabled .save-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-  .studio-project-title p { gap:7px }
-  .save-chip .chip-full { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-  .save-chip .chip-short { display:inline }
-  .revision-chip { display:none }
-  .heading-actions { gap:4px }
-  .heading-actions .btn { min-height:44px; min-width:44px; padding:7px 10px; gap:5px }
-  .heading-actions #studio-project-actions>span, .heading-actions #studio-project-actions>:global(svg:last-child) { display:none }
-  .heading-actions .fullscreen-button span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-  .variant-bar { display:none }
-  .workbench:not(.is-fullscreen) .workbench-status { display:none }
-  .workbench-status>span:first-child { display:none }
-  .editor-toolbar { flex-wrap:wrap; padding:4px 6px; gap:2px }
-  .main-tools { gap:2px }
-  .editor-toolbar .add-tool { gap:4px; padding-inline:8px 10px }
-  .tool-hint.with-actions { flex:1 0 100% }
-  .tool-hint.in-3d { margin-left:auto }
-  /* No room in the row: help floats in the free corner of the drawing. */
-  .tool-hint:not(.with-actions,.in-3d) .studio-help-tool { position:absolute; right:8px; bottom:114px; z-index:3; border:1px solid var(--line); background:var(--paper) }
-  .editor-toolbar button { min-height:44px; min-width:44px; padding:6px 9px }
-  .tool-modes, .panel-tools { gap:0; margin-left:2px; padding-left:2px }
-  .editor-toolbar .panel-tools button { flex-direction:column; gap:1px; padding:3px 4px; line-height:1.2 }
-  .panel-tools button>span:not(.desktop-panel-label) { position:static!important; display:block; width:auto!important; height:auto!important; clip-path:none!important }
-  .panel-tools .desktop-panel-label { display:none }
-  .view-dock { flex-wrap:wrap; padding:4px 8px 6px; gap:4px }
-  .view-dock .view-tools { display:contents }
-  .view-dock .view-toggle { display:grid; flex:1 0 100%; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0 }
-  .view-dock .view-toggle button { min-width:0; min-height:40px; padding-inline:4px }
-  .view-dock button, .studio-unit-control select { min-height:44px; min-width:44px }
-  .studio-unit-control select { font-size:16px }
-  .view-dock .display-tool>:global(svg:last-child) { display:none }
-  .inspector>nav button { min-height:44px }
-  .workbench-popover :global(input):not([type=checkbox]) { min-height:48px; font-size:16px }
-  .workbench-popover button { min-height:48px }
-  .studio-entry { padding:16px }
-  .project-form :global(input), .project-form :global(select), .project-search :global(input) { min-height:48px; font-size:16px }
-  .project-list>header { padding:16px 16px 0 }
-  .project-search { padding:12px 16px 14px }
-  .project-list>a { min-height:60px; padding:10px 16px }
+  .studio-workspace { display:flex; flex-direction:column }
+  .canvas-panel { position:relative; inset:auto; flex:1; min-height:0 }
+  .beside-part { display:none }
+  .canvas-empty { inset:0 }
 }
-@media(max-width:360px) { .heading-actions .save-plan .save-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap } }
-@media(pointer:coarse) {
-  .heading-actions .btn, .header-history button { min-height:44px; min-width:44px }
-  .view-dock button, .view-dock .view-toggle button, .studio-unit-control select, .editor-toolbar button, .wall-visibility-tool { min-height:44px; min-width:44px }
-  .save-chip button { min-height:44px }
-}
-@media(max-height:580px) { .studio-root.is-fullscreen .variant-bar, .studio-root.is-fullscreen .variant-tabs a { min-height:32px } }
+.wall-visibility-tool { position:absolute; top:6px; right:12px; z-index:2; display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:7px 13px; border-radius:var(--radius-control); background:var(--surface-raised); box-shadow:var(--bevel),var(--contact); color:var(--ink); font-size:1rem; font-weight:500 }
+.wall-visibility-state { color:var(--muted) }
+.wall-visibility-tool[aria-checked="true"] .wall-visibility-state { color:var(--forest); font-weight:600 }
+
+.canvas-panel :global(.three-stage) { flex:1; min-height:0; height:0 }
+
+/* Menus: a plate laid on the bench, opened from the word or tool it belongs to. */
+.workbench-popover { position:fixed; inset:auto; box-sizing:border-box; width:min(340px,calc(100% - 24px)); max-width:calc(100% - 24px); max-height:calc(100dvh - 24px); margin:0; padding:8px; overflow:auto; border:0; border-radius:var(--radius-panel); background:var(--surface-raised); color:var(--ink); box-shadow:var(--bevel),var(--overlay-shadow); overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent }
+.workbench-popover:popover-open { animation:menu-in var(--move-fast) var(--ease) }
+@keyframes menu-in { from { opacity:0; transform:translateY(4px) } }
+.workbench-popover h2 { margin:10px 12px 6px; font-size:var(--type-card); line-height:1.35 }
+.workbench-popover h3 { margin:14px 12px 4px; font-size:1rem; font-weight:600; line-height:1.4 }
+.workbench-popover :is(button,a):not(.text-button) { display:flex; align-items:center; gap:12px; box-sizing:border-box; width:100%; min-height:48px; padding:7px 12px; border-radius:var(--radius-control); color:var(--ink); font-size:1rem; font-weight:500; line-height:1.35; text-align:left }
+.workbench-popover :is(button,a)>:global(svg) { flex:none; color:var(--muted) }
+.workbench-popover :is(button,a)>span { flex:1; min-width:0 }
+.workbench-popover small { display:block; color:var(--muted); font-size:var(--type-note); font-weight:400; line-height:1.4 }
+.workbench-popover button[aria-pressed=true], .workbench-popover a[aria-current=page] { background:var(--well); box-shadow:var(--pressed); font-weight:600 }
+.workbench-popover button:focus-visible, .workbench-popover a:focus-visible { outline:2px solid var(--forest); outline-offset:-2px }
+@media(hover:hover) { .workbench-popover :is(button,a):hover:not(:disabled):not([aria-pressed=true]):not([aria-current=page]) { background:var(--wash) } }
+.unit-choice { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:48px; padding:2px 12px; font-weight:500 }
+.unit-choice select { min-width:88px; min-height:44px; padding:6px 10px; border:1px solid var(--field-edge); border-radius:var(--radius-control); background:var(--input-surface); color:var(--ink) }
+.studio-help-menu ol { display:grid; gap:12px; margin:8px 12px 12px; padding:0; list-style:none }
+.studio-help-menu li p { margin-top:2px; font-size:1rem; line-height:1.5 }
+.key-list { display:grid; gap:0; margin:4px 12px 8px }
+.key-list div { display:grid; grid-template-columns:118px 1fr; gap:10px; padding:5px 0; border-top:1px solid var(--line-soft); font-size:var(--type-note); line-height:1.45 }
+.key-list dt { font-weight:600 } .key-list dd { margin:0; color:var(--muted) }
 
 /* Panels and dialogs */
-.studio-notice { display:flex; flex:none; align-items:flex-start; gap:10px; max-height:120px; overflow:auto; padding:10px 14px; color:var(--ink); background:var(--wash); font-size:14px; line-height:1.6; border-bottom:1px solid var(--line) }
-.studio-notice span { flex:1; white-space:pre-wrap }
-.studio-notice :global(svg) { flex:none; margin-top:2px }
-.studio-notice button { display:grid; place-items:center; flex:none; min-width:32px; min-height:32px; padding:0; border:0; border-radius:6px; background:transparent; color:inherit; font-size:20px; cursor:pointer }
-.studio-notice.danger, .conflict-panel { background:var(--danger-wash); color:var(--danger) }
-.studio-notice.warning { background:var(--warning-wash); color:var(--warning) }
-.conflict-panel { flex:none; max-height:180px; overflow:auto; padding:14px; border-bottom:1px solid var(--line) }
-.conflict-panel h3 { margin:0 0 7px; font-size:15px }
-.conflict-panel p { margin:0 0 10px; font-size:14px; line-height:1.6 }
-.conflict-panel>div { display:flex; flex-wrap:wrap; gap:8px }
 .text-button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 3px; border:0; background:transparent; color:var(--forest); font:inherit; font-size:14px; line-height:1.5; cursor:pointer; text-align:left }
-.historic-bar { display:flex; flex:none; align-items:center; flex-wrap:wrap; gap:8px 15px; max-height:115px; overflow:auto; padding:9px 15px; border-bottom:1px solid var(--line); background:var(--warning-wash); color:var(--warning); font-size:14px; line-height:1.5 }
-.historic-bar button { min-height:32px; padding:0; border:0; background:none; color:inherit; font:inherit; font-size:14px; text-decoration:underline; text-underline-offset:3px; cursor:pointer }
 .placement-details { margin:0; padding:0; border:0; border-bottom:1px solid var(--line) }
 :global(.app-shell) .inspector-body .placement-details>summary { min-height:46px; padding:8px 0; border:0; border-radius:0; background:none; color:var(--ink); font-size:14px; font-weight:600; cursor:pointer; line-height:1.5 }
 .placement-details[open] { padding-bottom:18px }
@@ -977,7 +842,9 @@
 .element-tree button.subtle { min-height:34px; padding-block:6px }
 .tree-empty { padding:15px 10px; color:var(--muted); font-size:14px; line-height:1.55 }
 .tree-empty p { margin:0 0 7px }
-.drawing-area>svg { display:block; flex:1; width:100%; height:0; min-height:0; touch-action:none; color-scheme:light; background:#f6f7f2; color:#202522; --forest:#315c4c; --muted:#58625b; --ink:#202522 }
+.drawing-area { background:#eceae6 }
+/* The picture of the plan may travel beyond its box for a moment; the bench below it stays. */
+.drawing-area>svg { display:block; flex:1; width:100%; height:0; min-height:0; overflow:visible; transform-origin:0 0; touch-action:none; color-scheme:light; color:#202522; --forest:#315c4c; --muted:#58625b; --ink:#202522 }
 .drawing-area>svg:focus:not(:focus-visible) { outline:none }
 .drawing-area>svg:focus-visible { outline:2px solid #315c4c; outline-offset:-3px }
 .plan-shape { cursor:pointer }
@@ -989,17 +856,11 @@
 .pan-mode:active { cursor:grabbing }
 .text-anchor { cursor:pointer }
 .snap-marker { filter:drop-shadow(0 1px 2px #fff) }
-.canvas-empty { position:absolute; inset:0; display:flex; align-items:flex-start; justify-content:center; padding:16px; text-align:center; pointer-events:none; overflow:auto }
-.canvas-empty-content { display:flex; flex-direction:column; align-items:center; box-sizing:border-box; width:min(100%,430px); margin-block:auto; padding:23px 20px; border-radius:var(--radius-panel); background:var(--paper); color:var(--ink); box-shadow:0 8px 28px #08111f12 }
-.canvas-empty button { pointer-events:auto; margin-top:12px }
-.canvas-empty h3 { margin:14px 0 8px; color:var(--ink); font-size:18px; font-weight:600; line-height:1.4 }
-.canvas-empty p { max-width:340px; margin:0; color:var(--muted); font-size:14px; line-height:1.55 }
-.start-steps { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 14px; margin:14px 0 2px; padding:0; list-style:none; color:var(--muted); font-size:14px; line-height:1.4 }
-.start-steps li { display:inline-flex; align-items:center; gap:6px; white-space:nowrap }
-.start-steps li span { display:inline-grid; place-items:center; flex:none; width:20px; height:20px; border-radius:50%; background:var(--wash); color:var(--muted); font-size:14px; font-weight:650; font-variant-numeric:tabular-nums }
-.start-steps li.current { color:var(--ink); font-weight:600 }
-.start-steps li.current span { background:var(--forest); color:var(--on-accent) }
-.plan-mark { display:grid; place-items:center; width:46px; height:50px; border-radius:22px 22px 6px 6px; background:var(--wash); color:var(--forest) }
+.canvas-empty { position:absolute; inset:0 0 var(--dock,84px); display:grid; place-items:center; padding:16px; overflow:auto; text-align:center; pointer-events:none }
+.canvas-empty-content { display:grid; justify-items:center; gap:10px; max-width:400px }
+.canvas-empty :is(h2,h3) { font-size:var(--type-list); line-height:1.2 }
+.canvas-empty p { max-width:36ch; font-size:1rem; line-height:1.5 }
+.canvas-empty button { margin-top:10px; pointer-events:auto }
 .inspector { display:flex; flex:1; flex-direction:column; min-height:0; min-width:0; overflow:hidden; background:var(--paper) }
 .inspector-body { flex:1; min-height:0; min-width:0; padding:19px 16px 26px; overflow:auto; overscroll-behavior:contain }
 .inspector-body h2 { margin:0 0 13px; color:var(--ink); font-size:17px; font-weight:600; line-height:1.4; overflow-wrap:anywhere }
@@ -1090,28 +951,17 @@
 .bom-panel td button { min-height:36px; padding:0; border:0; background:none; color:var(--forest); font:inherit; text-align:left; cursor:pointer }
 .bom-panel footer { padding:16px; color:var(--muted); font-size:14px; line-height:1.55 }
 .inscription-font-select { box-sizing:border-box; width:100%; min-height:40px; margin:0 0 16px; padding:10px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--input-surface,var(--paper)); color:var(--ink); font:inherit; font-size:14px }
-.project-menu>button, .project-menu>a { display:flex; align-items:center; gap:10px; box-sizing:border-box; width:100%; min-height:42px; padding:9px 10px; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); font:inherit; font-size:14px; line-height:1.5; text-align:left; text-decoration:none; cursor:pointer }
-.project-menu>button :global(svg), .project-menu>a :global(svg) { flex:none; color:var(--muted) }
-.project-menu>button:hover, .project-menu>a:hover { background:var(--wash) }
-.project-menu>button:disabled { opacity:.45; cursor:default }
-.project-menu small { display:block; margin-top:3px; color:var(--muted); font-size:14px; line-height:1.5 }
-.project-menu-title { margin:0 4px 5px; color:var(--ink); font-size:15px; font-weight:600; line-height:1.5; overflow-wrap:anywhere }
-.project-menu-state { margin:0 4px 10px; color:var(--muted); font-size:14px; line-height:1.6; overflow-wrap:anywhere }
-.project-variants { margin-top:8px; border-top:1px solid var(--line-soft,var(--line)) }
-.project-variants summary { min-height:44px; padding:11px 8px; box-sizing:border-box; font-size:14px; font-weight:500; line-height:1.6; cursor:pointer }
-.project-variants nav { display:grid; gap:3px; margin:0 0 8px }
-.project-variants a, .project-variants button { display:flex; align-items:center; gap:7px; box-sizing:border-box; width:100%; min-height:42px; padding:9px 10px; border:0; border-radius:var(--radius-control); background:transparent; color:var(--ink); font:inherit; font-size:14px; line-height:1.5; text-align:left; text-decoration:none; cursor:pointer }
+.project-menu-title { margin:0 12px 2px; color:var(--ink); font-size:1rem; font-weight:600; line-height:1.4; overflow-wrap:anywhere }
+.project-menu-state { margin:0 12px 8px; color:var(--muted); font-size:var(--type-note); line-height:1.5; overflow-wrap:anywhere }
+.project-variants { margin-top:4px; border-top:1px solid var(--line-soft) }
+.project-variants summary { min-height:48px; padding:11px 12px; font-size:1rem; font-weight:500; line-height:1.6 }
 .project-variants a { justify-content:space-between; overflow-wrap:anywhere }
-.project-variants a.active { background:var(--accent-wash); color:var(--forest) }
-.project-variants a:hover, .project-variants button:hover { background:var(--wash) }
-.project-variants button:disabled { opacity:.45; cursor:default }
-.popover-divider { height:1px; margin:9px 2px; background:var(--line-soft,var(--line)) }
-.popover-hint, .canvas-disclaimer { margin:0 4px 12px; color:var(--muted); font-size:14px; line-height:1.55 }
-.editing-hint { display:block; margin-top:7px }
-.compact-check { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 4px; color:var(--ink); font-size:14px; line-height:1.6; cursor:pointer }
+.project-variants a.active { background:var(--well); box-shadow:var(--pressed) }
+.popover-divider { height:1px; margin:8px 12px; background:var(--line-soft,var(--line)) }
+.popover-hint { margin:4px 12px 10px; color:var(--muted); font-size:var(--type-note); line-height:1.5 }
+.compact-check { display:flex; align-items:center; gap:12px; min-height:48px; padding:6px 12px; border-radius:var(--radius-control); color:var(--ink); font-size:1rem; line-height:1.4; cursor:pointer }
 .compact-check :global(input) { flex:none; width:17px; height:17px; accent-color:var(--forest) }
-.compact-check small { display:block; color:var(--muted); font-size:14px; line-height:1.6 }
-.grid-width { margin:5px 4px 10px }
+.grid-width { margin:5px 12px 10px }
 .grid-width :global(input) { max-width:140px }
 .library-section { margin:28px 0; padding:25px 0; border-top:1px solid var(--line) }
 .library-section h2 { margin:0 0 9px; font-size:18px; font-weight:600 }
@@ -1142,27 +992,14 @@
 .studio-root[data-compact=true] .selection-tools label, .studio-root[data-compact=true] .selection-tools button { min-height:48px; font-size:14px }
 .studio-root[data-compact=true] .inspector-actions .btn, .studio-root[data-compact=true] .inspector-footer .btn, .studio-root[data-compact=true] .delete-element, .studio-root[data-compact=true] .check-item .text-button { min-height:48px }
 @media(max-width:720px) {
-  .canvas-empty { inset:0; padding:12px }
-  .canvas-empty-content { padding:15px 14px }
-  .canvas-empty h3 { margin-top:8px; font-size:16px }
-  .canvas-empty p { font-size:14px; line-height:1.6 }
-  .canvas-empty .plan-mark { display:none }
-  .canvas-empty .btn { min-height:44px; font-size:14px }
   .inspector-body { position:relative; padding:20px 17px 25px }
   .inspector-empty { padding:27px 19px }
   .inspector-empty p { font-size:14px }
-  .project-menu>a, .project-variants a, .compact-check { min-height:48px }
   .compact-check :global(input) { width:19px; height:19px }
-  .project-menu small { font-size:14px }
   .order-context a { min-height:44px }
   .leave-actions { display:grid; grid-template-columns:1fr }
   .leave-actions button { min-height:48px; justify-content:center }
   .studio-leave-dialog { padding:22px }
-}
-@media(max-height:580px) {
-  .canvas-empty-content { padding:12px 15px }
-  .canvas-empty .plan-mark { display:none }
-  .canvas-empty h3 { margin:0 0 6px; font-size:15px }
 }
 @media(prefers-reduced-motion:reduce) {
   .studio-root :global(*) { scroll-behavior:auto!important }
@@ -1177,29 +1014,14 @@
 @media(pointer:coarse),(hover:none) {
   .keyboard-only { display:none!important }
 }
-.add-menu>div, .advanced-tools>div { display:grid; grid-template-columns:minmax(0,1fr); gap:5px }
-.add-menu button, .inspector-menu button { display:flex; align-items:center; gap:10px; width:100%; min-height:53px; padding:11px; border:0; border-radius:var(--radius-panel); background:transparent; color:var(--ink); font:inherit; text-align:left; cursor:pointer }
-.add-menu button>span, .inspector-menu button>span { display:grid; flex:1; gap:4px }
-.add-menu button strong, .inspector-menu button strong { font-size:14px; font-weight:550 }
-.add-menu button small, .inspector-menu button small { font-size:14px; color:var(--muted); line-height:1.5 }
-.add-menu button:hover, .inspector-menu button:hover { background:var(--wash) }
-.add-menu button:disabled { opacity:.45; cursor:default }
-.add-menu button:focus-visible, .inspector-menu button:focus-visible { outline:2px solid var(--forest); outline-offset:-2px }
-.advanced-tools { margin-top:9px; padding-top:10px; border-top:1px solid var(--line) }
-.advanced-tools summary { min-height:36px; cursor:pointer; font-size:14px; color:var(--ink); line-height:1.6 }
+.add-menu>div, .advanced-tools>div { display:grid; grid-template-columns:minmax(0,1fr) }
+.add-menu button strong { font-weight:600 }
+.add-menu button>:global(svg:first-child) { color:var(--forest) }
+.advanced-tools { margin-top:4px; border-top:1px solid var(--line-soft) }
+.advanced-tools summary { min-height:48px; padding:11px 12px; font-size:1rem; font-weight:500; line-height:1.6 }
 .inspector-body fieldset>.inspector-section:first-child { margin-top:4px; padding-top:0; border-top:0 }
 .inspector-body fieldset>details>summary { font-size:14px }
 .inspector-body .inspector-section h3 { font-size:14px }
 .inspector-body .inspector-kind { font-size:14px }
-@media(max-width:760px) {
-  .add-menu button, .inspector-menu button { min-height:58px }
-  .add-menu button strong { font-size:14px }
-  .add-menu button small { font-size:14px }
-}
-.drawing-area>svg { background:#f7f8fa }
 .inspector-body { position:relative; padding:20px 18px 26px }
-.workbench .add-menu .from-manufacturer { margin-top: 5px; border-top: 1px solid var(--line-soft); }
-@media(pointer:coarse) {
-  .mobile-history button { min-height:44px; min-width:44px }
-}
 </style>

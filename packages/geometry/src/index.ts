@@ -36,3 +36,4 @@ export * from './wall-face.js';
 export * from './covering-follow.js';
 export * from './plan-dimensions.js';
 export * from './ceiling.js';
+export * from './plan-picture.js';

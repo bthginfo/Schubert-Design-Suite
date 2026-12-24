@@ -1,57 +1,82 @@
 <script lang="ts">
-  import {searchableSelect,visibleFieldControl} from '#lib/client/searchable-select.ts';
-  import {scrollRegion} from '#lib/client/scroll-region.ts';
-  import {tick,untrack} from 'svelte';
-  import {refreshAll} from '$app/navigation';import {command,display} from '#lib/client/api.ts';import type {AppData} from '#lib/client/types.ts';import {orderParts} from '#lib/client/time-format.ts';import Icon from './Icon.svelte';
-  let {data,initialOrderId='',initialWorkPackageId='',activity=''}:{data:AppData;initialOrderId?:string;initialWorkPackageId?:string;activity?:string}=$props();let selectedOrder=$state('');let workPackage=$state(untrack(()=>initialWorkPackageId));let performedOn=$state(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date()));let description=$state('');let quantity=$state('');let unit=$state('piece');let busy=$state(false);let error=$state('');let reportSaved=$state(false);
+  import {tick, untrack} from 'svelte';
+  import {refreshAll} from '$app/navigation';
+  import {command, display} from '#lib/client/api.ts';
+  import {searchableSelect, visibleFieldControl} from '#lib/client/searchable-select.ts';
+  import {dayPhrase} from '#lib/client/time-day.ts';
+  import {businessDay, orderParts} from '#lib/client/time-format.ts';
+  import type {AppData} from '#lib/client/types.ts';
+  import Icon from './Icon.svelte';
+  /** One sentence about the work. Order and day are known from the running time; they are named and can be changed, not asked for. */
+  let {data, initialOrderId = '', initialWorkPackageId = '', activity = ''}: {data: AppData; initialOrderId?: string; initialWorkPackageId?: string; activity?: string} = $props();
+  const today = businessDay(new Date());
+  let selectedOrder = $state(''), workPackage = $state(untrack(() => initialWorkPackageId)), performedOn = $state(today), description = $state(''), quantity = $state(''), unit = $state('piece');
+  let changing = $state(false), counting = $state(false), busy = $state(false), error = $state(''), reportSaved = $state(false);
   // The confirmation stays beside the button until the next entry is started.
-  let confirmation=$state('');let fieldErrors=$state<{order?:string;description?:string;quantity?:string}>({});
+  let confirmation = $state(''), fieldErrors = $state<{order?: string; description?: string; quantity?: string}>({});
+  const orderId = $derived(selectedOrder || initialOrderId), orders = $derived(data.lookups?.orders || []), packages = $derived(data.lookups?.['work-packages'] || []);
+  const orderText = $derived.by(() => { const name = orders.find(order => order.id === orderId)?.name ?? (orderId ? display(orderId, 'order_id', data) : ''), parts = orderParts(name); return parts.title || parts.number; });
+  const packageText = $derived(packages.find(item => item.id === workPackage)?.name ?? '');
   // The time page lists only the caller's own reports and omits employee_id; other pages keep the filter.
-  const ownReports=$derived((data.related?.work_reports??[]).filter(report=>report.employee_id===undefined||report.employee_id===data.context?.employeeId));
-  const units:Record<string,string>={piece:'Stück',m:'m',m2:'m²',m3:'m³',kg:'kg',h:'h',package:'Pauschale'};
-  function startEntry(){confirmation='';}
-  function firstWords(text:string,count=8){const words=text.trim().split(/\s+/);return words.slice(0,count).join(' ')+(words.length>count?' …':'');}
-  async function focusField(id:string){await tick();const node=visibleFieldControl(document.getElementById(id));node?.focus();node?.scrollIntoView({block:'center'});}
-  async function save(event:SubmitEvent){
-    event.preventDefault();if(busy)return;error='';
-    const orderId=selectedOrder||initialOrderId;const text=description.trim();const amount=quantity.trim().replace(',','.');
-    const problems:typeof fieldErrors={};
-    if(!reportSaved){if(!orderId)problems.order='Bitte wählen Sie den Auftrag, zu dem die Rückmeldung gehört.';if(text.length<3)problems.description='Bitte beschreiben Sie kurz, was erledigt wurde (mindestens 3 Zeichen).';}
-    if(amount!==''&&!(Number(amount)>0))problems.quantity='Bitte eine Menge größer als 0 eingeben, zum Beispiel 3,5.';
-    fieldErrors=problems;
-    if(problems.order||problems.description||problems.quantity){confirmation='';await focusField(problems.order?'report-order':problems.description?'report-description':'report-quantity');return;}
-    busy=true;confirmation='';
-    try{
-      if(!reportSaved){await command('workforce.time.report',undefined,{order_id:orderId,work_package_id:workPackage||undefined,performed_on:performedOn,description});reportSaved=true;}
-      if(amount!=='')await command('workforce.time.quantity',undefined,{order_id:orderId,work_package_id:workPackage||undefined,performed_on:performedOn,quantity:amount,unit,activity:activity||description});
-      const order=orderParts(display(orderId,'order_id',data)).number;
-      confirmation=`${order} · „${firstWords(text)}“${amount!==''?` · ${quantity.trim()} ${units[unit]??unit}`:''}`;
-      description='';quantity='';reportSaved=false;await refreshAll().catch(()=>{});
-    }catch(e){error=(reportSaved?'Der Bericht ist bereits gespeichert. Die Menge konnte noch nicht übernommen werden. ':'')+(e instanceof Error?e.message:'Bitte versuchen Sie es erneut.');}
-    finally{busy=false;}
+  const ownReports = $derived((data.related?.work_reports ?? []).filter(report => report.employee_id === undefined || report.employee_id === data.context?.employeeId));
+  const amounts = $derived(data.related?.time_quantity_entries ?? []);
+  const units: Record<string, string> = {piece: 'Stück', m: 'Meter', m2: 'Quadratmeter', m3: 'Kubikmeter', kg: 'Kilogramm', h: 'Stunden', package: 'Pauschale'};
+  const capital = (text: string) => text.charAt(0).toLocaleUpperCase('de') + text.slice(1);
+  async function focusField(id: string) { await tick(); const node = visibleFieldControl(document.getElementById(id)); node?.focus(); node?.scrollIntoView({block: 'center'}); }
+  async function save(event: SubmitEvent) {
+    event.preventDefault(); if (busy) return; error = '';
+    const text = description.trim(), amount = quantity.trim().replace(',', '.'), problems: typeof fieldErrors = {};
+    if (!reportSaved) { if (!orderId) problems.order = 'Bitte wählen Sie den Auftrag, zu dem die Rückmeldung gehört.'; if (text.length < 3) problems.description = 'Bitte beschreiben Sie kurz, was erledigt wurde (mindestens 3 Zeichen).'; }
+    if (amount !== '' && !(Number(amount) > 0)) problems.quantity = 'Bitte eine Menge größer als 0 eingeben, zum Beispiel 3,5.';
+    fieldErrors = problems;
+    if (problems.order || problems.description || problems.quantity) { confirmation = ''; if (problems.order) changing = true; if (problems.quantity) counting = true; await focusField(problems.order ? 'report-order' : problems.description ? 'report-description' : 'report-quantity'); return; }
+    busy = true; confirmation = '';
+    try {
+      if (!reportSaved) { await command('workforce.time.report', undefined, {order_id: orderId, work_package_id: workPackage || undefined, performed_on: performedOn, description}); reportSaved = true; }
+      if (amount !== '') await command('workforce.time.quantity', undefined, {order_id: orderId, work_package_id: workPackage || undefined, performed_on: performedOn, quantity: amount, unit, activity: activity || description});
+      confirmation = `Gespeichert für ${orderText}${amount !== '' ? `, ${quantity.trim()} ${units[unit] ?? unit}` : ''}.`;
+      description = ''; quantity = ''; reportSaved = false; changing = counting = false; await refreshAll().catch(() => {});
+    } catch (cause) { error = (reportSaved ? 'Der Bericht ist bereits gespeichert. Die Menge konnte noch nicht übernommen werden. ' : '') + (cause instanceof Error ? cause.message : 'Bitte versuchen Sie es erneut.'); }
+    finally { busy = false; }
   }
 </script>
-<section class="panel"><header class="panel-header"><div><h2>Was wurde erledigt?</h2><p>Eine kurze Rückmeldung ergänzt Ihre Zeit. Sie können sie auch später nachtragen.</p></div><Icon name="pen" size={18}/></header>
-<form class="panel-body" onsubmit={save} novalidate><div class="field-grid">
-  <div class="field"><label for="report-order">Auftrag *</label><select use:searchableSelect={selectedOrder||initialOrderId} id="report-order" value={selectedOrder||initialOrderId} onchange={e=>{selectedOrder=e.currentTarget.value;fieldErrors.order=undefined;startEntry();}} required disabled={reportSaved} aria-invalid={fieldErrors.order?'true':undefined} aria-describedby={fieldErrors.order?'report-order-error':undefined}><option value="">Auftrag auswählen</option>{#each data.lookups?.orders||[] as order}<option value={order.id}>{order.name}</option>{/each}</select>{#if fieldErrors.order}<span class="field-error" id="report-order-error">{fieldErrors.order}</span>{:else}<span class="field-help">Wählen Sie den Auftrag, an dem Sie tatsächlich gearbeitet haben.</span>{/if}</div>
-  <div class="field"><label for="report-performed">Leistungstag *</label><input id="report-performed" type="date" bind:value={performedOn} oninput={startEntry} required disabled={reportSaved}/></div>
-  {#if data.lookups?.['work-packages']?.length}<div class="field full"><label for="report-package">Arbeitspaket · optional</label><select use:searchableSelect={workPackage} id="report-package" bind:value={workPackage} disabled={reportSaved}><option value="">Gesamter Auftrag</option>{#each data.lookups['work-packages'] as work}<option value={work.id}>{work.name}</option>{/each}</select></div>{/if}
-  <div class="field full"><label for="report-description">Ihre Rückmeldung *</label><textarea id="report-description" bind:value={description} oninput={()=>{fieldErrors.description=undefined;startEntry();}} required minlength="3" disabled={reportSaved} aria-invalid={fieldErrors.description?'true':undefined} aria-describedby={fieldErrors.description?'report-description-error':'report-description-help'} placeholder="Zum Beispiel: Aufmaß im Erdgeschoss abgeschlossen. Eine Anschlussposition ist noch mit dem Kunden zu klären."></textarea>{#if fieldErrors.description}<span class="field-error" id="report-description-error">{fieldErrors.description}</span>{:else}<span class="field-help" id="report-description-help">Was ist fertig, was ist offen? Eine kurze sachliche Beschreibung genügt.</span>{/if}</div>
-  <div class="field"><label for="report-quantity">Erbrachte Menge · optional</label><input id="report-quantity" inputmode="decimal" bind:value={quantity} oninput={()=>{fieldErrors.quantity=undefined;startEntry();}} aria-invalid={fieldErrors.quantity?'true':undefined} aria-describedby={fieldErrors.quantity?'report-quantity-error':'report-quantity-help'}/>{#if fieldErrors.quantity}<span class="field-error" id="report-quantity-error">{fieldErrors.quantity}</span>{:else}<span class="field-help" id="report-quantity-help">Zum Beispiel 3,5. Die Menge ist von Ihrer Arbeitszeit getrennt.</span>{/if}</div>
-  <div class="field"><label for="report-unit">Passende Einheit</label><select use:searchableSelect={unit} id="report-unit" bind:value={unit}><option value="piece">Stück</option><option value="m">Meter</option><option value="m2">Quadratmeter</option><option value="m3">Kubikmeter</option><option value="kg">Kilogramm</option><option value="h">Stunden</option><option value="package">Pauschale</option></select></div>
-</div>
-<div class="save-row mt"><button type="submit" class="btn primary" disabled={busy}>{busy?'Wird gespeichert …':reportSaved?'Offene Menge speichern':'Rückmeldung speichern'}<Icon name="check" size={16}/></button>
-  <div class="save-result" role="status" aria-atomic="true">{#if confirmation}<Icon name="check" size={16}/><p><strong>Rückmeldung gespeichert</strong><span class="save-summary">{confirmation}</span></p>{/if}</div>
-</div>
-{#if error}<div class="notice error mt" role="alert"><Icon name="alert"/><div>{error}</div></div>{/if}
-<p class="field-help mt">Die Rückmeldung benötigt eine Serververbindung. Ihre lokale Zeiterfassung können Sie davon unabhängig fortsetzen.</p></form>{#if ownReports.length}<div class="panel-body" style="border-top:1px solid var(--line)"><h3 style="font-size:16px;margin-bottom:20px">Meine letzten Rückmeldungen</h3>{#each ownReports.slice(0,8) as report}<article class="timeline-item"><h3>{display(report.order_id,'order_id',data)}</h3><p>{display(report.performed_on,'date')}</p><p style="white-space:pre-wrap">{report.description}</p></article>{/each}</div>{/if}{#if data.related?.time_quantity_entries?.length}<div class="panel-body" style="border-top:1px solid var(--line)"><h3 style="font-size:16px;margin-bottom:18px">Meine letzten Leistungsangaben</h3><div class="table-scroll" use:scrollRegion={'Meine Leistungsangaben'}><table class="data-table"><thead><tr><th>Tag</th><th>Auftrag</th><th>Menge</th><th>Leistung</th></tr></thead><tbody>{#each data.related.time_quantity_entries.slice(0,10) as entry}<tr><td>{display(entry.performed_on,'date')}</td><td>{display(entry.order_id,'order_id',data)}</td><td>{display(entry.quantity,'quantity')} {display(entry.unit)}</td><td>{display(entry.activity,'activity')}</td></tr>{/each}</tbody></table></div></div>{/if}</section>
+<section class="panel" aria-labelledby="report-title">
+  <header class="panel-header"><h2 id="report-title">Was wurde erledigt?</h2></header>
+  <form onsubmit={save} novalidate>
+    {#if orderId && !changing}<p class="for"><span>Für <strong>{orderText}</strong>{packageText ? `, ${packageText}` : ''}, {dayPhrase(performedOn, today)}</span><button type="button" class="text-link" disabled={reportSaved} onclick={() => { changing = true; void focusField('report-order'); }}>Ändern</button></p>
+    {:else}<div class="field-grid">
+      <div class="field"><label for="report-order">Auftrag *</label><select use:searchableSelect={orderId} id="report-order" value={orderId} onchange={event => { selectedOrder = event.currentTarget.value; fieldErrors.order = undefined; confirmation = ''; }} required disabled={reportSaved} aria-invalid={fieldErrors.order ? 'true' : undefined} aria-describedby={fieldErrors.order ? 'report-order-error' : undefined}><option value="">Auftrag auswählen</option>{#each orders as order (order.id)}<option value={order.id}>{order.name}</option>{/each}</select>{#if fieldErrors.order}<span class="field-error" id="report-order-error">{fieldErrors.order}</span>{/if}</div>
+      <div class="field"><label for="report-performed">Tag *</label><input id="report-performed" type="date" max={today} bind:value={performedOn} oninput={() => confirmation = ''} required disabled={reportSaved}/></div>
+      {#if packages.length}<div class="field full"><label for="report-package">Arbeitspaket</label><select use:searchableSelect={workPackage} id="report-package" bind:value={workPackage} disabled={reportSaved}><option value="">Gesamter Auftrag</option>{#each packages as work (work.id)}<option value={work.id}>{work.name}</option>{/each}</select></div>{/if}
+    </div>{/if}
+    <div class="field"><textarea id="report-description" aria-label="Was wurde erledigt?" bind:value={description} oninput={() => { fieldErrors.description = undefined; confirmation = ''; }} required minlength="3" rows="3" disabled={reportSaved} aria-invalid={fieldErrors.description ? 'true' : undefined} aria-describedby={fieldErrors.description ? 'report-description-error' : undefined} placeholder="Was ist fertig, was ist noch offen?"></textarea>{#if fieldErrors.description}<span class="field-error" id="report-description-error">{fieldErrors.description}</span>{/if}</div>
+    {#if counting}<div class="amount"><div class="field"><label for="report-quantity">Menge</label><input id="report-quantity" inputmode="decimal" placeholder="3,5" bind:value={quantity} oninput={() => { fieldErrors.quantity = undefined; confirmation = ''; }} aria-invalid={fieldErrors.quantity ? 'true' : undefined} aria-describedby={fieldErrors.quantity ? 'report-quantity-error' : undefined}/></div><div class="field"><label for="report-unit">Einheit</label><select use:searchableSelect={unit} id="report-unit" bind:value={unit}>{#each Object.entries(units) as [value, name] (value)}<option {value}>{name}</option>{/each}</select></div>{#if fieldErrors.quantity}<span class="field-error" id="report-quantity-error">{fieldErrors.quantity}</span>{/if}</div>{/if}
+    {#if error}<div class="notice error" role="alert"><Icon name="alert"/><div>{error}</div></div>{/if}
+    <div class="save-row"><button type="submit" class="btn primary" disabled={busy}>{busy ? 'Wird gespeichert …' : reportSaved ? 'Offene Menge speichern' : 'Rückmeldung speichern'}</button>{#if !counting}<button type="button" class="btn" onclick={() => { counting = true; void focusField('report-quantity'); }}><Icon name="plus" size={16}/>Menge angeben</button>{/if}<p class="save-result" role="status" aria-atomic="true">{#if confirmation}<Icon name="check" size={18}/><span>{confirmation}</span>{/if}</p></div>
+  </form>
+  {#if ownReports.length}<h3>Zuletzt gemeldet</h3><ul>{#each ownReports.slice(0, 5) as report (report.id)}{@const parts = orderParts(display(report.order_id, 'order_id', data))}<li><span class="when">{capital(dayPhrase(String(report.performed_on).slice(0, 10), today).replace(/^am /, ''))}</span><span><strong>{parts.title || parts.number}</strong><span class="text">{report.description}</span></span></li>{/each}</ul>{/if}
+  {#if amounts.length}<details><summary>Gemeldete Mengen</summary><ul>{#each amounts.slice(0, 10) as entry (entry.id)}{@const parts = orderParts(display(entry.order_id, 'order_id', data))}<li><span class="when">{capital(dayPhrase(String(entry.performed_on).slice(0, 10), today).replace(/^am /, ''))}</span><span><strong>{display(entry.quantity, 'quantity')} {units[entry.unit] ?? display(entry.unit)}</strong><span class="text">{parts.title || parts.number}, {display(entry.activity, 'activity')}</span></span></li>{/each}</ul></details>{/if}
+</section>
 <style>
-.save-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
-.save-result{display:flex;align-items:flex-start;gap:8px;flex:1 1 220px;min-width:0;color:var(--forest)}
-.save-result:empty{flex:0 1 0}
-.save-result :global(svg){flex:none;margin-top:3px}
-.save-result p{min-width:0;margin:0;font-size:14px;line-height:1.5}
-.save-result strong{display:block;font-weight:600}
-.save-summary{display:block;overflow:hidden;color:var(--ink);text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:760px){.save-row .btn{width:100%}.save-result{flex-basis:100%}}
+  form { display: grid; gap: 14px; padding: 16px 0 6px; }
+  .for { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; }
+  .for strong { color: var(--ink); }
+  .for .text-link { min-height: 44px; }
+  .field-grid { margin: 0; }
+  textarea { min-height: 104px; }
+  .amount { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 0 14px; }
+  .amount .field-error { grid-column: 1 / -1; }
+  .notice { margin: 0; }
+  .save-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+  .save-result { display: flex; align-items: flex-start; gap: 8px; min-width: 0; color: var(--forest); font-weight: 600; }
+  .save-result :global(svg) { flex: none; margin-top: 3px; }
+  h3 { margin: 26px 0 4px; font-size: var(--type-card); }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr); gap: 2px 14px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+  li strong, .text { display: block; overflow-wrap: anywhere; }
+  li strong { font-weight: 600; }
+  .when, .text { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .text { white-space: pre-wrap; }
+  summary { display: flex; align-items: center; min-height: 52px; }
+  @media (max-width: 760px) { .save-row .btn { flex: 1 1 100%; } li { grid-template-columns: minmax(0, 1fr); } }
 </style>

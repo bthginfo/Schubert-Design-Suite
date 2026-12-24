@@ -422,7 +422,7 @@
         onclick={onclose}><Icon name="close" /></button
       >
     </header>
-    <form onsubmit={submit} style="display:contents">
+    <form method="post" onsubmit={submit} style="display:contents">
       <div class="modal-body">
         {#if error}<div class="notice error" role="alert">
             <Icon name="alert" />

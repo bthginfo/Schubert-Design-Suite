@@ -1,11 +1,11 @@
 <script lang="ts">
- import {accentNames,accentPalette,appearanceModes,appearanceStyle,railTint,surfacePalette,type Appearance} from '@schubert/contracts';
+ import {accentNames,accentPalette,appearanceModes,appearanceStyle,railPalette,surfacePalette,type Appearance} from '@schubert/contracts';
  import Icon from './Icon.svelte';
  import AccentName from './AccentName.svelte';
  let {accent=$bindable<Appearance['accent']>('forest'),mode=$bindable<Appearance['mode']>('light'),disabled=false}:{accent?:Appearance['accent'];mode?:Appearance['mode'];disabled?:boolean}=$props();
  const uid=$props.id();
  /** The thumbnails use the real surfaces, so they never drift from the theme they announce. */
- const thumbnail=(surface:'light'|'dark')=>{const p=surfacePalette[surface];return `--t-rail:${railTint(accent)};--t-canvas:${p.canvas};--t-paper:${p.paper};--t-line:${p.line};--t-ink:${p.muted}`;};
+ const thumbnail=(surface:'light'|'dark')=>{const p=surfacePalette[surface];return `--t-rail:${railPalette.stone};--t-canvas:${p.canvas};--t-paper:${p.paper};--t-line:${p.line};--t-ink:${p.muted}`;};
 </script>
 <div class="appearance-picker">
  <fieldset {disabled}><legend>Akzentfarbe</legend><p>Für Buttons, Links und Ihre aktuelle Auswahl.</p><div class="accent-choices">

@@ -37,9 +37,11 @@ export function entitlementHref(employeeId:string,year:number,draft:boolean):str
 /** Way from an open document to its payment. */
 export function paymentHref(kind:'receivable'|'payable',id:string):string{return '/payments?'+new URLSearchParams({create:'1',[kind+'_id']:id});}
 
-export function dispatchCreateContext(day:string,employeeId?:string):Row{
- if(!calendarDate(day))return {};
- return {starts_at:day+'T08:00',ends_at:day+'T09:00',...(employeeId?{employee_id:employeeId}:{})};
+/** A free place on the planning board. Without exact times the first hour of the working day is proposed. */
+export function dispatchCreateContext(day:string,employeeId?:string,from=480,to=from+60):Row{
+ if(!calendarDate(day)||!(from>=0&&to>from&&to<1440))return {};
+ const at=(minutes:number)=>`${day}T${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`;
+ return {starts_at:at(from),ends_at:at(to),...(employeeId?{employee_id:employeeId}:{})};
 }
 
 /** Carries only relations the target knows: a list refuses a filter it cannot apply instead of showing everything. */
