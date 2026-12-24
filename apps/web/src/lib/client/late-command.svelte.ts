@@ -39,18 +39,17 @@ class LateCommands {
     if (this.#waiting) this.settled.delete(this.#waiting.key);
     this.#waiting = null; this.offered = null;
   }
-  /** Sends what is waiting. A closing page hands the request over to the browser, which finishes it. */
-  async flush(closing = false) {
+  /**
+   * Sends what is waiting. When the page closes or goes into the background, as on a phone that is put away, the browser
+   * finishes the request; a page that comes back shows what became of it.
+   */
+  async flush(leaving = false) {
     clearTimeout(this.#timer);
     const change = this.#waiting;
     if (!change) return;
     this.#waiting = null; this.offered = null;
     const {name, id, version, payload = {}, token} = change;
-    if (closing) {
-      void fetch('/api/v1/commands', {method: 'POST', keepalive: true, credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name, id, expectedVersion: version, idempotencyKey: token, payload})}).catch(() => {});
-      return;
-    }
-    try { await command(name, id, payload, version, token); await change.done?.(); }
+    try { await command(name, id, payload, version, token, leaving); await change.done?.(); }
     catch (cause) { this.problem = `${change.label.replace(/\.$/, '')} ließ sich nicht speichern. ${cause instanceof Error ? cause.message : 'Bitte versuchen Sie es noch einmal.'}`; }
     finally { this.settled.delete(change.key); }
   }

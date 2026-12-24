@@ -9,6 +9,8 @@
   function hold(next: boolean) { still = next; if (next) lateCommands.pause(); else lateCommands.resume(); }
 </script>
 <svelte:window onpagehide={() => void lateCommands.flush(true)}/>
+<!-- A phone that is put away or shows another app often ends the page later without telling it. -->
+<svelte:document onvisibilitychange={() => { if (document.visibilityState === 'hidden') void lateCommands.flush(true); }}/>
 <!-- The region stands from the beginning, so a screen reader announces what appears in it. -->
 <div class="undo" role="status" aria-live="polite" aria-atomic="true">
   {#if offered}{#key offered.key}

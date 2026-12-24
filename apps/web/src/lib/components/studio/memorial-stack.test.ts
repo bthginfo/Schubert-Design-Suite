@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import type {DesignOperation,DesignSnapshot,Measure} from '@schubert/contracts';
-import {applyOperations,createDesign,rectangleContour,targetMeasure} from '@schubert/geometry';
-import {restingPosition,seatOperations,stackCandidates,stackConstraint,stackFollowUps,stackLinks,stoneWorldBox,underneathPosition} from './memorial-stack.ts';
+import {applyOperations,createDesign,rectangleContour,rectangularBorderParts,targetMeasure} from '@schubert/geometry';
+import {restingPosition,seatOperations,stackCandidates,stackConstraint,stackFollowUps,stackLinks,stoneWorldBox,surroundBox,surroundPosition,underneathPosition} from './memorial-stack.ts';
 
 function stone(snapshot:DesignSnapshot,id:string,label:string,w:string,h:string,t:string,position={xMm:'0',yMm:'0',zMm:'0'}):DesignOperation[]{
   const measurements:Record<string,Measure>={[`${id}:thickness`]:targetMeasure(t),[`${id}:width`]:targetMeasure(w),[`${id}:height`]:targetMeasure(h)};
@@ -64,5 +64,33 @@ describe('Stein mittig auf Sockel',()=>{
     const snapshot=applyOperations(createDesign('memorial'),[...stone(createDesign('memorial'),'base','Sockel','700','200','250'),...stone(createDesign('memorial'),'stele','Stele','600','900','160')]);
     expect(stackCandidates(snapshot,'stone').map(e=>e.id)).toEqual(['stele']);
     expect(stackCandidates(snapshot,'base','stele').map(e=>e.id)).toEqual(['base']);
+  });
+});
+
+describe('Einfassung vor dem Stein',()=>{
+  const surround=(position:{xMm:string;yMm:string;zMm:string},rim='80'):DesignOperation[]=>{
+    const base={parentId:createDesign('memorial').frames[0].id,phase:'planned' as const,locked:false,sourceEvidenceVersionIds:[]},turned={x:'0',y:'0',z:'0'};
+    return[{type:'add_element',element:{...base,id:'border',label:'Grabeinfassung',kind:'group',transform:{position,rotationDeg:turned}}},...rectangularBorderParts('900','1900',rim,'120','3').map((part):DesignOperation=>({type:'add_element',element:{...base,id:`border:${part.key}`,parentId:'border',label:part.label,kind:'stone_piece',purpose:'memorial',transform:{position:part.position,rotationDeg:turned},finishedContour:part.contour,thicknessMeasureId:`border:${part.key}:thickness`,materialSpecVersionId:'unassigned:material',stockItemId:null,grainDirectionDeg:null,edgeTreatments:[],machiningFeatureIds:[]},measurements:{[`border:${part.key}:thickness`]:targetMeasure(part.heightMm)}}))];
+  };
+  const stele=applyOperations(createDesign('memorial'),stone(createDesign('memorial'),'stele','Stele','720','1150','140',{xMm:'200',yMm:'50',zMm:'0'}),{validate:false});
+  it('starts centred before the lettered side and touches the stone with its back edge',()=>{
+    const position=surroundPosition(stele,{width:900,depth:1900})!;expect(position).toEqual({xMm:'110',yMm:'-1850',zMm:'0'});
+    const placed=applyOperations(stele,surround(position),{validate:false}),frame=surroundBox(placed)!,box=stoneWorldBox(placed,'stele')!;
+    close((frame.minX+frame.maxX)/2,(box.minX+box.maxX)/2);close(frame.maxY,box.minY);close(frame.minZ,0);close(frame.maxZ,120);
+    // The four stones of the surround lie flat and do not count as a memorial themselves.
+    expect(surroundPosition(placed,{width:900,depth:1900})).toEqual(position);
+  });
+  it('does not offer the stones of the surround as a Sockel, unless the back stone can carry the memorial',()=>{
+    const position=surroundPosition(stele,{width:900,depth:1900})!,placed=applyOperations(stele,surround(position),{validate:false});
+    expect(stackCandidates(placed,'base','stele')).toEqual([]);
+    const sockel=applyOperations(placed,stone(placed,'sockel','Sockel','900','200','300',{xMm:'0',yMm:'0',zMm:'0'}),{validate:false});
+    expect(stackCandidates(sockel,'base','stele').map(e=>e.id)).toEqual(['sockel']);
+    expect(stackCandidates(sockel,'stone','sockel').map(e=>e.id)).toEqual(['stele']);
+    // A back stone of 160 mm is deeper than the 140 mm memorial.
+    const deep=applyOperations(stele,surround(position,'160'),{validate:false});
+    expect(stackCandidates(deep,'base','stele').map(e=>e.id)).toEqual(['border:back']);
+  });
+  it('leaves the place open without a stone or without a size',()=>{
+    expect(surroundPosition(createDesign('memorial'),{width:900,depth:1900})).toBeNull();expect(surroundPosition(stele,{width:900,depth:0})).toBeNull();expect(surroundBox(stele)).toBeNull();
   });
 });

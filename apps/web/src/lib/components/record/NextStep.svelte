@@ -12,7 +12,7 @@
   const visit=$derived(step.field==='work'&&!!step.note);
   const title=$derived(keepDots(visit?`${step.title} ${step.note}`:step.title));
   /** Since when or until when, and whose turn it is, in one line below what it is about. */
-  const since=$derived(!visit&&step.note?capital(step.note):''),owner=$derived(door.owner?`Zuständig: ${door.owner}`:step.kind==='act'?'Noch niemand zuständig':'');
+  const since=$derived(!visit&&step.note?capital(step.note):''),owner=$derived(door.owner?`Zuständig: ${door.owner}`:['act','stop'].includes(step.kind)?'Noch niemand zuständig':'');
 </script>
 <section class="order-next {step.kind}" aria-labelledby="order-next-heading">
   <span class="status {tones[step.kind]}" aria-hidden="true"><span class="status-dot"></span></span>

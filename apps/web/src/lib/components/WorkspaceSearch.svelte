@@ -102,7 +102,7 @@
 </script>
 
 <svelte:window onkeydown={shortcut}/>
-<button type="button" class="workspace-search-trigger" aria-label="Suite durchsuchen" title="Suchen" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" bind:this={trigger} onclick={open}>
+<button type="button" class="workspace-search-trigger" aria-label="Suite durchsuchen: Kunde, Auftrag oder Tätigkeit suchen" title="Suchen" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" bind:this={trigger} onclick={open}>
   <Icon name="search"/><span class="trigger-text">Kunde, Auftrag oder Tätigkeit suchen</span><kbd aria-hidden="true">{apple?'⌘ K':'Strg K'}</kbd>
 </button>
 

@@ -16,22 +16,29 @@ export const surroundings:{key:Surrounding;label:string;hint:string}[]=[
 ];
 export const defaultSurrounding=(kind:string):Surrounding=>kind==='memorial'?'garden':'interior';
 const settings:Record<Surrounding,{environment:number;sun:number;color:number;shadow:number;exposure:number;sky:number;skyColor:number;groundColor:number;bounce:number;softness:number;offset:[number,number,number]}>={
- studio:{environment:.62,sun:3.2,color:0xfff8ee,shadow:.42,exposure:1,sky:.75,skyColor:0xffffff,groundColor:0x8f8d88,bounce:1,softness:.09,offset:[-1.05,1.05,.72]},
+ studio:{environment:.62,sun:3.2,color:0xfff8ee,shadow:.31,exposure:1,sky:.75,skyColor:0xffffff,groundColor:0x8f8d88,bounce:1,softness:.15,offset:[-1.05,1.05,.72]},
  garden:{environment:.8,sun:4.6,color:0xfff0d8,shadow:.5,exposure:1.16,sky:.5,skyColor:0xe3ecf7,groundColor:0x4c5236,bounce:1,softness:.022,offset:[-.7,1.05,.9]},
  interior:{environment:.66,sun:.8,color:0xfffaf3,shadow:.26,exposure:1.13,sky:1.08,skyColor:0xfffdf8,groundColor:0xf0ece4,bounce:1.75,softness:.14,offset:[-.35,2.2,.45]},
 };
 type Tint=[number,number,number];
-/** Factors on the light of the surroundings. `rise` is the height of the sun, `grade` the colour cast of the finished picture. */
-const moods:Record<PhotoDirection['light'],{sun:number;sunColor:number|null;rise:number;sky:number;skyColor:number|null;reflection:number;softness:number;exposure:number;shadow:number;background:number;lamps:number;grade:Tint;glow:number}>={
- day:{sun:1,sunColor:null,rise:1,sky:1,skyColor:null,reflection:1,softness:1,exposure:1,shadow:1,background:1,lamps:1,grade:[1,1,1],glow:0},
- morning:{sun:.95,sunColor:0xffe6c4,rise:.62,sky:1,skyColor:0xe9eef6,reflection:1,softness:2.2,exposure:1.04,shadow:.8,background:1.04,lamps:.7,grade:[1.02,1,.97],glow:0},
- golden:{sun:2.7,sunColor:0xffcb94,rise:.62,sky:1.55,skyColor:0xeee6e6,reflection:1.05,softness:1.8,exposure:1.16,shadow:.9,background:1,lamps:1.1,grade:[1.05,1,.9],glow:.4},
- overcast:{sun:.1,sunColor:0xffffff,rise:1.4,sky:1.5,skyColor:0xf0f2f3,reflection:1.1,softness:9,exposure:1,shadow:.45,background:1,lamps:.8,grade:[.99,1,1.01],glow:0},
- evening:{sun:.14,sunColor:0xc3cdee,rise:.8,sky:.85,skyColor:0xa9b8e4,reflection:.62,softness:6,exposure:1.45,shadow:.6,background:.4,lamps:1.6,grade:[.94,.97,1.12],glow:1},
+/**
+ * Factors on the light of the surroundings. `rise` is the height of the sun, `rake` how far it still looks onto the front,
+ * `grade` the colour cast of the finished picture. A customer chooses the stone by such a picture: every mood keeps its
+ * colour and grain recognisable, so casts stay small and the lit face about as bright as by day.
+ */
+const moods:Record<PhotoDirection['light'],{sun:number;sunColor:number|null;rise:number;rake:number;sky:number;skyColor:number|null;reflection:number;softness:number;exposure:number;shadow:number;background:number;lamps:number;grade:Tint;glow:number}>={
+ day:{sun:1,sunColor:null,rise:1,rake:1,sky:1,skyColor:null,reflection:1,softness:1,exposure:1,shadow:1,background:1,lamps:1,grade:[1,1,1],glow:0},
+ morning:{sun:.95,sunColor:0xfff0dd,rise:.62,rake:1,sky:1,skyColor:0xedf0f5,reflection:1,softness:2.2,exposure:1.02,shadow:.8,background:1.04,lamps:.7,grade:[1.01,1,.985],glow:0},
+ golden:{sun:1.2,sunColor:0xffe8d0,rise:.5,rake:.75,sky:.95,skyColor:0xf3f0ee,reflection:.95,softness:1.8,exposure:1.02,shadow:1,background:1,lamps:1.1,grade:[1.012,1,.982],glow:.4},
+ overcast:{sun:.1,sunColor:0xffffff,rise:1.4,rake:1,sky:1.5,skyColor:0xf3f4f4,reflection:1.1,softness:9,exposure:1.2,shadow:.45,background:.86,lamps:.8,grade:[1,1,1],glow:0},
+ evening:{sun:.14,sunColor:0xe2e6f1,rise:.8,rake:1,sky:.85,skyColor:0xe0e5f0,reflection:.62,softness:6,exposure:1.58,shadow:.6,background:.36,lamps:1.45,grade:[.986,.995,1.022],glow:1},
 };
+type LocalMoods=Partial<Record<PhotoDirection['light'],Partial<(typeof moods)['day']>>>;
+/** Outdoors the low sun already looks straight onto the front. */
+const gardenMoods:LocalMoods={golden:{sun:.88}};
 /** Rooms live from their lamps: evening is warm in there, and daylight comes in softly. */
-const roomMoods:Partial<Record<PhotoDirection['light'],Partial<(typeof moods)['day']>>>={
- day:{exposure:1.1},golden:{sun:1.3,sky:.9,reflection:.8,exposure:1.02,lamps:1.15,grade:[1.05,1,.92]},
+const roomMoods:LocalMoods={
+ day:{exposure:1.1},golden:{sun:1.3,rake:1,sky:.9,reflection:.8,exposure:1.02,lamps:1.15,grade:[1.03,1,.955]},
  evening:{sun:0,sky:.2,skyColor:0xffe2bd,reflection:.3,exposure:1.02,lamps:1.15,grade:[1.05,.99,.9]},
 };
 export type Mood=Pick<PhotoDirection,'light'|'side'|'brightness'>;
@@ -92,7 +99,7 @@ export class Stage{
  private mood:Mood=plainMood;
  /** Light for a photo; the 3D view returns to plain daylight afterwards. */
  setMood(mood:Mood){this.mood=mood;this.arrange();this.hang(this.lampPlaces);this.onchange();}
- private get tone(){const base=moods[this.mood.light];return this.current==='interior'?{...base,...roomMoods[this.mood.light]}:base;}
+ private get tone(){const local=this.current==='interior'?roomMoods:this.current==='garden'?gardenMoods:{};return{...moods[this.mood.light],...local[this.mood.light]};}
  /** Colour cast of the finished picture. */
  get grade():Tint{return this.tone.grade;}
  current:Surrounding='studio';settled:Promise<void>=Promise.resolve();
@@ -124,7 +131,7 @@ export class Stage{
  private arrange(){
   const s=settings[this.current],mood=this.tone,light=library.lights.find(item=>item.id===this.current)!,box=this.box;
   this.renderer.toneMapping=THREE.NeutralToneMapping;this.renderer.toneMappingExposure=s.exposure*mood.exposure*2**(this.mood.brightness*.8);this.sun.color.set(mood.sunColor??s.color);this.sun.intensity=s.sun*mood.sun;this.scene.backgroundIntensity=mood.background;this.scene.environmentIntensity=s.environment*mood.reflection/Math.max(.4,light.meanLuminance);this.skyPower=s.environment*Math.PI*(1-OPEN_SKY)*s.sky*mood.sky;this.fill.color.set(mood.skyColor??s.skyColor);this.fill.groundColor.set(s.groundColor).multiplyScalar(s.bounce);this.fill.intensity=this.skyPower;
-  const[sx,sy,sz]=s.offset,direction=new THREE.Vector3(this.mood.side==='right'?-sx:this.mood.side==='back'?sx*.75:sx,sy*mood.rise,this.mood.side==='back'?-sz:sz).applyAxisAngle(new THREE.Vector3(0,1,0),this.facing).normalize(),turn=Math.atan2(light.sun[0]!,light.sun[2]!)-Math.atan2(direction.x,direction.z);
+  const[sx,sy,sz]=s.offset,direction=new THREE.Vector3(this.mood.side==='right'?-sx:this.mood.side==='back'?sx*.75:sx,sy*mood.rise,(this.mood.side==='back'?-sz:sz)*mood.rake).applyAxisAngle(new THREE.Vector3(0,1,0),this.facing).normalize(),turn=Math.atan2(light.sun[0]!,light.sun[2]!)-Math.atan2(direction.x,direction.z);
   this.scene.environmentRotation.set(0,-turn,0);this.scene.backgroundRotation.set(0,-turn,0);
   const garden=this.current==='garden';
   this.scene.background=garden&&this.picture?this.picture:this.backdrop;
@@ -140,7 +147,8 @@ export class Stage{
    const lawn=library.grounds.find(g=>g.id==='lawn')!,repeat=1000/lawn.tileMm*2*size,material=new THREE.MeshStandardMaterial({map:this.stones().texture(lawn.files.color.path,repeat,true),normalMap:this.stones().texture(lawn.files.normal.path,repeat,false),alphaMap:gradient([[0,'#fff'],[.45,'#fff'],[.98,'#000']],true),transparent:true,roughness:1,color:0x8fa878,envMapIntensity:.7});
    material.userData.sharedMaps=true;const ground=new THREE.Mesh(new THREE.CircleGeometry(size,96),material);ground.rotation.x=-Math.PI/2;ground.position.set(center.x,y,center.z);ground.receiveShadow=true;ground.renderOrder=-2;ground.userData.ground=true;this.group.add(ground);
   }else{
-   const floor=new THREE.Mesh(new THREE.CircleGeometry(size,72),new THREE.MeshBasicMaterial({map:gradient([[0,'rgba(211,208,202,.95)'],[.4,'rgba(218,215,209,.6)'],[1,'rgba(230,227,222,0)']],true),transparent:true,depthWrite:false,toneMapped:false}));floor.rotation.x=-Math.PI/2;floor.position.set(center.x,y-.002,center.z);floor.renderOrder=-2;floor.userData.ground=true;
+   // The floor darkens together with the backdrop, otherwise it glows as a disc after sunset.
+   const floor=new THREE.Mesh(new THREE.CircleGeometry(size,72),new THREE.MeshBasicMaterial({map:gradient([[0,'rgba(211,208,202,.95)'],[.4,'rgba(218,215,209,.6)'],[1,'rgba(230,227,222,0)']],true),color:new THREE.Color().setScalar(mood.background),transparent:true,depthWrite:false,toneMapped:false}));floor.rotation.x=-Math.PI/2;floor.position.set(center.x,y-.002,center.z);floor.renderOrder=-2;floor.userData.ground=true;
    const span=box.getSize(new THREE.Vector3()),shadow=this.room?contactShade(span.x,span.z,Math.min(span.x,span.z)*.3):new THREE.Mesh(new THREE.PlaneGeometry(radius*9,radius*9),new THREE.ShadowMaterial({opacity:s.shadow*mood.shadow,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.set(center.x,y,center.z);shadow.receiveShadow=!this.room;shadow.renderOrder=-1;shadow.userData.ground=true;this.group.add(floor,shadow);
   }
   if(mood.glow&&this.memorial)this.lightLanterns(mood.glow);

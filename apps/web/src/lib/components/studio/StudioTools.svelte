@@ -5,8 +5,8 @@
    * single part stands beside that part. Rare things are in „Mehr“.
    */
   type Tool = 'select' | 'pan' | 'measure';
-  let { memorial, view, tool, zoom, editable, moreOpen = false, letteringActive = false, waiting = false, height = $bindable(0), onview, onpreview, onselect, onlettering, onmeasure, onzoom, onfit, onundo, canUndo = false }: {
-    memorial: boolean; view: DesignView | '3d'; tool: Tool; zoom: number; editable: boolean; moreOpen?: boolean; /** An inscription (memorial) or a material (room) is being worked on. */ letteringActive?: boolean; /** The room is being loaded; its button answers at once. */ waiting?: boolean;
+  let { memorial, view, tool, zoom, editable, moreOpen = false, letteringActive = false, waiting = false, part = false, height = $bindable(0), onview, onpreview, onselect, onlettering, onmeasure, onzoom, onfit, onundo, canUndo = false }: {
+    memorial: boolean; view: DesignView | '3d'; tool: Tool; zoom: number; editable: boolean; moreOpen?: boolean; /** An inscription (memorial) or a material (room) is being worked on. */ letteringActive?: boolean; /** The room is being loaded; its button answers at once. */ waiting?: boolean; /** Phone: a selected part has put its own tools into the lower row. */ part?: boolean;
     /** Height of the bar including its distance to the edge, so the plan can stay above it. */ height?: number;
     onview: (view: DesignView | '3d') => void; /** The pointer is on its way to 3D. */ onpreview?: () => void; onselect: () => void; onlettering: () => void; onmeasure: () => void;
     onzoom: (larger: boolean) => void; onfit: () => void; onundo: () => void; canUndo?: boolean;
@@ -18,7 +18,7 @@
   ]);
 </script>
 
-<div class="studio-dock" bind:clientHeight={height}>
+<div class="studio-dock" class:part bind:clientHeight={height}>
   <div class="studio-tools" role="group" aria-label="Planungswerkzeuge">
     <div class="tools" role="group" aria-label="Werkzeuge">
       <button id="studio-select-tool" type="button" class="tool" aria-pressed={tool === 'select'} aria-keyshortcuts="V" data-hint="Antippen und ziehen" data-key="V" onclick={onselect}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.5 19 11l-6 1.7L9.7 18.5z"/></svg><span>Auswählen</span></button>
@@ -26,7 +26,7 @@
       {#if memorial}<button id="studio-lettering-tool" type="button" class="tool" aria-pressed={letteringActive} aria-keyshortcuts="T" data-hint="Text auf dem Stein" data-key="T" onclick={onlettering}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 10.5 5h1L18 19M6.5 14h9M2.5 19h3.5M15.5 19h5"/></svg><span>Inschrift</span></button>
       {:else}<button id="studio-material-tool" type="button" class="tool" aria-pressed={letteringActive} aria-keyshortcuts="T" data-hint="Stein für Bauteil oder Belag" data-key="T" onclick={onlettering}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5 14 4.5l6.5 3-10.5 4.5zM3.5 8.5v4.5l6.5 3.5 10.5-4.5V7.5M10 12v4.5"/></svg><span>Material</span></button>{/if}
       <button id="studio-measure-tool" type="button" class="tool" aria-pressed={tool === 'measure'} aria-keyshortcuts="M" data-hint="Maße ändern und nachmessen" data-key="M" onclick={onmeasure}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M20 6v12M4.5 12h15M8 8.5 4.5 12 8 15.5M16 8.5l3.5 3.5-3.5 3.5"/></svg><span>Maß</span></button>
-      <button type="button" class="tool undo-tool" aria-label="Rückgängig" onclick={onundo} disabled={!canUndo}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 4 11l5 5M4.6 11H14a5.5 5.5 0 0 1 0 11h-2"/></svg><span>Zurück</span></button>
+      <button type="button" class="tool undo-tool" aria-label="Zurück: letzte Änderung rückgängig machen" onclick={onundo} disabled={!canUndo}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 4 11l5 5M4.6 11H14a5.5 5.5 0 0 1 0 11h-2"/></svg><span>Zurück</span></button>
     </div>
     <div class="view-toggle" role="group" aria-label="Ansicht wählen">
       {#each views as item (item.key)}<button type="button" class:active={shown === item.key} aria-pressed={shown === item.key} aria-busy={waiting && item.key === '3d' ? true : undefined} aria-keyshortcuts={item.digit} data-hint={item.hint} data-key={item.digit} onpointerenter={item.key === '3d' ? onpreview : undefined} onfocus={item.key === '3d' ? onpreview : undefined} onclick={() => onview(item.key)}>{item.name}</button>{/each}
@@ -57,7 +57,7 @@
   button:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; }
   .view-toggle button { min-width: 50px; }
   .zoom-control { gap: 0; }
-  .zoom-control > span { min-width: 54px; font-variant-numeric: tabular-nums; text-align: center; }
+  .zoom-control > span { min-width: 54px; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
   .zoom-control button { padding: 0; color: var(--muted); }
   .undo-tool { display: none; }
   @media (hover: hover) { button:hover:not(:disabled):not([aria-pressed=true]) { background: var(--wash); color: var(--ink); } }
@@ -75,29 +75,34 @@
     .tool :global(svg) { width: 20px; height: 20px; }
     .view-toggle button { min-height: 50px; padding-inline: 10px; }
   }
-  @container dock (max-width: 850px) {
+  @container dock (max-width: 925px) {
     .zoom-control .step { display: none; }
     .zoom-control > span { min-width: 48px; }
   }
-  @container dock (max-width: 720px) {
+  @container dock (max-width: 840px) {
     .zoom-control > span { display: none; }
     .view-toggle, .zoom-control { margin-left: 2px; padding-left: 7px; }
     .tool { min-width: 54px; padding-inline: 5px; }
     .view-toggle button { min-width: 44px; padding-inline: 8px; font-size: var(--type-note); }
   }
 
+  /* A low window: every line of height belongs to the plan. */
+  @media (max-height: 480px) and (min-width: 761px) { .studio-dock { padding-block: 4px 8px; } .tool.tool, .view-toggle button { min-height: 46px; } .studio-tools { padding: 4px 6px; } }
+
   /* Phone: a firm bar at the thumb. Views above, tools below. */
   @media (max-width: 760px) {
     .studio-dock { position: relative; inset: auto; flex: none; padding: 0; background: var(--surface-raised); box-shadow: 0 -1px 0 var(--line), 0 -6px 20px #1d1f1e14; pointer-events: auto; }
     .studio-tools { display: grid; grid-template: "views zoom" auto "tools more" auto / minmax(0, 1fr) auto; gap: 2px 0; width: 100%; padding: 6px 6px calc(4px + env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none; }
-    .tools { grid-area: tools; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-    .tool { width: 100%; min-width: 0; min-height: 54px; }
+    .tools { grid-area: tools; gap: 0; }
+    .tool { flex: 1 1 auto; min-width: 0; min-height: 54px; padding-inline: 2px; }
     .more-tool { grid-area: more; width: 66px; }
     .view-toggle { grid-area: views; display: grid; grid-template-columns: repeat(4, auto); margin: 0; padding: 0; }
     .view-toggle::before, .zoom-control::before { display: none; }
     .view-toggle button { min-width: 0; min-height: 44px; font-size: 1rem; }
     .zoom-control { grid-area: zoom; justify-content: center; width: 66px; margin: 0; padding: 0; }
     #studio-select-tool { display: none; }
+    .part .tools, .part .more-tool { display: none; } .part .studio-tools { grid-template: "views zoom" auto / minmax(0, 1fr) auto; padding-bottom: 2px; }
     .undo-tool { display: inline-flex; }
   }
+  @media (max-width: 359px) { .more-tool, .zoom-control { width: 46px; } }
 </style>

@@ -3,12 +3,14 @@ import type { Row } from './types';
 import {fieldName,fieldNames,isStatusKey,statusNames,valueName,valueNames} from '@schubert/contracts';
 import {authErrorMessage} from './auth-errors';
 import {feedbackRequestAction,recordFeedbackStep} from './feedback-context';
+import {noteSaved} from './freshness';
 
 export class RequestError extends Error {
   code: string; fields: Record<string,string>; correlationId?: string;
   constructor(message:string, details:Row = {}) { super(message); this.name='RequestError'; this.code=details.code || 'REQUEST_FAILED'; this.fields=details.fields || {}; this.correlationId=details.correlationId; }
 }
-export async function request(path:string, body?:unknown, method='POST', signal?:AbortSignal): Promise<any> {
+/** `keepalive` lets the browser finish the request when the page closes or goes into the background meanwhile. */
+export async function request(path:string, body?:unknown, method='POST', signal?:AbortSignal, keepalive=false): Promise<any> {
   const trace=feedbackRequestAction(path,body);
   if(trace)recordFeedbackStep(trace.kind,trace.action,'started');
   try {
@@ -18,7 +20,7 @@ export async function request(path:string, body?:unknown, method='POST', signal?
     const currentAccess=/^\/portal\/([\da-f-]{36})\./i.exec(location.pathname)?.[1];
     if(currentAccess)headers.set('X-Schubert-Portal-Access',currentAccess);
   }
-  try { response=await fetch(path,{method,signal,credentials:'same-origin',headers,body:body===undefined?undefined:body instanceof FormData?body:JSON.stringify(body)}); }
+  try { response=await fetch(path,{method,signal,...(keepalive?{keepalive}:{}),credentials:'same-origin',headers,body:body===undefined?undefined:body instanceof FormData?body:JSON.stringify(body)}); }
   catch (cause) { if(signal?.aborted)throw new DOMException('Anfrage beendet','AbortError');throw new RequestError('Der Server ist nicht erreichbar. Ihre Eingaben bleiben erhalten. Bitte prüfen Sie die Verbindung.'); }
   const result=await response.json().catch(()=>null);
   if (!response.ok || result?.ok===false || result?.error) {
@@ -27,6 +29,7 @@ export async function request(path:string, body?:unknown, method='POST', signal?
     throw new RequestError(typeof error==='string'?error:error.message || result?.message || `Die Anfrage konnte nicht abgeschlossen werden (${response.status}).`,typeof error==='object'?error:{});
   }
   if(trace)recordFeedbackStep(trace.kind,trace.action,'succeeded');
+  if(method!=='GET')noteSaved();
   return result?.result ?? result;
   }catch(error){if(trace)recordFeedbackStep(trace.kind,trace.action,'failed',error instanceof RequestError?error:{code:'REQUEST_FAILED'});throw error;}
 }
@@ -64,11 +67,11 @@ export async function progressRequest(path:string,body:unknown,onProgress:(event
 }
 const pendingKeys=new Map<string,string>();
 function stable(value:any):string{if(value===null||typeof value!=='object')return JSON.stringify(value)??'null';if(Array.isArray(value))return '['+value.map(stable).join(',')+']';return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+stable(value[key])).join(',')+'}';}
-export async function command(name:string,id:string|undefined,payload:Row={},expectedVersion?:number,key?:string) {
+export async function command(name:string,id:string|undefined,payload:Row={},expectedVersion?:number,key?:string,keepalive=false) {
   const fingerprint=stable({name,id,expectedVersion,payload});
   const idempotencyKey=key||pendingKeys.get(fingerprint)||crypto.randomUUID();
   pendingKeys.set(fingerprint,idempotencyKey);
-  const result=await request('/api/v1/commands',{name,id,expectedVersion,idempotencyKey,payload});
+  const result=await request('/api/v1/commands',{name,id,expectedVersion,idempotencyKey,payload},'POST',undefined,keepalive);
   pendingKeys.delete(fingerprint);
   return result;
 }
@@ -105,7 +108,7 @@ export function recordName(row:Row={},data?:{lookups?:Record<string,{id:string;n
 /** Tones mean: danger = stopped or refused, warning = someone has to act, info = running, success = settled, neutral = not started or closed without result. */
 export function statusTone(value:string){
   if(['failed','blocked','conflict','rejected','overdue','disputed','invalid'].includes(value))return 'danger';
-  if(['pending','under_review','needs_review','quarantine','waiting','partially_paid','partially_received','unpaid','retry','outcome_unknown','cost_review','needs_clarification','requested','received_unchecked','qualifying','needed','partially_ordered','rework_open','changed_after_release'].includes(value))return 'warning';
+  if(['pending','under_review','needs_review','quarantine','waiting','partially_paid','partially_received','unpaid','retry','outcome_unknown','cost_review','needs_clarification','requested','received_unchecked','qualifying','needed','partially_ordered','rework_open','changed_after_release','rest_unbilled'].includes(value))return 'warning';
   if(['in_progress','running','processing','scanning','sending','working','counting','queued','published','sent','issued','planned','scheduled','planning','quoted','new','in_planning','ordered','order_prepared','work_done'].includes(value))return 'info';
   return ['approved','approved_for_accounting','accepted','confirmed','completed','closed','paid','billed_paid','clean','ready','available','active','validated','export_ready','exported','finished','reviewed','received','done','won','settled','supplier_confirmed','allocated','secured'].includes(value)?'success':'neutral';
 }

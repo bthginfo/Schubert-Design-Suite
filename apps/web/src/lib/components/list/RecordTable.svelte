@@ -42,7 +42,7 @@
     {#if selecting}<th class="check"><input type="checkbox" aria-label="Alle sichtbaren Einträge auswählen" indeterminate={selected.length>0&&selected.length<rows.length} checked={rows.length>0&&selected.length===rows.length} onchange={event=>onall(event.currentTarget.checked)}/></th>{/if}
     <th class="lead">{leadLabel(module)}</th>
     {#if steps}<th class="next">Als Nächstes</th>{/if}
-    {#each columns as key,index (key)}<th class="p{rank(key,index)}" class:number={isNumeric(key)}>{columnLabel(key,module)}</th>{/each}
+    {#each columns as key,index (key)}<th class="p{rank(key,index)}" class:number={isNumeric(key)} class:long={columnLabel(key,module).length>24}>{columnLabel(key,module)}</th>{/each}
     {#if onpreview}<th class="look"><span class="sr-only">Vorschau</span></th>{/if}
   </tr></thead>
   <tbody>{#each rows as row (row.id)}
@@ -66,6 +66,8 @@
   tbody tr { cursor: pointer; }
   .data-table td { padding: 8px 20px 8px 0; }
   .data-table th { padding-right: 20px; }
+  /* A heading of many words takes two lines instead of pushing the last columns out of the page. */
+  .data-table th.long { min-width: 9rem; white-space: normal; }
   .data-table:not(.pictured) td { height: 52px; }
   .data-table.pictured td { height: 65px; }
   .lead { width: 44%; min-width: 15rem; }

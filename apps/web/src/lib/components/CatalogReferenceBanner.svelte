@@ -16,7 +16,7 @@
 </script>
 {#if mayFind}<section class="catalog-reference-banner"><div class="intro"><h2>{mayAdd?'Produkt finden oder anlegen':'Produkt finden'}</h2><p>Maße von Badmöbeln, Wannen, Armaturen und Grabschmuck sind mit Quelle hinterlegt. {mayAdd?'Fehlt etwas, legen Sie es mit Name und Maßen selbst an.':''}</p></div>
  <div class="finder"><ProductPicker id="catalog-product-search" value={chosen} onchange={take} canAdd={mayAdd} shapeKeys={objectShapes.map(item=>item.key)}/>
- {#if chosen}<a href={'/product-versions/'+chosen}>Gespeicherten Produktstand öffnen<Icon name="arrow" size={14}/></a>{/if}</div></section>{/if}
+ {#if chosen}<a href={'/product-versions/'+chosen}>Gespeicherten Produktstand öffnen</a>{/if}</div></section>{/if}
 <details class="catalog-panel" ontoggle={(event) => { showCatalog = event.currentTarget.open; if (showCatalog) void open(); }}>
   <summary><Icon name="box" size={19}/>Herstellerkatalog durchsuchen</summary>
   {#if showCatalog}

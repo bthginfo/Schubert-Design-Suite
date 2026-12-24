@@ -3,7 +3,8 @@
   import {refreshAll} from '$app/navigation';
   import {command, display} from '#lib/client/api.ts';
   import {enqueueTime, getLocalTime, initializeTime, syncTime, type LocalTimeState, type TimeOperation} from '#lib/client/offline-time.ts';
-  import {activityFor, clockText, dayWord, dayOf, routeHref, type Job} from '#lib/client/today.ts';
+  import {activityFor, capital, clockText, dayWord, dayOf, routeHref, type Job} from '#lib/client/today.ts';
+  import {spanWord} from '#lib/client/record-view.ts';
   import type {AppData} from '#lib/client/types.ts';
   import Icon from '../Icon.svelte';
   import RecordImage from '../ui/RecordImage.svelte';
@@ -16,7 +17,8 @@
   const canFinish = $derived(!!job.work && ['open', 'in_progress'].includes(job.work.status));
   const pictureId = $derived([job.visit?.id, job.work?.id].find(id => id && data.pictures?.[id]) ?? null);
   const plan = $derived(job.piece ? `/api/v1/assignments/${job.piece.assignment_id}/plans/${job.piece.revision_id}` : null);
-  const when = $derived(!job.visit ? '' : `${job.day === today ? '' : dayWord(job.day!, today).replace(/^./, letter => letter.toUpperCase()) + ', '}${dayOf(job.visit.starts_at) < today ? 'seit gestern' : clockText(job.visit.starts_at)} bis ${clockText(job.visit.ends_at)} Uhr`);
+  /** Today goes without saying; every other day, and a visit over several days, is named. */
+  const when = $derived(!job.visit ? '' : dayOf(job.visit.starts_at) === today && dayOf(job.visit.ends_at) === today ? `${clockText(job.visit.starts_at)} bis ${clockText(job.visit.ends_at)} Uhr` : capital(spanWord(job.visit.starts_at, job.visit.ends_at, today)));
   const facts = $derived([
     ['Wann', when], ['Wo', job.visit?.place ?? ''], ['Material', job.piece?.material ?? ''], ['Oberfläche', job.piece?.finishes?.join(', ') ?? ''], ['Maße', job.piece?.size ?? ''],
     ['Fertig, wenn', job.work?.completion_criteria ?? ''], ['Fertig bis', job.work?.due_date ? dayWord(job.work.due_date, today).replace(/^./, letter => letter.toUpperCase()) : '']
@@ -116,6 +118,9 @@
     dl { margin-top: 14px; } dl div { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
     .actions { position: sticky; bottom: calc(65px + env(safe-area-inset-bottom)); z-index: 5; margin-inline: -16px; padding: 10px 12px 12px; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-panel) var(--radius-panel); background: var(--surface-raised); }
     .said:empty { display: none; }
-    .big { flex-direction: column; gap: 6px; min-height: 96px; }
+    /* A long word such as „Weiterarbeiten“ takes the room it needs instead of breaking inside the word. */
+    .buttons { grid-auto-columns: minmax(min-content, 1fr); }
+    .big { flex-direction: column; gap: 6px; min-height: 96px; overflow-wrap: normal; }
   }
+  @media (max-width: 345px) { .big { font-size: 1rem; } }
 </style>

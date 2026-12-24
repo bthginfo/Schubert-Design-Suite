@@ -260,7 +260,7 @@ test("AI: structured clarification, explicit boundaries, cancellation and fresh 
     "Grabmal & Inschrift",
   );
   await expect(panel.locator(".reply-skills")).toContainText(
-    "Deutschland · Version 1.1.0",
+    "Für Deutschland, Version 1.1.0",
   );
   await expect(
     panel.getByRole("combobox", { name: /skill|fachhilfe/i }),
@@ -345,15 +345,15 @@ test("Steinmetz: exact text diff, real proposal application, inline undo and nor
     .locator(".planning-steps")
     .getByRole("button", { name: /Inschrift & Details/ })
     .click();
-  await page
-    .locator(".step-actions")
-    .getByRole("button", { name: "Beschriftung anlegen", exact: true })
-    .click();
+  // Nothing is written yet, so the step itself begins with the inscription.
+  await expect(
+    page.getByRole("dialog", { name: "Inschrift ergänzen", exact: true }),
+  ).toBeVisible();
   const dialog = page.getByRole("dialog"),
     literal = "Anna Müller\n* 12.03.1948  † 01.01.2025",
     updated = "Anna Müller\n* 12.03.1948  † 02.01.2025";
   await dialog
-    .getByLabel("Wörtlicher Text / Namen und Daten", { exact: true })
+    .getByLabel("Text der Inschrift", { exact: true })
     .fill(literal);
   const saving = savedResponse(page);
   await dialog
@@ -827,7 +827,12 @@ test("Design consistency: real dark preference, compact help, reduced motion and
     await expect(
       panel.getByRole("button", { name: "Senden", exact: true }),
     ).toBeInViewport();
-    await expect(panel).toHaveCSS("animation-name", "none");
+    // Reduced motion is set once for every element: whatever runs is over in a hundredth of a millisecond.
+    expect(
+      await panel.evaluate((node) =>
+        Number.parseFloat(getComputedStyle(node).animationDuration),
+      ),
+    ).toBeLessThanOrEqual(0.0001);
     await panel
       .getByRole("button", { name: "Assistent schließen", exact: true })
       .focus();

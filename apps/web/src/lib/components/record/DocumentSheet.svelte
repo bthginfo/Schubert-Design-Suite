@@ -26,7 +26,8 @@
   // The part being written stays in view, also on a long list of positions.
   $effect(() => { if (mark) paper?.querySelector('.now')?.scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'}); });
 </script>
-<aside class="document-sheet" aria-label={`So entsteht das Blatt: ${kind}`}>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (The sheet scrolls on its own and holds nothing to press, so it must be reachable itself.) -->
+<aside class="document-sheet" tabindex="0" aria-label={`So entsteht das Blatt: ${kind}`}>
   <div class="paper" bind:this={paper} role="img" aria-label={`${kind}${recipient ? ' für ' + recipient : ''}, ${items.length === 1 ? 'eine Position' : `${items.length} Positionen`}${totals ? `, zusammen ${amount(totals.gross_total)}` : ''}`}>
     <div class="page">
       <div class="letterhead"><span class="wordmark">SCHUBERT</span><span class="kind">{kind}{#if number}<small>{number}</small>{/if}</span></div>
@@ -58,6 +59,7 @@
 </aside>
 <style>
   .document-sheet { min-width: 0; padding: 28px; overflow-y: auto; background: light-dark(#dedbd5, #1b1d1c); }
+  .document-sheet:focus-visible { outline-offset: -3px; }
   /* Paper stays paper, by day and by night. */
   .paper { container-type: inline-size; color-scheme: light; max-width: 560px; margin-inline: auto; border-radius: 2px; background: #fefdfb; color: #1d1f1e; box-shadow: var(--cast); }
   :global([data-appearance-mode=dark]) .paper { background: #ebe8e2; }

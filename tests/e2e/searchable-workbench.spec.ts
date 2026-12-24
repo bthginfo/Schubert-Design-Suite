@@ -92,7 +92,7 @@ test('Compact planning keeps the canvas first and opens element and property dra
  test.setTimeout(180000);await page.setViewportSize({width:375,height:812});await login(page,'PLANNER');await room(page);
  const canvas=page.locator('.canvas-panel'),bounds=await canvas.boundingBox();expect(bounds!.y).toBeLessThan(812*.7);expect(bounds!.height).toBeGreaterThanOrEqual(220);
  await expect.poll(async()=>(await canvas.locator('svg[role="application"]').boundingBox())?.height??0,{message:'The phone editor must leave at least220px of actual drawing paper'}).toBeGreaterThanOrEqual(220);
- await expect(page.getByText('Testbetrieb',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:/^Testbetrieb: .*Hinweise öffnen$/})).toBeInViewport();
+ const mark=page.getByRole('link',{name:/^Testbetrieb: .*Hinweise öffnen$/});await expect(mark).toHaveText('Test');await expect(mark).toBeInViewport();
  await expect(page.locator('.workbench-drawer[open]')).toHaveCount(0);
  const elements=page.locator('#studio-more');await studioPanel(page,'elements');
  const drawer=page.getByRole('dialog',{name:'Bauteile',exact:true});await expect(drawer).toBeVisible();

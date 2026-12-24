@@ -1,7 +1,7 @@
 import {isStatusKey, listColumns} from '@schubert/contracts';
 import {display, label, recordName, statuses} from './api.ts';
 import {currencyAmount} from './finance.ts';
-import {hasSteps} from './next-step.ts';
+import {hasSteps, owed} from './next-step.ts';
 import {amountText} from './amount.ts';
 import {keepDots} from './text.ts';
 import type {AppData, Module, Row} from './types.ts';
@@ -46,7 +46,7 @@ export const isSettled = (status: string | null | undefined) => !!status && sett
 const deadlines = ['due_date', 'next_contact', 'inspection_due', 'next_due_date', 'required_on'];
 export function overdue(record: Row, key: string, slug: string, today: string) {
   if (!deadlines.includes(key) || !record[key] || isSettled(record.status) || record.payment_status === 'paid' || (record.open_amount !== undefined && Number(record.open_amount) === 0)) return false;
-  if (slug === 'invoices' && record.status === 'draft') return false;
+  if (slug === 'invoices' && !owed(record)) return false;
   return String(record[key]).slice(0, 10) < today;
 }
 const columnNames: Record<string, string> = {customer_name: 'Kunde', supplier_name: 'Lieferant', party_name: 'Geschäftspartner', valid_until: 'Gültig bis', net_total: 'Netto', gross_total: 'Brutto', budget_net: 'Wert netto', running: 'Laufend', due_date: 'Fällig', assigned_to: 'Zuständig', created_at: 'Angelegt', updated_at: 'Geändert'};
@@ -163,8 +163,12 @@ export function resultSentence(slug: string, total: number | null | undefined, s
     return state || running ? `${none}${state ? ' ' + state : ''}.` : `Noch ${gender === 'f' ? 'keine' : 'kein'} ${one}.`;
   }
   const amount = total === null || total === undefined ? more ? `Mehr als ${shown}` : String(shown) : String(total);
-  const subject = `${amount} ${noun}${state ? ' ' + state : ''}${query ? ` zu „${query}“` : ''}${choice.archived ? ' im Archiv' : ''}`;
-  const says = [due?.[number], choice.mine ? `${count === 1 ? 'ist' : 'sind'} Ihnen zugeteilt` : '', choice.waiting ? count === 1 ? 'wartet auf den Kunden' : 'warten auf den Kunden' : ''].filter(Boolean);
+  const says = [due?.[number], choice.mine ? `${count === 1 ? 'ist' : 'sind'} Ihnen zugeteilt` : '', choice.waiting ? count === 1 ? 'wartet auf den Kunden' : 'warten auf den Kunden' : ''].filter((part): part is string => !!part)
+    // „sind diese Woche fällig und Ihnen zugeteilt“: the verb is said once.
+    .map((part, index, parts) => index && part.split(' ')[0] === parts[index - 1]!.split(' ')[0] ? part.replace(/^\S+ /, '') : part);
+  // „5 offene Aufgaben sind diese Woche fällig“: in front of a verb the state belongs to the noun, „in Arbeit“ stays behind it.
+  const before = !!state && says.length > 0 && !/^(im|in|beim|ohne|mit) /.test(state);
+  const subject = `${amount} ${before ? `${state}e${count === 1 ? endings[gender] : ''} ` : ''}${noun}${state && !before ? ' ' + state : ''}${query ? ` zu „${query}“` : ''}${choice.archived ? ' im Archiv' : ''}`;
   if (says.length) return `${subject} ${says.join(' und ')}.`;
   // Without a filter for the day the sentence still says when something presses.
   const press = choice.archived || count < 2 ? null : choice.quick?.late ? [choice.quick.late, words.late] as const : choice.quick?.week ? [choice.quick.week, words.week] as const : null;

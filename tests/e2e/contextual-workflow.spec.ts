@@ -6,7 +6,7 @@ import {mkdir} from 'node:fs/promises';
 import {withTenant,insert,one,closePools} from '@schubert/db';
 import type {ActorContext} from '@schubert/contracts';
 import {login} from './login.js';
-import {chooseSelect,nativeSelect,studioStepAssistant} from './select-choice.js';
+import {chooseSelect,nativeSelect,studioAction,studioStepAssistant} from './select-choice.js';
 config({quiet:true});
 const fixtureActor:ActorContext={tenantId:process.env.TEST_TENANT_ID!,legalEntityId:process.env.TEST_LEGAL_ENTITY_ID!,actorId:process.env.TEST_SUPERADMIN_ID!,role:'SuperAdmin',permissions:[],permissionVersion:1,correlationId:randomUUID(),employeeId:null,actorType:'employee',identityAssurance:'individual_session'};
 let syntheticConnection:string|null=null;
@@ -26,7 +26,7 @@ async function createPlan(page:Page,kind:'memorial'|'room_plan'){
 }
 async function addStone(page:Page){
  await page.getByRole('button',{name:'Ersten Stein anlegen',exact:true}).click();const dialog=page.getByRole('dialog');
- await expect(dialog.locator('.shape-options')).not.toHaveAttribute('open','');
+ await expect(dialog.getByRole('group',{name:'Grundform auswählen'}).getByRole('button')).toHaveCount(14);
  await dialog.getByLabel('Breite (mm)',{exact:true}).fill('800');await dialog.getByLabel('Höhe (mm)',{exact:true}).fill('1200');await dialog.getByLabel('Materialstärke (mm)',{exact:true}).fill('160');
  await expect(dialog.getByLabel('Position X (mm)',{exact:true})).toBeHidden();await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();await expect(dialog).toBeHidden();
 }
@@ -38,12 +38,15 @@ test('Steinmetz: four clear steps, exact inscription, saved geometry and a usabl
  await addStone(page);await expect(page.locator('.inspector')).toContainText('Außenmaße & Material');
  await expect(page.locator('.placement-details').first()).not.toHaveAttribute('open','');
  await page.locator('.planning-steps').getByRole('button',{name:/Inschrift & Details/}).click();
- await page.locator('.step-actions').getByRole('button',{name:'Beschriftung anlegen',exact:true}).click();
- const exact='Anna Müller\n* 12.03.1948  † 01.01.2025';const dialog=page.getByRole('dialog');await dialog.getByLabel('Wörtlicher Text / Namen und Daten',{exact:true}).fill(exact);await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();await expect(dialog).toBeHidden();
+ // Nothing is written yet, so the step itself begins with the inscription.
+ await expect(page.getByRole('dialog',{name:'Inschrift ergänzen',exact:true})).toBeVisible();
+ const exact='Anna Müller\n* 12.03.1948  † 01.01.2025';const dialog=page.getByRole('dialog');await dialog.getByLabel('Text der Inschrift',{exact:true}).fill(exact);const saving=page.waitForResponse(response=>response.ok()&&response.request().method()==='POST'&&/\/api\/v1\/designs\/.+\/commands$/.test(new URL(response.url()).pathname));await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();await expect(dialog).toBeHidden();
+ // The page itself moves on to the stored version, in every step: header, versions and the assistant's proposals all start from it.
+ const body=await(await saving).json();await expect(page.locator('.revision-chip')).toHaveText('Stand '+(body.result??body).revision.revision_number);
  await expect(page.getByRole('button',{name:'Speichern',exact:true})).toBeDisabled({timeout:30000});await page.reload();
  await expect(page.locator('.lettering-preview text')).toHaveText(exact.split('\n'));await expect(page.locator('.planning-steps button[aria-current=step]')).toContainText('Inschrift & Details');
  await page.screenshot({path:'work/ux-review/memorial-desktop.png',animations:'disabled'});await audit(page,'.studio-root');
- await page.locator('.planning-steps').getByRole('button',{name:/Prüfen/}).click();await expect(page.locator('#studio-properties-panel')).toContainText('Prüfstand');await expect(page.getByRole('button',{name:'Fertigungsfreigabe vorbereiten',exact:true})).toBeDisabled();
+ await page.locator('.planning-steps').getByRole('button',{name:/Prüfen/}).click();await expect(page.locator('#studio-properties-panel')).toContainText('Prüfen & freigeben');await expect(page.getByRole('button',{name:'Fertigungsfreigabe vorbereiten',exact:true})).toBeDisabled();
  await page.locator('.planning-steps').getByRole('button',{name:/Präsentieren/}).click();await expect(page.locator('#studio-start-presentation')).toBeVisible();
  await page.setViewportSize({width:375,height:812});await expect(page.locator('.canvas-panel')).toBeVisible();expect((await page.locator('.canvas-panel').boundingBox())!.height).toBeGreaterThanOrEqual(200);expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(376);
  await page.screenshot({path:'work/ux-review/memorial-mobile.png',animations:'disabled'});await audit(page,'.studio-root');
@@ -51,11 +54,11 @@ test('Steinmetz: four clear steps, exact inscription, saved geometry and a usabl
 
 test('Steinmetz: room dimensions use inner wall faces, persist exact geometry and offer manufacturer selection',async({page})=>{
  test.setTimeout(120000);await login(page,'PLANNER');await createPlan(page,'room_plan');await page.getByRole('button',{name:'Raum anlegen',exact:true}).click();const dialog=page.getByRole('dialog');
- await expect(dialog.getByRole('radio',{name:/Lichte Innenmaße/})).toBeChecked();await dialog.getByLabel('Lichte Raumbreite (mm)',{exact:true}).fill('4200');await dialog.getByLabel('Lichte Raumtiefe (mm)',{exact:true}).fill('3200');await dialog.getByLabel('Raumhöhe (mm)',{exact:true}).fill('2600');await dialog.getByLabel('Wandstärke ohne Belag (mm)',{exact:true}).fill('200');
+ await expect(dialog.getByRole('radio',{name:/Innen, von Wand zu Wand/})).toBeChecked();await dialog.getByLabel('Lichte Raumbreite (mm)',{exact:true}).fill('4200');await dialog.getByLabel('Lichte Raumtiefe (mm)',{exact:true}).fill('3200');await dialog.getByLabel('Raumhöhe (mm)',{exact:true}).fill('2600');await dialog.getByLabel('Wandstärke ohne Belag (mm)',{exact:true}).fill('200');
  const responsePromise=page.waitForResponse(response=>response.request().method()==='POST'&&/\/api\/v1\/designs\/.+\/commands$/.test(new URL(response.url()).pathname));await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();
  const response=await responsePromise;expect(response.ok()).toBe(true);const body=await response.json(),state=body.result??body,nodes=state.revision.snapshot.elements.filter((element:any)=>element.kind==='node');expect(nodes[0].point).toEqual({xMm:'-100',yMm:'-100',zMm:'0'});expect(nodes[2].point).toEqual({xMm:'4300',yMm:'3300',zMm:'0'});
  await page.reload();await expect(page.locator('.plan-shape')).not.toHaveCount(0);await page.screenshot({path:'work/ux-review/room-desktop.png',animations:'disabled'});
- await page.locator('#studio-project-actions').click();await page.locator('#studio-project-menu').getByRole('button',{name:/^Herstellerdaten/}).click();const library=page.getByRole('dialog',{name:'Herstellerdaten auswählen'});await expect(library).toBeVisible();await expect(library).toContainText('Maßeinheit und Maßstab');await audit(page,'dialog');await page.keyboard.press('Escape');await expect(library).toBeHidden();
+ await studioAction(page,'Herstellerdaten');const library=page.getByRole('dialog',{name:'Herstellerdaten auswählen'});await expect(library).toBeVisible();await expect(library).toContainText('Maßeinheit und Maßstab');await audit(page,'dialog');await page.keyboard.press('Escape');await expect(library).toBeHidden();
  await page.setViewportSize({width:375,height:812});await page.screenshot({path:'work/ux-review/room-mobile.png',animations:'disabled'});await audit(page,'.studio-root');
 });
 
@@ -116,16 +119,16 @@ test('Manufacturer selection: both studios retain exact source versions; contour
    }
   });
   await login(page,'PLANNER');let calls=0;await page.route('**/api/v1/ai/chat',route=>{calls++;return route.abort();});
-  async function picker(){await page.locator('#studio-project-actions').click();await page.locator('#studio-project-menu').getByRole('button',{name:/^Herstellerdaten/}).click();const dialog=page.getByRole('dialog',{name:'Herstellerdaten auswählen'});await dialog.getByLabel('Hersteller oder Modell suchen',{exact:true}).fill(prefix);await dialog.getByRole('button',{name:'Suchen',exact:true}).click();await expect(dialog.locator('article')).toHaveCount(3);return dialog;}
+  async function picker(){await studioAction(page,'Herstellerdaten');const dialog=page.getByRole('dialog',{name:'Herstellerdaten auswählen'});await dialog.getByLabel('Hersteller oder Modell suchen',{exact:true}).fill(prefix);await dialog.getByRole('button',{name:'Suchen',exact:true}).click();await expect(dialog.locator('article')).toHaveCount(3);return dialog;}
   for(const kind of ['memorial','room_plan'] as const){
    await createPlan(page,kind);if(kind==='memorial')await addStone(page);
-   let library=await picker();const pdf=assets.find(asset=>asset.extension==='pdf');await library.locator('article').filter({hasText:pdf.name}).getByRole('button',{name:'Als Planvorlage öffnen',exact:true}).click();
-   let source=page.locator('dialog[open]');await expect(await nativeSelect(page,source.getByLabel('Versionierte Originaldatei',{exact:true}))).toHaveValue(pdf.versionId);await page.keyboard.press('Escape');
+   let library=await picker();const pdf=assets.find(asset=>asset.extension==='pdf');await library.locator('article').filter({hasText:pdf.name}).getByRole('button',{name:'Unter den Plan legen',exact:true}).click();
+   let source=page.locator('dialog[open]');await expect(source.locator('#source-controls')).toHaveAttribute('data-source-version',pdf.versionId);await page.keyboard.press('Escape');
    if(kind==='memorial'){
-    library=await picker();const svg=assets.find(asset=>asset.extension==='svg');await library.locator('article').filter({hasText:svg.name}).getByRole('button',{name:'Kontur übernehmen',exact:true}).click();source=page.locator('dialog[open]');
-    await expect(await nativeSelect(page,source.getByLabel('Private Originalversion',{exact:true}))).toHaveValue(svg.versionId);await expect(await nativeSelect(page,source.getByLabel('Tatsächliche Originaleinheit',{exact:true}))).toHaveValue('cm');await expect(source.getByRole('checkbox')).not.toBeChecked();await expect(source.getByRole('button',{name:'Konturen prüfen und anzeigen',exact:true})).toBeDisabled();await page.keyboard.press('Escape');
+    library=await picker();const svg=assets.find(asset=>asset.extension==='svg');await library.locator('article').filter({hasText:svg.name}).getByRole('button',{name:'Form übernehmen',exact:true}).click();source=page.locator('dialog[open]');
+    await expect(source.locator('#outline-source')).toHaveAttribute('data-source-version',svg.versionId);await expect(source.getByRole('radio',{name:'Zentimeter',exact:true})).toBeChecked();await expect(source.getByRole('checkbox')).not.toBeChecked();await expect(source.getByRole('button',{name:'Form ansehen',exact:true})).toBeDisabled();await page.keyboard.press('Escape');
    }
-   library=await picker();await audit(page,'dialog');await page.screenshot({path:'work/ux-review/manufacturer-picker-'+kind+'.png',animations:'disabled'});const image=assets.find(asset=>asset.extension==='png');await library.locator('article').filter({hasText:image.name}).getByRole('button',{name:'Als KI-Referenz auswählen',exact:true}).click();
+   library=await picker();await audit(page,'dialog');await page.screenshot({path:'work/ux-review/manufacturer-picker-'+kind+'.png',animations:'disabled'});const image=assets.find(asset=>asset.extension==='png');await library.locator('article').filter({hasText:image.name}).getByRole('button',{name:'Für die KI auswählen',exact:true}).click();
    const assistant=page.getByRole('dialog',{name:'Assistent',exact:true});await expect(assistant).toBeVisible();await expect(await nativeSelect(page,assistant.getByRole('combobox',{name:'Geprüfte Unterlage *',exact:true}))).toHaveValue(image.documentId);await expect(assistant.getByLabel('Sichtbaren Bild- oder PDF-Inhalt dieser Seite mitgeben',{exact:true})).toBeChecked();expect(calls).toBe(0);await assistant.getByRole('button',{name:'Assistent schließen',exact:true}).click();
   }
  }finally{if(assets.length)await withTenant(fixtureActor,db=>db.query("UPDATE manufacturer_assets SET status='archived' WHERE id=ANY($1::uuid[])",[assets.map(asset=>asset.id)]));}

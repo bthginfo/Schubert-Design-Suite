@@ -96,7 +96,7 @@ test("Inscription addition records the existing stone and keeps new text and add
     ),
   ).toHaveValue("planned");
   await dialog
-    .getByLabel("Wörtlicher Text / Namen und Daten", { exact: true })
+    .getByLabel("Text der Inschrift", { exact: true })
     .fill("Hanna Weiß\n1948 – 2026");
   await dialog
     .getByRole("button", { name: "In den Plan übernehmen", exact: true })
@@ -195,7 +195,7 @@ test("Memorial next action opens the inscription on the saved stone and then rev
   await page.locator("#studio-lettering-tool").click();
   dialog = page.getByRole("dialog");
   await dialog
-    .getByLabel("Wörtlicher Text / Namen und Daten", { exact: true })
+    .getByLabel("Text der Inschrift", { exact: true })
     .fill("Anna Weiß\n1948 – 2026");
   await dialog
     .getByRole("button", { name: "In den Plan übernehmen", exact: true })
@@ -206,7 +206,7 @@ test("Memorial next action opens the inscription on the saved stone and then rev
     .getByRole("button", { name: /Prüfen/ })
     .click();
   await expect(page.locator("#studio-properties-panel")).toContainText(
-    "Prüfstand",
+    "Prüfen & freigeben",
   );
   await expect(
     page.getByRole("button", { name: "Speichern", exact: true }),
@@ -249,11 +249,10 @@ test("Office customer next actions show real tasks, dates and assignment without
     order_id: foreign.id,
   });
   await page.goto("/customers/" + customer.id);
-  const next = page.locator(".customer-next");
+  const next = page.locator(".customer-workspace .order-next");
   await expect(next).toContainText(task.title);
-  await expect(next).toContainText("02.01.2026");
-  await expect(next).toContainText("Noch nicht zugewiesen");
-  await expect(next).toContainText("Überfällig");
+  await expect(next).toContainText("Überfällig seit 2. Januar");
+  await expect(next).toContainText("Noch niemand zuständig");
   await expect(next).not.toContainText("Fremde Aufgabe");
   await capture(page, "customer-next-desktop", ".customer-workspace");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -276,7 +275,9 @@ test("Human test preparation retains self-assessments and previews feedback with
     await page
       .getByRole("button", { name: "Einstellung speichern", exact: true })
       .click();
-    await expect(page.getByRole("status")).toContainText("eingeschaltet");
+    await expect(
+      page.getByRole("status").filter({ hasText: "eingeschaltet" }),
+    ).toBeVisible();
   }
   await page.goto("/help");
   let practice = page.locator(".practice-test");

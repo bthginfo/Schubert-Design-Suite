@@ -92,7 +92,7 @@ Archivo 600 für `h1` und `h2`, Inter für alles andere, beide lokal eingebunden
 
 **Akte.** Kopf mit Planbild, Titel, Kunde und **einer** Haupthandlung; alles Seltene und alles Endgültige steht im Menü. Darunter sagt eine aufgelegte Karte den nächsten Schritt. Ein Auftrag hat sechs Felder statt eines Stufenwegs: Angebot, Planung, Material, Ausführung, Abnahme, Rechnung. Ring heißt „bei uns zu tun“, Quadrat „liegt bei anderen“, halb „läuft“, voll „fertig“. Der Verlauf erzählt Ereignisse in Sätzen, nicht Feldnamen. Fehlendes steht in einer Zeile statt als leere Kästen.
 
-**Planbild.** Ein gezeichnetes Bild des echten Plans, nur bei Aufträgen, Planungen, Angeboten, Lager und Einsätzen. Fehlt der Plan, stehen dort Umriss oder Anfangsbuchstaben, nie ein erfundenes Beispiel.
+**Planbild.** Ein gezeichnetes Bild des echten Plans, nur bei Aufträgen, Planungen, Angeboten, Lager und Einsätzen. Fehlt der Plan, stehen dort Umriss oder Anfangsbuchstaben, nie ein erfundenes Beispiel. Montage und Werkstatt sehen neben ihrer Arbeit immer die freigegebene Fassung; den laufenden Entwurf zeigt nur das Studio selbst.
 
 **Formular.** Ein Arbeitsplatz, kein Fenster: Lange Formulare nehmen die ganze Seite, links läuft die Zusammenfassung mit, rechts entsteht das Blatt (Angebot, Auftrag, Rechnung, Bestellung, Nachtrag). Kurze schieben sich von der Seite herein, am Handy von unten. Das Blatt dient der Orientierung, verbindlich ist die Datei vom Server. Ein leeres Formular beginnt ohne Vorwurf: Der Fuß nennt, was noch offen ist, ein Abschnitt erst nach dem Verlassen eines Pflichtfelds. Nach **Speichern** führt jede Zeile der Fehlerübersicht zu ihrem Feld. Zahlen werden tolerant gelesen, Entwürfe speichern sich selbst, die letzte Änderung lässt sich zurücknehmen.
 
@@ -106,13 +106,13 @@ Archivo 600 für `h1` und `h2`, Inter für alles andere, beide lokal eingebunden
 
 **Einsatzplanung.** Eine Bahn je Person, ein Einsatz ist ein aufgelegter Block mit Planbild. Ziehen ist der schnelle Weg, **Zuweisen** der gleichwertige mit Tastatur und Finger. Prüfungen und Überschneidungen kommen vom Server; lehnt er ab, liegt der Block wieder am alten Platz und der Grund steht dabei.
 
-**Arbeitszeit.** Die laufende Zeit steht groß, die Tagesstrecke darunter. Ziehen an einer Kante füllt nur die Korrektur vor, gespeichert wird erst dort. Ohne Netz läuft die Zeit weiter, und eine Zeile sagt, was noch übertragen wird. Beginnen, Pause, Fertig und Foto sind am Handy 96 px hoch und bleiben im Daumenbereich.
+**Arbeitszeit.** Die laufende Zeit steht groß, die Tagesstrecke darunter. Ziehen an einer Kante füllt nur die Korrektur vor, gespeichert wird erst dort. Ohne Netz läuft die Zeit weiter, und eine Zeile sagt, was noch übertragen wird. Zeiten und Fotos, die noch auf dem Gerät liegen, stehen im Kopf jeder Seite und werden von selbst gesendet; nur was eine Entscheidung braucht, heißt dort **Zeit klären**. Beginnen, Pause, Fertig und Foto sind am Handy 96 px hoch und bleiben im Daumenbereich.
 
 **Plattenlager.** Alle Platten einer Ansicht stehen im selben Maßstab, die Maße als Text darunter. Ohne Foto trägt die Platte das **Musterbild** ihrer Steinsorte und sagt das. Mengenartikel bilden eine eigene Gruppe. Es gibt keine erfundenen Konturen.
 
 **Geld.** Fünf Summen statt eines Flusses: angeboten, beauftragt, berechnet, bezahlt, überfällig, jeweils mit „netto“ oder „brutto“. Darunter stehen die Belege, aus denen die gewählte Summe besteht. Jede Summe wird mit demselben Filter gerechnet, den ihre Liste öffnet.
 
-**Auswertung.** Die Überschrift ist die Antwort, das Diagramm ihr Beleg. Balken beginnen an einer sichtbaren Nullachse, jeder Balken führt zu seinen Belegen, dieselben Werte stehen als Tabelle bereit. Fehlende Werte sind als offen gekennzeichnet, nie als null.
+**Auswertung.** Die Überschrift ist die Antwort, das Diagramm ihr Beleg. Balken beginnen an einer sichtbaren Nullachse, vergleichbare Reihen wie die Wochen je Team teilen einen Maßstab, jeder Balken führt zu seinen Belegen, dieselben Werte stehen als Tabelle bereit. Fehlende Werte sind als offen gekennzeichnet, nie als null.
 
 **Kundenansicht.** Das einzige, was Kunden sehen: der Entwurf groß und drehbar, daneben ein klarer Schritt. Zuerst steht ein gezeichnetes Bild da, die drehbare Ansicht kommt nach. Eine Inschrift wird Zeile für Zeile bestätigt. Grün ist nur die Freigabe. Der Kundenlink zeigt, der Projektbereich mit Anmeldung nimmt Freigaben an.
 
@@ -123,23 +123,25 @@ Archivo 600 für `h1` und `h2`, Inter für alles andere, beide lokal eingebunden
 ## Planungsstudio
 
 - **Der Stein hat die Fläche.** Eine Kopfzeile, ein Werkzeugblock unten in der Mitte, sonst nichts. Eigenschaften erscheinen als Blatt, wenn etwas gewählt ist. Ein Blatt liegt auf der Fläche und verändert die Größe der Zeichnung nie; der Plan rückt nur so weit, wie es ihn verdecken würde.
-- **Kopfzeile:** zurück, voller Name, Speicherstand als Wort, in der Mitte vier Schritte als Text, rechts Rückgängig, Wiederholen, Teilen, Projekt und Speichern. Am Handy bleiben Name, Speicherstand und ein Menü, darunter die vier Schritte. Der Wechsel zwischen den Schritten ist jederzeit frei und keine fachliche Freigabe.
-- **Werkzeuge:** Auswählen, Hinzufügen, Inschrift oder Material, Maß, Ansichten, Zoom. Seltenes steht in **Mehr**. Der Kurzhinweis am Werkzeug nennt die Taste. Neben einem Teil stehen höchstens fünf Werkzeuge, und nur solange sein Blatt geschlossen ist.
+- **Kopfzeile:** zurück, voller Name und volle Variante (lange in zwei Zeilen, nie mit Punkten abgeschnitten), in der Mitte vier Schritte als Text, rechts Rückgängig, Wiederholen, Teilen, Projekt und eine einzige Stelle fürs Speichern: der Knopf, solange etwas offen ist, sonst das Wort „Gespeichert“. Am Handy bleiben Name, Variante und ein Menü, darunter die vier Schritte; dort steht der Speicherstand nur oben, solange etwas offen ist, „Gespeichert“ steht im Menü. Der Wechsel zwischen den Schritten ist jederzeit frei und keine fachliche Freigabe.
+- **Werkzeuge:** Auswählen, Hinzufügen, Inschrift oder Material, Maß, Ansichten, Zoom. Seltenes steht in **Mehr**. Der Kurzhinweis am Werkzeug nennt die Taste. Neben einem Teil stehen höchstens fünf Werkzeuge, und nur solange sein Blatt geschlossen ist. Am Handy liegen zwei Zeilen am Daumen, Ansichten und Werkzeuge; ein gewähltes Teil ersetzt die Werkzeugzeile durch seine eigene, **Fertig** bringt sie zurück.
 - **Stein und Licht:** Ein Fenster oben links. Der Umriss vorn ist maßgenau; Stärke, Schatten und Licht liegen darunter oder darauf und stehen in keiner Datei. Ein Teil ohne gewählten Stein erscheint als heller Naturstein mit dem Vermerk „Stein noch offen“. Im Dunkeln liegt das Blatt hell auf der dunklen Werkbank. 3D beginnt im Werkstattlicht, fünf weitere Lichter sind Stimmungsbilder und keine Sonnenberechnung.
 - **Zeichnung und 3D** sind eine Bewegung von 640 ms aus der Zeichnung heraus und zurück, bei reduzierter Bewegung eine Überblendung. 3D zeigt genau den Plan, einschließlich Türen und Fenster.
 - **Am Teil arbeiten:** Maß antippen, Zahl tippen, Enter. Tab geht zum nächsten Maß, Escape verwirft. Abgeleitete, gesperrte und aufgemessene Maße nennen den Grund, warum sie hier keine Zahl annehmen. Eine Inschrift wird auf dem Stein geschrieben und wirkt vertieft oder aufgesetzt, je nach Ausführung. Einrasten zeigt Hilfslinie und Abstand.
 - Ein Finger arbeitet am Teil, zwei Finger bewegen und vergrößern. Pfeiltasten bewegen um 1 mm, mit Umschalt um 10 mm, Alt setzt das Einrasten aus. Auswählen und Ziehen verschiebt den Ausschnitt nicht.
 - Maße nennen Einheit und Bezug (Innenmaß oder Wandachse). Eingetragene, unbekannte und bestätigte Maße bleiben unterscheidbar. Beschriftungen überdecken einander nicht.
-- **Prüfen** ist eine kurze Liste, jeder Punkt führt zu seiner Stelle im Plan. „Vor dem Zeigen klären“ und „Vor der Fertigung klären“ sagen, wann er drängt.
+- **Projekt** ordnet nach Absicht: Weitergeben, Prüfen, Varianten, Projekt. Seltenes liegt eine Ebene tiefer unter **Mehr**; das Menü passt ohne Rollen auf 1366 × 700.
+- **Prüfen** sagt zuerst, was schon geht: zeigen, fertigen. Darunter steht jeder Punkt bei seinem Bauteil und führt zu seiner Stelle im Plan. Eingetragene Maße warten gemeinsam auf ein Ja. Ein gesperrter Knopf nennt daneben in Worten, was fehlt.
+- **Varianten vergleichen** stellt zwei Varianten auf dieselbe Werkbank: gleicher Maßstab, gleiche Bodenlinie, gleiches Licht, nebeneinander oder übereinander mit einem Regler. Unterschiede stehen in Sätzen unter ihrem Bauteil, Zahlen mit Differenz; was gleich blieb, steht in einem Satz.
 - **Präsentieren** nimmt den ganzen Bildschirm: Ansichten, Inschrift, Stein und Maße nacheinander, mit Pfeiltasten, Wischen oder Antippen. Die Bedienung verschwindet nach drei Sekunden. Prüfpunkte und interne Hinweise erscheinen dort nie. Kundenbilder sind als KI-Bild gekennzeichnet.
 - Ungespeicherte Änderungen werden vor jedem Verlassen geklärt: weiter bearbeiten, speichern oder verwerfen.
 
 ## Assistent
 
-- Ein fester Einstieg oben rechts, am Handy unten rechts über der Leiste. Ab 1360 px öffnet der Assistent als Spalte neben der Arbeit und verdeckt nichts, darunter als Fenster, am Handy über die ganze Fläche.
+- Ein fester Einstieg oben rechts, am Handy nur als Zeichen. Ab 1360 px öffnet der Assistent als Spalte neben der Arbeit und verdeckt nichts, darunter als Fenster, am Handy über die ganze Fläche.
 - Vor dem Senden ist sichtbar, welche Seite, Auswahl und Bearbeitungsgrenzen gelten. Nichts startet ohne **Senden**.
 - Eine Antwort beginnt mit dem Ergebnis. Rückfragen, Annahmen und verwendete Daten stehen getrennt darunter.
-- Vorschläge zeigen Vorher und Nachher und werden erst durch eine ausdrückliche Übernahme gespeichert. Die KI gibt nichts frei, versendet nichts und bucht nichts.
+- Vorschläge zeigen beim geöffneten Vorgang den bisherigen Wert neben dem neuen, nennen Unverändertes in einer Zeile und werden erst durch eine ausdrückliche Übernahme gespeichert. Die KI gibt nichts frei, versendet nichts und bucht nichts.
 - Fehlt der Zugang oder ist das Budget erreicht, steht der Grund da. Es gibt keine vorgetäuschte Antwort.
 
 ## Sprache

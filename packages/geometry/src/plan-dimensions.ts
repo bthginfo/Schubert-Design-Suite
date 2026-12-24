@@ -108,6 +108,20 @@ export function dimensionFits(lengthPx:number,horizontal:boolean,text:string):bo
 }
 
 /**
+ * Parts that lie behind each other carry the same measure over the same stretch. On the plan it stands once,
+ * for the selected part if one of them is selected.
+ */
+export function distinctDimensions(dimensions:PlanDimension[],text:(d:PlanDimension)=>string,selected:ReadonlySet<string>):PlanDimension[]{
+  const kept=new Map<string,PlanDimension>(),chosen=(d:PlanDimension)=>selected.has(d.elementId)||!!d.wallIds?.some(id=>selected.has(id));
+  for(const d of dimensions){
+    const sign=d.offsetMm<0?-1:1,x=d.outward.x*sign,y=d.outward.y*sign,along=Math.abs(y)>.99?[d.a.xMm,d.b.xMm]:Math.abs(x)>.99?[d.a.yMm,d.b.yMm]:[d.a.xMm,d.a.yMm,d.b.xMm,d.b.yMm];
+    const key=[text(d),Math.round(x*100),Math.round(y*100),...(along.length===2?along.map(value=>Math.round(Number(value)*10)).sort((a,b)=>a-b):along.map(value=>Math.round(Number(value)*10)))].join('|'),before=kept.get(key);
+    if(!before||chosen(d)&&!chosen(before))kept.set(key,d);
+  }
+  return [...kept.values()];
+}
+
+/**
  * The measures a plan has room for. A measure that is too short for its text stays hidden until its
  * wall or part is selected; it then gets its own line `liftMm` further out, clear of its neighbours.
  */

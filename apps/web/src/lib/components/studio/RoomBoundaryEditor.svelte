@@ -1,13 +1,15 @@
 <script lang="ts">
- import type{DesignSnapshot,DesignElement,DesignOperation}from'@schubert/contracts';
- import{applyOperations}from'@schubert/geometry';
- import BoundaryFields from'./BoundaryFields.svelte';
- type Room=Extract<DesignElement,{kind:'room'}>;
- let{snapshot,room,disabled=false,onchange}:{snapshot:DesignSnapshot;room:Room;disabled?:boolean;onchange:(operations:DesignOperation[])=>void}=$props();
- let draft:Room['boundary']=$state([]),source=$state(''),error=$state('');
- $effect(()=>{const key=room.id+JSON.stringify(room.boundary);if(source!==key){source=key;draft=room.boundary.map(b=>({...b}));error='';}});
- function apply(){error='';try{if(draft.length<3||draft.some(row=>!row.wallId)||new Set(draft.map(row=>row.wallId)).size!==draft.length)throw Error('Mindestens drei unterschiedliche vorhandene Wände für den vollständigen Umlauf auswählen.');const operation:DesignOperation={type:'set_room_spec',elementId:room.id,boundary:draft.map(b=>({...b}))};applyOperations(snapshot,[operation]);onchange([operation]);}catch(problem){error=(problem as Error).message;}}
- function reset(){draft=room.boundary.map(b=>({...b}));error='';}
+  import './part-forms.css';
+  import type {DesignSnapshot, DesignElement, DesignOperation} from '@schubert/contracts';
+  import {applyOperations} from '@schubert/geometry';
+  import RoomWalls from './RoomWalls.svelte';
+  /** Which walls surround this room. Nothing changes until the walls are taken over. */
+  type Room = Extract<DesignElement, {kind: 'room'}>;
+  let {snapshot, room, disabled = false, onchange}: {snapshot: DesignSnapshot; room: Room; disabled?: boolean; onchange: (operations: DesignOperation[]) => void} = $props();
+  let draft: Room['boundary'] = $state([]), source = $state(''), error = $state('');
+  $effect(() => { const key = room.id + JSON.stringify(room.boundary); if (source !== key) { source = key; draft = room.boundary.map(b => ({...b})); error = ''; } });
+  const changed = $derived(JSON.stringify(draft) !== JSON.stringify(room.boundary));
+  function apply() { error = ''; try { if (draft.length < 3 || draft.some(row => !row.wallId) || new Set(draft.map(row => row.wallId)).size !== draft.length) throw Error('Bitte mindestens drei verschiedene Wände wählen, einmal rund um den Raum.'); const operation: DesignOperation = {type: 'set_room_spec', elementId: room.id, boundary: draft.map(b => ({...b}))}; applyOperations(snapshot, [operation]); onchange([operation]); } catch (problem) { error = (problem as Error).message; } }
+  function reset() { draft = room.boundary.map(b => ({...b})); error = ''; }
 </script>
-<section class="room-boundary"><BoundaryFields {snapshot} bind:boundary={draft} {disabled}/><div class="actions"><button class="btn small" type="button" onclick={apply} {disabled}>Wandgrenze übernehmen</button><button class="btn small" type="button" onclick={reset} {disabled}>Änderungen verwerfen</button></div>{#if error}<p role="alert">{error}</p>{/if}</section>
-<style>.actions{display:flex;flex-wrap:wrap;gap:8px}.room-boundary>p{font-size: 14px;line-height:1.7;background:var(--wash);padding:12px;border:1px solid var(--line);color:var(--muted);white-space:pre-wrap}@media(max-width:720px){.actions button{min-height:48px}}</style>
+<section class="room-boundary part-form sheet"><RoomWalls {snapshot} bind:boundary={draft} {disabled}/>{#if error}<p class="message stop" role="alert">{error}</p>{/if}<div class="row"><button class="btn small primary" type="button" onclick={apply} disabled={disabled || !changed}>Wände übernehmen</button><button class="btn small" type="button" onclick={reset} disabled={disabled || !changed}>Zurücksetzen</button></div></section>

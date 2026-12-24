@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import type {DesignSnapshot,InscriptionElement} from '@schubert/contracts';
-import {applyOperations,createDesign,rectangleContour,targetMeasure} from '@schubert/geometry';
-import {inscriptionCenter,inscriptionPlacement,letteringLayout} from './lettering-layout.ts';
+import {applyOperations,createDesign,planPicture,rectangleContour,targetMeasure} from '@schubert/geometry';
+import {inscriptionCenter,inscriptionPlacement,letteringBlock,letteringLayout} from './lettering-layout.ts';
 
 function fixture():{snapshot:DesignSnapshot;element:InscriptionElement}{
   let snapshot=createDesign('memorial');
@@ -20,5 +20,15 @@ describe('inscription placement presets',()=>{
     expect(Number(top.vMm)+layout.top).toBeCloseTo(900-72,1);
     expect(Number(third.vMm)+(layout.top-layout.bottom)/2).toBeCloseTo(600,1);
     expect(Number(top.vMm)).toBeGreaterThan(Number(third.vMm));
+  });
+});
+
+describe('lettering of the plan pictures',()=>{
+  it('sets the wording exactly as the drawing does, once the picture may carry it',()=>{
+    const {snapshot,element}=fixture(),plan={...snapshot,elements:[...snapshot.elements,element]},{rows,scale,fontSize,anchor}=letteringLayout(plan,element);
+    const text=planPicture(plan,{text:true})!.texts[0]!,block=letteringBlock({...text,rows:text.rows!});
+    expect({rows:block.rows,scale:block.scale,fontSize:block.fontSize,anchor:block.anchor}).toEqual({rows,scale,fontSize,anchor});
+    expect(rows.map(row=>row.text)).toEqual(['Maria Muster','* 1950 † 2025']);
+    expect(planPicture(plan)!.texts[0]!.rows).toBeUndefined();
   });
 });

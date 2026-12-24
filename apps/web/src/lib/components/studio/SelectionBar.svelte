@@ -10,6 +10,7 @@
    * same tools into the row at the thumb.
    */
   type Anchor = Box & { hostWidth: number; hostHeight: number; measures: Box[] };
+  /** `name` is spoken and starts with the visible `short`, so voice control finds the button by the word on it. */
   type Tool = { key: string; name: string; short: string; hint: string; icon: string; run: () => void; off?: boolean };
   let {
     label, count, kind, locked, editable, canFit, canMove, hasMaterial, canInscribe = false, anchor = null, dragging = false, inline = false,
@@ -38,14 +39,17 @@
     edit,
     ...(hasMaterial ? [{ key: 'stone', name: 'Material', short: 'Material', hint: 'Naturstein und Oberfläche wählen', icon: icons.stone, run: onmaterial }] : []),
     ...(canInscribe && oninscribe ? [{ key: 'text', name: 'Inschrift', short: 'Inschrift', hint: 'Diesen Stein beschriften', icon: icons.text, run: oninscribe, off: !editable }] : []),
-    ...(canMove || !locked ? [{ key: 'move', name: 'Verschieben', short: 'Bewegen', hint: canMove ? 'Im Plan ziehen oder in genauen Schritten' : 'In dieser Ansicht nicht möglich', icon: icons.move, run: () => void show('move'), off: !canMove }] : []),
+    ...(canMove || !locked ? [{ key: 'move', name: 'Bewegen: Auswahl verschieben', short: 'Bewegen', hint: canMove ? 'Im Plan ziehen oder in genauen Schritten' : 'In dieser Ansicht nicht möglich', icon: icons.move, run: () => void show('move'), off: !canMove }] : []),
     ...(hasMaterial ? [] : [remove]),
   ]);
+  // On a phone the finger moves the part; exact steps wait one tap further, so the row stays readable at 320 px.
+  const direct = $derived(inline && tools.length > 3 ? tools.filter(tool => tool.key !== 'move') : tools);
   const rare = $derived<Tool[]>([
-    { key: 'fit', name: 'Auswahl einpassen', short: 'Groß zeigen', hint: 'Auswahl groß zeigen · F', icon: icons.fit, run: () => { panel = ''; onfit(); }, off: !canFit },
+    ...tools.filter(tool => !direct.includes(tool)),
+    { key: 'fit', name: 'Groß zeigen: Auswahl einpassen', short: 'Groß zeigen', hint: 'Auswahl groß zeigen · F', icon: icons.fit, run: () => { panel = ''; onfit(); }, off: !canFit },
     { key: 'copy', name: 'Auswahl duplizieren', short: 'Duplizieren', hint: 'Auswahl duplizieren · Strg D', icon: icons.copy, run: () => { panel = ''; onduplicate(); }, off: !editable },
     ...(hasMaterial ? [remove] : []),
-    { key: 'clear', name: 'Auswahl aufheben', short: 'Abwählen', hint: 'Auswahl aufheben · Escape', icon: icons.close, run: onclear },
+    ...(inline ? [] : [{ key: 'clear', name: 'Abwählen: Auswahl aufheben', short: 'Abwählen', hint: 'Auswahl aufheben · Escape', icon: icons.close, run: onclear }]),
   ]);
   const place = $derived.by(() => {
     if (!anchor || !width || !height) return null;
@@ -56,14 +60,14 @@
     // Keep the keyboard where the person is working when the bar changes its content.
     await tick(); requestAnimationFrame(() => card?.querySelector<HTMLElement>(next ? '.back' : '.tool')?.focus({ preventScroll: true }));
   }
-  let shown = '';
+  // Moving or saving hands over the same part anew: only another selection may start the pause below again.
+  const chosen = $derived(label + '|' + count);
   // The bar appears under the pointer that just selected the part: it only takes pointer input once that press is
   // over, so a tap never falls through onto a tool.
   let armed = $state(false);
   $effect(() => {
-    const key = label + '|' + count;
-    if (key === shown) return;
-    shown = key; panel = ''; armed = false;
+    void chosen;
+    panel = ''; armed = false;
     const timer = setTimeout(() => armed = true, 350);
     return () => clearTimeout(timer);
   });
@@ -85,7 +89,7 @@
       {#each steps as value}<button type="button" role="radio" aria-checked={step === value} onclick={() => step = value}>{lengthLabel(value, units.unit)}</button>{/each}<span>{units.unit}</span>
     </div>
   {:else if panel === 'more'}{#each rare as tool (tool.key)}{@render button(tool)}{/each}
-  {:else}{#each tools as tool (tool.key)}{@render button(tool)}{/each}<button type="button" class="tool more" aria-label="Weitere Aktionen" title="Groß zeigen, duplizieren" onclick={() => void show('more')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="18.5" cy="12" r="1.1"/></svg><span>Mehr</span></button>{/if}
+  {:else}{#each direct as tool (tool.key)}{@render button(tool)}{/each}<button type="button" class="tool more" aria-label="Mehr: weitere Aktionen" title="Groß zeigen, duplizieren" onclick={() => void show('more')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="18.5" cy="12" r="1.1"/></svg><span>Mehr</span></button>{#if inline}<button type="button" class="tool done" aria-label="Fertig, Auswahl aufheben" onclick={onclear}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Fertig</span></button>{/if}{/if}
 </div>
 
 <style>
@@ -110,9 +114,10 @@
   .steps button[aria-checked=true] { background: var(--well); box-shadow: var(--pressed); color: var(--ink); font-weight: 600; }
   .steps span { padding: 0 8px 0 6px; color: var(--muted); }
   @media (hover: hover) { button:hover:not(:disabled):not([aria-checked=true]) { background: var(--wash); } .danger:hover:not(:disabled) { background: var(--danger-wash); } }
-  /* Phone: the same tools across the whole width, in the row above the studio's own. */
+  /* Phone: the tools of the part stand where the studio's own were; „Fertig“ brings those back. */
   .inline { position: static; width: auto; max-width: none; padding: 0; background: none; box-shadow: none; }
-  .inline .tool { flex: 1 1 0; min-width: 0; padding-inline: 2px; }
+  .inline .tool { flex: 1 1 auto; min-width: 0; min-height: 54px; padding-inline: 2px; }
+  .done { color: var(--forest); font-weight: 600; }
   .inline .arrows { flex: 1; } .inline .arrow { flex: 1; min-width: 0; }
   .inline .steps button { min-width: 38px; padding-inline: 4px; }
 </style>

@@ -2,6 +2,7 @@
   import { onMount, tick, untrack } from "svelte";
   import { currencyAmount } from "#lib/client/finance.ts";
   import { countBasis } from "#lib/client/inventory-count.ts";
+  import { timeFromField } from "#lib/client/dispatch-board.ts";
   import { focusTrap } from "#lib/client/focus-trap.ts";
   import { payloadNumber } from "#lib/client/number-input.ts";
   import { dec, money } from "@schubert/domain";
@@ -338,7 +339,7 @@
       if (quoteOptions.length) input.selected_options = [...selectedOptions];
       for (const field of fields)
         if (field.type === "datetime-local" && input[field.key])
-          input[field.key] = new Date(String(input[field.key])).toISOString();
+          input[field.key] = timeFromField(String(input[field.key]));
       for (const key of ["mapping", "outputs", "work_pattern", "datev_mapping"])
         if (typeof input[key] === "string" && input[key].trim()) {
           try {
@@ -653,11 +654,7 @@
           class="btn primary"
           type="submit"
           disabled={busy || photoUploading || leaveBlocked || (fetchOptions && !fetchedOptions) || !!(action.confirmation && !confirmed)}
-          >{busy ? "Wird ausgeführt …" : action.prefill ? "Speichern" : action.label}<Icon
-            name={busy ? "refresh" : "arrow"}
-            size={16}
-            class={busy ? "spin" : ""}
-          /></button
+          >{busy ? "Wird ausgeführt …" : action.prefill ? "Speichern" : action.label}{#if busy}<Icon name="refresh" size={16} class="spin" />{/if}</button
         >
       </footer>
     </form>

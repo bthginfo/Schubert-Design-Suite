@@ -7,6 +7,7 @@
   import ReferencePicker from '../ReferencePicker.svelte';
   import ManufacturerLookup from '../ManufacturerLookup.svelte';
   import Icon from '../Icon.svelte';
+  import './part-forms.css';
   import LengthInput from './LengthInput.svelte';
   import OwnProductForm from './OwnProductForm.svelte';
   import ShapeIcon from './ShapeIcon.svelte';
@@ -61,14 +62,14 @@
   onMount(()=>{void request('/api/v1/planning/products/search',{recent:true}).then(result=>{known=[...known,...result.items];recent=result.items.filter((item:Choice)=>{const form=productShape(item);return item.width_mm&&item.depth_mm&&(!shapeKeys.length||!form||shapeKeys.includes(form));}).slice(0,4);}).catch(()=>{/* A shortcut only; the search stays complete. */});if(value&&!selected)void request('/api/v1/planning/products/search',{q:'',include_id:value}).then(result=>{known=[...known,...result.items.filter((item:Choice)=>item.id===value)];}).catch(()=>{/* The stored name stays visible in the plan. */});});
   onDestroy(()=>{clearTimeout(timer);controller?.abort();});
 </script>
-{#snippet row(product:Choice)}<li><button type="button" aria-pressed={!!value&&product.id===value} disabled={!!adopting} onclick={()=>choose(product)}><ShapeIcon shape={productShape(product)}/><span class="copy"><strong>{productName(product)}</strong><small>{[product.manufacturer_name,product.manufacturer_sku,isOwn(product)?'eigene Angabe':''].filter(Boolean).join(', ').replace(/^e/,'E')}</small></span><span class="measure">{adopting&&adopting===product.builtInKey?'Wird übernommen …':size(product)}</span></button></li>{/snippet}
+{#snippet row(product:Choice)}<li><button type="button" aria-pressed={!!value&&product.id===value} disabled={!!adopting} onclick={()=>choose(product)}><ShapeIcon shape={productShape(product)} size={38}/><span class="copy"><strong>{productName(product)}</strong><small>{[product.manufacturer_name,product.manufacturer_sku,isOwn(product)?'eigene Angabe':''].filter(Boolean).join(', ').replace(/^e/,'E')}</small></span><span class="measure">{adopting&&adopting===product.builtInKey?'Wird übernommen …':size(product)}</span></button></li>{/snippet}
 <div class="product-finder">
 {#if value&&!changing}
   <div class="selected-product">
-    {#if selected}<ShapeIcon shape={productShape(selected)}/><div class="copy"><strong>{productName(selected)}</strong><p>{[selected.manufacturer_name,selected.manufacturer_sku,size(selected)].filter(Boolean).join(', ')}</p>
-      <p>{isOwn(selected)?'Eigene Angabe, technische Prüfung offen':selected.status==='source_reference'?`${!selected.source_url||isMakerSource(selected.source_url)?'Herstellerangabe':'Angabe aus Händlerquelle'} vom ${selected.validation_report?.checkedOn?day(selected.validation_report.checkedOn):'Quellenstand'}, technische Prüfung offen`:'Technisch freigegebene Fassung'}{#if selected.source_url}. <a href={selected.source_url} target="_blank" rel="noreferrer">{sourceLinkLabel(selected.source_url)}</a>{/if}</p>
+    {#if selected}<ShapeIcon shape={productShape(selected)} size={44}/><div class="copy"><strong>{productName(selected)}</strong><p>{[selected.manufacturer_name,selected.manufacturer_sku,size(selected)].filter(Boolean).join(', ')}</p>
+      <p>{isOwn(selected)?'Eigene Angabe, technische Prüfung offen':selected.status==='source_reference'?`${!selected.source_url||isMakerSource(selected.source_url)?'Herstellerangabe':'Angabe aus Händlerquelle'} vom ${selected.validation_report?.checkedOn?day(selected.validation_report.checkedOn):'Quellenstand'}, technische Prüfung offen`:'Technisch freigegeben'}{#if selected.source_url}. <a href={selected.source_url} target="_blank" rel="noreferrer">{sourceLinkLabel(selected.source_url)}</a>{/if}</p>
       {#if availabilityNames[selected.availability_status]}<p>{availabilityNames[selected.availability_status]}{#if selected.availability_checked_on}, Auskunft vom {day(selected.availability_checked_on)}, gültig bis {day(selected.availability_valid_until)}{/if}</p>{/if}</div>
-    {:else}<div class="copy"><strong>Gespeicherter Produktstand</strong></div>{/if}
+    {:else}<div class="copy"><strong>Gespeichertes Produkt</strong></div>{/if}
     <div class="selected-actions"><button type="button" class="btn small" onclick={()=>changing=true}>Ändern</button>{#if allowEmpty}<button type="button" class="btn small" onclick={()=>onchange('')}>Entfernen</button>{/if}</div>
   </div>
 {:else if own}
@@ -94,28 +95,42 @@
     {#if canAdd}<details class="product-search" ontoggle={event=>void browse(event.currentTarget.open)}><summary>Nach Marke stöbern</summary>{#if browsing}<div class="refine all" role="group" aria-label="Marken">{#each brands as item (item.label)}<button type="button" onclick={()=>narrow(item)}>{item.label} <small>{item.count}</small></button>{:else}<span>Wird geladen …</span>{/each}</div>{/if}</details>{/if}
   {/if}
   <div class="finder-actions">{#if canAdd}<button type="button" class="btn small" onclick={()=>own=true}><Icon name="plus" size={15}/>{query.trim()&&!busy&&!found.length?`„${query.trim().slice(0,40)}“ selbst anlegen`:'Eigenes Produkt anlegen'}</button>{/if}{#if changing}<button type="button" class="btn small" onclick={()=>changing=false}>Auswahl behalten</button>{/if}</div>
-  {#if active||makersOpen}<details class="product-search"><summary>Nach Hersteller, Größe oder Verfügbarkeit eingrenzen</summary><div class="filter-content">
-    <label for={id+'-manufacturer'}>Hersteller</label>{#key resetCount}<ReferencePicker id={id+'-manufacturer'} reference="planning-manufacturers" value={manufacturer} onchange={next=>{manufacturer=next;void search();}}/>{/key}
-    <div class="ranges"><label>Höchstens breit ({units.unit})<LengthInput value={maxWidth} oninput={event=>{maxWidth=event.currentTarget.value;later();}}/></label><label>Höchstens tief ({units.unit})<LengthInput value={maxDepth} oninput={event=>{maxDepth=event.currentTarget.value;later();}}/></label></div>
+  {#if active||makersOpen}<details class="product-search"><summary>Nach Hersteller, Größe oder Verfügbarkeit eingrenzen</summary><div class="filter-content part-form">
+    <div class="maker"><label for={id+'-manufacturer'}>Hersteller</label>{#key resetCount}<ReferencePicker id={id+'-manufacturer'} reference="planning-manufacturers" value={manufacturer} onchange={next=>{manufacturer=next;void search();}}/>{/key}</div>
+    <div class="pair"><label>Höchstens breit ({units.unit})<LengthInput value={maxWidth} oninput={event=>{maxWidth=event.currentTarget.value;later();}}/></label><label>Höchstens tief ({units.unit})<LengthInput value={maxDepth} oninput={event=>{maxDepth=event.currentTarget.value;later();}}/></label></div>
     <label>Verfügbarkeit<select value={availability} onchange={event=>{availability=event.currentTarget.value;void search();}}><option value="all">Alle</option><option value="available">Laut Auskunft verfügbar</option><option value="unavailable">Laut Auskunft nicht verfügbar</option><option value="unknown">Noch ungeklärt</option></select></label>
-    <button type="button" class="btn small" onclick={reset}>Filter zurücksetzen</button></div></details>
+    <div><button type="button" class="btn small" onclick={reset}>Filter zurücksetzen</button></div></div></details>
   <details class="product-search" bind:open={makersOpen}><summary>Im Verzeichnis und auf den Seiten der Hersteller suchen</summary>{#if makersOpen}<div class="filter-content"><ManufacturerLookup id={id+'-lookup'} initialQuery={query} showHeading={false}/></div>{/if}</details>{/if}
 {/if}
 </div>
 <style>
-  .product-finder{margin:6px 0 14px}.search-label{display:block;margin:0 0 7px;font-size:14px;font-weight:550}
-  .search-box{display:flex;align-items:center;gap:10px;padding:0 13px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--input-surface,var(--paper));color:var(--muted)}.search-box:focus-within{border-color:var(--forest);outline:2px solid var(--forest);outline-offset:1px}
-  .search-box input{flex:1;min-width:0;min-height:48px;padding:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:15px}
-  .limit{display:flex;align-items:center;gap:10px;margin:9px 0 0;font-size:14px}.limit button{min-height:36px;padding:4px 0;border:0;background:none;color:var(--forest);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-  .recent-title{margin:14px 0 7px;font-size:14px;font-weight:550}
-  .finder-status{min-height:21px;margin:8px 0;color:var(--muted);font-size:14px;line-height:1.5}
-  .results{display:grid;max-height:min(46dvh,390px);margin:0 0 12px;padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:var(--radius-control);list-style:none}.results:empty{display:none}.results li+li{border-top:1px solid var(--line-soft)}
-  .results button{display:flex;align-items:center;gap:13px;width:100%;min-height:60px;padding:9px 13px;border:0;background:var(--paper);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.results button:hover:enabled,.results button[aria-pressed=true]{background:var(--accent-wash)}.results button:focus-visible{outline:2px solid var(--forest);outline-offset:-2px}.results :global(svg){color:var(--forest)}
-  .refine{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 9px}.refine>span{flex:none;min-width:44px;color:var(--muted);font-size:14px}.refine button{min-height:36px;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;line-height:1.3;cursor:pointer}.refine button:hover{border-color:var(--forest);background:var(--accent-wash)}.refine button:focus-visible{outline:2px solid var(--forest);outline-offset:1px}.refine small{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}.refine .rest{border-color:transparent;color:var(--forest);text-decoration:underline;text-underline-offset:3px}.refine.all{margin:6px 0 10px}.further strong{color:var(--forest)}
-  .copy{flex:1;min-width:0}.copy strong{display:block;font-size:14.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}.copy small{display:block;margin-top:2px;color:var(--muted);font-size:14px;line-height:1.4}.copy p{margin:3px 0 0;font-size:14px;line-height:1.5}.copy a{color:var(--forest)}.measure{flex:none;max-width:46%;color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums;text-align:right}
-  .selected-product{display:flex;align-items:flex-start;gap:13px;padding:13px;border:1px solid var(--forest);border-radius:var(--radius-control);background:var(--accent-wash)}.selected-product :global(svg){color:var(--forest)}.selected-actions{display:flex;flex-direction:column;gap:6px}
-  .finder-actions{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0}.finder-actions .btn{display:inline-flex;align-items:center;gap:7px;min-height:44px}
-  :global(.product-finder details.product-search){margin-top:8px}.product-search>summary{min-height:36px;padding:7px 0;color:var(--forest);font-size:14px;line-height:1.5;cursor:pointer}.filter-content{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--radius-control)}.filter-content label{display:grid;gap:6px;margin:0;font-size:14px}.ranges{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
-  .filter-content select{width:100%;min-height:44px;padding:9px 11px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--paper);color:var(--ink);font:inherit;font-size:14px}.problem{margin:8px 0;padding:10px 12px;border-radius:var(--radius-control);background:var(--danger-wash);color:var(--danger);font-size:14px}
-  @media(max-width:720px){.refine button{min-height:44px}.refine.row{flex-wrap:nowrap;overflow-x:auto;margin-inline:-20px;padding:2px 20px;scrollbar-width:none}.refine.row button{flex:none;white-space:nowrap}.search-box input{min-height:50px;font-size:16px}.results button{flex-wrap:wrap}.measure{max-width:none;margin-left:47px;text-align:left}.copy{flex-basis:calc(100% - 60px)}.product-search>summary{min-height:48px;padding:13px 0}.filter-content select{min-height:48px;font-size:16px}.finder-actions .btn,.selected-actions .btn{min-height:46px}.selected-product{flex-wrap:wrap}.selected-actions{flex:1 0 100%;flex-direction:row}}
+  .product-finder { min-width: 0; font-size: 1rem; font-weight: 400; line-height: 1.5; }
+  .search-label { display: block; margin: 0 0 8px; font-weight: 550; }
+  .search-box { display: flex; align-items: center; gap: 11px; padding: 0 14px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); box-shadow: var(--pressed); color: var(--muted); }
+  .search-box:focus-within { border-color: var(--forest); outline: 2px solid var(--forest); outline-offset: 1px; }
+  .search-box input { flex: 1; min-width: 0; min-height: 52px; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1.0625rem; }
+  .limit { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 10px 0 0; }
+  .limit button { min-height: 44px; padding: 4px 0; border: 0; background: none; color: var(--forest); font: inherit; font-weight: 550; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .recent-title { margin: 20px 0 8px; font-weight: 550; }
+  .finder-status { min-height: 23px; margin: 10px 0; color: var(--muted); font-size: var(--type-note); }
+  .results { display: grid; max-height: min(48dvh, 440px); margin: 0 0 14px; padding: 0; overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--line); list-style: none; }
+  .results:empty { display: none; } .results li + li { border-top: 1px solid var(--line-soft); }
+  .results button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 10px 14px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+  .results button[aria-pressed=true] { background: var(--accent-wash); box-shadow: inset 3px 0 0 var(--forest); } .results button:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; } .results :global(svg) { flex: none; color: var(--forest); }
+  @media (hover: hover) { .results button:hover:enabled { background: var(--wash); } }
+  .copy { flex: 1; min-width: 0; } .copy strong { display: block; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; } .copy small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--type-note); line-height: 1.4; } .copy p { margin: 3px 0 0; color: var(--muted); font-size: var(--type-note); line-height: 1.45; } .copy a { color: var(--forest); }
+  .measure { flex: none; max-width: 46%; font-variant-numeric: tabular-nums; text-align: right; } .further strong { color: var(--forest); }
+  .refine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; } .refine > span { flex: none; min-width: 48px; color: var(--muted); font-size: var(--type-note); }
+  .refine button { min-height: 40px; padding: 6px 13px; border: 0; border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: inherit; line-height: 1.3; cursor: pointer; } .refine button:focus-visible { outline: 2px solid var(--forest); outline-offset: 1px; }
+  @media (hover: hover) { .refine button:hover { background: var(--wash); } }
+  .refine small { color: var(--muted); font-size: var(--type-note); font-variant-numeric: tabular-nums; } .refine .rest { background: none; box-shadow: none; color: var(--forest); font-weight: 550; text-decoration: underline; text-underline-offset: 3px; } .refine.all { margin: 6px 0 12px; }
+  .selected-product { display: flex; align-items: flex-start; gap: 16px; padding: 16px; border-radius: var(--radius-control); background: var(--accent-wash); box-shadow: inset 0 0 0 2px var(--forest); } .selected-product > :global(svg) { flex: none; color: var(--forest); } .selected-actions { display: flex; flex-direction: column; gap: 8px; }
+  .finder-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; } .finder-actions .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+  .product-search { margin-top: 10px; border-top: 1px solid var(--line-soft); } .product-search > summary { min-height: 48px; padding: 10px 0; font-weight: 600; line-height: 1.45; cursor: pointer; } .filter-content { padding: 4px 0 14px; } .maker { display: grid; gap: 7px; }
+  .problem { margin: 10px 0; padding: 12px 14px; border-radius: var(--radius-control); background: var(--danger-wash); color: var(--danger); }
+  @media (max-width: 720px) {
+    .refine button { min-height: 44px; } .refine.row { flex-wrap: nowrap; margin-inline: -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; } .refine.row button { flex: none; white-space: nowrap; }
+    .results button { flex-wrap: wrap; gap: 4px 12px; } .results .measure { max-width: none; margin-left: 50px; color: var(--muted); font-size: var(--type-note); text-align: left; } .results .copy { flex-basis: calc(100% - 64px); }
+    .selected-product { flex-wrap: wrap; } .selected-actions { flex: 1 0 100%; flex-direction: row; } .selected-actions .btn { flex: 1; min-height: 48px; }
+  }
 </style>

@@ -518,4 +518,20 @@ export async function opsReviewIntegration(actor:(role:string)=>ActorContext,tes
   const scope=createSuiteReadScope(),told:any=await withTenant(owner,db=>scope.lookup(db,owner,{area:'orders',query:job.number,status:null,from:null,to:null,details:false} as any));assert.equal(told.items[0].payment_status,'billed_paid');assert.equal(told.items[0].procurement_status,'no_need');
   const list=await page(owner,'orders?q='+encodeURIComponent(job.title));assert.equal(list.records.length,1);
  });
+ await test('An order is settled only once its whole value is invoiced, and names its open defects',async()=>{
+  const job=await order(),state=async()=>{const {payment_status,open_work,open_defects}=(await page(owner,'orders/'+job.id)).detail;return[payment_status,open_work,open_defects];};
+  const value=(net:string)=>withTenant(owner,db=>db.query('UPDATE orders SET budget_net=$2 WHERE id=$1',[job.id,net])),open=(id:string,amount:string)=>withTenant(owner,db=>db.query('UPDATE receivables SET open_amount=$2 WHERE invoice_id=$1',[id,amount]));
+  const bill=(kind:string,net:string,gross:string,more:Record<string,unknown>={})=>withTenant(owner,async db=>{const invoice:any=await insert(db,'invoices',{...baseData(owner),title:'Synthetische Rechnung',kind,customer_id:job.customer_id,order_id:job.id,net_total:net,gross_total:gross,status:'issued',issued_at:new Date(),...more});await insert(db,'receivables',{...baseData(owner),invoice_id:invoice.id,party_id:job.customer_id,original_amount:gross,open_amount:gross,currency:'EUR',status:'open'});return invoice;});
+  await value('1000');const first=await bill('normal','1000','1190.00');assert.deepEqual(await state(),['open',0,0]);
+  await open(first.id,'190.00');assert.equal((await state())[0],'partially_paid');await open(first.id,'0.00');assert.equal((await state())[0],'paid');
+  // A change accepted after the paid invoice raises only the value of the order.
+  await value('1300');assert.equal((await state())[0],'rest_unbilled');await value('1000');
+  // A correction counts from its issue, not only once the office has cleared both documents against each other.
+  await open(first.id,'1190.00');const part=await bill('correction','-400','-476.00',{corrects_invoice_id:first.id});assert.equal((await state())[0],'open');
+  await open(first.id,'476.00');assert.equal((await state())[0],'paid');
+  await open(first.id,'1190.00');await bill('correction','-600','-714.00',{corrects_invoice_id:first.id});assert.equal((await state())[0],'corrected');
+  const listed=(await page(owner,'invoices?order_id='+job.id)).records;assert.deepEqual([first.id,part.id].map(id=>listed.find((row:any)=>row.id===id)?.corrected??null),[true,null]);
+  const defect=await call(owner,'projects.defect.create',{title:'Synthetischer Mangel',order_id:job.id});assert.deepEqual((await state()).slice(1),[0,1]);
+  await call(owner,'projects.defect.done',{reason:'Synthetische Nacharbeit erledigt',confirmed:true},await record('defects',defect.id));assert.deepEqual((await state()).slice(1),[0,0]);
+ });
 }

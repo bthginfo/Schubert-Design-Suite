@@ -1,7 +1,7 @@
 import {expect,test,type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {randomUUID} from 'node:crypto';
-import {login} from './login.js';
+import {alive,login} from './login.js';
 import {chooseSelect} from './select-choice.js';
 
 const audit=async(page:Page)=>expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
@@ -10,10 +10,10 @@ async function command(page:Page,name:string,payload:object,record?:{id:string;v
  expect(response.ok(),name+': '+JSON.stringify(body.error??'')).toBe(true);return body.data??body.result??body;
 }
 test('The office sets its own delivery, installation and waste once and gets clear feedback',async({page})=>{
- await login(page,'OWNER');await page.goto('/settings?tab=planning-quotes');await expect(page.getByRole('heading',{name:'Angebote aus Planungen',exact:true})).toBeVisible();await audit(page);
+ await login(page,'OWNER');await page.goto('/settings?tab=planning-quotes');await alive(page);await expect(page.getByRole('heading',{name:'Angebote aus Planungen',exact:true})).toBeVisible();await audit(page);
  const waste=page.getByLabel('Verschnitt bei Belägen in Prozent'),save=page.getByRole('button',{name:'Vorgaben speichern'}),before=await waste.inputValue();
  await waste.fill('zehn');await save.click();await expect(page.getByRole('alert')).toContainText('Prozentzahl');
- await waste.fill('7,5');await save.click();await expect(page.getByRole('status').filter({hasText:'Gespeichert'})).toBeVisible();await page.reload();await expect(waste).toHaveValue('7,5');
+ await waste.fill('7,5');await save.click();await expect(page.getByRole('status').filter({hasText:'Gespeichert'})).toBeVisible();await page.reload();await alive(page);await expect(waste).toHaveValue('7,5');
  await waste.fill(before);await save.click();await expect(page.getByRole('status').filter({hasText:'Gespeichert'})).toBeVisible();
  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
 });

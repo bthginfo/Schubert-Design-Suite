@@ -16,6 +16,7 @@ export async function planPicturesIntegration(actor:(role:string)=>ActorContext,
  const plan=await run(office,'planning.project.create',{name:label,kind:'memorial',order_id:order.id}),drawn=await run(office,'planning.design.change',{base_revision_id:plan.revision.id,operations:planningDraftOperations({snapshot:plan.revision.snapshot},stone)},plan.variant);
  const assign=(person:ActorContext,status='confirmed')=>withTenant(owner,db=>insert(db,'dispatch_assignments',{...baseData(owner),employee_id:person.employeeId,order_id:order.id,title:label+' Einsatz',status,starts_at:new Date(Date.now()+86_400_000),ends_at:new Date(Date.now()+90_000_000)}));
  const cancel=(id:string)=>withTenant(owner,db=>db.query("UPDATE dispatch_assignments SET status='cancelled' WHERE id=$1",[id]));
+ let later:any;
  try{
   await test('Lists and records carry a small picture of their newest plan, never the plan itself',async()=>{
    const list=await page(office,'orders?q='+encodeURIComponent(label)),card=list.pictures[order.id];
@@ -45,13 +46,24 @@ export async function planPicturesIntegration(actor:(role:string)=>ActorContext,
    try{
     await closed(workshop,plan.project.id,own.id);assert.equal((await page(workshop,'assignments/'+own.id)).pictures[own.id],undefined,'a plan without approval stays closed');
     await run(office,'planning.approval.create',{variant_id:plan.variant.id,revision_id:drawn.revision.id,kind:'design',statement:'TEST: Gestaltung bestätigt.'});
-    const later=await run(office,'planning.design.change',{base_revision_id:drawn.revision.id,operations:[{type:'set_inscription_text',elementId:drawn.revision.snapshot.elements.find((element:any)=>element.kind==='inscription').id,exactText:'SPÄTERE FASSUNG'}]},drawn.variant);
+    later=await run(office,'planning.design.change',{base_revision_id:drawn.revision.id,operations:[{type:'set_inscription_text',elementId:drawn.revision.snapshot.elements.find((element:any)=>element.kind==='inscription').id,exactText:'SPÄTERE FASSUNG'}]},drawn.variant);
     const seen=await planPictureSource(workshop,plan.project.id,own.id);assert.equal(seen.rev,drawn.revision.id);assert(!JSON.stringify(seen).includes('SPÄTERE FASSUNG'));assert(!JSON.stringify(seen).includes(plan.variant.id),'internal references stay on the server');
     assert.equal((await page(workshop,'assignments/'+own.id)).pictures[own.id].rev,drawn.revision.id);
     await closed(workshop,plan.project.id);await closed(workshop,plan.project.id,colleague.id);await closed(workshop,plan.project.id,randomUUID());
     assert.equal((await planPictureSource(office,plan.project.id)).rev,later.revision.id,'the office keeps the current state');
     await cancel(own.id);await closed(workshop,plan.project.id,own.id);
    }finally{await cancel(own.id);await cancel(colleague.id);}
+  });
+  await test('A fitter who may also plan sees the approved plan beside the own work, and the current state only in the studio',async()=>{
+   const own=await assign(employee);
+   try{
+    const query='?q='+encodeURIComponent(label),card=async(ctx:ActorContext,path:string,id:string)=>(await page(ctx,path)).pictures[id];
+    for(const [path,id] of[['assignments/'+own.id,own.id],['orders/'+order.id,order.id],['orders'+query,order.id]]as const)assert.equal((await card(employee,path,id))?.rev,drawn.revision.id,'approved plan on '+path.split('?')[0]);
+    assert.equal((await planPictureSource(employee,plan.project.id,own.id)).rev,drawn.revision.id);
+    assert.equal((await card(employee,'studio'+query,plan.project.id)).rev,later.revision.id,'the studio shows the state it opens');
+    // The office follows the current state everywhere except beside „Freigegebenen Plan öffnen“.
+    assert.equal((await card(owner,'assignments/'+own.id,own.id)).rev,drawn.revision.id);assert.equal((await card(owner,'orders/'+order.id,order.id)).rev,later.revision.id);
+   }finally{await cancel(own.id);}
   });
  }finally{await withTenant(owner,async db=>{await db.query("UPDATE planning_projects SET status='archived' WHERE id=$1",[plan.project.id]);await db.query("UPDATE orders SET status='cancelled' WHERE id=$1",[order.id]);});}
 }

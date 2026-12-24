@@ -69,6 +69,11 @@ export function depthOf(snapshot: DesignSnapshot, element: DesignElement): numbe
 }
 /** Depth recedes to the upper right as in the pictures of the plan; long covers are shortened, they would hide the rest. */
 const recede = (depthMm: number): PlanPoint => { const depth = Math.min(depthMm, 240); return [depth * .3, -depth * .17]; };
+/** What the drawn thickness shows beyond the outline of the front, to the right and upwards (mm). */
+export function bodyReach(snapshot: DesignSnapshot, view: string): { right: number; top: number } {
+  if (view !== 'front' || snapshot.kind !== 'memorial') return { right: 0, top: 0 };
+  const [right, up] = recede(Math.max(0, ...snapshot.elements.map(element => depthOf(snapshot, element)))); return { right, top: -up };
+}
 /** Top and right side of a body behind its exact front. A curved top runs smoothly from bright to dark. */
 export function depthFaces(shape: ViewShape, depthMm: number): DepthFace[] {
   if (!shape.closed || shape.points.length < 3 || depthMm < 8) return [];

@@ -10,13 +10,18 @@ export function loadPlanningFont(key?:string,retry=false):Promise<void>{
  if(!ready){ready=retry?new FontFace(font.family,`url("${font.path}")`,{style:"normal",weight:"400"}).load().then(face=>{document.fonts.add(face);}):document.fonts.load(`400 100px "${font.family}"`,'Erinnerung Äöß 0123456789').then(()=>{if(!document.fonts.check(`400 100px "${font.family}"`))throw Error('Entwurfsschrift konnte nicht geladen werden.');});loaded.set(font.key,ready);ready.catch(()=>loaded.delete(font.key));}
  return ready;
 }
+type LetteringBlock={font?:string|null;heightMm:number;gapMm:number;maxMm:number;align:'left'|'center'|'right';rows:string[]};
+/** Where the rows of an inscription stand, from its own measures alone. The plan pictures set their letters with it too. */
+export function letteringBlock({font:key,heightMm:height,gapMm:gap,maxMm:maxWidth,align,rows:lines}:LetteringBlock,widthAtFontSize?:(text:string,size:number)=>number){
+ const font=planningFont(key??undefined),fontSize=Math.max(.01,height)/font.capRatio,advance=Math.max(height,fontSize*(font.capRatio+font.descender))+Math.max(0,gap);
+ const widths=lines.map(line=>widthAtFontSize?.(line,fontSize)??Array.from(line).length*fontSize*.56),naturalWidth=Math.max(1,...widths),scale=maxWidth>0?Math.min(1,maxWidth/naturalWidth):1,width=naturalWidth*scale;
+ const left=align==='center'?-width/2:align==='right'?-width:0,top=(lines.length-1)*advance+fontSize*font.ascender,bottom=fontSize*font.descender;
+ return{font,fontSize,scale,width,left,top,bottom,height:top+bottom,rows:lines.map((text,index)=>({text,baseline:(lines.length-1-index)*advance})),anchor:align==='center'?'middle' as const:align==='right'?'end' as const:'start' as const};
+}
 /** Visual layout only. Supplier glyph geometry and production dimensions stay separate. */
 export function letteringLayout(snapshot:DesignSnapshot,element:InscriptionElement,widthAtFontSize?:(text:string,size:number)=>number){
- const font=planningFont(element.previewFontKey),height=Number(measureValue(snapshot,element.requestedHeightMeasureId)??40),gap=Number(measureValue(snapshot,element.lineGapMeasureId)??height*.35),maxWidth=Number(measureValue(snapshot,element.requestedMaxWidthMeasureId)??0);
- const fontSize=Math.max(.01,height)/font.capRatio,lines=element.exactText.split(/\r?\n/),advance=Math.max(height,fontSize*(font.capRatio+font.descender))+Math.max(0,gap);
- const widths=lines.map(line=>widthAtFontSize?.(line,fontSize)??Array.from(line).length*fontSize*.56),naturalWidth=Math.max(1,...widths),scale=maxWidth>0?Math.min(1,maxWidth/naturalWidth):1,width=naturalWidth*scale;
- const left=element.alignment==='center'?-width/2:element.alignment==='right'?-width:0,top=(lines.length-1)*advance+fontSize*font.ascender,bottom=fontSize*font.descender;
- return{font,fontSize,scale,width,left,top,bottom,height:top+bottom,rows:lines.map((text,index)=>({text,baseline:(lines.length-1-index)*advance})),anchor:element.alignment==='center'?'middle':element.alignment==='right'?'end':'start',heightEstimated:measureValue(snapshot,element.requestedHeightMeasureId)===null,color:element.previewColor??inscriptionPreviewDefaults.color};
+ const heightMm=Number(measureValue(snapshot,element.requestedHeightMeasureId)??40),gapMm=Number(measureValue(snapshot,element.lineGapMeasureId)??heightMm*.35),maxMm=Number(measureValue(snapshot,element.requestedMaxWidthMeasureId)??0);
+ return{...letteringBlock({font:element.previewFontKey,heightMm,gapMm,maxMm,align:element.alignment,rows:element.exactText.split(/\r?\n/)},widthAtFontSize),heightEstimated:measureValue(snapshot,element.requestedHeightMeasureId)===null,color:element.previewColor??inscriptionPreviewDefaults.color};
 }
 export function letteringProjection(snapshot:DesignSnapshot,element:InscriptionElement,view:DesignView){
  const m=surfaceMatrix(snapshot,element.surfaceElementId),angle=Number(element.rotationDeg)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);

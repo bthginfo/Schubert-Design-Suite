@@ -32,7 +32,7 @@
 <section class="quote-progress" aria-labelledby="quote-progress-heading">
   <div class="next" class:stopped={closed} class:over={accepted || stand === 'superseded'}>
     <span class="mark" aria-hidden="true">{#if accepted}<Icon name="check" size={18}/>{/if}</span>
-    {#if accepted}<div><h2 id="quote-progress-heading">{order?.number ? `Auftrag ${order.number} ist angelegt` : 'Angenommen, der Auftrag ist angelegt'}</h2><p>Die Zusage ist mit genau dieser Fassung gespeichert. Weiter geht es im Auftrag mit der Auftragsbestätigung.</p></div>
+    {#if accepted}<div><h2 id="quote-progress-heading">{#if order?.number}Auftrag <span class="whole">{order.number}</span> ist angelegt{:else}Angenommen, der Auftrag ist angelegt{/if}</h2><p>Die Zusage ist mit genau dieser Fassung gespeichert. Weiter geht es im Auftrag mit der Auftragsbestätigung.</p></div>
       {#if order && canOpenOrder}<a class="btn primary" href={`/orders/${order.id}`}>Zum Auftrag<Icon name="chevron" size={17}/></a>{/if}
     {:else if step}<div><h2 id="quote-progress-heading">{step.title}</h2>{#if stand === 'rejected' && record.decision_reason}<p>{`Grund: ${record.decision_reason}`}</p>{/if}<p>{step.detail}</p>{#if step.action && !action && !closed}<p>Diesen Schritt macht jemand mit der passenden Berechtigung.</p>{/if}</div>
       {#if action}<button type="button" class="btn primary" disabled={busy} onclick={() => onaction(action)}>{closed ? action.label : step.title}</button>{/if}{/if}
@@ -54,4 +54,5 @@
   .label { color: var(--muted); font-size: var(--type-note); line-height: 1.35; } .now .label { color: var(--ink); font-weight: 600; }
   @media (max-width: 760px) { .next { grid-template-columns: auto minmax(0, 1fr); padding: 14px 16px 16px; } .next > .btn { grid-column: 1 / -1; margin-top: 10px; } ol { gap: 0 6px; } li:not(.now) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .now .label { white-space: nowrap; } li:last-child.now { text-align: right; } }
   @media (prefers-reduced-motion: reduce) { .groove::after { transition: none; } }
+  .whole { white-space: nowrap; }
 </style>

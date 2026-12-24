@@ -104,7 +104,8 @@ export function historyFromMessages(messages: any[], letters: any[], declaration
   ];
 }
 
-export async function recordHistory(db: DbClient, ctx: ActorContext, slug: string, record: any, related: any): Promise<HistoryEntry[]> {
+/** `amounts` is false for roles that never see money, also when they were given a further right. */
+export async function recordHistory(db: DbClient, ctx: ActorContext, slug: string, record: any, related: any, amounts = true): Promise<HistoryEntry[]> {
   const list = (key: string): any[] => Array.isArray(related[key]) ? related[key] : [], named = (row: any) => row.title || row.name || row.number || '';
   const own: LoggedEvent[] = list('audit_events').map((event, index) => ({ id: `own:${index}`, action: event.action, at: event.created_at, actor: event.actor_name, record: record.id, own: true }));
   const entries: HistoryEntry[] = [], file = ['orders', 'customers'].includes(slug);
@@ -131,7 +132,7 @@ export async function recordHistory(db: DbClient, ctx: ActorContext, slug: strin
     for (const report of list('work_reports')) entries.push({ id: 'report:' + report.id, at: iso(report.created_at ?? report.performed_on), kind: 'work', title: 'Rückmeldung von der Arbeit', detail: short(report.description), actor: people.get(report.employee_id) });
     for (const item of list('stock_reservations')) if (item.status === 'active') entries.push({ id: 'reservation:' + item.id, at: iso(item.created_at), kind: 'material', title: 'Material reserviert', detail: item.name ?? undefined });
     const invoices = list('invoices').map(row => row.id);
-    if (has(ctx, 'finance') && invoices.length) for (const payment of await rows<any>(db, 'SELECT a.id,p.id payment_id,p.booking_date,a.created_at,a.amount::text,p.currency FROM effective_payment_allocations a JOIN payments p ON p.id=a.payment_id JOIN receivables r ON r.id=a.receivable_id WHERE r.invoice_id=ANY($1::uuid[]) AND p.legal_entity_id=$2 ORDER BY a.created_at DESC LIMIT 40', [invoices, ctx.legalEntityId])) entries.push({ id: 'payment:' + payment.id, at: iso(payment.created_at), kind: 'invoice', title: 'Zahlung eingegangen', detail: new Intl.NumberFormat('de-DE', { style: 'currency', currency: payment.currency || 'EUR' }).format(Number(payment.amount)), href: '/payments/' + payment.payment_id });
+    if (amounts && has(ctx, 'finance') && invoices.length) for (const payment of await rows<any>(db, 'SELECT a.id,p.id payment_id,p.booking_date,a.created_at,a.amount::text,p.currency FROM effective_payment_allocations a JOIN payments p ON p.id=a.payment_id JOIN receivables r ON r.id=a.receivable_id WHERE r.invoice_id=ANY($1::uuid[]) AND p.legal_entity_id=$2 ORDER BY a.created_at DESC LIMIT 40', [invoices, ctx.legalEntityId])) entries.push({ id: 'payment:' + payment.id, at: iso(payment.created_at), kind: 'invoice', title: 'Zahlung eingegangen', detail: new Intl.NumberFormat('de-DE', { style: 'currency', currency: payment.currency || 'EUR' }).format(Number(payment.amount)), href: '/payments/' + payment.payment_id });
   }
   const authors = authorKeys(list('messages'));
   if (authors.length) nameAuthors(list('messages'), new Map((await rows<any>(db, 'SELECT id,name FROM "user" WHERE id=ANY($1::text[])', [authors])).map(row => [row.id, row.name])));

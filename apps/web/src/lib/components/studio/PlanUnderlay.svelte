@@ -7,7 +7,7 @@
    * and the thickness of upright pieces. It takes no pointer input and changes no measure.
    */
   let { snapshot, view, shapes, looks, pixelScale, size, moving = null, paper = null }: {
-    /** Where the light sheet lies in dark mode, so the drawing keeps its colours. */ paper?: { x: number; y: number; width: number; height: number } | null;
+    /** Where the light sheet lies in dark mode, so the drawing keeps its colours. None while the plan is empty: its words stand on the bench itself. */ paper?: { x: number; y: number; width: number; height: number } | null;
     snapshot: DesignSnapshot; view: DesignView; shapes: ViewShape[]; looks: Map<string, StoneLook>; pixelScale: number;
     /** Larger side of the plan in millimetres; softness of shadows follows it. */
     size: number; moving?: { ids: string[]; dx: number; dy: number } | null;
@@ -39,10 +39,10 @@
   <linearGradient id="plan-table" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5c4f3a" stop-opacity=".1"/><stop offset=".5" stop-color="#5c4f3a" stop-opacity=".045"/><stop offset="1" stop-color="#5c4f3a" stop-opacity="0"/></linearGradient>
 </defs>
 <g class="underlay" pointer-events="none" aria-hidden="true">
-  {#if paper}<rect class="paper" x={paper.x} y={paper.y} width={paper.width} height={paper.height} rx={pixelScale * 3}/>{/if}
+  {#if paper}{@const inset = pixelScale * 12}<rect class="paper" x={paper.x + inset} y={paper.y + inset} width={Math.max(0, paper.width - inset * 2)} height={Math.max(0, paper.height - inset * 2)} rx={pixelScale * 3}/>{/if}
   {#if ground}<rect class="table" x={ground.left - ground.height * 6} y={ground.y - ground.height * .1} width={ground.width + ground.height * 12} height={ground.height * .85} fill="url(#plan-table)"/>{/if}
   <g class="shade" class:lifted={!!moving}>
-    {#if shade.cast}{#each rings as ring}<path d={shade.cast} fill="#1c1a15" stroke="#1c1a15" stroke-width={Math.max(pixelScale * .5, soft * ring)} stroke-linejoin="round" opacity=".0235"/>{/each}{/if}
+    {#if shade.cast}{#each rings as ring}<path class="far" d={shade.cast} stroke-width={Math.max(pixelScale * .5, soft * ring)} stroke-linejoin="round" opacity=".0235"/>{/each}{/if}
     {#if shade.contact}{#each rings as ring}<path d={shade.contact} fill="#14120e" stroke="#14120e" stroke-width={Math.max(pixelScale, soft * .3 * ring)} stroke-linejoin="round" opacity=".052"/>{/each}{/if}
   </g>
   {#each bodies as body (body.id)}{@const look = looks.get(body.id)}
@@ -57,6 +57,8 @@
 
 <style>
   .paper { fill: light-dark(transparent, #ebe8e2); }
+  /* Beyond the sheet lies the dark bench, where a warm shadow would glow. */
+  .far { fill: light-dark(#1c1a15, #0d0e0d); stroke: light-dark(#1c1a15, #0d0e0d); }
   .shade { transition: opacity var(--move-fast, 160ms) var(--ease, ease-out); }
   .lifted { opacity: 0; }
 </style>

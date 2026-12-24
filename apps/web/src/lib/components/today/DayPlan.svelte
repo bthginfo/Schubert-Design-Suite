@@ -1,13 +1,14 @@
 <script lang="ts">
-  import {clockText, dayOf, phaseOf, type Visit} from '#lib/client/today.ts';
+  import {clockText, dayOf, dayWord, phaseOf, type Visit} from '#lib/client/today.ts';
   import type {AppData} from '#lib/client/types.ts';
   import RecordImage from '../ui/RecordImage.svelte';
   /** The day in three stretches: what is going on lies on top as one sheet, what comes next follows, what is over is a single line. */
   let {data, visits, now, today}: {data: AppData; visits: Visit[]; now: number; today: string} = $props();
   const phases = $derived(Map.groupBy(visits, visit => phaseOf(visit, now)));
   const running = $derived(phases.get('now') ?? []), next = $derived(phases.get('next') ?? []), past = $derived(phases.get('past') ?? []);
-  const from = (visit: Visit) => dayOf(visit.starts_at) < today ? 'gestern' : clockText(visit.starts_at);
-  const to = (visit: Visit) => dayOf(visit.ends_at) > today ? 'morgen' : clockText(visit.ends_at);
+  /** A visit over several days names the day it began or ends on, short enough for the column: „gestern“, „22.12.“ */
+  const edge = (moment: string) => { const day = dayOf(moment), word = dayWord(day, today); return day === today ? clockText(moment) : /^(gestern|morgen)$/.test(word) ? word : `${day.slice(8, 10)}.${day.slice(5, 7)}.`; };
+  const from = (visit: Visit) => edge(visit.starts_at), to = (visit: Visit) => edge(visit.ends_at);
   const about = (visit: Visit) => [visit.employee_name, visit.place].filter(Boolean).join(', ');
 </script>
 {#snippet row(visit: Visit)}

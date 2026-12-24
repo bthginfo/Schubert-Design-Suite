@@ -6,7 +6,6 @@
   import {scrollRegion} from '#lib/client/scroll-region.ts';
   import {sourceHref} from '#lib/client/source-links.ts';
   import type {AppData, Row} from '#lib/client/types.ts';
-  import Icon from '../Icon.svelte';
   import TwoLines from './TwoLines.svelte';
   /** What is missing for a complete picture: one topic per cause, the way to enter it, and a reason where it can wait. */
   let {data, issues, recommendations, definitions, timeRows, conflicts, corrections, period, canWrite = false, from = '', to = '', business = ''}: {data: AppData; issues: Row[]; recommendations: Row[]; definitions: Row[]; timeRows: Row[]; conflicts?: unknown; corrections?: unknown; period?: Row; canWrite?: boolean; from?: string; to?: string; business?: string} = $props();
@@ -70,7 +69,7 @@
   <p class="basis">{period?.from && period?.to ? `${dayText(String(period.from))} bis ${dayText(String(period.to))}. ` : ''}Gezählt werden eingereichte und freigegebene Tage und bestätigte Abwesenheiten. Ein fehlender Tag zählt nicht als null Stunden.{time.unclear ? ` An ${time.unclear === 1 ? 'einem Tag' : `${time.unclear} Tagen`} fehlt ein Arbeitszeitmodell oder der Kalender.` : ''}</p>
   {#if time.expected}<div class="meter" role="img" aria-label={`${time.reported} von ${time.expected} Arbeitstagen abgegeben`}><i style:width={`${time.reported / time.expected * 100}%`}></i></div>{/if}
   {#if waiting.length}<ul class="waiting">{#each waiting as text}<li>{text}</li>{/each}</ul>{/if}
-  {#if approves}<p class="ways"><a class="text-link" href="/time?tab=review">Zeiten prüfen<Icon name="arrow" size={16}/></a></p>{/if}
+  {#if approves}<p class="ways"><a class="text-link" href="/time?tab=review">Zeiten prüfen</a></p>{/if}
   {#if timeRows.length}<details class="all"><summary>Tag für Tag</summary><div class="table-scroll" use:scrollRegion={'Arbeitszeiten je Tag'}><table class="data-table"><caption class="sr-only">Erwartete und abgegebene Arbeitstage</caption><thead><tr><th scope="col">Tag</th><th scope="col" class="number">Erwartet</th><th scope="col" class="number">Abgegeben</th><th scope="col">Grundlage</th></tr></thead><tbody>{#each timeRows as row}<tr><td class="date">{dayText(String(row.day).slice(0, 10))}</td><td class="number">{words(row.expected_days) || 'Offen'}</td><td class="number">{words(row.reported_days) || 'Offen'}</td><td>{Number(row.missing_basis) > 0 ? `${row.missing_basis} ohne Arbeitszeitmodell oder Kalender` : 'Vollständig'}</td></tr>{/each}</tbody></table></div></details>{/if}
 </section>{/if}
 

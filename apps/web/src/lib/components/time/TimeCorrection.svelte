@@ -87,7 +87,7 @@
 <style>
   .correction { max-width: 680px; }
   form { display: contents; }
-  .modal-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 22px; }
+  .modal-body { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: 22px; }
   .modal-body .notice { margin: 0; }
   .compare { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 14px; }
   .compare span:not(:global(.mini)) { color: var(--muted); }

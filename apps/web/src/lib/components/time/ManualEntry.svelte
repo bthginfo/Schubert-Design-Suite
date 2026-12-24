@@ -2,6 +2,7 @@
   import {tick} from 'svelte';
   import {searchableSelect} from '#lib/client/searchable-select.ts';
   import {focusTrap} from '#lib/client/focus-trap.ts';
+  import {clockOf, instantOf, parseTime, timeText} from '#lib/client/dispatch-board.ts';
   import {activities, type Choice} from '#lib/client/time-day.ts';
   import {clockTime, dayText, hoursText, orderParts, shiftDay} from '#lib/client/time-format.ts';
   import type {AppData} from '#lib/client/types.ts';
@@ -16,7 +17,8 @@
   // svelte-ignore state_referenced_locally
   let date = $state(prefill.day ?? today), startTime = $state(prefill.from ?? ''), endTime = $state(prefill.to ?? ''), order = $state(prefill.order_id ?? '');
   let pause = $state(''), pauseCustom = $state<number | null>(null), pauseStart = $state(''), pauseMoved = $state(false), activity = $state('Allgemeines'), note = $state(''), tried = $state(false), missing = $state('');
-  function local(day: string, time: string) { if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}/.test(time)) return null; const value = new Date(day + 'T' + time); return Number.isFinite(value.getTime()) ? value : null; }
+  /** The clock of the workshop, whatever time zone the device is set to. */
+  function local(day: string, time: string) { const minutes = parseTime(time); return minutes !== null && /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) ? instantOf({day, minutes}) : null; }
   const plan = $derived.by(() => {
     const errors: Record<string, string> = {}, from = local(date, startTime);
     let to = local(date, endTime), overnight = false;
@@ -24,7 +26,7 @@
     if (!startTime) errors.start = 'Bitte den Beginn eingeben.';
     if (!endTime) errors.end = 'Bitte das Ende eingeben.';
     if (from && to && to.getTime() === from.getTime()) errors.end = 'Das Ende muss nach dem Beginn liegen.';
-    else if (from && to && to < from) { to = new Date(to); to.setDate(to.getDate() + 1); overnight = true; }
+    else if (from && to && to < from) { to = local(shiftDay(date, 1), endTime); overnight = true; }
     const total = from && to && !errors.end ? to.getTime() - from.getTime() : 0, minutes = pause === 'custom' ? pauseCustom ?? NaN : pause === '' ? NaN : Number(pause);
     let pauseFrom: Date | null = null, pauseTo: Date | null = null;
     if (pause === '') errors.pause = 'Bitte die tatsächliche Pause wählen, auch „0“, wenn keine Pause war.';
@@ -32,7 +34,7 @@
     else if (total && minutes * 60000 >= total) errors.pause = 'Die Pause ist so lang wie die Arbeitszeit oder länger.';
     else if (total && minutes > 0 && from && to) {
       let start = pauseMoved ? local(date, pauseStart) : null;
-      if (start && overnight && start < from) start.setDate(start.getDate() + 1);
+      if (start && overnight && start < from) start = local(shiftDay(date, 1), pauseStart);
       if (pauseMoved && !start) errors.pause = 'Bitte den Beginn der Pause eingeben.';
       start ??= new Date(from.getTime() + Math.round((total - minutes * 60000) / 2 / 60000) * 60000);
       const end = new Date(start.getTime() + minutes * 60000);
@@ -53,7 +55,7 @@
     const piece = (id: string, from: Date, to: Date) => ({id, kind: 'work' as const, from: from.getTime(), to: to.getTime(), orderId: null, activity: '', assigned: true});
     return plan.pauseFrom && plan.pauseTo && !plan.errors.pause ? [piece('a', plan.from, plan.pauseFrom), piece('b', plan.pauseTo, plan.to)] : [piece('a', plan.from, plan.to)];
   });
-  function movePause() { pauseStart = plan.pauseFrom ? new Intl.DateTimeFormat('de-DE', {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(plan.pauseFrom) : ''; pauseMoved = true; void tick().then(() => document.getElementById('manual-pause-start')?.focus()); }
+  function movePause() { pauseStart = plan.pauseFrom ? timeText(clockOf(plan.pauseFrom).minutes) : ''; pauseMoved = true; void tick().then(() => document.getElementById('manual-pause-start')?.focus()); }
   function save(event: SubmitEvent) {
     event.preventDefault(); if (busy) return; tried = true;
     const open = Object.keys(plan.errors);
@@ -84,7 +86,7 @@
 <style>
   .manual { max-width: 620px; }
   form { display: contents; }
-  .modal-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 22px; }
+  .modal-body { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: 22px; }
   .modal-body .notice { margin: 0; }
   .day-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
   .btn[aria-pressed=true] { background: var(--forest); color: var(--on-accent); }

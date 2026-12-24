@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {displayTimestamp} from '#lib/client/api.ts';
+  import {longMoment} from '#lib/client/customer-view.ts';
   import type {Row} from '#lib/client/types.ts';
   /** The talk with the workshop, oldest first, the field to write in at its end. */
   let {messages, shared = false, busy = false, ready = true, error = '', sent = '', body = $bindable(''), sender = $bindable(''), onsend}: {messages: Row[]; shared?: boolean; busy?: boolean; ready?: boolean; error?: string; sent?: string; body?: string; sender?: string; onsend: (event: SubmitEvent) => void} = $props();
@@ -11,7 +11,7 @@
 <section aria-label="Nachrichten">
   <h2>Nachrichten</h2>
   {#if messages.length > FEW && !all}<button type="button" class="btn small older" onclick={() => all = true}>{`${messages.length - FEW} ältere zeigen`}</button>{/if}
-  {#if messages.length}<div class="talk">{#each shown as message (message.id)}<article class="portal-message" class:company={message.from_company}><p class="who"><strong>{message.from_company ? 'Schubert' + (message.sender_name ? `, ${message.sender_name}` : '') : message.sender_name || 'Sie'}</strong><span>{displayTimestamp(message.created_at)}</span></p><div>{message.body}</div></article>{/each}</div>
+  {#if messages.length}<div class="talk">{#each shown as message (message.id)}<article class="portal-message" class:company={message.from_company}><p class="who"><strong>{message.from_company ? 'Schubert' + (message.sender_name ? `, ${message.sender_name}` : '') : message.sender_name || 'Sie'}</strong><span>{longMoment(message.created_at)}</span></p><div>{message.body}</div></article>{/each}</div>
   {:else}<p class="empty">Fragen Sie uns, was Sie wissen möchten. Wir antworten hier.</p>{/if}
   <form onsubmit={onsend}>
     {#if shared}<div class="field"><label for="portal-name">Ihr Name</label><input id="portal-name" bind:value={sender} autocomplete="name" required/></div>{/if}

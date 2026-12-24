@@ -6,11 +6,13 @@ import { PDFDocument } from 'pdf-lib';
 import { planningDraftOperations } from '@schubert/ai';
 import { login } from './login.js';
 
-async function command(page: Page, name: string, payload: Record<string, unknown>, row?: { id: string; version: number }) {
-  const response = await page.request.post('/api/v1/commands', {
+const send = (page: Page, name: string, payload: Record<string, unknown>, row?: { id: string; version: number }) =>
+  page.request.post('/api/v1/commands', {
     headers: { origin: new URL(page.url()).origin },
     data: { name, payload, id: row?.id, expectedVersion: row?.version, idempotencyKey: randomUUID() },
   });
+async function command(page: Page, name: string, payload: Record<string, unknown>, row?: { id: string; version: number }) {
+  const response = await send(page, name, payload, row);
   const body = await response.json();
   expect(response.status(), name + ' ' + (body.error?.message ?? '')).toBe(200);
   return body.result;
@@ -46,12 +48,23 @@ test('Office to workshop handoff keeps the approval pinned and prefills a person
 
   const berlinDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' });
   const day = berlinDay.format(new Date());
-  const slot = Date.parse(day + 'T12:00:00Z') + (parseInt(marker, 16) % 450) * 60_000;
-  const assignment = await command(page, 'workforce.dispatch.create', {
-    title: 'TEST · Einsatz ' + marker, order_id: order.id, employee_id: process.env.TEST_WORKSHOP_EMPLOYEE_ID!,
-    work_package_id: workPackage.id, starts_at: new Date(slot).toISOString(),
-    ends_at: new Date(slot + 5 * 60_000).toISOString(), location: 'Steinweg 12, 85435 Erding',
-  });
+  // The start page lists what is still ahead, so the visit lies in the rest of the day. The marker keeps repeated runs apart;
+  // where a visit of an earlier run already stands, the app refuses the overlap and the test takes the next free time.
+  const first = Math.ceil(Date.now() / 60_000 + 5) * 60_000;
+  const minutes = Math.max(1, Math.floor((Date.parse(day + 'T21:50:00Z') - first) / 60_000));
+  const book = async (attempt = 0): Promise<any> => {
+    const slot = first + ((parseInt(marker, 16) + attempt * 7) % minutes) * 60_000;
+    const response = await send(page, 'workforce.dispatch.create', {
+      title: 'TEST · Einsatz ' + marker, order_id: order.id, employee_id: process.env.TEST_WORKSHOP_EMPLOYEE_ID!,
+      work_package_id: workPackage.id, starts_at: new Date(slot).toISOString(),
+      ends_at: new Date(slot + 5 * 60_000).toISOString(), location: 'Steinweg 12, 85435 Erding',
+    });
+    const body = await response.json();
+    if (body.error?.code === 'DISPATCH_CONFLICT' && attempt < 40) return book(attempt + 1);
+    expect(response.status(), 'workforce.dispatch.create ' + (body.error?.message ?? '')).toBe(200);
+    return body.result;
+  };
+  const assignment = await book();
   await command(page, 'workforce.dispatch.confirmed', {}, assignment);
 
   await login(page, 'OFFICE');
@@ -65,7 +78,7 @@ test('Office to workshop handoff keeps the approval pinned and prefills a person
   await page.locator('#studio-project-actions').click();
   await page.locator('#studio-project-menu').getByRole('button', { name: /^PDF-Vorschau prüfen/ }).click();
   const review = page.getByRole('dialog', { name: 'Planungs-PDF prüfen' });
-  await expect(review.getByText('Maßansichten der gespeicherten Revision ' + change.revision.revision_number)).toBeVisible();
+  await expect(review.getByText('Maßansichten von Stand ' + change.revision.revision_number)).toBeVisible();
   const finding = review.locator('.review-finding').filter({ hasText: '3.400' }).first();
   await expect(finding).toBeVisible();
   const previous = await review.getByRole('img').getAttribute('viewBox');
@@ -83,12 +96,22 @@ test('Office to workshop handoff keeps the approval pinned and prefills a person
 
   await page.setViewportSize({ width: 320, height: 760 });
   await login(page, 'WORKSHOP');
-  await page.getByRole('link', { name: assignment.title, exact: true }).click();
+  // The whole row leads to the visit; it is read out with customer, address and time after the title.
+  await page.getByRole('main').getByRole('link', { name: new RegExp('^' + assignment.title + ' .+ Uhr$') }).click();
   await expect(page).toHaveURL('/assignments/' + assignment.id);
   await expect(page.getByRole('heading', { name: assignment.title })).toBeVisible();
   await expect(page.getByText('Steinweg 12, 85435 Erding', { exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: '089 555 0412', exact: true })).toHaveAttribute('href', 'tel:0895550412');
+  // The contact's number sits behind the call button next to the route.
+  await expect(page.getByRole('main').getByRole('link', { name: 'Anrufen', exact: true })).toHaveAttribute('href', 'tel:0895550412');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  // The large buttons under the thumb keep their words whole, also on the narrowest phone.
+  expect(await page.locator('.field-clock .big').count()).toBeGreaterThan(1);
+  expect(await page.locator('.field-clock .big').evaluateAll(buttons => buttons.flatMap(button => [...button.childNodes]
+    .filter(node => node.nodeType === Node.TEXT_NODE)
+    .flatMap(node => [...node.textContent!.matchAll(/\S+/g)].filter(word => {
+      const range = document.createRange(); range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
+      return range.getClientRects().length > 1;
+    }).map(word => word[0]))))).toEqual([]);
   await page.screenshot({ path: 'work/go-evidence/assignment-mobile.png', animations: 'disabled' });
   const approved = '/api/v1/assignments/' + assignment.id + '/plans/' + change.revision.id;
   await expect(page.getByRole('link', { name: new RegExp('^' + name) })).toHaveAttribute('href', approved);
@@ -108,9 +131,12 @@ test('Office to workshop handoff keeps the approval pinned and prefills a person
   await expect(manual.locator('#manual-end')).toHaveValue('');
   await expect(manual.locator('#manual-order')).toHaveValue(order.id);
   const entryDay = berlinDay.format(new Date(Date.now() - (2 + parseInt(marker, 16) % 17) * 86_400_000));
+  // Eleven minutes in the evening, also taken from the marker: a time that is already recorded would rightly be refused.
+  const entryMinute = 17 * 60 + Math.floor(parseInt(marker, 16) / 17) % 24 * 12;
+  const clock = (minute: number) => `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, '0')}`;
   await manual.locator('#manual-date').fill(entryDay);
-  await manual.locator('#manual-start').fill('08:14');
-  await manual.locator('#manual-end').fill('08:25');
+  await manual.locator('#manual-start').fill(clock(entryMinute));
+  await manual.locator('#manual-end').fill(clock(entryMinute + 11));
   await manual.getByRole('radio', { name: '0', exact: true }).check();
   await manual.locator('#manual-note').fill('Synthetischer Test · Aufmaß erfasst.');
   const response = page.waitForResponse(result => result.request().method() === 'POST' &&
@@ -125,7 +151,7 @@ test('Office to workshop handoff keeps the approval pinned and prefills a person
   await expect(manual).toBeHidden();
   await expect(page.getByRole('status').filter({ hasText: 'Die nacherfasste Zeit wurde gespeichert.' })).toBeVisible();
   await expect(page.locator('#time-day')).toHaveValue(entryDay);
-  await expect(page.locator('.time-segment').filter({ hasText: order.title })).toBeVisible();
+  await expect(page.locator('.time-segment').filter({ hasText: order.title, visible: true })).toHaveCount(1);
   await login(page, 'EMPLOYEE');
   await page.goto('/assignments/' + assignment.id);
   await expect(page.getByRole('alert').filter({ hasText: 'Einsatz ist nicht verfügbar' })).toBeVisible();

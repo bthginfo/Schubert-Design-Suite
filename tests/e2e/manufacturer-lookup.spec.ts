@@ -77,6 +77,7 @@ test("the manufacturer catalog supports article adoption, live lookup and offici
   const { project, variant } = (await created.json()).result;
   await page.goto("/studio/" + project.id + "?variant=" + variant.id);
   await page.locator("#studio-project-actions").click({ timeout: 45_000 });
+  await page.locator("#studio-project-menu summary").click();
   await page.locator("#studio-project-menu").getByRole("button", { name: /^Herstellerdaten/ }).click();
   const studio = page.getByRole("dialog", { name: "Herstellerdaten auswählen" });
   await studio.getByRole("button", { name: "Produktkatalog", exact: true }).click();
@@ -88,8 +89,8 @@ test("the manufacturer catalog supports article adoption, live lookup and offici
   const variants = response("online", geberitUrl);
   await studio.getByRole("button", { name: "Suchen", exact: true }).click();
   expect((await variants).status()).toBe(200);
-  await expect(studio.getByText("Geberit · Art.-Nr. 502.774.00.1")).toBeVisible();
-  await expect(studio.getByText("Geberit · Art.-Nr. 502.774.00.8")).toBeVisible();
+  await expect(studio.getByText("Geberit, Art.-Nr. 502.774.00.1")).toBeVisible();
+  await expect(studio.getByText("Geberit, Art.-Nr. 502.774.00.8")).toBeVisible();
   await studioInput.fill("VOLA 111");
   await studioInput.press("Enter");
   await expect(studio.getByRole("link", { name: "VOLA öffnen" })).toHaveAttribute("href", /^https:\/\/de\.vola\.com\//);

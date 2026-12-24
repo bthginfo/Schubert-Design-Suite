@@ -50,7 +50,7 @@
     {#each administration as group (group.key)}{@render area(group)}{/each}
     {@render entry('Hilfe & Einführung','/help','help',data.view==='help')}
   </nav>
-  {#if data.summary?.trainingMode&&!phone}<a class="training-chip" href="/help?from=test" aria-label="Testbetrieb: Beispieldaten zum Ausprobieren, Hinweise öffnen" title={compact?undefined:'Beispieldaten zum Ausprobieren. Hinweise zum Testen öffnen.'} {@attach named('Testbetrieb, nur Beispieldaten')}>Test<span class="rest">betrieb</span></a>{/if}
+  {#if data.summary?.trainingMode&&!phone}<a class="training-chip" href="/help?from=test" aria-label="Testbetrieb: Beispieldaten für den Test, Hinweise öffnen" title={compact?undefined:'Beispieldaten zum Ausprobieren. Hinweise zum Testen öffnen.'} {@attach named('Testbetrieb, nur Beispieldaten')}>Test<span class="rest">betrieb</span></a>{/if}
   <div class="side-footer">
     <a class="profile" class:active={slug==='account'} href="/account" aria-label="Meine Einstellungen" aria-describedby="rail-person" aria-current={slug==='account'?'page':undefined} {@attach named('Meine Einstellungen')}>
       <span class="avatar" aria-hidden="true">{initials||'S'}</span>

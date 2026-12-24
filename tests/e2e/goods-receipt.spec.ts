@@ -20,7 +20,7 @@ test('The workshop finds an overdue delivery on its phone and books the proposed
   try{
     const worker=await phone.newPage();await login(worker,'WORKSHOP');
     const expected=worker.getByRole('region',{name:'Erwartete Lieferungen'}),delivery=expected.getByRole('link',{name:new RegExp('TEST Lieferung '+name)});
-    await expect(delivery).toContainText('Überfällig seit 02.01.2001');await expect(expected).not.toContainText('€');await delivery.click();
+    await expect(delivery).toContainText('Überfällig seit 2. Januar 2001');await expect(expected).not.toContainText('€');await delivery.click();
     await worker.locator('main').getByRole('button',{name:/Wareneingang buchen/}).first().click();
     const dialog=worker.getByRole('dialog');await expect(await visibleSelect(worker,dialog.locator('#action-stock_item_id'))).toHaveValue(new RegExp('TEST Regal '+name+'.*Stück'));
     await expect(dialog.locator('#action-quantity')).toHaveValue('12');await dialog.locator('#action-quantity').fill('5');await dialog.locator('#action-reason').fill('Lieferschein 4711');

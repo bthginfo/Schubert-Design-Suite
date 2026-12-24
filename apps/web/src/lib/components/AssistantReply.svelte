@@ -70,7 +70,7 @@
             maxlength="1500"
             bind:value={answers[index]}
             {disabled}
-            placeholder="Ihre Angabe – Maße bitte mit Einheit"
+            placeholder="Ihre Angabe, Maße bitte mit Einheit"
           ></textarea>{/if}<button
             type="button"
             class="text-link"

@@ -34,18 +34,29 @@ export async function chooseSelect(page:Page,control:Locator,choice:Choice){
  },choice);
  const input=await visibleSelect(page,native);
  await expect(input).toBeVisible();await expect(input).toBeEnabled();
+ // A reference opens with the names the page brought along, its search answers with name and number. Only once
+ // the typed text is answered does the entry have the wording it keeps; before that the list changes under the pointer.
+ const reference=await native.evaluate(select=>!!select.getAttribute('aria-describedby')?.includes('-search-help'));
+ const answered=reference?page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname.startsWith('/api/v1/lookups/')&&url.searchParams.get('q')===option.label;}):undefined;
  await input.click();await input.fill(option.label);
+ await answered;await expect(input).toHaveAttribute('aria-busy','false');
+ const label=await native.evaluate((select:HTMLSelectElement,chosen:{value:string;label:string})=>{
+  const same=Array.from(select.options).filter(item=>item.value===chosen.value);return (same.find(item=>item.label===chosen.label)??same[0])?.label??chosen.label;
+ },option);
  const listId=(await input.getAttribute('aria-controls'))!;
  const list=page.locator(`[id=${JSON.stringify(listId)}]`);
- const result=list.getByRole('option',{name:option.label,exact:true}).first();
+ const result=list.getByRole('option',{name:label,exact:true}).first();
  await expect(result).toBeVisible();await result.click();
  await expect(native).toHaveValue(option.value);
- await expect(input).toHaveValue(option.label);
+ await expect(input).toHaveValue(label);
  return option.value;
 }
 
+/** On a phone a selected part puts its own tools into the lower row; „Fertig“ brings the studio's back. */
+export async function studioRow(page:Page){const done=page.getByRole('button',{name:'Fertig, Auswahl aufheben',exact:true});if(await done.isVisible())await done.click();}
 /** Rare tools, units and display settings share the menu „Mehr“ in the bar below the plan. */
 export async function studioMore(page:Page){
+ await studioRow(page);
  const menu=page.locator('#studio-more-menu');if(!await menu.isVisible())await page.locator('#studio-more').click();
  await expect(menu).toBeVisible();return menu;
 }
@@ -57,6 +68,24 @@ export async function studioFullscreen(page:Page,on:boolean){
 export async function studioUnit(page:Page,unit:'mm'|'cm'|'m'){
  const menu=await studioMore(page);await menu.getByRole('combobox',{name:'Maßeinheit',exact:true}).selectOption(unit);
  if(await menu.isVisible())await page.keyboard.press('Escape');await expect(menu).toBeHidden();
+}
+/** The unit that is chosen now, read where people read it: in „Mehr“. */
+export async function studioUnitIs(page:Page,unit:'mm'|'cm'|'m'){
+ const menu=await studioMore(page);await expect(menu.getByRole('combobox',{name:'Maßeinheit',exact:true})).toHaveValue(unit);
+ await page.keyboard.press('Escape');await expect(menu).toBeHidden();
+}
+/**
+ * Save now. The header has the button; on a phone it keeps only the state and „Jetzt speichern“ stands in the menu „…“.
+ * The studio also saves by itself 1.6 s after the last change, then there is nothing left to press. Either way the plan has to be stored.
+ */
+export async function studioSave(page:Page){
+ const save=page.getByRole('button',{name:'Speichern',exact:true}),actions=page.locator('#studio-project-actions'),menu=page.locator('#studio-project-menu');
+ if(await save.isEnabled()){
+  const phone=await actions.locator('.word-dots').isVisible();if(phone)await actions.click();
+  await (phone?menu.getByRole('button',{name:'Jetzt speichern',exact:true}):save).click({timeout:3000}).catch(()=>undefined);
+ }
+ await expect(page.locator('.save-chip')).toHaveText('Gespeichert');await expect(save).toBeDisabled();
+ if(await menu.isVisible())await page.keyboard.press('Escape');
 }
 export async function studioStepAssistant(page:Page){await (await studioMore(page)).getByRole('button',{name:/^KI für diesen Schritt/}).click();}
 /** The small tools beside a part stand there while its sheet is closed. */
@@ -77,8 +106,10 @@ export async function setDisplayOption(page:Page,name:string,checked:boolean){
 
 /** Document tasks remain explicit destinations in the compact project menu. */
 export async function studioAction(page:Page,name:string){
- const action=page.locator('#studio-project-menu').getByRole('button',{name:new RegExp('^'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:\\s|$)')});
- if(!await action.isVisible())await page.locator('#studio-project-actions').click();
+ const menu=page.locator('#studio-project-menu'),action=menu.getByRole('button',{name:new RegExp('^'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:\\s|$)')});
+ if(!await menu.isVisible())await page.locator('#studio-project-actions').click();
+ // Rare tasks lie one step deeper, under „Mehr“.
+ await expect(menu).toBeVisible();if(!await action.isVisible())await menu.locator('summary').click();
  await expect(action).toBeVisible();await action.click();
 }
 
@@ -87,11 +118,12 @@ export async function studioPanel(page:Page,side:'elements'|'properties'){
  const panel=page.locator('#studio-'+(side==='elements'?'elements':'properties')+'-panel');
  if(!await panel.isVisible()){
   if(side==='elements')await (await studioMore(page)).locator('#studio-elements-toggle').click();
-  else await page.locator('#studio-measure-tool').click();
+  else {const own=page.locator('.phone-selection .selection-bar .tool').first();if(await own.isVisible())await own.click();else await page.locator('#studio-measure-tool').click();}
  }
  await expect(panel).toBeVisible();return panel;
 }
 export async function studioAdd(page:Page,name:string){
+ await studioRow(page);
  await page.locator('#studio-add-element').click();
  const menu=page.locator('#studio-add-menu'),action=menu.getByRole('button',{name:new RegExp('^'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:\\s|$)')});
  if(!await action.isVisible())await menu.locator('.advanced-tools>summary').click();

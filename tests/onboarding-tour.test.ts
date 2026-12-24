@@ -1,4 +1,5 @@
 import {describe,it,expect} from 'vitest';
+import {readFileSync,readdirSync} from 'node:fs';
 import {tourSteps,tourNeighbour,tourPosition,tourResumeIndex,TOUR_VERSION} from '../apps/web/src/lib/client/onboarding-tour.js';
 import {rolePermissions} from '@schubert/domain';
 import {helpFor} from '../apps/web/src/lib/client/help-content.js';
@@ -13,6 +14,13 @@ describe('Guided onboarding',()=>{
   const steps=tourSteps(permissions);for(const step of steps)if(step.permission)expect(permissions.includes(step.permission)||permissions.includes(step.permission+'.read')).toBe(true);
   expect(new Set(steps.map(s=>s.id)).size).toBe(steps.length);expect(steps.length-1).toBeLessThanOrEqual(40);
   for(const permission of ['purchasing','dispatch','inventory','catalog','reports','tasks'])expect(steps.some(s=>s.permission===permission)).toBe(permissions.includes(permission)||permissions.includes(permission+'.read'));
+ });
+ it('points every station at something the pages really show',()=>{
+  // A renamed class once left the calendar station without its highlight, with the card lying on what it explains.
+  const root=new URL('../apps/web/src/',import.meta.url),markup=readdirSync(root,{recursive:true,encoding:'utf8'}).filter(name=>name.endsWith('.svelte')).map(name=>readFileSync(new URL(name.replaceAll('\\','/'),root),'utf8').replace(/<style[\s\S]*<\/style>/,'')).join('\n');
+  const targets=[...new Set(tourSteps(rolePermissions.SuperAdmin).flatMap(step=>step.target??[]))];expect(targets.length).toBeGreaterThan(5);
+  const missing=targets.filter(target=>target.startsWith('[')?!markup.includes(target.slice(1,-1)):!new RegExp(`class="[^"]*(?<![\\w-])${target.slice(1)}(?![\\w-])`).test(markup));
+  expect(missing).toEqual([]);
  });
  it('resumes paused version-2 tours at the same station after the expansion',()=>{
   const permissions=rolePermissions.SuperAdmin;expect(tourSteps(permissions)[tourResumeIndex(permissions,{guide_version:2,step:4})].id).toBe('studio');

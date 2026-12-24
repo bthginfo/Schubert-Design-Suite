@@ -7,6 +7,8 @@
   import {areaGroups,permissionGroups,phoneTargets,type AreaGroup} from '#lib/client/navigation.ts';
   import {clearActiveTimeScope,pendingTimeCount} from '#lib/client/offline-time.ts';
   import {forgetRecords,rememberRecord} from '#lib/client/recent.ts';
+  import {lateCommands} from '#lib/client/late-command.svelte.ts';
+  import {photoQueue} from '#lib/client/photo-queue.ts';
   import Rail from '#lib/components/frame/Rail.svelte';
   import PhoneBar from '#lib/components/frame/PhoneBar.svelte';
   import UnsentTimes from '#lib/components/frame/UnsentTimes.svelte';
@@ -119,18 +121,23 @@
   function loadStudio(number:number,home:boolean){const key=number+':'+home;let loading=attempts.get(key);if(!loading){loading=home?import('#lib/components/studio/StudioHome.svelte'):import('#lib/components/Studio.svelte');attempts.clear();attempts.set(key,loading);}return loading;}
 
   /* --------------------------------------------------------------- Sign out */
+  const unsentPhotos=$derived($photoQueue.photos.filter(item=>item.userId===data.user?.id));
   async function logout(force=false){
     if(!data.user||leaving)return;
     error='';
     try{
-      if(!force){unsent=await pendingTimeCount(data.user.id).catch(()=>0);if(unsent){askBeforeLeaving=true;return;}}
+      if(!force){unsent=await pendingTimeCount(data.user.id).catch(()=>0);if(unsent||unsentPhotos.length){askBeforeLeaving=true;return;}}
       leaving=true;
+      // What was ticked off a moment ago can still be taken back and is therefore not sent yet; it needs this session.
+      if(lateCommands.offered){await lateCommands.flush();if(lateCommands.problem){askBeforeLeaving=false;return;}}
       await request('/api/auth/sign-out',{});
       clearActiveTimeScope();
+      // Given up knowingly; left in the queue, the browser would ask the same question again.
+      for(const photo of unsentPhotos)photoQueue.remove(photo.id);
       for(const key of Object.keys(sessionStorage))if(key.startsWith('schubert-studio:'))sessionStorage.removeItem(key);
       forgetRecords(data.user.id);
       window.location.assign('/');
-    }catch(cause){error=cause instanceof Error?cause.message:'Abmelden fehlgeschlagen.';}finally{leaving=false;}
+    }catch(cause){error=cause instanceof Error?cause.message:'Abmelden fehlgeschlagen.';askBeforeLeaving=false;}finally{leaving=false;}
   }
 </script>
 <svelte:window onkeydown={keys}/>
@@ -167,7 +174,7 @@
         </div>
         <WorkspaceSearch {data} {groups} {hrefOf}/>
         <div class="top-actions">
-          {#if data.summary?.trainingMode&&(phone||!mounted)}<a class="training-chip" href="/help?from=test" title="Beispieldaten zum Ausprobieren. Hinweise zum Testen öffnen." aria-label="Testbetrieb: Beispieldaten zum Ausprobieren, Hinweise öffnen">Test<span class="rest">betrieb</span></a>{/if}
+          {#if data.summary?.trainingMode&&(phone||!mounted)}<a class="training-chip" href="/help?from=test" title="Beispieldaten zum Ausprobieren. Hinweise zum Testen öffnen." aria-label="Testbetrieb: Beispieldaten für den Test, Hinweise öffnen">Test<span class="rest">betrieb</span></a>{/if}
           {#if data.view!=='time'}<ActiveTime {data}/>{/if}
           {#if !online}<span class="online-indicator" role="status"><span class="online-dot"></span>Ohne Netz</span>{/if}
           <a class="icon-button desktop-only" href={'/help?from='+encodeURIComponent(slug)+(slug==='settings'&&page.url.searchParams.get('tab')?'&tab='+encodeURIComponent(page.url.searchParams.get('tab')!):'')} aria-label="Hilfe zu dieser Seite" title="Hilfe zu dieser Seite"><Icon name="help"/></a>
@@ -200,6 +207,6 @@
     <Assistant {data}/>
     <FeedbackWidget {data} launcher={false}/>
     {#if !data.error&&Object.hasOwn(data.summary,'onboarding')&&permitted(data,'account.self')&&!['completed','deferred'].includes(data.summary?.onboarding?.status)}<Onboarding {data}/>{/if}
-    {#if askBeforeLeaving}<UnsentTimes count={unsent} busy={leaving} onback={()=>askBeforeLeaving=false} onleave={()=>logout(true)}/>{/if}
+    {#if askBeforeLeaving}<UnsentTimes count={unsent} photos={unsentPhotos} busy={leaving} onback={()=>askBeforeLeaving=false} onleave={()=>logout(true)}/>{/if}
   </div>
 {/if}

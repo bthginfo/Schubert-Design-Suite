@@ -1,5 +1,6 @@
 import {display, recordName} from './api.ts';
 import {currencyAmount} from './finance.ts';
+import {owed} from './next-step.ts';
 import {keepDots} from './text.ts';
 import {capital, clockText, dayOf, dayWord, daysUntil, momentWord} from './today.ts';
 import type {HistoryEntry} from '@schubert/contracts';
@@ -39,7 +40,7 @@ const settledStates = ['done', 'completed', 'cancelled', 'confirmed', 'accepted'
 export function relatedFacts(key: string, row: Row, today: string, data: AppData): RelatedFacts {
   const say = (value: unknown, name: string) => { const text = value ? display(value, name, data) : ''; return text === '—' || text === 'Bezeichnung nicht verfügbar' ? '' : text; };
   const title = key === 'work_reports' ? row.description || 'Rückmeldung' : recordName(row, data), number = row.number && row.number !== title ? String(row.number) : '';
-  const settled = settledStates.includes(row.status) || row.payment_status === 'paid';
+  const settled = key === 'invoices' ? !owed(row) : settledStates.includes(row.status) || row.payment_status === 'paid';
   const due = (day: unknown, word: string) => { if (!day) return ''; const at = String(day).slice(0, 10); return `${word} ${dayWord(at, today)}${!settled && daysUntil(at, today) < 0 ? ', überfällig' : ''}`; };
   const day = (value: unknown) => value ? dayWord(String(value).slice(0, 10), today) : '';
   const notes: Record<string, unknown[]> = {

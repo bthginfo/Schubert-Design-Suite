@@ -21,6 +21,32 @@ export function placeFrame(frame: Frame, surface: Size, insets: Insets): Placeme
   return { scale, middleX, middleY, x: frame.x + frame.width / 2 - middleX * scale, y: frame.y + frame.height / 2 - middleY * scale, width: width * scale, height: height * scale };
 }
 
+export type Sides = { left: number; right: number; top: number; bottom: number };
+/**
+ * Little room (a phone, a low window): only sides that carry measures keep room for them, so the plan fills the width.
+ * `reach` says in pixels how far the measures stand out, `body` in millimetres what a piece shows beyond its front.
+ * The answer is in millimetres.
+ */
+export function snugMargins(bounds: Size, area: Size, reach: Sides, body = { right: 0, top: 0 }): Sides {
+  const px = (value: number) => value > 0 ? value + 12 : 18, left = px(reach.left), right = px(reach.right), top = px(reach.top), bottom = px(reach.bottom);
+  const scale = Math.max((bounds.width + body.right) / Math.max(80, area.width - left - right), (bounds.height + body.top) / Math.max(60, area.height - top - bottom), .001);
+  return { left: left * scale, right: right * scale + body.right, top: top * scale + body.top, bottom: bottom * scale };
+}
+
+/**
+ * Even margins on a large surface. A side on which several rows of measures stand gets what its outermost row needs,
+ * so that no figure slides under the tools. `reach` in pixels, `even` and the answer in millimetres.
+ */
+export function roomyMargins(bounds: Size, area: Size, even: Sides, reach: Sides): Sides {
+  const need = (value: number) => value > 0 ? value + 14 : 0;
+  let sides = even;
+  for (let round = 0; round < 6; round++) {
+    const scale = Math.max((bounds.width + sides.left + sides.right) / Math.max(1, area.width), (bounds.height + sides.top + sides.bottom) / Math.max(1, area.height));
+    sides = { left: Math.max(even.left, need(reach.left) * scale), right: Math.max(even.right, need(reach.right) * scale), top: Math.max(even.top, need(reach.top) * scale), bottom: Math.max(even.bottom, need(reach.bottom) * scale) };
+  }
+  return sides;
+}
+
 /**
  * New pan for a changed zoom, so that the plan under `at` (pixels on the surface) stays where it is.
  * `extent` is the size of the frame at 100 %.

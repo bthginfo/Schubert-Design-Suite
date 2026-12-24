@@ -36,7 +36,7 @@
   /* Only the month the sentence speaks of, or the one being looked at, carries colour. */
   .columns:not(.busy) .best .bar, a.active .bar { background: var(--forest); }
   .bar.minus { border-radius: 0 0 var(--radius-mark) var(--radius-mark); background: var(--warning); }
-  .name { position: absolute; inset: calc(100% + 9px) 0 auto; display: grid; justify-items: center; line-height: 1.3; }
+  .name { position: absolute; inset: calc(100% + 9px) 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; line-height: 1.3; }
   a.active .name { color: var(--ink); font-weight: 600; }
   .letter { display: none; }
   .value { position: absolute; z-index: 1; padding: 0 0 7px; color: var(--ink); font-size: 1rem; font-weight: 600; line-height: 1.2; white-space: nowrap; pointer-events: none; translate: -50% 0; }

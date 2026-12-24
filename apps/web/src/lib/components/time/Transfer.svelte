@@ -16,7 +16,7 @@
   {#if conflicts.length}<div class="notice warning"><Icon name="alert"/><div>Der Server konnte Einträge nicht zuordnen. Ihre Aufzeichnung bleibt erhalten. Beschreiben Sie kurz, was gilt. Eine andere Person prüft es.</div></div>
     {#each conflicts as item (item.id)}<button class="btn full" type="button" onclick={() => onsettle(item.id)}>{item.started ? `Aufzeichnung vom ${display(item.started, 'date')} klären` : 'Aufzeichnung klären'}</button>{/each}{/if}
   <details><summary>Arbeiten ohne Internet</summary><div class="inside">
-    <p>Auf diesem Gerät liegen nur Ihre eigenen Zeiten und die Namen Ihrer Aufträge. Sobald Netz da ist und diese Seite offen ist, wird gesendet.</p>
+    <p>Auf diesem Gerät liegen nur Ihre eigenen Zeiten und die Namen Ihrer Aufträge. Sobald wieder Netz da ist, wird von selbst gesendet, solange die Suite offen ist.</p>
     {#if storagePersistent}<p>Der Browser hebt die Zeiten dauerhaft auf.</p>{:else}<p>Wenn Sie die Browserdaten löschen, gehen nicht übertragene Zeiten verloren.</p><button class="btn" type="button" onclick={onpersist}><Icon name="lock" size={16}/>Dauerhaft aufheben</button>{/if}
     {#if settled.length}<details><summary>Geklärte Aufzeichnungen ({settled.length})</summary><div class="inside">{#each settled.slice(-20) as item (item.command_id)}<p>{displayTimestamp(item.occurred_at)}, freigegeben am {displayTimestamp(item.resolution?.approved_at)}</p><details><summary>Ursprünglicher Eintrag</summary><pre class="json-preview">{JSON.stringify(item, null, 2)}</pre></details>{/each}</div></details>{/if}
   </div></details>

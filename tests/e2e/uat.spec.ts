@@ -135,7 +135,7 @@ test('Employee mobile: offline work, pause and finish sync once connection retur
   await page.setViewportSize({width:375,height:812});await login(page,'EMPLOYEE',credentials);await navigate(page,'/time');
   await expect(page.locator('section.timer-hero')).toBeVisible();await page.getByRole('button',{name:'Zeit nachtragen',exact:true}).click();const manual=page.getByRole('dialog',{name:'Zeit nachtragen',exact:true});
   await manual.locator('#manual-date').fill('2026-10-17');await manual.locator('#manual-start').fill('09:00');await manual.locator('#manual-end').fill('10:00');await manual.getByRole('radio',{name:'0',exact:true}).check();await chooseSelect(page,manual.locator('#manual-order'),{value:'none'});await manual.locator('#manual-note').fill('Synthetische Nacherfassung: Werkstatt ohne Pause.');await mkdir('.impeccable/review',{recursive:true});await page.screenshot({path:'.impeccable/review/manual-time-mobile.png'});await manual.getByRole('button',{name:'Zeitraum speichern',exact:true}).click();await expect(manual).toBeHidden();await expect(page.getByRole('status').filter({hasText:'Die nacherfasste Zeit wurde gespeichert.'})).toBeVisible();
-  await navigate(page,'/time?date=2026-10-17');await expect(page.locator('.time-segment').filter({hasText:'09:00'})).toContainText('10:00');await navigate(page,'/time');
+  await navigate(page,'/time?date=2026-10-17');await expect(page.locator('.time-segment').filter({hasText:'09:00',visible:true})).toContainText('10:00');await navigate(page,'/time');
   await expect(page.getByRole('button',{name:'Arbeit starten',exact:true})).toBeEnabled();
   await context.setOffline(true);
   try{
@@ -180,7 +180,7 @@ for(const kind of ['Raum','Stele'])test('Studio '+kind+': saved geometry, views,
   const originalFile=await page.request.get(response.url(),{timeout:60000});expect(originalFile.status()).toBe(200);
   const pdf=await originalFile.body();expect((await PDFDocument.load(pdf)).getPageCount()).toBeGreaterThan(0);
   await mkdir('work/uat-pdfs',{recursive:true});await writeFile('work/uat-pdfs/'+kind+'.pdf',pdf);
-  await studioAction(page,'Stückliste');await expect(page.getByRole('heading',{name:'Stück- und Bearbeitungsliste',exact:true})).toBeVisible();expect(await page.locator('.bom-panel tbody tr').count()).toBeGreaterThan(0);
+  await studioAction(page,'Stückliste');await expect(page.getByRole('heading',{name:'Stückliste',exact:true})).toBeVisible();expect(await page.locator('.bom-panel tbody tr').count()).toBeGreaterThan(0);
   for(const width of [1440,375]){
     await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
     const a11y=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();expect(a11y.violations).toEqual([]);

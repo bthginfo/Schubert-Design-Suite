@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {createDesign,layoutDimension,lShapedRoomAxisPoints,rectangularRoomAxisPoints,targetMeasure} from './index.js';
 import type {DesignElement} from '@schubert/contracts';
-import {dimensionFits,planDimensions,readableDimensions,stackDimensions,type PlanDimension} from './plan-dimensions.js';
+import {dimensionFits,distinctDimensions,planDimensions,readableDimensions,stackDimensions,type PlanDimension} from './plan-dimensions.js';
 
 /** Rectangular room, clear 3000 × 2400, walls 200 thick, like the dialog creates it. */
 function room(points=rectangularRoomAxisPoints('3000','2400','200',{xMm:'0',yMm:'0',zMm:'0'},'clear')){
@@ -72,5 +72,18 @@ describe('stacking measures on one side of the plan',()=>{
     // Both long walls of a rectangle stand for its width.
     const rectangle=planDimensions(room(),'top');expect(rectangle[0]!.wallIds).toEqual(['w0','w2']);
     for(const id of ['w0','w2'])expect(readableDimensions(rectangle,100,text,new Set([id]),2200).map(d=>d.valueMm)).toContain('3000');
+  });
+});
+
+describe('one figure for one stretch',()=>{
+  const at=(x:string,y:string)=>({xMm:x,yMm:y,zMm:'0'}),line=(elementId:string,from:string,to:string,y:string,valueMm:string,down=-1)=>({id:elementId+valueMm,elementId,label:elementId,valueMm,note:'',a:at(from,y),b:at(to,y),outward:{x:0,y:down},offsetMm:30}) as unknown as PlanDimension;
+  const text=(d:PlanDimension)=>d.valueMm,all=[line('stone','90','810','0','720'),line('front','0','900','0','900'),line('back','0','900','1820','900')];
+  it('writes the width of parts behind each other once and keeps different stretches',()=>{
+    expect(distinctDimensions(all,text,new Set()).map(d=>d.elementId)).toEqual(['stone','front']);
+    const other=[...all,line('beside','1000','1900','0','900'),line('above','0','900','0','900',1)];
+    expect(distinctDimensions(other,text,new Set()).map(d=>d.elementId)).toEqual(['stone','front','beside','above']);
+  });
+  it('keeps the measure of the selected part, so it can be changed there',()=>{
+    expect(distinctDimensions(all,text,new Set(['back'])).map(d=>d.elementId)).toEqual(['stone','back']);
   });
 });

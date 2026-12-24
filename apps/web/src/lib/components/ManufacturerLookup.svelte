@@ -168,7 +168,7 @@
     {/if}
   </p>
   {#if currentProvider?.website && (mode === "online" || currentProvider.coverage === "partner" || !currentProvider.count)}
-    <a class="manufacturer-link" href={currentProvider.website} target="_blank" rel="noopener noreferrer">{currentProvider.name} öffnen<Icon name="arrow" size={14} /></a>
+    <a class="manufacturer-link" href={currentProvider.website} target="_blank" rel="noopener noreferrer">{currentProvider.name} öffnen</a>
   {/if}
 
   {#if busy && !result}
@@ -183,7 +183,7 @@
       {/if}
     </p>
     {#if result.siteSearch}
-      <a class="manufacturer-link" href={result.siteSearch} target="_blank" rel="noopener noreferrer">Websuche auf der Hersteller-Domain<Icon name="arrow" size={14} /></a>
+      <a class="manufacturer-link" href={result.siteSearch} target="_blank" rel="noopener noreferrer">Websuche auf der Hersteller-Domain</a>
     {/if}
     {#if saveError}<p class="search-status error" role="alert">{saveError}</p>{/if}
     {#if result.items.length}
@@ -204,12 +204,12 @@
               {/if}
             </div>
             <div class="result-actions">
-              <a class="source-link" href={item.sourceUrl} target="_blank" rel="noopener noreferrer">{mode === "online" && item.articleKind === "article" ? "Zum Produkt" : "Quelle öffnen"}<Icon name="arrow" size={14} /></a>
+              <a class="source-link" href={item.sourceUrl} target="_blank" rel="noopener noreferrer">{mode === "online" && item.articleKind === "article" ? "Zum Produkt" : "Quelle öffnen"}</a>
               {#if item.planningDataUrl}
-                <a href={item.planningDataUrl} target="_blank" rel="noopener noreferrer">CAD &amp; Planungsdaten<Icon name="arrow" size={14} /></a>
+                <a href={item.planningDataUrl} target="_blank" rel="noopener noreferrer">CAD &amp; Planungsdaten</a>
               {/if}
               {#if saved[item.id]}
-                <a href={"/products/" + saved[item.id]} target="_blank" rel="noopener">Im Betriebskatalog<Icon name="arrow" size={14} /></a>
+                <a href={"/products/" + saved[item.id]} target="_blank" rel="noopener">Im Betriebskatalog</a>
               {:else if canSaveCatalog && mode === "catalog" && item.articleKind === "article" && item.article}
                 <button class="save-reference" type="button" onclick={() => saveArticle(item)} disabled={!!saving}>
                   {saving === item.id ? "Wird gespeichert …" : "In Betriebskatalog übernehmen"}
@@ -223,7 +223,7 @@
         <button class="btn small load-more" type="button" disabled={busy} onclick={() => search(true)}>{busy ? "Wird geladen …" : "Mehr Treffer laden"}</button>
       {/if}
       {#if canManageAssets}
-        <a class="library-link" href="/manufacturer-assets" target="_blank" rel="noopener">Originaldatei in die Herstellerbibliothek aufnehmen<Icon name="arrow" size={14} /></a>
+        <a class="library-link" href="/manufacturer-assets" target="_blank" rel="noopener">Originaldatei in die Herstellerbibliothek aufnehmen</a>
       {/if}
     {/if}
     {#each (result.lookupSources ?? []).filter(source => source.status !== "searched" || !result?.items.length) as source (source.provider)}
@@ -235,7 +235,7 @@
           {:else if source.status === "needs_detail"}: Modellname zur Nummer ergänzen oder einen Produktlink einsetzen.
           {/if}
         </p>
-        <a href={source.url} target="_blank" rel="noopener noreferrer">Herstellerkatalog öffnen<Icon name="arrow" size={14} /></a>
+        <a href={source.url} target="_blank" rel="noopener noreferrer">Herstellerkatalog öffnen</a>
       </div>
     {/each}
   {/if}
@@ -250,7 +250,7 @@
             <span>{coverageLabels[provider.coverage]}{provider.count ? ", " + provider.count.toLocaleString("de-DE") + " Einträge" : ""}
               {provider.state === "unavailable" ? ", Abruf fehlgeschlagen" : ""}
               {provider.checkedAt ? ", Stand " + formatDate.format(new Date(provider.checkedAt)) : ""}</span>
-            {#if provider.website}<a href={provider.website} target="_blank" rel="noopener noreferrer">Quelle öffnen<Icon name="arrow" size={14} /></a>{/if}
+            {#if provider.website}<a href={provider.website} target="_blank" rel="noopener noreferrer">Quelle öffnen</a>{/if}
           </li>
         {/each}
       </ul>
@@ -285,7 +285,7 @@
   dd { color: var(--ink); font-variant-numeric: tabular-nums; margin: 0; font-weight: 600; }
   .result-actions { display: flex; flex-wrap: wrap; gap: 0 16px; border-top: 1px solid var(--line); padding: 0 14px; }
   a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--forest); font-size: var(--type-note); line-height: 1.4; }
-  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  @media (hover: hover) { a:hover { text-decoration: underline; text-underline-offset: 3px; } }
   .source-link { font-weight: 600; }
   .source-status { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
   .source-status p { margin: 0; font-size: var(--type-note); line-height: 1.55; color: var(--muted); }
@@ -299,7 +299,7 @@
   select { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius:var(--radius-control); background: var(--input-surface); color: var(--ink); padding: 8px 10px; margin-bottom: 12px; font: inherit; }
   .manufacturer-link { margin-top: 3px; }
   .save-reference { min-height: 44px; color: var(--forest); font: inherit; font-size: var(--type-note); text-align: left; }
-  .save-reference:hover { text-decoration: underline; }
+  @media (hover: hover) { .save-reference:hover { text-decoration: underline; } }
   .load-more { min-height: 44px; margin-top: 10px; }
   .catalog-directory { margin-top: 14px; }
   .catalog-directory summary { padding: 10px 0; font-size: var(--type-note); color: var(--ink); cursor: pointer; }

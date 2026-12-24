@@ -43,7 +43,7 @@
 .nav-item.active.has-sub { background: none; box-shadow: none; }
 .nav-badge { margin-left: auto; font-size: var(--type-note); font-weight: 600; font-variant-numeric: tabular-nums; }
 .nav-sub { display: flex; flex-direction: column; gap: 1px; flex: none; margin: 0 0 8px 21px; padding-left: 12px; border-left: 1px solid var(--rail-line); }
-.nav-subitem { display: flex; align-items: center; min-height: 36px; padding: 6px 11px; border-radius: 7px; color: var(--rail-muted); font-size: var(--type-note); font-weight: 500; line-height: 1.3; text-align: left; overflow-wrap: anywhere; hyphens: auto; }
+.nav-subitem { display: flex; align-items: center; min-height: 36px; padding: 6px 4px 6px 11px; border-radius: 7px; color: var(--rail-muted); font-size: var(--type-note); font-weight: 500; line-height: 1.3; text-align: left; overflow-wrap: anywhere; hyphens: auto; }
 .nav-subitem.active { color: #fff; font-weight: 600; }
 .nav-more { justify-content: space-between; width: 100%; }
 .nav-more svg { flex: none; transition: rotate var(--move-fast) var(--ease); }
@@ -54,16 +54,17 @@
   .nav-subitem.active:hover { background: rgb(0 0 0 / .34); }
   .sidebar .icon-button:hover { background: var(--rail-hover); color: var(--rail-ink); }
 }
-.side-footer { display: flex; align-items: center; gap: 2px; flex: none; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--rail-line); }
-.profile { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 5px 6px; border-radius: 8px; }
+.side-footer { display: flex; align-items: center; gap: 0; flex: none; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--rail-line); }
+.profile { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 5px 2px 5px 4px; border-radius: 8px; }
 .profile.active { background: rgb(0 0 0 / .34); box-shadow: inset 1px 1px 2px rgb(0 0 0 / .6), inset -1px -1px 0 rgb(255 255 255 / .11); }
 @media (hover: hover) { .profile:hover { background: var(--rail-hover); } }
 .profile-details { flex: 1; min-width: 0; }
-.profile-name, .profile-link { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-note); line-height: 1.3; }
+.profile-name, .profile-link { display: block; overflow-wrap: anywhere; font-size: var(--type-note); line-height: 1.3; }
 .profile-name { font-weight: 600; color: var(--rail-ink); }
-.profile-link { color: var(--rail-muted); }
-.avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: rgb(255 255 255 / .13); color: #fff; font-size: var(--type-note); font-weight: 600; }
-.side-footer .icon-button { width: 38px; height: 40px; }
+.profile-link { color: var(--rail-muted); letter-spacing: -.01em; }
+.avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: rgb(255 255 255 / .13); color: #fff; font-size: var(--type-note); font-weight: 600; }
+/* Two narrow buttons leave the line „Einstellungen“ its full width beside them. */
+.side-footer .icon-button { width: 31px; height: 40px; }
 
 .rail-compact .sidebar { padding-inline: 10px; }
 .rail-compact .sidebar-heading { flex-direction: column; gap: 6px; margin-bottom: 10px; }
@@ -73,6 +74,7 @@
 .rail-compact .nav-item { justify-content: center; min-height: 46px; padding: 10px 0; }
 .rail-compact .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .rail-compact .side-footer { flex-direction: column; gap: 4px; }
+.rail-compact .sidebar .icon-button { width: 44px; height: 44px; }
 .rail-compact .profile { flex: none; padding: 5px; }
 .rail-tooltip { position: fixed; z-index: 80; width: max-content; max-width: min(270px, calc(100vw - 100px)); transform: translateY(-50%); padding: 8px 12px; border-radius: 8px; background: var(--surface-raised); color: var(--ink); box-shadow: var(--bevel), var(--overlay-shadow); font-size: 1rem; line-height: 1.4; pointer-events: none; }
 .mobile-menu-backdrop { display: none; }
@@ -81,7 +83,7 @@
 .sidebar .training-chip { flex: none; align-self: flex-start; gap: 0; min-height: 40px; margin: 8px 0 -4px 5px; padding: 6px 10px; background: none; color: #f0d08f; font-size: var(--type-note); }
 .sidebar .training-chip::before { content: ''; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: currentColor; }
 @media (hover: hover) { .sidebar .training-chip:hover { background: var(--rail-hover); text-decoration: none; } }
-.rail-compact .sidebar .training-chip { align-self: center; margin-inline: 0; padding-inline: 6px; }
+.rail-compact .sidebar .training-chip { align-self: center; justify-content: center; min-width: 44px; min-height: 44px; margin-inline: 0; padding-inline: 6px; }
 .rail-compact .sidebar .training-chip::before, .rail-compact .sidebar .training-chip .rest { display: none; }
 /* Low screens, above all a phone held sideways: the slab scrolls in one piece and the areas get the height. */
 @media (min-width: 761px) and (max-height: 560px) {
@@ -112,7 +114,7 @@
 .top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
 .top-actions .icon-button { position: relative; width: 44px; height: 44px; }
 .training-chip { display: inline-flex; align-items: center; min-height: 36px; margin-right: 4px; padding: 4px 11px; border-radius: var(--radius-control); background: var(--warning-wash); color: var(--warning); font-size: var(--type-note); font-weight: 600; white-space: nowrap; }
-.training-chip:hover { text-decoration: underline; }
+@media (hover: hover) { .training-chip:hover { text-decoration: underline; } }
 .notification-link::after { content: ''; position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border: 2px solid var(--canvas); box-sizing: content-box; border-radius: 50%; background: var(--danger); }
 .online-indicator { display: inline-flex; align-items: center; gap: 7px; margin-inline: 4px; color: var(--warning); font-size: var(--type-note); font-weight: 600; white-space: nowrap; }
 .online-dot { width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
@@ -136,6 +138,8 @@
   .app-shell:has(.assistant-trigger) .top-actions { margin-right: 46px; }
   .assistant-trigger { padding: 0; width: 44px; justify-content: center; right: 12px; }
   .assistant-trigger-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* A finger needs the full height, the line of the heading stays as it is. */
+  .panel-header .text-link { min-height: 44px; margin-block: -10px; }
 }
 
 @media (min-width: 761px) { .topbar .training-chip { display: none; } }
@@ -207,6 +211,8 @@
 /* The brand stands in the phone's header; on larger screens the slab already carries it. */
 .topbar-brand { display: none; }
 @media (max-width: 760px) { .topbar-brand { display: inline-flex; align-items: center; min-height: 44px; } }
+/* The narrowest phones in test operation: the name ends before the search begins. */
+@media (max-width: 345px) { .topbar-brand { font-size: .9375rem; } }
 
 /* An opened rail over a narrow window: the work stays where it is. */
 .rail-backdrop { position: fixed; inset: 0; z-index: 29; background: rgb(0 0 0 / .28); }
@@ -214,8 +220,19 @@
   .app-shell.rail-over { --sidebar: 72px; }
   .app-shell.rail-over .sidebar { width: 264px; box-shadow: inset -1px 0 0 rgb(255 255 255 / .16), 6px 0 32px rgb(0 0 0 / .3); }
 }
-/* Before the script knows the window, narrow screens already draw the narrow slab. */
+/* Before the script knows the window, narrow screens already draw the narrow slab, with everything in its later place. */
 @media (min-width: 761px) and (max-width: 1180px) {
   .app-shell[aria-busy=true] { --sidebar: 72px; }
+  .app-shell[aria-busy=true] .sidebar { padding-inline: 10px; }
   .app-shell[aria-busy=true] :is(.brand-copy, .nav-label, .nav-sub, .profile-details, .nav-badge) { display: none; }
+  .app-shell[aria-busy=true] .sidebar-heading { flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .app-shell[aria-busy=true] .sidebar-heading .brand { flex: none; padding: 0; }
+  .app-shell[aria-busy=true] .brand-monogram { display: grid; place-items: center; width: 44px; height: 44px; font-family: var(--font-display); font-stretch: 122%; font-size: 1.375rem; font-weight: 700; }
+  .app-shell[aria-busy=true] .nav-item { justify-content: center; min-height: 46px; padding: 10px 0; }
+  .app-shell[aria-busy=true] .side-footer { flex-direction: column; gap: 4px; }
+  .app-shell[aria-busy=true] .sidebar .icon-button { width: 44px; height: 44px; }
+  .app-shell[aria-busy=true] .profile { flex: none; padding: 5px; }
+  .app-shell[aria-busy=true] .sidebar .training-chip { align-self: center; justify-content: center; min-width: 44px; min-height: 44px; margin-inline: 0; padding-inline: 6px; }
+  .app-shell[aria-busy=true] .sidebar .training-chip::before, .app-shell[aria-busy=true] .sidebar .training-chip .rest { display: none; }
 }
+@media (min-width: 761px) and (max-width: 1180px) and (max-height: 560px) { .app-shell[aria-busy=true] .sidebar-heading .brand { display: none; } }

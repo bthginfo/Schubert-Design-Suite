@@ -1,5 +1,5 @@
 /*
- * An open plan has one line above it. The suite's own marks (test mode, clock, messages, assistant) keep
+ * An open plan has one line above it. The suite's own marks (clock, messages, assistant) keep
  * their place at the right end of the studio's header; place name and search field step back. Strg K still searches,
  * help stands in the rail and among the studio's own tools.
  */
@@ -7,10 +7,8 @@
 .app-shell:has(.studio-frame.studio-frame.studio-frame) .topbar { position: absolute; inset: 0 0 auto; z-index: 26; display: flex; justify-content: flex-end; min-height: var(--topbar); padding: 0 14px; border: 0; background: none; animation: none; pointer-events: none; }
 .app-shell:has(.studio-frame) .topbar :is(.topbar-place, .workspace-search-trigger, .place-label), .app-shell:has(.studio-frame) .top-actions .desktop-only { display: none; }
 .app-shell:has(.studio-frame) .top-actions { pointer-events: auto; gap: 0; margin-right: 46px; }
-.app-shell:has(.studio-frame) .training-chip .rest { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-/* A quiet word: it must not compete with „Speichern“ beside it. Once the rail carries the notice, the header drops it. */
-.app-shell:has(.studio-frame) .topbar .training-chip { position: relative; order: 3; min-height: 32px; margin: 0; padding-inline: 8px; background: none; color: var(--muted); }
-.app-shell:has(.studio-frame):has(.sidebar .training-chip) .topbar .training-chip { display: none; }
+/* The rail carries the notice of the test business; on a phone the studio's header writes it beside the save state. */
+.app-shell:has(.studio-frame) .topbar .training-chip { display: none; }
 .app-shell:has(.studio-frame) .assistant-trigger { width: 44px; padding: 0; justify-content: center; }
 .app-shell:has(.studio-frame) .assistant-trigger-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .app-shell:has(.studio-frame) .page-content { max-width: none; padding: 0; }
@@ -29,9 +27,9 @@
    */
   .app-shell:has(.studio-frame.studio-frame) { --topbar: 56px; }
   .app-shell:has(.studio-frame) .mobile-nav { display: none; }
-  .app-shell:has(.studio-frame.studio-frame.studio-frame) .topbar { top: 28px; right: 52px; left: auto; min-height: 22px; padding: 0; }
+  .app-shell:has(.studio-frame.studio-frame.studio-frame) .topbar { top: var(--save-line, 32px); right: 52px; left: auto; min-height: 22px; padding: 0; }
   .app-shell:has(.studio-frame) .top-actions { margin: 0; }
-  .app-shell:has(.studio-frame.studio-frame) .topbar :is(.training-chip, .active-time) { min-height: 22px; padding: 0 2px; font-size: var(--type-note); font-weight: 500; line-height: 22px; }
+  .app-shell:has(.studio-frame.studio-frame) .topbar .active-time { min-height: 22px; padding: 0 2px; font-size: var(--type-note); font-weight: 500; line-height: 22px; }
   .app-shell:has(.studio-frame) .assistant-trigger { display: none; }
   .app-shell:has(.studio-frame.studio-frame) .page-content { padding: 0; }
 }

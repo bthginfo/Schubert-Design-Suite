@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {amountText} from './amount.ts';
-import {axis, chosenRange, costSpans, costStatement, courseStatement, fillHref, gaps, materialNeeds, materialStatement, missingWords, monthOf, openGroups, openStatement, outlooks, outlookStatement, rangeChoices, readable, rangeWords, sumMoney, teamWeeks, timeStatement, titleParts, weekStatement} from './report-view.ts';
+import {axis, chosenRange, costSpans, costStatement, courseStatement, fillHref, gaps, materialNeeds, materialStatement, missingWords, monthOf, openGroups, openStatement, outlooks, outlookStatement, rangeChoices, readable, rangeWords, sumMoney, teamWeeks, unclearHours, timeStatement, titleParts, weekStatement} from './report-view.ts';
 
 const plain = (text: string) => text.replace(/\u00a0/g, ' ');
 describe('report view', () => {
@@ -55,6 +55,16 @@ describe('report view', () => {
     expect(plain(weekStatement(teamWeeks([week('Montage', '2026-12-14', '80.00', '20.00')])))).toBe('20 Std. von 80 Std. sind verplant.');
     expect(plain(weekStatement(teamWeeks([week('Montage', '2026-12-14', null, '20.00')])))).toBe('20 Std. sind eingeplant. Wie viel Zeit frei ist, lässt sich noch nicht sagen.');
     expect(teamWeeks([week('Montage', '2026-12-14', null, '0')]).teams[0]!.cells[0]!.issue).toBe('Kalender fehlt.');
+    // 20 of the 60 planned hours belong to a team whose free time nobody knows: they are named, never held against the other team's time.
+    const mixed = teamWeeks([week('Montage', '2026-12-14', '80.00', '40.00'), week('Werkstatt', '2026-12-14', null, '20.00')]);
+    expect([mixed.planned, mixed.available, mixed.unclear]).toEqual([40, 80, 20]);
+    expect(plain(weekStatement(mixed))).toBe('40 Std. von 80 Std. sind verplant.');
+    expect(plain(unclearHours(mixed))).toBe('Dazu kommen 20 Std. ohne Vergleich, weil dort die freie Zeit noch offen ist.');
+    // The same holds for a single week of a team, and there is nothing to add when every hour has its counterpart.
+    expect(plain(weekStatement(teamWeeks([week('Montage', '2026-12-14', '40.00', '30.00'), week('Montage', '2026-12-21', null, '30.00')])))).toBe('30 Std. von 40 Std. sind verplant.');
+    expect(unclearHours(teamWeeks([week('Montage', '2026-12-14', '80.00', '40.00')]))).toBe('');
+    // Without any known free time the headline already names the hours.
+    expect(unclearHours(teamWeeks([week('Montage', '2026-12-14', null, '20.00')]))).toBe('');
   });
   it('turns the daily forecast into one sum per assumption', () => {
     const day = (scenario: string, date: string, opening_balance: string | null, expected_inflows: string, expected_outflows: string, expected_balance: string | null) => ({scenario, date, currency: 'EUR', opening_balance, expected_inflows, expected_outflows, expected_balance, accounts: [], excluded_items: []});

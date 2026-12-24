@@ -9,6 +9,7 @@ import {baseData,executeCommand,exportTable,invalidateReads,loadPage,processPend
 import {invoiceValidationModel} from '../packages/application/src/invoice-model.js';
 import {reportDetails} from '../packages/application/src/report-data.js';
 import {mailAudienceIn} from '../packages/application/src/mail-evidence.js';
+import {portalLogin,portalPage,portalToken} from '../packages/application/src/portal.js';
 
 /** Money flows in an own synthetic tenant: payments, offsets, final invoices, DATEV, bank import, dunning and supplier credits. */
 export async function financeReviewIntegration(test:(label:string,run:()=>Promise<void>)=>Promise<void>){
@@ -98,6 +99,25 @@ export async function financeReviewIntegration(test:(label:string,run:()=>Promis
     const again=await issue(await draft('final',customer,'1000',{order_id:order.id}));
     assert.equal(again.prepaid_total,'238.00');assert.equal(again.payable_total,'952.00');assert.equal((await receivable(open)).transferred_to_id,(await receivable(again)).id);
     const balance=(await query('SELECT sum(r.open_amount)::text amount FROM receivables r JOIN invoices i ON i.id=r.invoice_id WHERE i.order_id=$1 AND r.transferred_to_id IS NULL',[order.id]))[0].amount;assert.equal(balance,'952.00');
+  });
+
+  await test('Finance: the customer area never asks a second time for a carried-over, part-paid or cancelled invoice',async()=>{
+    const customer=await newCustomer(),order=await orderFor(customer,'1000'),password='Synthetic!'+randomUUID();
+    const access=await call('portal.access.create',{customer_id:customer.id,contact_name:'Synthetische Kundin',password,identity_assurance:'individual_session'});
+    // Sharing needs an archived original from the external worker. This writes exactly the row that a share stores.
+    const share=(invoice:any)=>add('portal_publications',{portal_access_id:access.id,entity_type:'invoice',entity_id:invoice.id,content_hash:'0'.repeat(64),audience:'customer',status:'published'});
+    const advance=await issue(await draft('advance',customer,'100',{order_id:order.id})),part=await issue(await draft('normal',customer,'100')),cancelled=await issue(await draft('normal',customer,'200')),reduced=await issue(await draft('normal',customer,'300'));
+    const token=(await portalLogin(portalToken(access.id,ctx.tenantId),password)).sessionToken;
+    const shown=async(invoice:any)=>{const item=(await portalPage(new URL('https://test.invalid/portal/x'),randomUUID(),token) as any).records.find((row:any)=>row.entity_id===invoice.id);return[item.payment_status,Number(item.open_amount)];};
+    for(const invoice of [advance,part,cancelled,reduced])await share(invoice);
+    assert.deepEqual(await shown(advance),['open',119]);assert.deepEqual(await shown(cancelled),['open',238]);
+    const final=await issue(await draft('final',customer,'1000',{order_id:order.id}));await share(final);
+    assert.deepEqual(await shown(advance),['transferred',0]);assert.deepEqual(await shown(final),['open',1190]);
+    await allocate(await pay(customer,'50'),await receivable(part));assert.deepEqual(await shown(part),['partially_paid',69]);
+    // The cancellation counts from its issue, not only after the office has cleared both documents against each other.
+    const credit=await cancelInvoice(cancelled);await share(credit);assert.deepEqual(await shown(cancelled),['open',0]);assert.deepEqual(await shown(credit),['open',-238]);
+    await issue(await call('billing.invoice.update',{lines:[line('-100')]},await call('billing.invoice.correct',{reason:'Synthetischer Nachlass',confirmed:true},await record('invoices',reduced.id))));assert.deepEqual(await shown(reduced),['open',238]);
+    await offset(await receivable(cancelled),await receivable(credit),'238');assert.deepEqual(await shown(cancelled),['paid',0]);assert.deepEqual(await shown(credit),['paid',0]);
   });
 
   await test('Finance: an edited checked invoice returns to draft, can be checked again and names a missing service date',async()=>{

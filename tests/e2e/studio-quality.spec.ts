@@ -80,9 +80,10 @@ test('Representative memorial and room: persisted dimensions, drawings, camera a
     }
     await setDisplayOption(page,'Maße',false);await expect(page.locator('.dimension-annotation')).toHaveCount(0);await setDisplayOption(page,'Maße',true);
     const revision=await page.locator('.revision-chip').innerText();
-    const box=()=>svg.getAttribute('viewBox').then(v=>v!.split(' ').map(Number));const before=await box();
-    await page.getByRole('button',{name:'Vergrößern',exact:true}).click();const after=await box();
-    expect(after[0]+after[2]/2).toBeCloseTo(before[0]+before[2]/2,5);expect(after[1]+after[3]/2).toBeCloseTo(before[1]+before[3]/2,5);
+    // The plan also runs under the tools at the lower edge: what stays put is the middle of the part above them.
+    const middle=()=>svg.evaluate(node=>{const [x,y,width,height]=node.getAttribute('viewBox')!.split(' ').map(Number),free=node.clientHeight-document.querySelector('.studio-dock')!.clientHeight;return {width,x:x+width/2,y:y+free/2*height/node.clientHeight};});const before=await middle();
+    await page.getByRole('button',{name:'Vergrößern',exact:true}).click();await expect.poll(async()=>(await middle()).width/before.width).toBeCloseTo(1/1.25,5);const after=await middle();
+    expect(after.x).toBeCloseTo(before.x,5);expect(after.y).toBeCloseTo(before.y,5);
     await page.getByRole('button',{name:'Einpassen',exact:true}).click();
     await page.locator('.studio-workspace').screenshot({path:'work/final-studios/'+kind+'-2d.png'});
     // Selection then camera keyboard interaction must never modify the saved plan.

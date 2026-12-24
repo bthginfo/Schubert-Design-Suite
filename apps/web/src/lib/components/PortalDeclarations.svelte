@@ -1,6 +1,7 @@
 <script lang="ts">
   import {refreshAll} from '$app/navigation';
-  import {display, displayTimestamp} from '#lib/client/api.ts';
+  import {display} from '#lib/client/api.ts';
+  import {longMoment} from '#lib/client/customer-view.ts';
   import type {Row} from '#lib/client/types.ts';
   import Icon from './Icon.svelte';
   /** What the customer has declared, with the proof of each declaration and the exact stand it was about. */
@@ -24,7 +25,7 @@
   {#if error}<div class="notice error" role="alert"><Icon name="alert"/><div>{error}</div></div>{/if}
   <p class="said" role="status">{notice}</p>
   <ul>{#each declarations as row (row.id)}{@const scope = row.confirmed_snapshot}<li>
-    <div class="line"><div class="what"><h3>{kinds[row.kind] || 'Erklärung'}</h3><p>{displayTimestamp(row.received_at || row.created_at)}, {row.person_name}</p></div>
+    <div class="line"><div class="what"><h3>{kinds[row.kind] || 'Erklärung'}</h3><p>{longMoment(row.received_at || row.created_at)}, {row.person_name}</p></div>
       {#if row.receipt_document_id}<button type="button" class="btn small" disabled={!!busy} onclick={() => download(row)}><Icon name="download" size={17}/>{busy === row.id ? 'Wird geladen …' : 'Nachweis als PDF'}<span class="sr-only">, {kinds[row.kind]}</span></button>{:else}<span class="waiting">Nachweis wird erstellt</span>{/if}</div>
     <details><summary>Wortlaut ansehen</summary><div class="wording"><p class="said-text">{row.statement}</p>
       {#if scope}<h4>Bestätigter Auftrag{row.order_number ? ` ${row.order_number}` : ''}</h4>

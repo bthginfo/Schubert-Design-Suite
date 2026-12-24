@@ -25,7 +25,7 @@
   <div class="stack-option">
     <label class="stack-check" for={controlId}>
       <input id={controlId} type="checkbox" checked={!!linked} {disabled} onchange={toggle}/>
-      <span>Stein mittig auf Sockel stellen<small>{#if linked}{linked.role==='stone'?`Steht mittig auf „${label(linked.link.baseId)}“.`:`„${label(linked.link.stoneId)}“ steht mittig auf diesem Sockel.`} Ändert sich der Sockel, bleibt der Stein darauf stehen.{:else}{role==='base'?'Diesen Stein mittig auf den gewählten Sockel setzen.':'Den gewählten Stein mittig auf diesen Sockel setzen.'}{/if}</small></span>
+      <span>Stein mittig auf Sockel stellen<small>{#if linked}{linked.role==='stone'?`Steht mittig auf „${label(linked.link.baseId)}“.`:`„${label(linked.link.stoneId)}“ steht mittig auf diesem Sockel.`} Ändert sich der Sockel, bleibt der Stein darauf stehen.{:else if options.length===1}{role==='base'?`Diesen Stein mittig auf „${options[0].label}“ setzen.`:`„${options[0].label}“ mittig auf diesen Sockel setzen.`}{:else}{role==='base'?'Diesen Stein mittig auf den gewählten Sockel setzen.':'Den gewählten Stein mittig auf diesen Sockel setzen.'}{/if}</small></span>
     </label>
     {#if !linked&&options.length>1}<label class="stack-partner">{role==='base'?'Sockel':'Stein'}<select bind:value={chosen} {disabled}>{#each options as option}<option value={option.id}>{option.label}</option>{/each}</select></label>{/if}
   </div>

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {activityFor, clockText, daySentence, dayWord, decisionRows, dueWord, greeting, jobsOf, jobSentence, named, nowIndex, planSentence, queueOf, taskRows, taskSentence, visitsOn, waitingSentence, type Span, type Waiting} from './today.ts';
+import {activityFor, clockText, daySentence, dayWord, decisionRows, dueWord, greeting, jobsAfter, jobsOf, jobSentence, named, nowIndex, planSentence, queueOf, taskRows, taskSentence, visitsOn, waitingSentence, type Span, type Waiting} from './today.ts';
 
 const today = '2026-12-24', at = (time: string, day = today) => Date.parse(`${day}T${time}:00+01:00`);
 const read = (parts: Span[]) => parts.map(part => part.text).join('');
@@ -26,6 +26,10 @@ describe('Words for days and numbers', () => {
 
 describe('What waits for a person', () => {
   const leave = ['Anna', 'Ben', 'Clara', 'David', 'Eva'].map((title, index) => waiting('leave', String(index), {title, due: '2026-12-25', until: '2026-12-25', days: 1, total: 5}));
+  it('leads overdue invoices to the overdue ones, not to everything that is open', () => {
+    const late = Array.from({length: 4}, (_, index) => waiting('overdue', 'r' + index, {title: 'RE-' + index, due: '2026-12-10', total: 4}));
+    expect(decisionRows(late, today)).toMatchObject([{title: 'Vier überfällige Rechnungen', href: '/receivables?due=late', urgency: 'late'}]);
+  });
   it('turns many requests of one kind into one line and keeps single ones', () => {
     expect(decisionRows(leave, today)).toMatchObject([{title: 'Fünf Urlaubsanträge', note: 'Anna, Ben, Clara und 2 weitere', when: 'ab morgen', href: '/leave?status=requested', urgency: 'soon'}]);
     const [row] = decisionRows([waiting('leave', 'a1', {due: '2026-12-28', until: '2026-12-30', days: 3})], today);
@@ -58,6 +62,8 @@ describe('What waits for a person', () => {
     expect(read(parts)).toBe('Fünf Urlaubsanträge und eine Zahlung ohne Rechnung warten auf Sie.');
     expect(parts.filter(part => part.href).map(part => part.href)).toEqual(['/leave?status=requested', '/payments?status=unallocated']);
     expect(read(waitingSentence([waiting('inquiry_new', 'i')]))).toBe('Eine neue Anfrage wartet auf Sie.');
+    expect(waitingSentence([waiting('payment', 'p'), waiting('payment_rest', 'r')]).filter(part => part.href)).toEqual([
+      {text: 'Eine Zahlung ohne Rechnung', href: '/payments?status=unallocated'}, {text: 'eine Zahlung mit offenem Rest', href: '/payments?status=partially_allocated'}]);
     expect(read(waitingSentence(['inquiry_new', 'payment', 'overdue', 'quote_send'].map(kind => waiting(kind, kind))))).toBe('Eine neue Anfrage, eine Zahlung ohne Rechnung und zwei weitere Sachen warten auf Sie.');
     expect(waitingSentence([])).toEqual([]);
   });
@@ -66,6 +72,9 @@ describe('What waits for a person', () => {
     expect(read(taskSentence([{due_date: '2026-12-26'}], 1, today))).toBe('Eine Aufgabe ist offen, fällig am Samstag.');
     expect(read(taskSentence([{due_date: '2026-12-25'}, {}], 5, today))).toBe('Fünf Aufgaben sind offen, die nächste ist morgen fällig.');
     expect(read(taskSentence([{}], 1, today))).toBe('Eine Aufgabe ist offen.');
+    // The page lists a dozen, the server has counted all of them.
+    expect(read(taskSentence([{due_date: '2026-12-20', late_total: 19, today_total: 2}], 40, today))).toBe('19 Aufgaben sind überfällig, zwei sind heute fällig.');
+    expect(read(taskSentence([{due_date: '2026-12-26', late_total: 0, today_total: 0}], 1, today))).toBe('Eine Aufgabe ist offen, fällig am Samstag.');
   });
 });
 
@@ -94,9 +103,24 @@ describe('The day in the company', () => {
     const jobs = jobsOf(visits, packages, [{order_id: 'o1', material: 'Impala'}], at('11:00'));
     expect(jobs.map(job => job.title)).toEqual(['Polieren', 'Später']);
     expect(jobs[1]).toMatchObject({work: {id: 'w1'}, piece: {material: 'Impala'}});
+    // What follows reads like a calendar, whether it is a visit or work with a date.
+    const later = [{id: 'w3', name: 'Gravieren', status: 'open', due_date: '2027-01-06'}, {id: 'w4', name: 'Ohne Termin', status: 'open', due_date: null}, {id: 'w5', name: 'Zuschneiden', status: 'open', due_date: '2026-12-29'}];
+    expect(jobsOf(visits, [...packages, ...later], [], at('11:00')).map(job => job.title)).toEqual(['Polieren', 'Später', 'Zuschneiden', 'Gravieren', 'Ohne Termin']);
     expect(read(jobSentence(jobs, at('11:00')))).toBe('Als Nächstes: Polieren.');
     expect(read(jobSentence(jobsOf(visits, [], [], at('13:30')), at('13:30')))).toBe('Seit 13:00 Uhr: Später.');
+    // A visit over several days began on a day, not at a time of today.
+    const long = [visit('Montage', '07:00', '16:00', {starts_at: '2026-12-22T06:00:00.000Z', ends_at: '2026-12-25T15:00:00.000Z'})];
+    expect(read(jobSentence(jobsOf(long, [], [], at('11:00')), at('11:00')))).toBe('Seit 22. Dezember: Montage.');
     expect(read(jobSentence([], at('11:00')))).toBe('Heute ist nichts für Sie eingeplant.');
+  });
+  it('lists every visit of today below the next piece, however many there are', () => {
+    const today = ['08', '09', '10', '11', '12', '13'].map(hour => visit(`Um ${hour}`, `${hour}:00`, `${hour}:30`));
+    const morning = at('07:00'), tomorrow = visit('Morgen', '08:00', '09:00', {starts_at: '2026-12-25T07:00:00.000Z', ends_at: '2026-12-25T08:00:00.000Z'});
+    const work = [{id: 'w9', name: 'Ohne Termin', status: 'open', due_date: null}];
+    expect(jobsAfter(jobsOf([...today, tomorrow], work, [], morning), morning).map(job => job.title)).toEqual(['Um 09', 'Um 10', 'Um 11', 'Um 12', 'Um 13']);
+    // On a quiet day the days ahead fill the list up to four lines.
+    expect(jobsAfter(jobsOf([today[0]!, today[1]!, tomorrow], work, [], morning), morning).map(job => job.title)).toEqual(['Um 09', 'Morgen', 'Ohne Termin']);
+    expect(jobsAfter([], morning)).toEqual([]);
   });
   it('proposes an ordinary activity for the time record', () => {
     expect([activityFor('cutting'), activityFor('assembly', 'Platte zuschneiden'), activityFor(null, 'Kanten polieren'), activityFor(null, 'Aufmaß Bad Bergmann'), activityFor('', 'Fundament Grabmal'), activityFor('planning', 'Gespräch')])

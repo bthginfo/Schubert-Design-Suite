@@ -1,13 +1,13 @@
 <script lang="ts">
   import {axisFor} from '#lib/client/dispatch-board.ts';
   import {minuteOn, type Piece} from '#lib/client/time-day.ts';
-  /** A day at a glance: work lies in the groove, a pause leaves it open. Read out as one sentence. */
+  /** A day at a glance: work lies in the groove, a pause leaves it open. Read out as one sentence, or not at all where the row beside it already says it. */
   let {day, pieces, now, label, height = 18, axis}: {day: string; pieces: Piece[]; now: number; label: string; height?: number; axis?: {from: number; to: number}} = $props();
   const spans = $derived(pieces.map(piece => ({id: piece.id, kind: piece.kind, from: minuteOn(day, piece.from), to: minuteOn(day, piece.to ?? now)})));
   const range = $derived(axis ?? axisFor(spans)), width = $derived(range.to - range.from);
   const place = (from: number, to: number) => `left:${Math.max(0, (from - range.from) / width) * 100}%;width:${Math.max(0, Math.min(range.to, to) - Math.max(range.from, from)) / width * 100}%`;
 </script>
-<span class="mini" role="img" aria-label={label} style="height:{height}px;--hours:{width / 60}">
+<span class="mini" role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'} style="height:{height}px;--hours:{width / 60}">
   {#each spans.filter(item => item.kind === 'work') as item (item.id)}<i style={place(item.from, item.to)}></i>{/each}
 </span>
 <style>

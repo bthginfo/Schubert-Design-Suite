@@ -38,7 +38,7 @@
     </label>
     {#if files.length}<ul>{#each files as file (mark(file))}<li><span>{file.name}<small>{size(file.size)}</small></span><button type="button" class="icon-button" aria-label={`${file.name} entfernen`} disabled={busy} onclick={() => files = files.filter(other => other !== file)}><Icon name="close" size={18}/></button></li>{/each}</ul>
       {#if publications.length}<div class="field"><label for="portal-upload-reference">Wozu gehört das? (freiwillig)</label><select use:searchableSelect={publicationId} id="portal-upload-reference" bind:value={publicationId}><option value="">Allgemein</option>{#each publications as item}<option value={item.id}>{publicationName(item)}</option>{/each}</select></div>{/if}
-      <button class="btn primary" disabled={busy}>{busy ? 'Wird übertragen …' : files.length === 1 ? 'Datei senden' : `${files.length} Dateien senden`}</button>{/if}
+      <button class="btn" disabled={busy}>{busy ? 'Wird übertragen …' : files.length === 1 ? 'Datei senden' : `${files.length} Dateien senden`}</button>{/if}
     {#if error}<p class="field-error" role="alert">{error}</p>{/if}
     <div role="status">{#if sent.length}<p class="sent"><Icon name="check" size={18}/><span>{`Angekommen: ${sent.join(', ')}. Wir öffnen die Dateien nach der Sicherheitsprüfung.`}</span></p>{/if}</div>
   </form>

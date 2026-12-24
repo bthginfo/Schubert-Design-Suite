@@ -40,6 +40,15 @@
     .lead li:not(:first-child) a { grid-template-columns: minmax(120px, 224px) minmax(0, 1fr); align-items: center; gap: 20px; }
     .lead li:not(:first-child) .facts { flex-direction: column; }
   }
+  /* Beside the rail a tablet has no room for a second column: the latest plan stands on top, the others in one row below. */
+  @media (min-width: 761px) and (max-width: 1100px) {
+    .lead { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; gap: 26px 20px; }
+    .lead li:first-child { grid-area: auto / 1 / auto / -1; }
+    .lead li:first-child a { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: end; gap: 24px; }
+    .lead li:first-child .copy { grid-template-columns: minmax(0, 1fr); }
+    .lead li:first-child .btn { grid-area: auto; justify-self: start; margin-top: 14px; }
+    .lead li:not(:first-child) a { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 11px; }
+  }
   /* One hand on the phone: the row slides sideways and the next picture already shows its edge. */
   @media (max-width: 760px) {
     ul { display: flex; gap: 14px; margin-inline: -16px; padding: 14px 16px 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; scrollbar-width: none; }

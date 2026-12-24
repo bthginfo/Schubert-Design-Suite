@@ -17,8 +17,18 @@
   const findings = $derived((review?.views ?? []).flatMap(view =>
     view.labels.filter(label => label.state !== 'clear').map(label => ({ view, label }))));
   const unresolved = $derived(findings.filter(item => item.label.state === 'review').length);
+  /** The drawing with a little air fills the sheet, not the empty rest of the page. */
+  let extent = $state<{ id: string; x: number; y: number; width: number; height: number } | null>(null);
+  $effect(() => {
+    const id = current?.id, svg = canvas?.querySelector('svg');
+    if (!id || !svg) return;
+    void tick().then(() => { const box = svg.getBBox(); if (box.width && box.height && current?.id === id) extent = { id, x: box.x, y: box.y, width: box.width, height: box.height }; });
+  });
+  /** „Stele · 800 × 1200 × 160 mm · Breite“ names the part and its side; the size stands in the drawing. */
+  const place = (text: string) => text.replace(/ · [\d.,]+ × [^·]*/g, '').split('·').map(part => part.trim()).filter(Boolean).join(', ');
   const viewport = $derived.by(() => {
     if (!current) return '0 0 1 1';
+    if (!selected && extent?.id === current.id) return `${extent.x - 16} ${extent.y - 16} ${extent.width + 32} ${extent.height + 32}`;
     if (!selected) return `0 115 ${current.width} ${current.height - 220}`;
     const width = Math.min(current.width, Math.max(270, selected.box.width + 180));
     const height = width * .62;
@@ -36,10 +46,10 @@
     try {
       const response = await fetch(file + '&kind=pdf-check', { signal: active.signal });
       const body = await response.json().catch(() => null);
-      if (!response.ok || !body?.ok) throw Error(body?.error?.message || 'Die Ausgabeprüfung konnte nicht geladen werden.');
+      if (!response.ok || !body?.ok) throw Error(body?.error?.message || 'Die Vorschau konnte nicht geladen werden.');
       if (!active.signal.aborted) review = body.result;
     } catch (cause) {
-      if (!active.signal.aborted) error = cause instanceof Error ? cause.message : 'Die Ausgabeprüfung konnte nicht geladen werden.';
+      if (!active.signal.aborted) error = cause instanceof Error ? cause.message : 'Die Vorschau konnte nicht geladen werden.';
     } finally {
       if (!active.signal.aborted) loading = false;
     }
@@ -59,6 +69,7 @@
     canvas?.focus({ preventScroll: true });
   }
 
+  const viewNames = { top: 'Oben', front: 'Front', side: 'Seite' } as const;
   onMount(() => {
     void load();
     return () => controller?.abort();
@@ -70,30 +81,18 @@
     tabindex="-1" use:focusTrap onkeydown={(event) => { if (event.key === 'Escape') onclose(); }}>
     <header class="modal-header">
       <div><h2 id="pdf-review-title">Planungs-PDF prüfen</h2>
-        <p>{review ? 'Maßansichten der gespeicherten Revision ' + review.revision : 'Vorschau der Maßansichten'}</p>
+        <p>{review ? 'Maßansichten von Stand ' + review.revision : 'So kommen die Maße aufs Papier.'}</p>
       </div>
       <button class="icon-button" aria-label="Vorschau schließen" onclick={onclose}><Icon name="close" size={19}/></button>
     </header>
     <div class="modal-body review-body" aria-busy={loading}>
-      {#if loading}<p role="status" class="muted">Maßansichten werden vorbereitet …</p>
+      {#if loading}<p role="status" class="wait">Die Zeichnungen werden vorbereitet …</p>
       {:else if error}<div role="alert" class="notice error"><div>{error}</div>
         <button class="btn small" onclick={load}>Erneut versuchen</button>
       </div>
       {:else if review && current}
-        <div class="review-controls">
-          <div class="segmented review-views" role="group" aria-label="Maßansicht">
-            {#each review.views as view (view.id)}
-              <button type="button" class="btn small" aria-pressed={current.id === view.id}
-                onclick={() => chooseView(view)}>{view.id === 'top' ? 'Draufsicht' : view.id === 'front' ? 'Vorderansicht' : 'Seitenansicht'}</button>
-            {/each}
-          </div>
-          <button class="btn small zoom-control" aria-pressed={zoom || !!selected}
-            onclick={() => { if (selectedId) selectedId = ''; else zoom = !zoom; }}>
-            <Icon name="search" size={15}/>{selected || zoom ? 'Ganze Ansicht' : 'Vergrößern'}
-          </button>
-        </div>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users can pan the enlarged drawing inside this scroll region.) -->
-        <div class="review-canvas" role="region" aria-label={'Maßansicht ' + current.title} tabindex="0" bind:this={canvas}>
+        <div class="review-canvas" class:zoomed={zoom && !selected} role="region" aria-label={'Maßansicht ' + current.title} tabindex="0" bind:this={canvas}>
           <svg viewBox={viewport} class:zoom role="img" aria-label={current.title}>
             <g transform={`translate(0 ${current.height}) scale(1 -1)`}>
               {#each current.outlines as outline}
@@ -130,25 +129,18 @@
             {/each}
           </svg>
         </div>
-        {#if current.outlines.some(outline => outline.demolition)}
-          <p class="demolition-key"><svg width="30" height="8" aria-hidden="true"><line x1="0" y1="4" x2="30" y2="4" stroke="#9e4029" stroke-width="2" stroke-dasharray="7 4"/></svg>Rückbau: Diese Teile werden entfernt.</p>
-        {/if}
-        {#if findings.length}
-          <section class="findings" aria-label="Maßtexte und Überlagerungen">
-            <p class:field-error={unresolved > 0}>{unresolved ? unresolved + ' Maßtexte vor der Ausgabe prüfen.' : 'Überlagerungen automatisch aufgelöst.'}</p>
-            <ul>
-              {#each findings as item (item.label.id)}
-                <li><button type="button" class="review-finding" aria-pressed={selectedId === item.label.id}
-                  onclick={() => locate(item)}>
-                  <span><strong>{item.label.text}</strong><small>{item.view.title} · {item.label.description}</small></span>
-                  <span>{item.label.state === 'review' ? 'Prüfen' : 'Verschoben'} <Icon name="chevron" size={15}/></span>
-                </button></li>
-              {/each}
-            </ul>
+        <div class="review-side">
+          <div class="review-controls">
+            <div class="review-views" role="group" aria-label="Maßansicht">{#each review.views as view (view.id)}<button type="button" aria-pressed={current.id === view.id} onclick={() => chooseView(view)}>{viewNames[view.id]}</button>{/each}</div>
+            <button type="button" class="btn zoom-control" aria-pressed={zoom || !!selected} onclick={() => { if (selectedId) selectedId = ''; else zoom = !zoom; }}><Icon name="search" size={17}/>{selected || zoom ? 'Ganze Ansicht' : 'Vergrößern'}</button>
+          </div>
+          <section class="findings" aria-label="Lesbarkeit der Maße">
+            <p class="verdict" class:open={unresolved > 0}><Icon name={unresolved ? 'alert' : 'check'} size={20}/><span><strong>{unresolved ? unresolved === 1 ? 'Ein Maß ist noch verdeckt' : `${unresolved} Maße sind noch verdeckt` : 'Alle Maße sind frei lesbar'}</strong>{unresolved ? 'Tippen Sie es an und rücken Sie es danach im Plan zur Seite.' : findings.length ? 'Diese hat das Programm dafür zur Seite gerückt:' : 'Sie können das PDF weitergeben.'}</span></p>
+            {#if findings.length}<ul>{#each findings as item (item.label.id)}<li><button type="button" class="review-finding" aria-pressed={selectedId === item.label.id} onclick={() => locate(item)}>
+              <span><strong>{item.label.text}</strong><small>{viewNames[item.view.id]}: {place(item.label.description)}</small></span><em class:open={item.label.state === 'review'}>{item.label.state === 'review' ? 'Verdeckt' : 'Gerückt'}</em></button></li>{/each}</ul>{/if}
           </section>
-        {:else}
-          <p class="muted">Die Maßtexte liegen in den geprüften Ansichten frei.</p>
-        {/if}
+          {#if current.outlines.some(outline => outline.demolition)}<p class="demolition-key"><svg width="30" height="8" aria-hidden="true"><line x1="0" y1="4" x2="30" y2="4" stroke="#9e4029" stroke-width="2" stroke-dasharray="7 4"/></svg>Rückbau: Diese Teile werden entfernt.</p>{/if}
+        </div>
       {/if}
     </div>
     <footer class="modal-footer">
@@ -159,29 +151,21 @@
 </div>
 
 <style>
-  .demolition-key { display: flex; align-items: center; gap: 9px; margin: 10px 0 0; font-size: 14px; }
-  .demolition-key svg { flex: none; padding: 3px 5px; box-sizing: content-box; border-radius: 4px; background: #fff; }
-  .pdf-review { width: min(65rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1rem); }
-  .review-body { min-width: 0; }
-  .review-controls, .review-views { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
-  .review-controls { justify-content: space-between; margin-bottom: .7rem; }
-  .review-views button[aria-pressed="true"] { background: var(--wash); border-color: var(--forest); color: var(--forest); }
-  .review-controls button, .modal-footer :is(a,button) { min-height: 44px; }
-  .review-canvas { max-height: 49dvh; overflow: auto; border: 1px solid var(--line); border-radius:var(--radius-panel); background: #fff; }
-  svg { width: 100%; display: block; font-family: system-ui, sans-serif; }
-  svg.zoom { width: 185%; }
-  .review-canvas + p, .findings { margin-top: .85rem; }
-  .findings ul { padding: 0; list-style: none; }
-  .review-finding {
-    width: 100%; min-height: 50px; text-align: left; display: flex; justify-content: space-between;
-    align-items: center; gap: .75rem; border: 0; border-bottom: 1px solid var(--line-soft);
-    background: transparent; color: var(--ink); padding: .5rem .55rem; cursor: pointer;
-  }
-  .review-finding:hover, .review-finding[aria-pressed="true"] { background: var(--wash); }
-  .review-finding small { display: block; color: var(--muted); overflow-wrap: anywhere; }
-  .review-finding > span:last-child { display: flex; align-items: center; flex-shrink: 0; gap: .35rem; font-size: 14px; }
-  @media(max-width: 500px) {
-    .pdf-review { width: 100%; max-height: 94dvh; }
-    .review-views .btn { padding-inline: .5rem; }
+  .pdf-review { display: flex; flex-direction: column; box-sizing: border-box; width: min(1200px, calc(100vw - 48px)); max-width: none; height: min(860px, calc(100dvh - 40px)); max-height: none; }
+  .modal-header, .modal-footer { flex: none; } .modal-footer :is(a, button) { min-height: 48px; }
+  .review-body { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; min-width: 0; min-height: 0; overflow: hidden; } .review-body > :is(.wait, .notice) { grid-column: 1 / -1; align-self: start; } .wait { margin: 0; color: var(--muted); font-size: 1rem; }
+  /* The sheet stays white in the dark as well: it shows what the printer puts on paper. */
+  .review-canvas { min-height: 0; border-radius: var(--radius-panel); background: #fff; box-shadow: var(--bevel), var(--contact); overflow: auto; color-scheme: light; } .review-canvas > svg { display: block; width: 100%; height: 100%; font-family: system-ui, sans-serif; } .review-canvas.zoomed > svg { width: 185%; height: auto; min-height: 100%; }
+  .review-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; min-height: 0; overflow-y: auto; padding: 2px; }
+  .review-controls { display: grid; gap: 10px; } .review-views { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: var(--radius-control); background: var(--well); box-shadow: var(--pressed); } .review-views button { min-height: 44px; border-radius: 6px; font-size: 1rem; font-weight: 550; } .review-views button[aria-pressed=true] { background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  .zoom-control { min-height: 44px; }
+  .findings { display: grid; gap: 8px; } .verdict { display: flex; gap: 12px; margin: 0; color: var(--muted); font-size: 1rem; line-height: 1.45; } .verdict :global(svg) { flex: none; margin-top: 2px; color: var(--success); } .verdict.open :global(svg) { color: var(--warning); } .verdict strong { display: block; color: var(--ink); font-weight: 600; }
+  ul { margin: 0; padding: 0; list-style: none; } li + li { border-top: 1px solid var(--line-soft); }
+  .review-finding { display: flex; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box; width: 100%; min-height: 56px; padding: 8px 10px; border-radius: var(--radius-control); color: var(--ink); font-size: 1rem; line-height: 1.35; text-align: left; } .review-finding span { min-width: 0; } .review-finding strong { display: block; font-weight: 600; font-variant-numeric: tabular-nums; } .review-finding small { display: block; color: var(--muted); font-size: var(--type-note); overflow-wrap: anywhere; } .review-finding em { flex: none; color: var(--muted); font-size: var(--type-note); font-style: normal; } .review-finding em.open { color: var(--warning); font-weight: 600; }
+  .review-finding[aria-pressed=true] { background: var(--well); box-shadow: var(--pressed); } @media (hover: hover) { .review-finding:hover:not([aria-pressed=true]) { background: var(--wash); } }
+  .demolition-key { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--type-note); } .demolition-key svg { flex: none; padding: 3px 5px; box-sizing: content-box; border-radius: 4px; background: #fff; }
+  .pdf-review :is(button, a):focus-visible, .review-canvas:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; } .review-finding:focus-visible { outline-offset: -2px; }
+  @media (max-width: 760px) {
+    .pdf-review { width: 100%; height: 100dvh; border-radius: 0; } .review-body { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; } .review-canvas { flex: none; height: 44dvh; } .review-side { overflow: visible; } .modal-footer :is(a, button) { flex: 1; }
   }
 </style>

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 /** What the plan shows: direction, middle of the picture in plan millimetres, and its visible height. */
 export type FlatPose = { view: 'front' | 'side' | 'top'; u: number; v: number; heightMm: number };
 /** Strips of the picture that sheets and tools cover, in pixels. */
-export type SceneInsets = { left: number; right: number; bottom: number };
+export type SceneInsets = { left: number; right: number; bottom: number; top?: number };
 export type Pose = { target: THREE.Vector3; theta: number; phi: number; fov: number; /** Visible height at the target. */ height: number };
 export const FLIGHT_MS = 640;
 const LENS = 4, rad = THREE.MathUtils.degToRad;
@@ -35,7 +35,7 @@ export function between(from: Pose, to: Pose, t: number): Pose {
 }
 /** Moves the middle of the picture into the part that is not covered. */
 export function shiftPicture(camera: THREE.PerspectiveCamera, width: number, height: number, insets: SceneInsets) {
-  camera.userData.shift = { x: (insets.right - insets.left) / 2 / Math.max(1, width), y: insets.bottom / 2 / Math.max(1, height) };
+  camera.userData.shift = { x: (insets.right - insets.left) / 2 / Math.max(1, width), y: (insets.bottom - (insets.top ?? 0)) / 2 / Math.max(1, height) };
   offsetPicture(camera, width, height);
 }
 export function offsetPicture(camera: THREE.PerspectiveCamera, width: number, height: number, jitterX = 0, jitterY = 0) {

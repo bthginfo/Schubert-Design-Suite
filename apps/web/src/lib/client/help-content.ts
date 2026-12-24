@@ -53,7 +53,7 @@ export const guides:HelpGuide[]=[
   'Zusatzleistungen als optional kennzeichnen. In der Summe zählen nur ausgewählte Positionen.',
   'Oben in der Akte steht immer der nächste Schritt: prüfen, freigeben, Version veröffentlichen. Beim Veröffentlichen entsteht das PDF für den Kunden.',
   'Sagt der Kunde zu, „Annahme dokumentieren“ wählen und eintragen, wer wann zugesagt hat. Der Auftrag wird dabei angelegt.',
- ],tip:'Möchte der Kunde etwas ändern, „Zur Überarbeitung / neue Version“ wählen. Die alte Fassung bleibt erhalten.'},
+ ],tip:'Möchte der Kunde etwas ändern, „Neue Version beginnen“ wählen. Die alte Fassung bleibt erhalten.'},
  {id:'plan-quote',section:'sales',permission:'sales',title:'Aus einer Planung ein Angebot machen',intro:'Maße, Material und Mengen übernehmen statt abtippen.',href:'/studio',action:'Planungsstudio öffnen',words:'planung studio stückliste übernehmen positionen kalkulation angebot preis',steps:[
   'Die Planung öffnen und unter „Projekt“ den Eintrag „Angebot erstellen“ wählen. Offene Änderungen werden dabei gespeichert.',
   'Steine, Beläge, Inschriften und Produkte stehen als Positionen bereit. Bestätigte Verkaufspreise sind eingetragen, alle anderen Preise ergänzen Sie.',
@@ -75,15 +75,15 @@ export const guides:HelpGuide[]=[
  {id:'orders',section:'orders',permission:'orders',title:'Einen Auftrag steuern',intro:'In der Auftragsakte kommt alles zu einem Vorhaben zusammen.',href:'/orders',action:'Aufträge öffnen',words:'baustelle termin zuständig arbeitspaket',steps:[
   'Auftrag öffnen. Die Karte oben nennt den nächsten Schritt und führt mit einem Knopf dorthin.',
   'Über „Zuständigkeit & Termin“ festlegen, wer sich kümmert und bis wann der Auftrag fertig sein soll. Am Handy steht das unter „Weitere Schritte“.',
-  'Sechs Felder zeigen, wie weit der Auftrag ist: „Angebot“, „Planung“, „Material“, „Ausführung“, „Abnahme“ und „Rechnung“. Ein Klick öffnet die Einträge dazu, dort legen Sie auch neue an.',
+  'Sechs Felder zeigen, wie weit der Auftrag ist: „Angebot“, „Planung“, „Material“, „Ausführung“, „Abnahme“ und „Rechnung“. Der Stand ergibt sich von selbst aus den Einträgen. Ein Klick öffnet sie, dort legen Sie auch neue an.',
   'Der „Verlauf“ sammelt, was geschehen ist, und nennt unter „Demnächst“ Termine und Fristen. Eine Notiz für das Team schreiben Sie direkt darüber.',
   'Die Arbeit unter „Ausführung“ in Arbeitspakete aufteilen, zum Beispiel Aufmaß, Zuschnitt und Montage.',
- ],tip:'Die sechs Felder ergeben sich aus Planung, Bestellungen, Arbeitspaketen und Rechnungen. Sie müssen sie nicht pflegen.'},
+ ],tip:'Ist alles erledigt, abgenommen und bezahlt, schlägt die Karte „Auftrag abschließen“ vor. Reserviertes Material wird dabei wieder frei. Ein offener Mangel oder ein Nachtrag, der noch nicht berechnet ist, kommt zuerst.'},
  {id:'assignment',section:'orders',permission:'time',title:'Mein Einsatz vor Ort',intro:'Adresse, Pläne und Zeit für den heutigen Termin.',href:'/',action:'Heute öffnen',words:'baustelle montage navigation adresse handy',steps:[
   'Unter „Heute“ steht Ihre nächste Arbeit mit Uhrzeit, Ort und Stein. „Route öffnen“ führt hin, „Plan öffnen“ zeigt die freigegebene Zeichnung.',
   '„Beginnen“ antippen: Ihre Zeit läuft sofort auf dem richtigen Auftrag, auch ohne Netz. Für die Pause genügt „Pause“.',
   'Mit „Foto“ legen Sie Bilder direkt beim Auftrag ab. Ist die Arbeit getan, „Fertig“ antippen und bestätigen; das Büro sieht es sofort.',
- ]},
+ ],tip:'Ohne Netz warten Zeiten und Fotos und werden später von selbst gesendet. Fotos nur, solange die Suite geöffnet bleibt.'},
  {id:'dispatch',section:'orders',permission:'dispatch',title:'Einsätze planen',intro:'Wer arbeitet wann an welchem Auftrag?',href:'/dispatch?mode=month',action:'Einsatzplanung öffnen',words:'kalender disposition einteilen team fahrzeug',steps:[
   'Zwischen Tag, Woche und Monat wechseln und bei Bedarf nach Mitarbeiter filtern.',
   'Unter „Noch ohne Termin“ liegt offene Arbeit. Ziehen Sie sie auf die Bahn einer Person oder wählen Sie „Zuweisen“. Einen neuen Einsatz beginnen Sie mit „Einsatz anlegen“.',
@@ -98,15 +98,15 @@ export const guides:HelpGuide[]=[
 
  {id:'memorial',section:'planning',permission:'planning',title:'Ein Grabmal gestalten',intro:'Vom Stein über die Inschrift bis zur Zeichnung.',href:'/studio',action:'Planungsstudio öffnen',words:'grabstein stele sockel inschrift schrift',steps:[
   '„Grabmalstudio“ wählen, Kunde oder Auftrag zuordnen und die Planung beginnen: „Mit Maßen“ oder „Mit Plan / Foto“.',
-  'Schritt „Maße“: Stein und Sockel anlegen. Weitere Bauteile kommen über „Hinzufügen“ dazu.',
-  'Schritt „Inschrift“: Text eingeben und auf dem Stein verschieben. Namen und Daten Zeichen für Zeichen mit der Vorlage vergleichen.',
-  'Schritt „Prüfen“: die offenen Punkte abarbeiten. Schritt „Präsentieren“: Zeichnung, PDF oder Kundenbild ausgeben.',
+  'Schritt „Stein & Maße“: Stein und Sockel anlegen, Weiteres über „Hinzufügen“. Zum Ändern ein Maß im Plan antippen, die Zahl eingeben und mit Enter übernehmen.',
+  'Schritt „Inschrift & Details“: Text eingeben und auf dem Stein verschieben. Ein zweites Antippen öffnet ihn direkt auf dem Stein zum Schreiben. Namen und Daten Zeichen für Zeichen mit der Vorlage vergleichen.',
+  'Schritt „Prüfen“: Jeder offene Punkt führt zu seiner Stelle im Plan. Schritt „Präsentieren“: „Präsentation starten“ zeigt den Entwurf auf dem ganzen Bildschirm, darunter stehen Link, PDF und Kundenbilder.',
  ],tip:'Unter „Mehr“ stellen Sie mm, cm oder m ein. „So geht’s“ im selben Menü erklärt Bedienung und Tasten.'},
  {id:'room',section:'planning',permission:'planning',title:'Einen Grundriss planen',intro:'Raum, Öffnungen und Naturstein maßhaltig zeichnen.',href:'/studio',action:'Planungsstudio öffnen',words:'bad küche raum wand tür fenster fensterbank arbeitsplatte aufmaß einrichten dusche wanne wc waschtisch dachschräge dach kniestock neigung',steps:[
   '„Raum & Naturstein“ wählen und mit Maßen oder mit einem vorhandenen Plan beginnen. Bei einem Plan zuerst den Maßstab an einem bekannten Maß einstellen.',
-  'Raum als Rechteck oder L-Form anlegen und angeben, ob Ihre Maße Innenmaße oder Achsmaße sind. Türen und Fenster über „Hinzufügen“ ergänzen, Dachschrägen am ausgewählten Raum.',
+  'Raum als Rechteck oder L-Form anlegen und angeben, ob innen von Wand zu Wand oder bis zur Wandmitte gemessen wurde. Türen und Fenster über „Hinzufügen“ ergänzen, Dachschrägen am ausgewählten Raum.',
   'Mit „Bad einrichten“ setzen Sie Waschplatz, WC, Dusche oder Wanne auf einmal in den Raum. Danach lässt sich jedes Teil verschieben oder durch ein Herstellerprodukt ersetzen.',
-  'Arbeitsplatten, Fensterbänke oder Beläge hinzufügen. Zum Ändern das Bauteil anklicken; seine Angaben öffnen sich rechts, am Handy über den Knopf unter dem Plan.',
+  'Arbeitsplatten, Fensterbänke oder Beläge hinzufügen. Zum Ändern das Bauteil anklicken; seine Angaben öffnen sich rechts. Am Handy stehen seine Werkzeuge unter dem Plan.',
   'In 3D prüfen, ob alles passt. Verdeckte Bauteile sehen Sie, wenn Sie dort die Wände ausschalten.',
  ]},
  {id:'stonework',section:'planning',permission:'planning',title:'Treppe, Arbeitsplatte oder Abdeckung in einem Schritt',intro:'Eine Baugruppe setzt alle Steine aus wenigen Maßen zusammen.',href:'/studio',action:'Planungsstudio öffnen',words:'baugruppe stufen fensterbank sockelleisten mauerabdeckung grababdeckung kante gehrung fase wassernase fugen gewicht',steps:[
@@ -130,12 +130,13 @@ export const guides:HelpGuide[]=[
  {id:'plan-files',section:'planning',permission:'planning',title:'Zeichnung, Werkliste und 3D-Datei ausgeben',intro:'Für Kunde, Werkstatt, Säge und andere Programme.',href:'/studio',action:'Planungsstudio öffnen',words:'export pdf dxf csv svg step cnc säge cad excel glb usdz iphone obj stl stückliste drucken',steps:[
   '„Präsentieren“ öffnen. Unter „Planungsunterlagen“ die „Kundenansicht“ oder die Fassung „Intern“ mit Werkliste als PDF herunterladen.',
   'Unter „Dateien für Werkstatt und CAD“ gibt es die „Werkliste“ für Excel, „Bauteile 1:1“ als DXF für Säge und CAD und die „Ansicht als Vektor“.',
-  'Für andere 3D-Programme unter der 3D-Ansicht „3D-Datei“ wählen. Die Datei für iPhone und iPad zeigt den Entwurf dort direkt im Raum.',
+  'Für andere 3D-Programme in der 3D-Ansicht „3D-Datei“ wählen, am Handy unter „Mehr“. Die Datei für iPhone und iPad zeigt den Entwurf dort direkt im Raum.',
  ],tip:'Vor dem Sägen zählt nur ein bestätigtes Aufmaß und die Fertigungsfreigabe. Offene Maße sind in PDF und Werkliste gekennzeichnet.'},
  {id:'versions',section:'planning',permission:'planning',title:'Varianten, Stände und Kundenbilder',intro:'Entwürfe vergleichen und dem Kunden zeigen.',href:'/studio',action:'Planungsstudio öffnen',words:'rendering foto bild revision version vergleichen',steps:[
-  'Für einen zweiten Vorschlag eine neue Variante anlegen. Der erste Entwurf bleibt unverändert.',
-  'Einen wichtigen Stand über „Projekt“ benennen, damit Sie ihn später wiederfinden.',
-  'Unter „Präsentieren“ ein fotorealistisches Bild erstellen. Ein „3D-Foto als Grundlage“ überträgt Blickwinkel und Stein am genauesten. Vor dem Start sehen Sie die voraussichtlichen Kosten.',
+  'Für einen zweiten Vorschlag unter „Projekt“ den Eintrag „Varianten & Stände“ öffnen und eine neue Variante anlegen. Der erste Entwurf bleibt unverändert.',
+  '„Varianten vergleichen“ zeigt beide im gleichen Maßstab. Darunter steht, was anders ist. „Diese Variante nehmen“ öffnet sie zum Weiterarbeiten.',
+  'Einen wichtigen Stand unter „Varianten & Stände“ benennen, damit Sie ihn später wiederfinden.',
+  'Unter „Präsentieren“ ein fotorealistisches Bild erstellen. Ein abgelegtes Foto der Planung als Grundlage überträgt Blickwinkel und Stein am genauesten. Vor dem Start sehen Sie die voraussichtlichen Kosten.',
   'Wortlaut und Bauteile im Bild mit dem Plan vergleichen, bevor der Kunde es bekommt. Verbindlich ist die Zeichnung.',
  ]},
 
@@ -190,7 +191,7 @@ export const guides:HelpGuide[]=[
   'Auftrag wählen und „Arbeit starten“. Dann „Pause“, „Wechseln“ und „Feierabend“ antippen, wenn es so weit ist.',
   'Vergessen? „Zeit nachtragen“ und die tatsächlichen Zeiten eingeben.',
   'Am Ende des Tages „Tag prüfen & abgeben“. Danach prüft eine andere Person die Zeiten.',
- ],tip:'Das geht auch ohne Netz. Die Zeiten bleiben auf dem Gerät und werden übertragen, sobald Sie wieder online sind.'},
+ ],tip:'Das geht auch ohne Netz. Die Zeiten bleiben auf dem Gerät und werden von selbst gesendet, sobald Sie die Suite wieder mit Netz geöffnet haben. Steht oben „Zeit klären“, braucht eine Angabe Ihre Entscheidung.'},
  {id:'leave',section:'time',permission:'time',title:'Urlaub oder Abwesenheit eintragen',intro:'Antrag stellen und Entscheidung verfolgen.',href:'/leave',action:'Urlaub & Abwesenheit öffnen',words:'krank krankheit frei ferien antrag',steps:[
   '„Abwesenheitsantrag anlegen“ wählen und Art, ersten und letzten Tag eintragen.',
   'Speichern. Den Stand der Entscheidung sehen Sie in der Liste. Solange niemand entschieden hat, können Sie den „Antrag zurückziehen“.',
@@ -271,14 +272,14 @@ export const guides:HelpGuide[]=[
 ];
 export const faqs:HelpFaq[]=[
  {section:'start',q:'Warum sehe ich einen Bereich nicht?',a:'Sie sehen, was zu Ihrer Rolle gehört. Brauchen Sie mehr, wenden Sie sich an die Verwaltung. Bitte keinen fremden Zugang mitbenutzen.'},
- {section:'start',q:'Wird automatisch gespeichert?',a:'Formulare speichern Sie mit „Speichern“. Im Planungsstudio zeigt die Anzeige oben den Speicherstand. Beim Verlassen mit offenen Änderungen fragt die Anwendung nach.'},
+ {section:'start',q:'Wird automatisch gespeichert?',a:'Formulare speichern Sie mit „Speichern“. Im Planungsstudio zeigt die Anzeige oben den Speicherstand. Am Handy steht dort nur, was noch offen ist; „Gespeichert“ lesen Sie im Menü mit den drei Punkten. Beim Verlassen mit offenen Änderungen fragt die Anwendung nach.'},
  {section:'start',q:'Was tun, wenn Speichern fehlschlägt?',a:'Lesen Sie die Meldung am Formular; das betroffene Feld ist markiert. Hat jemand den Eintrag zwischenzeitlich geändert, laden Sie den aktuellen Stand und tragen Ihre Änderung erneut ein. Ohne Verbindung das Fenster offen lassen und später noch einmal speichern.'},
  {section:'start',q:'Wo ändere ich Farben oder den Dunkelmodus?',a:'Unter „Meine Einstellungen“ bei „Ihre Darstellung“. Wählen Sie Farbe und Hell, Dunkel oder „Wie mein Gerät“ und speichern Sie. Das gilt nur für Sie, auf allen Ihren Geräten.'},
  {section:'start',q:'Wie starte ich die Einführung erneut?',a:'Oben auf dieser Seite mit „Einführung neu starten“. Haben Sie sie unterbrochen, geht es mit „Einführung fortsetzen“ an derselben Stelle weiter. An Ihren Daten ändert die Einführung nichts.'},
  {section:'start',q:'Was passiert mit den Testdaten?',a:'Einträge mit „TEST“ im Namen sind Beispiele zum Ausprobieren und werden vor dem echten Start gezielt entfernt. Bitte nicht einzeln löschen, weil andere Beispiele darauf aufbauen.'},
  {section:'start',q:'Darf ich im Testbetrieb alles ausprobieren?',a:'Entwürfe, Planungen und Prüfungen ja. Bitte keine echten Rechnungen ausstellen, keine echten Bestellungen auslösen und nichts an echte Empfänger senden.'},
  {section:'start',q:'Was wird beim Feedback mitgesendet?',a:'Ihr Name, die Seite und Ihr Text. Wenn Sie es nicht abwählen, auch bis zu 40 Bedienschritte der letzten 15 Minuten, Browser, Fenstergröße und App-Version. Feldinhalte, Passwörter und Bildschirmfotos nicht.'},
- {section:'sales',permission:'sales',q:'Kann ich ein veröffentlichtes Angebot noch ändern?',a:'Nicht dieselbe Fassung, denn der Kunde hat sie bereits. Mit „Zur Überarbeitung / neue Version“ beginnen Sie eine neue Version auf Grundlage der alten.'},
+ {section:'sales',permission:'sales',q:'Kann ich ein veröffentlichtes Angebot noch ändern?',a:'Nicht dieselbe Fassung, denn der Kunde hat sie bereits. „Neue Version beginnen“ übernimmt alles aus der alten; die bleibt erhalten, und Sie ändern nur, was anders werden soll.'},
  {section:'sales',permission:'sales',q:'Der Kunde hat telefonisch zugesagt. Wie halte ich das fest?',a:'Im Angebot „Annahme dokumentieren“ wählen und eintragen, wer wann was zugesagt hat. Liegt eine E-Mail oder Unterschrift vor, können Sie sie als Nachweis auswählen.'},
  {section:'orders',permission:'orders',q:'Woher kommt ein Auftrag?',a:'Meist aus einem angenommenen Angebot; dann sind Kunde und Positionen schon eingetragen. Aufträge ohne Angebot können Sie auch direkt anlegen.'},
  {section:'planning',permission:'planning',q:'Wie bewege ich eine Inschrift auf dem Stein?',a:'Den Text anklicken und ziehen. Pfeiltasten bewegen um 1 mm, mit Umschalt um 10 mm. Zentrieren, Drehen und genaue Lage finden Sie in den Angaben zum Text, die sich beim Anklicken öffnen. Halten Sie Alt gedrückt, wenn der Text beim Ziehen nicht einrasten soll.'},

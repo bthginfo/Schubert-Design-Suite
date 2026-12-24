@@ -44,6 +44,9 @@ export function letteringChecks(texts: Lettering[]): {id: string; lines: string[
 
 const dayFormat = new Intl.DateTimeFormat('de-DE', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Berlin'});
 export const longDay = (value: unknown): string => { const date = new Date(typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value + 'T12:00:00Z' : value as string | Date); return value && Number.isFinite(date.getTime()) ? dayFormat.format(date) : ''; };
+const clockFormat = new Intl.DateTimeFormat('de-DE', {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin'});
+/** „24. Dezember 2026, 14:05 Uhr“: the way a customer reads it, without seconds. */
+export const longMoment = (value: unknown): string => { const day = longDay(value); return day ? `${day}, ${clockFormat.format(new Date(value as string | Date))} Uhr` : ''; };
 
 const kindNames: Record<string, string> = {quote: 'Angebot', invoice: 'Rechnung', design: 'Entwurf', document: 'Unterlage', delivery: 'Lieferung', acceptance: 'Abnahme'};
 /** „Entwurf 2“, „Angebot A-2026-014“, or the title of a plain file. */
@@ -59,6 +62,28 @@ const order: StepKind[] = ['inscription', 'design', 'quote_acceptance', 'deliver
 /** What a customer can decide now. A plan with a newer stand is no longer put up for approval. */
 export const openSteps = (publications: Row[]): Step[] => order.flatMap(kind => publications.filter(item => !item.superseded && item.allowed_actions?.includes(kind)).map(item => ({kind, item})));
 
+export type InvoiceStand = {state: 'open' | 'part' | 'paid' | 'carried' | 'corrected' | 'credit'; rest: unknown};
+/** What a shared invoice still asks of the customer. `rest` is the amount to pay; null means nothing, or a part payment whose rest is not known. */
+export function invoiceStand(item: Row): InvoiceStand {
+  const total = item.payable_total ?? item.gross_total, open = item.open_amount ?? null;
+  // Carried over first: the final invoice asks for this amount, so it must not be asked for here as well.
+  if (item.payment_status === 'transferred') return {state: 'carried', rest: null};
+  if (Number(total) < 0) return {state: 'credit', rest: null};
+  if (item.payment_status === 'paid') return {state: 'paid', rest: null};
+  if (open !== null && !(Number(open) > 0)) return {state: 'corrected', rest: null};
+  return item.payment_status === 'partially_paid' || open !== null && Number(open) < Number(total) ? {state: 'part', rest: open} : {state: 'open', rest: open ?? total};
+}
+/** The line under a shared invoice. */
+export function invoiceNote(item: Row, money: (value: unknown) => string): string {
+  const {state, rest} = invoiceStand(item), until = item.due_date ? `zahlbar bis zum ${longDay(item.due_date)}` : '';
+  if (state === 'carried') return 'In der Schlussrechnung berücksichtigt, hier ist nichts mehr zu zahlen.';
+  if (state === 'corrected') return 'Berichtigt, hier ist nichts mehr zu zahlen.';
+  if (state === 'credit') return item.payment_status === 'paid' ? 'Erledigt' : 'Dieser Betrag ist zu Ihren Gunsten.';
+  if (state === 'paid') return 'Bezahlt';
+  if (state === 'part') return rest === null ? `Teilweise bezahlt${until ? `, der Rest ist ${until}` : ''}` : [`Rest von ${money(item.payable_total ?? item.gross_total)}`, until].filter(Boolean).join(', ');
+  return until ? until[0]!.toUpperCase() + until.slice(1) : '';
+}
+
 const joined = (words: string[]) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} und ${words.at(-1)}`;
 /** One or two sentences at the top that say what is waiting, or that nothing is. */
 export function openingLine(publications: Row[], money: (value: unknown) => string): string {
@@ -67,11 +92,15 @@ export function openingLine(publications: Row[], money: (value: unknown) => stri
   if (ready.length) said.push(`${joined(ready)} ${ready.length > 1 ? 'liegen' : 'liegt'} bereit.`);
   if (has('inscription') && has('design')) said.push('Bitte prüfen Sie die Inschrift und geben Sie die Gestaltung frei.');
   else if (has('inscription')) said.push('Bitte prüfen Sie noch die Inschrift.');
-  else if (has('design')) said.push('Gefällt er Ihnen, geben Sie ihn hier frei.');
+  else if (has('design')) said.push(steps.some(step => step.kind === 'design' && step.item.declared?.some((row: Row) => row.kind === 'inscription')) ? 'Die Inschrift ist bestätigt, jetzt fehlt nur noch Ihre Freigabe der Gestaltung.'
+    : ready.length > 1 ? 'Gefällt Ihnen der Entwurf, geben Sie ihn hier frei.' : 'Gefällt er Ihnen, geben Sie ihn hier frei.');
   if (!said.length && has('delivery')) said.push('Bitte bestätigen Sie, dass die Lieferung angekommen ist.');
   if (!said.length && has('acceptance')) said.push('Die Arbeit ist fertig. Bitte bestätigen Sie die Abnahme.');
-  const due = publications.filter(item => item.entity_type === 'invoice' && item.payment_status !== 'paid' && Number(item.payable_total) > 0);
-  if (!said.length && due.length === 1) said.push(`Eine Rechnung über ${money(due[0]!.payable_total)} ist offen${due[0]!.due_date ? `, zahlbar bis zum ${longDay(due[0]!.due_date)}` : ''}.`);
+  const due = publications.filter(item => item.entity_type === 'invoice' && ['open', 'part'].includes(invoiceStand(item).state));
+  if (!said.length && due.length === 1) {
+    const {state, rest} = invoiceStand(due[0]!), until = due[0]!.due_date ? `zahlbar bis zum ${longDay(due[0]!.due_date)}` : '';
+    said.push(state === 'part' && rest === null ? `Eine Rechnung ist erst teilweise bezahlt${until ? `, der Rest ist ${until}` : ''}.` : `${state === 'part' ? `Von einer Rechnung sind noch ${money(rest)}` : `Eine Rechnung über ${money(rest)} ist`} offen${until ? `, ${until}` : ''}.`);
+  }
   if (!said.length && due.length > 1) said.push(`${due.length} Rechnungen sind offen.`);
   if (said.length) return said.join(' ');
   return publications.length ? 'Zurzeit müssen Sie nichts entscheiden. Hier finden Sie alles zu Ihrem Vorhaben.' : 'Sobald etwas für Sie bereitliegt, steht es hier.';

@@ -87,16 +87,16 @@
 
 <style>
   fieldset, form { min-width: 0; margin: 0 0 14px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-control); }
-  legend { padding: 0 6px; font-size: 14px; font-weight: 600; }
+  legend { padding: 0 6px; font-size: var(--type-note); font-weight: 600; }
   .line { display: grid; grid-template-columns: minmax(0, 1fr) 112px 24px; align-items: center; gap: 0 8px; margin-bottom: 10px; }
-  .line label, .wide { font-size: 14px; font-weight: 600; }
-  .line > span { color: var(--muted); font-size: 14px; }
+  .line label, .wide { font-size: var(--type-note); font-weight: 600; }
+  .line > span { color: var(--muted); font-size: var(--type-note); }
   .line :global(input) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; padding: 7px 10px; border: 1px solid color-mix(in srgb, var(--muted) 42%, var(--line)); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; }
   select { width: 100%; min-height: 40px; margin: 6px 0 12px; }
-  .fact { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .fact { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0 12px; font-size: var(--type-note); font-variant-numeric: tabular-nums; }
   .total { margin: 14px 0 0; padding: 10px 0; border-block: 1px solid var(--line); }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .note { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.55; }
-  .error { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--danger-wash); color: var(--danger); font-size: 14px; line-height: 1.5; }
+  .note { margin: 0 0 12px; color: var(--muted); font-size: var(--type-note); line-height: 1.55; }
+  .error { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--danger-wash); color: var(--danger); font-size: var(--type-note); line-height: 1.5; }
   @media (max-width: 720px) { .line :global(input), select { min-height: 48px; font-size: 16px; } .actions :global(.btn) { min-height: 44px; } }
 </style>

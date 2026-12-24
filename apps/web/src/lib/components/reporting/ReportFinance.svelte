@@ -19,7 +19,7 @@
     <span class="track" aria-hidden="true"><i class:late={late && !row.disputed} class:disputed={row.disputed} style:width={`${Math.abs(reportNumber(row.amount) ?? 0) / group.high * 100}%`}></i></span>
     <strong class:late={late && !row.disputed}>{reportMoney(row.amount, group.currency)}</strong>
   </li>{/each}</ul>
-</section>{:else}<section aria-label="Offene Beträge"><h2>Zurzeit ist keine Rechnung offen.</h2><p class="basis">Sobald eine Rechnung ausgestellt ist, steht hier, wie viel offen ist und wie lange schon.</p><a class="text-link" href={sourceHref(data, '/invoices')}>Rechnungen ansehen<Icon name="arrow" size={16}/></a></section>{/each}
+</section>{:else}<section aria-label="Offene Beträge"><h2>Zurzeit ist keine Rechnung offen.</h2><p class="basis">Sobald eine Rechnung ausgestellt ist, steht hier, wie viel offen ist und wie lange schon.</p><a class="text-link" href={sourceHref(data, '/invoices')}>Rechnungen ansehen</a></section>{/each}
 
 {#each units as unit (unit)}{@const own = known.filter(view => view.currency === unit)}<section aria-label="Konto">
   <h2>{outlookStatement(own)}</h2>
@@ -33,7 +33,7 @@
   {@render basis(own[0]!)}
 </section>{:else}<section aria-label="Konto"><h2>{outlookStatement([])}</h2>
   <p class="basis">Dafür fehlt ein Kontostand mit Nachweis. Sie tragen ihn einmal ein und bestätigen ihn, danach rechnen ihn Ein- und Ausgänge weiter.</p>
-  {#if canWrite}<a class="btn" href={sourceHref(data, '/liquidity-openings')}>Kontostand eintragen<Icon name="arrow" size={16}/></a>{/if}
+  {#if canWrite}<a class="btn" href={sourceHref(data, '/liquidity-openings')}>Kontostand eintragen</a>{/if}
   {#if views.length}{@render basis(views[0]!)}{/if}
 </section>{/each}
 

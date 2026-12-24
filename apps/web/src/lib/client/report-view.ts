@@ -106,21 +106,24 @@ export function openStatement(group: OpenGroup): string {
 // --- Working time per week
 export type WeekCell = {week: string; available: number | null; planned: number; issue: string};
 export type TeamWeeks = {name: string; cells: WeekCell[]; high: number};
-export function teamWeeks(rows: Row[]): {weeks: string[]; teams: TeamWeeks[]; over: number; known: number; available: number; planned: number} {
+/** `planned` and `available` speak of the same weeks of the same teams; `unclear` are the planned hours where nobody knows yet how much time there is. */
+export function teamWeeks(rows: Row[]): {weeks: string[]; teams: TeamWeeks[]; over: number; known: number; available: number; planned: number; unclear: number} {
   const weeks = [...new Set(rows.map(row => String(row.week_start)))].sort(), names = [...new Set(rows.map(row => String(row.team_name || 'Team')))].sort((a, b) => a.localeCompare(b, 'de'));
   const cells = rows.map(row => ({team: String(row.team_name || 'Team'), week: String(row.week_start), available: reportNumber(row.available_hours), planned: reportNumber(row.planned_hours) ?? 0, issue: String(reportList(row.issues)[0] ?? '')}));
-  const known = cells.filter(cell => cell.available !== null);
+  const known = cells.filter(cell => cell.available !== null), hoursOf = (list: typeof cells) => list.reduce((sum, cell) => sum + cell.planned, 0);
   return {weeks, teams: names.map(name => { const own = weeks.map(week => cells.find(cell => cell.team === name && cell.week === week) ?? {week, available: null, planned: 0, issue: ''}); return {name, cells: own, high: Math.max(1, ...own.map(cell => Math.max(cell.available ?? 0, cell.planned)))}; }),
-    over: known.filter(cell => cell.planned > cell.available! + .01).length, known: known.length, available: known.reduce((sum, cell) => sum + cell.available!, 0), planned: cells.reduce((sum, cell) => sum + cell.planned, 0)};
+    over: known.filter(cell => cell.planned > cell.available! + .01).length, known: known.length, available: known.reduce((sum, cell) => sum + cell.available!, 0), planned: hoursOf(known), unclear: hoursOf(cells.filter(cell => cell.available === null))};
 }
 const hours = new Intl.NumberFormat('de-DE', {maximumFractionDigits: 1});
 export const hoursText = (value: number) => `${hours.format(value)}\u00a0Std.`;
 export function weekStatement(view: ReturnType<typeof teamWeeks>): string {
   if (!view.weeks.length) return 'Für diesen Zeitraum gibt es noch keine Wochenplanung.';
-  if (!view.known) return view.planned ? `${hoursText(view.planned)} sind eingeplant. Wie viel Zeit frei ist, lässt sich noch nicht sagen.` : 'Wie viel Arbeitszeit frei ist, lässt sich noch nicht sagen.';
+  if (!view.known) return view.unclear ? `${hoursText(view.unclear)} sind eingeplant. Wie viel Zeit frei ist, lässt sich noch nicht sagen.` : 'Wie viel Arbeitszeit frei ist, lässt sich noch nicht sagen.';
   if (view.over) return `In ${view.over === 1 ? 'einer Woche' : `${view.over} Wochen`} ist mehr geplant, als Zeit da ist.`;
   return `${hoursText(view.planned)} von ${hoursText(view.available)} sind verplant.`;
 }
+/** The planned hours the headline leaves out, because they have nothing to be compared with. */
+export const unclearHours = (view: ReturnType<typeof teamWeeks>) => view.known && view.unclear ? `Dazu kommen ${hoursText(view.unclear)} ohne Vergleich, weil dort die freie Zeit noch offen ist.` : '';
 
 // --- Expected account balance: one row per day and assumption becomes one sum per assumption
 export type Outlook = {key: string; name: string; currency: string; past: boolean; from: string; to: string; opening: unknown; inflows: string; outflows: string; balance: unknown; days: Row[]; accounts: Row[]; excluded: Row[]};

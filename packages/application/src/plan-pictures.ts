@@ -7,8 +7,8 @@ import { materialIds, publicMaterials, publicSnapshot } from './planning-share-v
 
 /**
  * Pictures of plans beside lists, records and assignments. A page asks once for all its rows. Whoever may open
- * a plan sees its picture; a person without planning access sees the approved plan of the own assignment,
- * exactly like the assignment page itself. Nothing else of the plan leaves the server here.
+ * a plan sees its picture. Fitters, the workshop and everybody without planning access see the approved plan of the
+ * own assignment, exactly like the assignment page itself. Nothing else of the plan leaves the server here.
  */
 type Reference = { record: string; source: 'project' | 'order' | 'inquiry' | 'assignment'; id: string };
 type FoundPlan = { source: Reference['source']; ref: string; project_id: string; kind: DesignSnapshot['kind']; revision_id: string; revision_number: number };
@@ -51,11 +51,38 @@ function references(data: any): Reference[] {
   return [...found.values()];
 }
 
-/** The plan behind each reference that this person may see, newest first. */
-async function visiblePlans(db: DbClient, ctx: ActorContext, wanted: Reference[]): Promise<FoundPlan[]> {
-  const ids = (source: Reference['source']) => [...new Set(wanted.filter(item => item.source === source).map(item => item.id))];
-  const found: FoundPlan[] = [];
-  if (can(ctx, 'planning')) found.push(...await rows<FoundPlan>(db, `
+/**
+ * The plan behind each reference that this person may see; the first one found for a reference counts. The current
+ * state belongs to those who plan. Fitters and the workshop build from what was approved, so beside their work they
+ * never see a later draft, even where they may plan themselves: that one shows in the list of the studio, which opens
+ * it. The page of an assignment offers everybody the approved plan, so its picture shows that one first as well.
+ */
+async function visiblePlans(db: DbClient, ctx: ActorContext, wanted: Reference[], page: { studio?: boolean; assignment?: boolean } = {}): Promise<FoundPlan[]> {
+  const planning = can(ctx, 'planning'), field = needsAssignedOrder(ctx.role), found: FoundPlan[] = [];
+  const work = wanted.filter(item => item.source === 'assignment' || item.source === 'order');
+  const approved = field || !planning ? work : page.assignment ? work.filter(item => item.source === 'assignment') : [];
+  const current = !planning ? [] : field ? wanted.filter(item => page.studio && item.source === 'project') : wanted;
+  const among = (list: Reference[]) => (source: Reference['source']) => [...new Set(list.filter(item => item.source === source).map(item => item.id))];
+  if (approved.length && can(ctx, 'orders') && (ctx.employeeId || planning && !field)) {
+    const ids = among(approved);
+    found.push(...await rows<FoundPlan>(db, `
+    WITH own AS (
+      SELECT a.id, a.order_id FROM dispatch_assignments a
+      WHERE a.legal_entity_id = $1 AND (a.employee_id = $2 OR $5::boolean) AND a.status NOT IN ('draft', 'cancelled', 'deleted') AND (a.id = ANY($3::uuid[]) OR a.order_id = ANY($4::uuid[]))
+    ), linked AS (
+      SELECT 'assignment' source, id ref, order_id FROM own WHERE id = ANY($3::uuid[])
+      UNION SELECT 'order', order_id, order_id FROM own WHERE order_id = ANY($4::uuid[])
+    )
+    SELECT DISTINCT ON (l.source, l.ref) l.source, l.ref, p.id project_id, p.kind, r.id revision_id, r.revision_number
+    FROM linked l JOIN planning_projects p ON p.order_id = l.order_id AND p.legal_entity_id = $1
+    JOIN design_variants v ON v.planning_project_id = p.id JOIN design_revisions r ON r.variant_id = v.id
+    JOIN design_approvals f ON f.variant_id = v.id AND f.revision_id = r.id AND f.content_hash = r.content_hash AND f.kind = 'design' AND f.status = 'approved'
+    ORDER BY l.source, l.ref, f.created_at DESC, r.id DESC`,
+    [ctx.legalEntityId, ctx.employeeId, ids('assignment'), ids('order'), planning && !field]));
+  }
+  if (current.length) {
+    const ids = among(current);
+    found.push(...await rows<FoundPlan>(db, `
     WITH linked AS (
       SELECT 'project' source, p.id ref, p.id project_id FROM planning_projects p WHERE p.id = ANY($3::uuid[])
       UNION ALL SELECT 'order', p.order_id, p.id FROM planning_projects p WHERE p.order_id = ANY($4::uuid[]) AND p.status NOT IN ('deleted', 'cancelled', 'archived')
@@ -70,21 +97,8 @@ async function visiblePlans(db: DbClient, ctx: ActorContext, wanted: Reference[]
     WHERE p.tenant_id = $1 AND p.legal_entity_id = $2
       AND (NOT $7::boolean OR p.order_id IS NULL OR EXISTS (SELECT 1 FROM dispatch_assignments d WHERE d.order_id = p.order_id AND d.employee_id = $8 AND d.status NOT IN ('cancelled', 'deleted')))
     ORDER BY l.source, l.ref, p.updated_at DESC, p.id`,
-  [ctx.tenantId, ctx.legalEntityId, ids('project'), ids('order'), ids('inquiry'), ids('assignment'), needsAssignedOrder(ctx.role), ctx.employeeId]));
-  else if (ctx.employeeId && can(ctx, 'orders') && (ids('order').length || ids('assignment').length)) found.push(...await rows<FoundPlan>(db, `
-    WITH own AS (
-      SELECT a.id, a.order_id FROM dispatch_assignments a
-      WHERE a.legal_entity_id = $1 AND a.employee_id = $2 AND a.status NOT IN ('draft', 'cancelled', 'deleted') AND (a.id = ANY($3::uuid[]) OR a.order_id = ANY($4::uuid[]))
-    ), linked AS (
-      SELECT 'assignment' source, id ref, order_id FROM own WHERE id = ANY($3::uuid[])
-      UNION SELECT 'order', order_id, order_id FROM own WHERE order_id = ANY($4::uuid[])
-    )
-    SELECT DISTINCT ON (l.source, l.ref) l.source, l.ref, p.id project_id, p.kind, r.id revision_id, r.revision_number
-    FROM linked l JOIN planning_projects p ON p.order_id = l.order_id AND p.legal_entity_id = $1
-    JOIN design_variants v ON v.planning_project_id = p.id JOIN design_revisions r ON r.variant_id = v.id
-    JOIN design_approvals f ON f.variant_id = v.id AND f.revision_id = r.id AND f.content_hash = r.content_hash AND f.kind = 'design' AND f.status = 'approved'
-    ORDER BY l.source, l.ref, f.created_at DESC, r.id DESC`,
-  [ctx.legalEntityId, ctx.employeeId, ids('assignment'), ids('order')]));
+    [ctx.tenantId, ctx.legalEntityId, ids('project'), ids('order'), ids('inquiry'), ids('assignment'), field, ctx.employeeId]));
+  }
   return found;
 }
 const materialsOf = (db: DbClient, ctx: ActorContext, ids: string[]) => ids.length ? rows<{ id: string; name: string; properties: any }>(db, 'SELECT id, name, properties FROM material_spec_versions WHERE id = ANY($1::uuid[]) AND (legal_entity_id = $2 OR legal_entity_id IS NULL)', [ids, ctx.legalEntityId]) : [];
@@ -103,7 +117,7 @@ export async function planCards(db: DbClient, ctx: ActorContext, data: any): Pro
   if (data.view === 'studio' && data.detail) return openedPlan(data);
   const wanted = references(data).slice(0, PICTURE_LIMIT); if (!wanted.length) return {};
   // One record with its own page may show the lettering in its real font; lists only show its lines.
-  const text = !!data.detail || data.view === 'assignment', plans = await visiblePlans(db, ctx, wanted), key = (revision: string) => revision + (text ? ':text' : '');
+  const text = !!data.detail || data.view === 'assignment', plans = await visiblePlans(db, ctx, wanted, { studio: slug === 'studio', assignment: data.view === 'assignment' }), key = (revision: string) => revision + (text ? ':text' : '');
   const missing = [...new Set(plans.map(plan => plan.revision_id))].filter(id => !drawn.has(key(id)));
   if (missing.length) for (const revision of await rows<{ id: string; snapshot: DesignSnapshot }>(db, 'SELECT id, snapshot FROM design_revisions WHERE id = ANY($1::uuid[])', [missing])) {
     // An old or incomplete plan simply has no picture; the page itself must not fail because of it.
@@ -113,7 +127,7 @@ export async function planCards(db: DbClient, ctx: ActorContext, data: any): Pro
   const materials = new Map((await materialsOf(db, ctx, [...new Set([...pictures.values()].flatMap(picture => picture?.stones.map(stone => stone.materialId) ?? []))].filter((id): id is string => !!id && uuid.test(id)))).map(material => [material.id, material]));
   const cards = new Map<string, PlanCard>();
   for (const plan of plans) {
-    const picture = pictures.get(plan.revision_id); if (!picture) continue;
+    const picture = pictures.get(plan.revision_id); if (!picture || cards.has(plan.source + plan.ref)) continue;
     cards.set(plan.source + plan.ref, { ...picture, id: plan.project_id, rev: plan.revision_id, n: plan.revision_number, stones: picture.stones.map(stone => pictureStone(stone, stone.materialId ? materials.get(stone.materialId) : null)) });
   }
   return Object.fromEntries(wanted.flatMap(item => { const card = cards.get(item.source + item.id); return card ? [[item.record, card]] : []; }));
@@ -126,7 +140,7 @@ export async function planCards(db: DbClient, ctx: ActorContext, data: any): Pro
 export async function planPictureSource(ctx: ActorContext, id: string, assignmentId?: string | null) {
   requireRule(uuid.test(id) && (!assignmentId || uuid.test(assignmentId)), 'NOT_FOUND', 'Dieser Plan ist nicht verfügbar.', 404);
   return withTenant(ctx, async db => {
-    const plans = await visiblePlans(db, ctx, [{ record: id, source: 'project', id }, ...(assignmentId ? [{ record: assignmentId, source: 'assignment' as const, id: assignmentId }] : [])]), plan = plans.find(item => item.project_id === id);
+    const plans = await visiblePlans(db, ctx, [{ record: id, source: 'project', id }, ...(assignmentId ? [{ record: assignmentId, source: 'assignment' as const, id: assignmentId }] : [])], { studio: !assignmentId, assignment: !!assignmentId }), plan = plans.find(item => item.project_id === id);
     requireRule(plan, 'NOT_FOUND', 'Dieser Plan ist nicht verfügbar.', 404);
     const revision = (await rows<{ snapshot: DesignSnapshot }>(db, 'SELECT snapshot FROM design_revisions WHERE id = $1', [plan.revision_id]))[0];
     requireRule(revision, 'NOT_FOUND', 'Dieser Plan ist nicht verfügbar.', 404);

@@ -2,14 +2,14 @@ import {test,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 import {mkdir} from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
-import {login} from './login.js';
-import {studioPanel,studioUnit} from './select-choice.js';
+import {alive,login} from './login.js';
+import {studioPanel,studioSave,studioUnit} from './select-choice.js';
 
 for (const role of ['OFFICE','EMPLOYEE']) for (const kind of ['memorial','room_plan']) {
   test(`${role}: create, edit and reopen ${kind} using the visible studio flow`,async({page})=>{
     if(role==='EMPLOYEE')await page.setViewportSize({width:390,height:844});
     await login(page,role);
-    await page.goto('/studio');
+    await page.goto('/studio');await alive(page);
     const name=`TEST UX 28.10.2026 ${role} ${kind} ${randomUUID().slice(0,6)}`;
     await page.getByRole('heading',{name:'Was möchten Sie planen?',exact:true}).waitFor();
     if(kind==='room_plan')await page.getByRole('button',{name:'Raum & Naturstein Aufmaß, Bauteile & Material',exact:true}).click();
@@ -32,10 +32,10 @@ for (const role of ['OFFICE','EMPLOYEE']) for (const kind of ['memorial','room_p
       await page.getByRole('button',{name:'Gesamte Auswahl versetzen',exact:true}).click();
       await closeProperties.click();
     }
-    if(await page.getByRole('button',{name:'Speichern',exact:true}).isEnabled())await page.getByRole('button',{name:'Speichern',exact:true}).click();
-    await expect(page.getByRole('button',{name:'Speichern',exact:true})).toBeDisabled();
+    await studioSave(page);
     await page.reload();
     await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
+    await expect(page.locator('svg[role=application] .plan-shape:not([aria-hidden=true])').first()).toBeVisible();
     await expect(page.getByRole('button',{name:'Speichern',exact:true})).toBeDisabled();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width+1);
     const audit=await new AxeBuilder({page}).include('.studio-root.workbench').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();

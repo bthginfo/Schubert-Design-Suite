@@ -1,14 +1,23 @@
+<script module lang="ts">
+  /** Typed but not saved: the text waits here while somebody looks something up on another page of the suite. */
+  const drafts=new Map<string,string>();
+</script>
 <script lang="ts">
-  import {refreshAll} from '$app/navigation';
+  import {untrack} from 'svelte';
+  import {beforeNavigate,refreshAll} from '$app/navigation';
   import {command} from '#lib/client/api.ts';
   import {showSavedToast} from '#lib/client/saved-toast.ts';
   /** One field for what somebody should know. It stays in the company and stands in the history at once. */
   let {target}:{target:{order_id?:string;customer_id?:string}}=$props();
-  let text=$state(''),busy=$state(false),error=$state('');
+  const place=$derived(target.order_id??target.customer_id??'');
+  let text=$state(untrack(()=>drafts.get(place)??'')),busy=$state(false),error=$state('');
+  $effect(()=>{if(text.trim())drafts.set(place,text);else drafts.delete(place);});
+  // Closing the window would lose the text for good, so the browser asks first. Ways within the suite keep it.
+  beforeNavigate(navigation=>{if(navigation.type==='leave'&&text.trim())navigation.cancel();});
   const uid=$props.id();
   async function save(event:SubmitEvent){
     event.preventDefault();if(busy||!text.trim())return;busy=true;error='';
-    try{await command('communication.message.create',undefined,{...target,visibility:'internal',body:text.trim()});text='';showSavedToast('Notiz gespeichert.');await refreshAll().catch(()=>{});}
+    try{await command('communication.message.create',undefined,{...target,visibility:'internal',body:text.trim()});text='';drafts.delete(place);showSavedToast('Notiz gespeichert.');await refreshAll().catch(()=>{});}
     catch(cause){error=cause instanceof Error?cause.message:'Die Notiz konnte nicht gespeichert werden. Der Text bleibt stehen.';}
     finally{busy=false;}
   }

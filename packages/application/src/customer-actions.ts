@@ -90,7 +90,7 @@ export async function customerNextActions(
   if (has(ctx, "finance") && has(ctx, "billing") && !operational) {
     const debts = await rows<any>(
       db,
-      "SELECT r.id,r.due_date,r.disputed,i.id invoice_id,coalesce(i.number,i.title,i.name,'Rechnung') title FROM receivables r JOIN invoices i ON i.id=r.invoice_id AND i.legal_entity_id=$2 AND i.customer_id=$1 WHERE r.legal_entity_id=$2 AND r.party_id=$1 AND r.open_amount>0 AND r.transferred_to_id IS NULL AND r.due_date<$3 AND i.status='issued' ORDER BY r.due_date,r.id LIMIT 5",
+      "SELECT r.id,r.due_date,r.disputed,i.id invoice_id,coalesce(i.number,i.title,i.name,'Rechnung') title FROM receivables r JOIN invoices i ON i.id=r.invoice_id AND i.legal_entity_id=$2 AND i.customer_id=$1 WHERE r.legal_entity_id=$2 AND r.party_id=$1 AND r.open_amount>0 AND r.transferred_to_id IS NULL AND r.due_date<$3 AND i.status='issued' AND i.gross_total>(SELECT coalesce(sum(abs(c.gross_total)),0) FROM invoices c WHERE c.corrects_invoice_id=i.id AND c.issued_at IS NOT NULL) ORDER BY r.due_date,r.id LIMIT 5",
       [customerId, ctx.legalEntityId, today],
     );
     items.push(

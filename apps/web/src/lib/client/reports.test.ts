@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest';
-import {metricDrilldown,reportMonthDrilldown,reportMetricValue,reportMoney,reportNumber,reportQuantity} from './reports';
+import {moduleBySlug} from '@schubert/contracts';
+import {metricDrilldown,reportMetrics,reportMonthDrilldown,reportMetricValue,reportMoney,reportNumber,reportQuantity} from './reports';
 
 describe('controlling values keep their evidence and units',()=>{
   it('does not turn a missing cost basis into a zero cost',()=>{
@@ -20,6 +21,9 @@ describe('controlling values keep their evidence and units',()=>{
     expect(reportMetricValue({ordered_net:'0',orderedNet:'90'},'ordered_net','orderedNet')).toBe('0');
     expect(reportMetricValue({ordered_net:{value:'0',currency:'EUR'}},'ordered_net')).toBe('0');
     expect(reportMetricValue({ordered_net:{currency:'EUR'}},'ordered_net')).toBeNull();
+  });
+  it('leads every figure to a page that exists',()=>{
+    for(const {key,href} of reportMetrics){const slug=href.split('?')[0]!.slice(1);expect(Boolean(moduleBySlug(slug))||['dispatch','time'].includes(slug),`${key}: ${href}`).toBe(true);}
   });
   it('retains the exact selected aging group and report filters in a drilldown',()=>{
     const url=new URL(metricDrilldown('/receivables?bucket=over_60','2026-10-01','2026-10-31','stone'),'https://qa.invalid');

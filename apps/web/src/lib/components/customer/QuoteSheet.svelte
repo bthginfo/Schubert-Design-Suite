@@ -40,7 +40,7 @@
   header { margin-bottom: 22px; } h2 { font-size: var(--type-list, 1.75rem); line-height: 1.15; overflow-wrap: anywhere; } header p { margin-top: 4px; color: var(--muted); }
   .columns { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 28px 48px; } .lines { min-width: 0; } .deal { display: grid; gap: 18px; }
   .unselected { color: var(--muted); } .terms { margin-top: 20px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .problem { color: var(--danger); } .settled { display: flex; align-items: center; gap: 7px; color: var(--success, var(--forest)); font-weight: 600; } .ways { display: flex; flex-wrap: wrap; gap: 8px; }
+  .problem { color: var(--danger); } .settled { display: flex; align-items: center; gap: 7px; color: var(--success, var(--forest)); font-weight: 600; } .ways { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
   @media (max-width: 1000px) { .columns { grid-template-columns: minmax(0, 1fr); } .deal { max-width: 420px; } }
-  @media (max-width: 760px) { .sheet { margin-inline: -8px; padding: 24px 20px; } .unit-price { display: none !important; } .deal { max-width: none; } .ways .btn { flex: 1 1 100%; } }
+  @media (max-width: 760px) { .sheet { margin-inline: -8px; padding: 24px 20px; } .unit-price { display: none !important; } .deal { max-width: none; } }
 </style>

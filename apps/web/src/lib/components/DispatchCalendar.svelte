@@ -224,7 +224,7 @@
 </script>
 
 <section class="dispatch" aria-label="Kalender für Einsätze" aria-busy={busy} bind:this={surface} use:dragSurface onfocusout={event => { if (drag?.keys && event.relatedTarget instanceof Node && !block(drag.id)?.contains(event.relatedTarget)) { drag = null; spoken = 'Nicht verschoben.'; } }}>
-  <header class="bar">
+  <header class="bar" data-tour="calendar-heading">
     <div class="period">
       <button class="icon-button" type="button" disabled={busy} aria-label="Vorheriger Zeitraum" onclick={() => navigate(mode, moveCalendarDate(mode, date, -1))}><Icon name="chevron" size={22} style="rotate:180deg"/></button>
       <button class="icon-button" type="button" disabled={busy} aria-label="Nächster Zeitraum" onclick={() => navigate(mode, moveCalendarDate(mode, date, 1))}><Icon name="chevron" size={22}/></button>

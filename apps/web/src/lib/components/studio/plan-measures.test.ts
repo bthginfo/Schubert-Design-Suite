@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DesignOperation, DesignSnapshot, Measure } from '@schubert/contracts';
-import { applyOperations, createDesign, measureValue, planDimensions, rectangleContour, rectangularRoomSize, targetMeasure } from '@schubert/geometry';
+import { applyOperations, createDesign, measureValue, memorialContour, planDimensions, rectangleContour, rectangularRoomSize, targetMeasure } from '@schubert/geometry';
 import { planningDraftOperations } from '../../../../../../packages/ai/src/planning-draft.ts';
 import { measureChange, measureName, measureTarget } from './plan-measures.ts';
 
@@ -22,6 +22,37 @@ describe('measures typed in the drawing', () => {
     expect(change).toEqual({ operations: [{ type: 'set_design_target', measureId: 's:height', valueMm: '1250', isEstimated: false }] });
     expect(measureValue(applyOperations(snapshot, (change as { operations: DesignOperation[] }).operations), 's:height')).toBe('1250');
     expect(measureValue(snapshot, 's:height')).toBe('1200');
+  });
+  it('draws an arched stone again in its own shape', () => {
+    const arch = applyOperations(stele(), [{ type: 'set_contour', elementId: 's', contour: memorialContour('round_arch', '800', '1200') }]), width = planDimensions(arch, 'front').find(item => item.valueMm === '800')!;
+    const change = measureChange(arch, measureTarget(arch, width), '900') as { operations: DesignOperation[] }, wider = applyOperations(arch, change.operations), stone = wider.elements.find(item => item.id === 's');
+    expect(change.operations[0]!.type).toBe('set_contour'); expect(measureValue(wider, 's:width')).toBe('900'); expect(measureValue(wider, 's:height')).toBe('1200');
+    expect(stone?.kind === 'stone_piece' && stone.finishedContour).toEqual(memorialContour('round_arch', '900', '1200'));
+    const higher = applyOperations(arch, (measureChange(arch, { kind: 'design', measureId: 's:height' }, '1300') as { operations: DesignOperation[] }).operations);
+    expect([measureValue(higher, 's:width'), measureValue(higher, 's:height')]).toEqual(['800', '1300']);
+  });
+  it('keeps the rise of a flat arch and the radius of rounded corners as they were given', () => {
+    const flat = applyOperations(stele(), [{ type: 'set_contour', elementId: 's', contour: memorialContour('segment_arch', '800', '1200', { archRiseMm: '120' }) }]), round = applyOperations(stele(), [{ type: 'set_contour', elementId: 's', contour: memorialContour('rounded', '800', '1200', { radiusMm: '60' }) }]);
+    const outline = (snapshot: DesignSnapshot) => { const stone = applyOperations(snapshot, (measureChange(snapshot, { kind: 'design', measureId: 's:width' }, '1000') as { operations: DesignOperation[] }).operations).elements.find(item => item.id === 's'); return stone?.kind === 'stone_piece' ? stone.finishedContour : null; };
+    expect(outline(flat)).toEqual(memorialContour('segment_arch', '1000', '1200', { archRiseMm: '120' })); expect(outline(round)).toEqual(memorialContour('rounded', '1000', '1200', { radiusMm: '60' }));
+  });
+  it('changes both measures of a circle together, but never one that was taken on site', () => {
+    const circle = applyOperations(stele(), [{ type: 'set_contour', elementId: 's', contour: memorialContour('circle', '900', '900') }]), target = { kind: 'design' as const, measureId: 's:width' };
+    const wider = applyOperations(circle, (measureChange(circle, target, '1000') as { operations: DesignOperation[] }).operations);
+    expect([measureValue(wider, 's:width'), measureValue(wider, 's:height')]).toEqual(['1000', '1000']);
+    const taken = structuredClone(circle); taken.measurements['s:height'] = { ...targetMeasure('900'), semantic: 'as_built' };
+    expect('problem' in measureChange(taken, target, '1000')).toBe(true);
+  });
+  it('says in plain words when a free outline with arcs takes no single number', () => {
+    const free = memorialContour('round_arch', '800', '1200'); free.outer = free.outer.map(edge => edge.kind === 'circular_arc' ? edge : { ...edge });
+    const shifted = { ...free, outer: free.outer.map(edge => ({ ...edge, from: { ...edge.from, xMm: String(Number(edge.from.xMm) + 5) }, to: { ...edge.to, xMm: String(Number(edge.to.xMm) + 5) }, ...(edge.kind === 'circular_arc' ? { center: { ...edge.center, xMm: String(Number(edge.center.xMm) + 5) } } : {}) })) } as typeof free;
+    const snapshot = applyOperations(stele(), [{ type: 'set_contour', elementId: 's', contour: shifted }]), change = measureChange(snapshot, { kind: 'design', measureId: 's:width' }, '900');
+    expect('problem' in change && change.problem).toMatch(/^Diese Form hat einen Bogen/);
+  });
+  it('never takes a hollow top or a piece in two parts for a basic shape', () => {
+    const arch = memorialContour('round_arch', '800', '1200'), hollow = { ...arch, outer: arch.outer.map(edge => edge.kind === 'circular_arc' ? { ...edge, clockwise: !edge.clockwise } : edge) };
+    const parts = { ...arch, islands: [{ outer: rectangleContour('100', '100').outer.map(edge => ({ ...edge, from: { xMm: String(Number(edge.from.xMm) + 900), yMm: edge.from.yMm }, to: { xMm: String(Number(edge.to.xMm) + 900), yMm: edge.to.yMm } })), holes: [] }] } as typeof arch;
+    for (const contour of [hollow, parts]) { const change = measureChange(applyOperations(stele(), [{ type: 'set_contour', elementId: 's', contour }]), { kind: 'design', measureId: 's:width' }, '900'); expect('problem' in change).toBe(true); }
   });
   it('refuses a number the plan cannot carry, in plain words', () => {
     const snapshot = stele(), target = measureTarget(snapshot, planDimensions(snapshot, 'front')[0]!);

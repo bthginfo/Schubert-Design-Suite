@@ -51,6 +51,14 @@ describe('planning PDF output', () => {
     expect(top.labels.map(label => label.text)).toEqual(expect.arrayContaining(['600', '700']));
   });
 
+  it('prints a measure two stones share over the same stretch once for the customer and for every stone inside', async () => {
+    const bordered = applyOperations(memorial(), stone('front', 'Vorderer Querstein', '700', '200', '80', 'base')), front = async (audience: 'internal' | 'customer') =>
+      (await reviewPlanningPdf(bordered, { ...meta, audience })).views.find(view => view.id === 'front')!.labels.map(label => label.text);
+    expect((await front('internal')).filter(text => text === '700')).toHaveLength(2);
+    expect((await front('customer')).filter(text => text === '700')).toHaveLength(1);
+    expect(new Set(await front('customer')).size).toBe((await front('customer')).length);
+  });
+
   it('adds a customer variant without check list and parts list, and keeps the internal one complete', async () => {
     const internal = await PDFDocument.load(await createPlanningPdf(memorial(), meta));
     const customer = await PDFDocument.load(await createPlanningPdf(memorial(), { ...meta, audience: 'customer' }));

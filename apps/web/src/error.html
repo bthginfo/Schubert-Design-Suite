@@ -30,7 +30,7 @@
       h1 { margin-top: clamp(12vh, 21vh, 220px); font-size: clamp(1.75rem, 1.3rem + 2vw, 2.625rem); font-weight: 650; letter-spacing: -.02em; line-height: 1.12; text-wrap: balance; }
       .word { max-width: 34rem; margin-top: 16px; font-size: 1.125rem; }
       .ways { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
-      a { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 11px 22px; border-radius: 8px; background: var(--raised); box-shadow: inset 1px 1px 0 light-dark(#fff, #ffffff1f), var(--contact), 0 0 0 1px light-dark(#1d1f1e1a, #ffffff14); color: var(--ink); font-weight: 600; text-decoration: none; }
+      a { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 11px 22px; border-radius: 8px; background: var(--raised); box-shadow: inset 1px 1px 0 light-dark(#fff, #ffffff1f), var(--contact), 0 0 0 1px light-dark(#1d1f1e1a, #ffffff2e); color: var(--ink); font-weight: 600; text-align: center; text-decoration: none; }
       a.primary { background: var(--forest); color: var(--on-accent); box-shadow: inset 1px 1px 0 rgb(255 255 255 / .22), inset -1px -1px 0 rgb(0 0 0 / .2), var(--contact); }
       a:active { transform: translateY(1px); }
       a:focus-visible { outline: 3px solid var(--forest); outline-offset: 3px; }
@@ -40,6 +40,7 @@
         body { padding: 0 0 calc(65px + env(safe-area-inset-bottom)); }
         body::before { inset: auto 0 0; width: auto; height: calc(65px + env(safe-area-inset-bottom)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 -1px 4px rgb(0 0 0 / .2); }
         .ways a { flex: 1 1 100%; }
+        h1 { margin-top: clamp(28px, 12vh, 120px); }
       }
     </style>
   </head>

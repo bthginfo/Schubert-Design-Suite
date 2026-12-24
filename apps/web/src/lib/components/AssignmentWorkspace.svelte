@@ -2,7 +2,8 @@
   import {onMount} from 'svelte';
   import type {AppData} from '#lib/client/types.ts';
   import {permitted} from '#lib/client/api.ts';
-  import {capital, clockText, dayOf, dayWord, routeHref} from '#lib/client/today.ts';
+  import {capital, dayOf, dayWord, routeHref} from '#lib/client/today.ts';
+  import {spanWord} from '#lib/client/record-view.ts';
   import {keepDots} from '#lib/client/text.ts';
   import Icon from './Icon.svelte';
   import Status from './Status.svelte';
@@ -23,8 +24,7 @@
     !visit?.location && !visit?.site_address && !grave && visit?.customer_address ? 'Anschrift des Kunden, ein eigener Einsatzort ist nicht hinterlegt' : '',
     visit?.site_address && visit.site_address !== address ? visit.site_address : '', grave && grave !== address ? grave : ''
   ].filter(Boolean).join(', '));
-  const start = $derived(visit ? dayOf(visit.starts_at) : ''), end = $derived(visit ? dayOf(visit.ends_at) : '');
-  const when = $derived(!visit ? '' : `${start < today && end >= today ? 'Heute' : capital(dayWord(start, today))}, ${clockText(visit.starts_at)} bis ${end === start ? '' : `${capital(dayWord(end, today))}, `}${clockText(visit.ends_at)} Uhr`);
+  const when = $derived(!visit ? '' : capital(spanWord(visit.starts_at, visit.ends_at, today)));
   const plans = $derived(visit?.plans ?? []);
   const planHref = (revision: string) => `/api/v1/assignments/${visit.id}/plans/${revision}`;
   const facts = $derived(([

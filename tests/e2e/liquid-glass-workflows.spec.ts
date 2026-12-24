@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { login } from './login.js';
+import { alive, login } from './login.js';
 import {chooseSelect,studioFullscreen,studioPartTools} from './select-choice.js';
 
 const evidence = 'work/liquid-glass-review';
 async function checkLayout(page: Page, selector: string) {
   // Colours count once the opening animation has ended; half-transparent frames are not a state people read.
-  await page.evaluate(() => Promise.all(document.getAnimations().filter(item => item.effect?.getComputedTiming().iterations !== Infinity).map(item => item.finished.catch(() => null))));
+  // The line below the top bar follows the scroll position instead of time, so it never "ends" and is not waited for.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(item => item.timeline instanceof DocumentTimeline && item.effect?.getComputedTiming().iterations !== Infinity).map(item => item.finished.catch(() => null))));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
   const result = await new AxeBuilder({ page }).include(selector).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(result.violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([]);
@@ -19,6 +20,7 @@ test('Planning starts at the chosen task, previews entered dimensions and preser
   await mkdir(evidence, { recursive: true });
   await login(page, 'PLANNER');
   await page.goto('/studio');
+  await alive(page);
   const name = 'TEST · Bedienung und Glas ' + randomUUID().slice(0, 6);
   await page.getByLabel('Projektname', { exact: true }).fill(name);
   await page.getByRole('button', { name: /Grabmalstudio/ }).click();
@@ -38,16 +40,16 @@ test('Planning starts at the chosen task, previews entered dimensions and preser
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled({ timeout: 30_000 });
   const planUrl = page.url();
-  // The selection's actions sit next to it in plain words; rarer ones follow under "Weitere Aktionen".
+  // The selection's actions sit next to it in plain words; rarer ones follow under "Mehr".
   const selectionActions = await studioPartTools(page);
   await expect(selectionActions.getByRole('button', { name: 'Maße ändern', exact: true })).toBeVisible();
-  await selectionActions.getByRole('button', { name: 'Weitere Aktionen', exact: true }).click();
-  await selectionActions.getByRole('button', { name: 'Auswahl einpassen', exact: true }).click();
+  await selectionActions.getByRole('button', { name: 'Mehr: weitere Aktionen', exact: true }).click();
+  await selectionActions.getByRole('button', { name: 'Groß zeigen: Auswahl einpassen', exact: true }).click();
   await expect(page.locator('.zoom-control span')).not.toHaveText('100 %');
   await selectionActions.getByRole('button', { name: 'Maße ändern', exact: true }).click();
   await expect(page.locator('.inspector-section input:focus')).toHaveCount(1);
   await studioPartTools(page);
-  await selectionActions.getByRole('button', { name: 'Weitere Aktionen', exact: true }).click();
+  await selectionActions.getByRole('button', { name: 'Mehr: weitere Aktionen', exact: true }).click();
   await selectionActions.getByRole('button', { name: 'Auswahl duplizieren', exact: true }).click();
   await expect(page.locator('.plan-shape')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled({ timeout: 30_000 });
@@ -73,7 +75,7 @@ test('Existing plan or photo opens the source workflow immediately after project
   await page.getByLabel('Projektname', { exact: true }).fill('TEST · Quellenstart ' + randomUUID().slice(0, 6));
   await page.getByRole('button', { name: 'Mit Plan / Foto', exact: true }).click();
   await page.getByRole('button', { name: 'Planung beginnen', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Mit einer belegten Quelle beginnen.' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Skizze oder Foto unterlegen' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Schließen', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Raum anlegen', exact: true })).toBeVisible();
 });

@@ -108,7 +108,7 @@
   .hint { color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; }
   .ways { display: flex; justify-content: flex-end; gap: 8px; min-width: 232px; text-align: right; }
   form { display: contents; }
-  .modal-body { display: grid; align-content: start; gap: 18px; }
+  .modal-body { display: grid; grid-auto-rows: max-content; align-content: start; gap: 18px; }
   .modal-body .notice { margin: 0; }
   .quote { color: var(--ink); font-size: var(--type-card); overflow-wrap: anywhere; }
   .compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 36px; }

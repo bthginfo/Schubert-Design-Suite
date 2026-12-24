@@ -2,17 +2,17 @@ import {expect,test,type Locator,type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {login} from './login.js';
-import {chooseSelect,studioPanel} from './select-choice.js';
+import {alive,login} from './login.js';
+import {chooseSelect,studioPanel,studioRow} from './select-choice.js';
 
 /** The working day of a stonemason in the studio: build it, finish it, read the list, hand out every file. */
 async function newMemorial(page:Page,name:string){
- await page.goto('/studio');await page.getByRole('heading',{name:'Was möchten Sie planen?',exact:true}).waitFor();await page.getByRole('textbox',{name:'Projektname',exact:true}).fill(name);await page.getByRole('button',{name:'Planung beginnen',exact:true}).click();
+ await page.goto('/studio');await alive(page);await page.getByRole('heading',{name:'Was möchten Sie planen?',exact:true}).waitFor();await page.getByRole('textbox',{name:'Projektname',exact:true}).fill(name);await page.getByRole('button',{name:'Planung beginnen',exact:true}).click();
  const dialog=page.getByRole('dialog');for(const [field,value]of[['Breite (mm)','600'],['Höhe (mm)','900'],['Materialstärke (mm)','120']] as const)await dialog.getByRole('textbox',{name:field,exact:true}).fill(value);
  await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();await expect(dialog).toBeHidden();
 }
 async function addStairs(page:Page){
- await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Baugruppe/}).click();
+ await studioRow(page);await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Baugruppe/}).click();
  await page.locator('.assembly-choice').getByRole('button',{name:/^Treppe/}).click();await page.getByRole('button',{name:'In den Plan setzen'}).click();await expect(page.getByRole('dialog')).toBeHidden();
 }
 async function saved(page:Page,button:Locator){const [download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),button.click()]);return{name:download.suggestedFilename(),bytes:await readFile((await download.path())!)};}
@@ -101,7 +101,7 @@ test('The large portfolio is browsed by brand, kind and series down to one produ
  const search=dialog.locator('#add-product-version');await expect(search).toHaveValue(/Kaldewei Duschwanne SUPERPLAN ZERO/i);await search.fill('superplan zero 90x120');await expect(results.getByRole('button').first()).toContainText('1200 × 900 mm');
  await results.getByRole('button').first().click();await expect(dialog.getByText('1200 × 900 mm').first()).toBeVisible();await apply.click();await expect(dialog).toBeHidden();
  // On a phone the filters stay in one line and leave the results in view.
- await page.setViewportSize({width:390,height:844});await page.keyboard.press('Control+s');await expect(page.getByText(/^Gespeichert/).first()).toBeVisible();await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Ausstattung/}).click();await search.fill('kaldewei');await expect(results.getByRole('button').first()).toBeInViewport();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);await audit(page);
+ await page.setViewportSize({width:390,height:844});await page.keyboard.press('Control+s');await expect(page.getByText(/^Gespeichert/).first()).toBeVisible();await studioRow(page);await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Ausstattung/}).click();await search.fill('kaldewei');await expect(results.getByRole('button').first()).toBeInViewport();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);await audit(page);
 });
 test('A brand is taken over into the own directory as a whole, and only once',async({page})=>{
  await login(page,'OWNER');await page.goto('/products');await page.getByText('Herstellerkatalog durchsuchen',{exact:true}).click();const brand=page.getByLabel('Marke',{exact:true}),take=page.getByRole('button',{name:'Übernehmen',exact:true});await expect(take).toBeDisabled();await expect(brand.locator('option')).not.toHaveCount(1);

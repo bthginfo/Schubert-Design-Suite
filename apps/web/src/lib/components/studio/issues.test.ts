@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import type {DesignOperation,DesignSnapshot,Measure} from '@schubert/contracts';
 import {applyOperations,createDesign,rectangleContour,targetMeasure,validateDesign} from '@schubert/geometry';
-import {confirmableMeasureIds,groupStudioIssues} from './issues.ts';
+import {confirmableMeasureIds,groupStudioIssues,spokenIssue} from './issues.ts';
 
 function stone(snapshot:DesignSnapshot,id:string,label:string,w:string,h:string,t:string):DesignOperation[]{
   const measurements:Record<string,Measure>={[`${id}:thickness`]:targetMeasure(t),[`${id}:width`]:targetMeasure(w),[`${id}:height`]:targetMeasure(h)};
@@ -56,5 +56,12 @@ describe('measures shared by several parts',()=>{
     const items=groupStudioIssues(s,validateDesign(s),validateDesign(s,{forRelease:true})).flatMap(g=>g.items).filter(i=>i.confirmable);
     expect(items.map(i=>i.measureId).sort()).toEqual(['core','height']);
     expect(items.every(i=>i.text.endsWith('(gilt für 4 Bauteile)'))).toBe(true);
+  });
+  it('says a point the way people talk and leaves unknown sentences alone',()=>{
+    expect(spokenIssue('Konkrete Materialversion fehlt.','stone_piece')).toBe('Der Stein ist noch nicht gewählt.');
+    expect(spokenIssue('konkrete Materialversion fehlt.','inscription')).toBe('Das Material der Schrift ist noch nicht gewählt.');
+    expect(spokenIssue('Konkrete Materialversion fehlt.')).toBe('Das Material ist noch nicht gewählt.');
+    expect(spokenIssue('Breite 600 mm – Wunschmaß noch nicht fachlich bestätigt')).toBe('Breite 600 mm – noch nicht bestätigt');
+    expect(spokenIssue('Öffnung reicht über die Wandhöhe.')).toBe('Öffnung reicht über die Wandhöhe.');
   });
 });

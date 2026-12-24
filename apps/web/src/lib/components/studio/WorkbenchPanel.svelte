@@ -16,12 +16,13 @@
   } = $props();
   let dialog: HTMLDialogElement | undefined = $state();
   let panel: HTMLElement | undefined = $state();
-  let opener: HTMLElement | null = null;
+  let opener: HTMLElement | SVGElement | null = null;
   let wasOverlay = false;
   let disposing = false;
 
   onMount(() => {
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const active = document.activeElement;
+    opener = active instanceof HTMLElement || active instanceof SVGElement ? active : null;
     wasOverlay = overlay;
   });
   $effect(() => {
@@ -44,8 +45,11 @@
       if (document.querySelector('dialog[open]')) return;
       const current = document.activeElement;
       if (current instanceof Element && current !== document.body && current !== document.documentElement && current.isConnected) return;
-      const target = wasOverlay && opener?.isConnected && opener.getClientRects().length ? opener : document.getElementById(returnFocusId);
-      target?.focus({ preventScroll: true });
+      // Back to the part it belongs to; without one, to the place it can be opened from again.
+      const target = opener?.isConnected && opener.getClientRects().length && (wasOverlay || opener.closest('.drawing-area')) ? opener : document.getElementById(returnFocusId);
+      // On a phone the tools of a selected part may stand where that place was.
+      const reachable = target?.getClientRects().length ? target : document.querySelector<HTMLElement>('.selection-bar .tool');
+      reachable?.focus({ preventScroll: true });
     });
   });
 </script>

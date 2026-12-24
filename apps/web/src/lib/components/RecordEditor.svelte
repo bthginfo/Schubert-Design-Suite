@@ -17,6 +17,7 @@
   import { createContext } from "#lib/client/create-context.ts";
   import { focusTrap } from "#lib/client/focus-trap.ts";
   import { lineNet } from "#lib/client/sales-line.ts";
+  import { fieldTime, timeFromField } from "#lib/client/dispatch-board.ts";
   import { currencyAmount } from "#lib/client/finance.ts";
   import { onMount, onDestroy, tick, untrack } from "svelte";
   import { refreshAll, beforeNavigate, goto, preloadData } from "$app/navigation";
@@ -433,12 +434,6 @@
         )
       : "";
   }
-  function localDateTime(value: string) {
-    const date = new Date(value);
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-      .toISOString()
-      .slice(0, 16);
-  }
   function cloneInputs<T>(value: T): T {
     return JSON.parse(JSON.stringify(value));
   }
@@ -459,7 +454,7 @@
     );
     for (const field of data.module?.fields || []) {
       if (field.type === "datetime-local" && result[field.key])
-        result[field.key] = new Date(String(result[field.key])).toISOString();
+        result[field.key] = timeFromField(String(result[field.key]));
       // German entry ("2.400,00", "2,5") becomes the canonical decimal string.
       if (
         (field.type === "money" || field.type === "number") &&
@@ -628,7 +623,7 @@
       (data.module?.fields || []).map((f) => [
         f.key,
         f.type === "datetime-local" && record?.[f.key]
-          ? localDateTime(record[f.key])
+          ? fieldTime(record[f.key])
           : record?.[f.key] !== undefined && record?.[f.key] !== null
             ? f.type === "date"
               ? dateInput(record[f.key])
@@ -690,7 +685,7 @@
       if (data.module?.slug === "quotes" && has("valid_until") && !values.valid_until)
         values.valid_until = berlinDate(30);
       if (data.module?.slug === "invoices" && has("kind") && !values.kind)
-        values.kind = "normal";
+        values.kind = proposed.get("kind") === "final" ? "final" : "normal";
       if (data.module?.slug === "payments" && has("direction") && !values.direction)
         values.direction = "incoming";
       if (data.module?.slug === "customers" && has("country") && !values.country)
@@ -1026,7 +1021,7 @@
         (data.module.fields || []).map((field) => [
           field.key,
           field.type === "datetime-local" && input[field.key]
-            ? localDateTime(input[field.key])
+            ? fieldTime(input[field.key])
             : field.type === "money" || field.type === "number"
               ? (display(input[field.key], numberKind(field)) ?? "")
               : (input[field.key] ?? (field.type === "checkbox" ? false : "")),

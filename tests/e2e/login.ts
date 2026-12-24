@@ -1,4 +1,4 @@
-import {expect,test,type Page,type BrowserContext} from '@playwright/test';
+import {expect,test,type Browser,type Page,type BrowserContext} from '@playwright/test';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 // Keep real authenticated sessions in worker memory. Repeated UI scenarios must
@@ -20,4 +20,14 @@ export async function login(page:Page,role='OWNER',credentials?:{email:string;pa
  sessions.set(email,await page.context().cookies());
  await mkdir('work/uat-sessions',{recursive:true});await writeFile(cachePath,JSON.stringify({at:Date.now(),cookies:sessions.get(email)}),{mode:0o600});
  await finishLogin(page);
+}
+/** Until a page is alive its shell is closed to input. A person sees nothing happen; „fill“ would pass over such a field without a word. */
+export async function alive(page:Page){await expect(page.locator('.app-shell')).toHaveAttribute('aria-busy','false');}
+/** The feedback button is a company setting. Scenarios that need it switch it on here instead of depending on another file. */
+export async function ensureFeedbackButton(browser:Browser){
+ const context=await browser.newContext({baseURL:process.env.UAT_BASE_URL||'http://127.0.0.1:5173'}),page=await context.newPage();
+ try{
+  await login(page,'SUPERADMIN');await page.goto('/settings?tab=feedback');const toggle=page.getByLabel('Feedback-Button für das Team anzeigen');await expect(toggle).toBeVisible();
+  if(!await toggle.isChecked()){await toggle.check();await page.getByRole('button',{name:'Einstellung speichern',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'eingeschaltet'})).toBeVisible();}
+ }finally{await context.close();}
 }

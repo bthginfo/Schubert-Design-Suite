@@ -17,7 +17,7 @@
   <div class="weeks" onpointerleave={() => active = -1} role="group" aria-label={`${team.name}, Wochen`}>
     {#each team.cells as cell, index (cell.week)}
       <svelte:element this={href ? 'a' : 'span'} class="week" class:active={index === active} href={href?.(cell.week)} role={href ? undefined : 'img'} aria-label={href ? `${spoken(cell)}. Einsatzplan öffnen.` : spoken(cell)} onpointerenter={() => active = index} onfocus={() => active = index} onblur={() => active = -1}>
-        <span class="stand">{#if cell.available !== null}<i class="slot" style:height={height(cell.available)}></i>{/if}<i class="fill" class:unclear={cell.available === null} style:height={height(over(cell) ? cell.available! : cell.planned)}></i>{#if over(cell)}<i class="over" style:bottom={height(cell.available!)} style:height={height(cell.planned - cell.available!)}></i>{/if}{#if index === named && cell.planned}<b class:late={over(cell)} class:last={index > 0 && index === team.cells.length - 1}>{hoursText(cell.planned)}</b>{/if}</span>
+        <span class="stand">{#if cell.available !== null}<i class="slot" style:height={height(cell.available)}></i>{/if}<i class="fill" class:unclear={cell.available === null} style:height={height(over(cell) ? cell.available! : cell.planned)}></i>{#if over(cell)}<i class="over" style:bottom={height(cell.available!)} style:height={height(cell.planned - cell.available!)}></i>{/if}{#if index === named && cell.planned}<b class:late={over(cell)} class:first={!index} class:last={index > 0 && index === team.cells.length - 1}>{hoursText(cell.planned)}</b>{/if}</span>
         <span class="date">{date.format(at(cell.week))}</span>
       </svelte:element>
     {/each}
@@ -38,5 +38,5 @@
   .over { width: min(22px, 40%); border-radius: 3px 3px 0 0; background: var(--danger); box-shadow: 0 2px 0 var(--canvas); }
   .date { display: block; padding-top: 9px; font-size: var(--type-note); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .week.active .date { color: var(--ink); font-weight: 600; }
-  @container (max-width: 700px) { .weeks { padding-inline: 12px; } .week:nth-child(even) .date { visibility: hidden; } .date { margin-inline: -12px; } b.last { right: -12px; left: auto; translate: none; } }
+  @container (max-width: 700px) { .weeks { padding-inline: 12px; } .week:nth-child(even) .date { visibility: hidden; } .date { margin-inline: -12px; } b.first { left: -12px; translate: none; } b.last { right: -12px; left: auto; translate: none; } }
 </style>

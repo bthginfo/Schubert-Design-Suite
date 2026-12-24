@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
+  import { openPart } from '#lib/client/open-part.ts';
   import type { CustomerWorkspaceItem, CustomerWorkspaceSection, HistoryEntry } from '@schubert/contracts';
   import type { AppData, Row } from '#lib/client/types.ts';
   import { display, permitted, recordName } from '#lib/client/api.ts';
@@ -71,18 +72,20 @@
   const firstStep: Step | null = $derived(first ? { title: first.title, kind: first.overdue ? 'stop' : 'act', field: null, ...(first.dueDate ? { note: due(first.dueDate, first.overdue) } : {}) } : null);
   function due(value: string, late: boolean) { const day = dayWord(String(value).slice(0, 10), today); return late ? `überfällig seit ${day}` : /^\d/.test(day) ? `fällig am ${day}` : `fällig ${day}`; }
   const stepOf = (entry: Entry) => nextStep(entry.section.slug, entry.item as Row, today, may);
+  /** One of them is an „Auftrag“, not „Aufträge“. */
+  const single = (label: string) => ({ Aufträge: 'Auftrag', Anfragen: 'Anfrage', Angebote: 'Angebot', Planungen: 'Planung', Unterlagen: 'Unterlage', Rechnungen: 'Rechnung' } as Record<string, string>)[label] ?? label;
   const titleOf = (item: CustomerWorkspaceItem) => keepDots(recordName(item as Row, data));
   /** The line below the name: number and the day that counts, never the same word twice. */
   function noteOf({ item, section }: Entry) {
     const day = String((section.key === 'quotes' ? item.valid_until : item.due_date) ?? '').slice(0, 10), over = ended.includes(item.status);
     const moment = day ? `${section.key === 'quotes' ? 'gültig bis' : section.key === 'orders' ? 'Zieltermin' : 'fällig'} ${dayWord(day, today)}` : item.updated_at ? `bearbeitet ${dayWord(dayOf(String(item.updated_at)), today)}` : '';
-    return { text: [selected ? '' : section.label.replace(/^Aufträge$/, 'Auftrag').replace(/^Anfragen$/, 'Anfrage').replace(/^Angebote$/, 'Angebot'), item.number && item.number !== item.title ? item.number : '', moment].filter(Boolean).join(', '), late: !!day && !over && section.key !== 'quotes' && daysUntil(day, today) < 0 };
+    return { text: [selected ? '' : single(section.label), item.number && item.number !== item.title ? item.number : '', moment].filter(Boolean).join(', '), late: !!day && !over && section.key !== 'quotes' && daysUntil(day, today) < 0 };
   }
 
   async function select(key: string) {
     const url = new URL(`/customers/${customer.id}`, page.url.href);
     if (key) url.searchParams.set('bereich', key);
-    await goto(url, { shallow: true, state: { ...page.state, tab: key } });
+    await openPart(url, { ...page.state, tab: key });
     await tick();
     const heading = document.getElementById('customer-records-title');
     heading?.focus({ preventScroll: true });
@@ -121,7 +124,7 @@
     <div class="drawers">
       {#if filled.length}<nav class="customer-tiles" aria-label="Vorgänge dieses Kunden" style:--parts={filled.length} style:--few={Math.min(filled.length, 3)}>
         {#each filled as section (section.key)}<button class="customer-tile" aria-pressed={selected?.key === section.key} onclick={() => select(selected?.key === section.key ? '' : section.key)}>
-          <span class="tile-label">{section.label}</span>{' '}<strong>{section.total}</strong><span class="tile-description">{count(section)}</span>
+          <span class="tile-label">{Number(section.total) === 1 ? single(section.label) : section.label}</span>{' '}<strong>{section.total}</strong><span class="tile-description">{count(section)}</span>
         </button>{/each}
       </nav>{/if}
       {#if vacant.length}<p class="vacant">Noch keine {#each vacant as section, index (section.key)}{@const way = begin(section.key)}{index ? index === vacant.length - 1 ? ' und ' : ', ' : ''}{#if way}<a href={way.href} title={way.label}>{section.label}</a>{:else}{section.label}{/if}{/each}.</p>{/if}
@@ -177,7 +180,7 @@
   .drawers { margin-bottom: 36px; }
   .customer-tiles { display: grid; grid-template-columns: repeat(var(--parts), minmax(0, 1fr)); gap: 4px; max-width: calc(var(--parts) * 232px); padding: 4px; border-radius: var(--radius-panel); background: var(--well); box-shadow: var(--pressed); }
   .customer-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 9px; min-width: 0; min-height: 72px; padding: 11px 14px 12px; border-radius: var(--radius-control); color: var(--ink); text-align: left; }
-  /* Read as „Aufträge 1“, shown with the number first. */
+  /* Read as „Aufträge 2“, shown with the number first. */
   .customer-tile strong { order: -1; font-family: var(--font-display); font-size: 1.625rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
   .tile-label { font-weight: 600; overflow-wrap: anywhere; }
   .tile-description { grid-column: 1 / -1; color: var(--muted); font-size: var(--type-note); line-height: 1.4; }

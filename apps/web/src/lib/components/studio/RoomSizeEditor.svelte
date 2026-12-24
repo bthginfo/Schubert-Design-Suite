@@ -51,14 +51,14 @@
 
 <style>
   .line { display: grid; grid-template-columns: minmax(0, 1fr) 132px 24px; align-items: center; gap: 0 8px; margin-bottom: 10px; }
-  .line label { font-size: 14px; font-weight: 600; }
-  .line > span { color: var(--muted); font-size: 14px; }
+  .line label { font-size: var(--type-note); font-weight: 600; }
+  .line > span { color: var(--muted); font-size: var(--type-note); }
   .line :global(input) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; padding: 7px 10px; border: 1px solid color-mix(in srgb, var(--muted) 42%, var(--line)); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; }
-  .sides { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .sides { margin: 0; font-size: var(--type-note); font-variant-numeric: tabular-nums; }
   .sides > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; }
   .sides dt { color: var(--muted); } .sides dd { margin: 0; font-weight: 600; }
-  .area { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0; padding: 10px 0; border-block: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums; }
-  .note { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
-  .error { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--danger-wash); color: var(--danger); font-size: 14px; line-height: 1.5; }
+  .area { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0; padding: 10px 0; border-block: 1px solid var(--line); font-size: var(--type-note); font-variant-numeric: tabular-nums; }
+  .note { margin: 10px 0 0; color: var(--muted); font-size: var(--type-note); line-height: 1.55; }
+  .error { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--danger-wash); color: var(--danger); font-size: var(--type-note); line-height: 1.5; }
   @media (max-width: 720px) { .line :global(input) { min-height: 48px; font-size: 16px; } }
 </style>

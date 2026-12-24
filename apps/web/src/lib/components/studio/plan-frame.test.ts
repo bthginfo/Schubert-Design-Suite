@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { onSurface, panForZoom, placeFrame } from './plan-frame.ts';
+import { onSurface, panForZoom, placeFrame, roomyMargins, snugMargins } from './plan-frame.ts';
 
 const none = { left: 0, top: 0, right: 0, bottom: 0 }, surface = { width: 1368, height: 840 };
 
@@ -23,6 +23,20 @@ describe('Plan on the drawing surface', () => {
     const slight = placeFrame(frame, surface, { ...none, right: 200 });
     expect(slight.scale).toBe(open.scale);
     expect(onSurface(slight, 5000, 0).x).toBeCloseTo(1168, 6);
+  });
+  it('fills nine tenths of a phone with the stone and its measures', () => {
+    const stone = { width: 800, height: 1200 }, phone = { width: 390, height: 582 }, body = { right: 48, top: 27 }, sides = snugMargins(stone, phone, { left: 44, right: 0, top: 0, bottom: 44 }, body);
+    const placed = placeFrame({ x: -sides.left, y: -1200 - sides.top, width: 800 + sides.left + sides.right, height: 1200 + sides.top + sides.bottom }, phone, none);
+    const left = onSurface(placed, 0, 0).x - 44, right = onSurface(placed, 800 + body.right, 0).x;
+    expect((right - left) / phone.width).toBeGreaterThan(.9); expect(left).toBeGreaterThan(8); expect(right).toBeLessThan(phone.width - 8);
+    expect(onSurface(placed, 0, 0).y + 44).toBeLessThan(phone.height); expect(onSurface(placed, 0, -1200 - body.top).y).toBeGreaterThan(8);
+  });
+  it('keeps three rows of measures above the tools and leaves a plan with one row as it was', () => {
+    const stone = { width: 900, height: 1150 }, area = { width: 1368, height: 756 }, even = { left: 240, right: 240, top: 120, bottom: 120 };
+    expect(roomyMargins(stone, area, even, { left: 44, right: 0, top: 0, bottom: 44 })).toEqual(even);
+    const sides = roomyMargins(stone, area, even, { left: 44, right: 0, top: 0, bottom: 92 });
+    const placed = placeFrame({ x: -sides.left, y: -1150 - sides.top, width: 900 + sides.left + sides.right, height: 1150 + sides.top + sides.bottom }, { width: 1368, height: 840 }, { ...none, bottom: 84 });
+    expect(sides.top).toBe(even.top); expect(onSurface(placed, 0, 0).y + 92).toBeLessThan(756 - 12);
   });
   it('keeps the point under the pointer in place while zooming', () => {
     const extent = { width: 4400, height: 3600 }, at = { x: 300, y: 610 }, insets = { left: 0, top: 0, right: 360, bottom: 84 };

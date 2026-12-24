@@ -4,7 +4,7 @@
   import {display, permitted, recordName} from '#lib/client/api.ts';
   import {currencyAmount} from '#lib/client/finance.ts';
   import {lateCommands} from '#lib/client/late-command.svelte.ts';
-  import {capital, clockText, counted, daySentence, dayOf, dayWord, fullDate, greeting, jobsOf, jobSentence, planSentence, queueOf, taskRow, taskSentence, visitsOn, waitingSentence, type QueueRow, type Span, type Waiting} from '#lib/client/today.ts';
+  import {capital, clockText, counted, daySentence, dayOf, dayWord, fullDate, greeting, jobsAfter, jobsOf, jobSentence, planSentence, queueOf, taskRow, taskSentence, visitsOn, waitingSentence, type QueueRow, type Span, type Waiting} from '#lib/client/today.ts';
   import type {AppData, Row} from '#lib/client/types.ts';
   import Icon from './Icon.svelte';
   import StartGuide from './StartGuide.svelte';
@@ -38,16 +38,18 @@
   const leads = $derived(['Owner', 'SuperAdmin'].includes(role)), office = $derived(role === 'Office');
   const ownTasks = $derived(office || field || role === 'HR' || role === 'Dispatcher' ? tasks : tasks.filter(task => task.mine || !task.assigned_to || String(task.due_date ?? '9').slice(0, 10) < today));
   const queue = $derived<QueueRow[]>(queueOf(waiting, ownTasks, today));
-  const teamTasks = $derived(office || field ? 0 : openTasks - ownTasks.filter(task => !lateCommands.settled.has('task:' + task.id)).length);
-  const fresh = $derived(data.connected && !field && !waiting.length && !tasks.length && !visits.length && !plans.length && !Number(data.summary?.activeOrders ?? 0) && !Number(data.summary?.openQuotes ?? 0) && !(data.summary?.receivables?.length));
+  /** The page lists the most pressing dozen; the server counts all that belong here. */
+  const ownTotal = $derived(Math.max(ownTasks.length, Number(tasks[0]?.near_total) || 0)), teamTasks = $derived(office || field ? 0 : Math.max(0, Number(data.summary?.openTasks ?? tasks.length) - ownTotal));
+  /** Only somebody who sees the orders can tell an empty company from one whose work is none of their business. */
+  const fresh = $derived(data.connected && !field && can('orders') && !waiting.length && !tasks.length && !visits.length && !plans.length && !Number(data.summary?.activeOrders ?? 0) && !Number(data.summary?.openQuotes ?? 0) && !(data.summary?.receivables?.length));
 
   const sentence = $derived.by<Span[]>(() => {
     if (fresh) return [{text: 'Hier ist noch alles leer. Drei Schritte, dann können Sie arbeiten.'}];
     if (field) return jobSentence(jobs, now);
     const space: Span = {text: ' '}, join = (...parts: Span[][]) => parts.filter(part => part.length).flatMap((part, index) => index ? [space, ...part] : part);
-    const waits = waitingSentence(waiting), due = taskSentence(ownTasks, office ? openTasks : ownTasks.length, today);
+    const waits = waitingSentence(waiting), due = taskSentence(ownTasks, office ? openTasks : ownTotal, today);
     if (role === 'Dispatcher') return join(daySentence(visits, facts.board?.workTotal ?? 0), waits);
-    if (role === 'Planner') return join(planSentence(plans), due);
+    if (role === 'Planner') return join(planSentence(plans.slice(0, 4)), due);
     if (role === 'HR') return join(waits.length ? waits : [{text: 'Nichts wartet auf Sie.'}], [{text: away.length ? `${capital(away.length === 1 ? 'eine Person ist' : `${away.length} Personen sind`)} heute abwesend.` : 'Heute ist niemand abwesend gemeldet.'}]);
     return join(waits.length || due.length ? waits : [{text: 'Nichts wartet auf Sie.'}], due, can('dispatch') ? daySentence(visits) : []);
   });
@@ -67,7 +69,7 @@
   const sums = $derived([
     {label: 'Aufträge in Arbeit', value: money(facts.backlog), href: '/orders?status=active'},
     {label: 'Offene Rechnungen', value: money(data.summary?.receivables), href: '/receivables?status=open'},
-    {label: 'Davon überfällig', value: money(facts.overdue), href: '/receivables?status=open'}
+    {label: 'Davon überfällig', value: money(facts.overdue), href: '/receivables?due=late'}
   ].filter(sum => sum.value));
   const starts = $derived([
     {permission: 'crm', href: '/inquiries?create=1', label: 'Anfrage'}, {permission: 'crm', href: '/customers?create=1', label: 'Kunde'}, {permission: 'sales', href: '/quotes?create=1', label: 'Angebot'}, {permission: 'billing', href: '/invoices?create=1', label: 'Rechnung'}
@@ -76,11 +78,12 @@
   const side = $derived(can('dispatch') || starts.length > 0 || deliveries.items.length > 0 || role === 'HR' || away.length > 0 || awaySoon.length > 0 || sums.length > 0 || showOrders);
   /** A wish is not a promise: only a date the supplier confirmed is stated as such. */
   const arrival = (row: Row) => row.expected_on < today ? `Überfällig seit ${dayWord(row.expected_on, today)}` : capital(dayWord(row.expected_on, today)) + (row.confirmed ? '' : ', gewünscht');
-  const jobs3 = $derived(jobs.slice(1, 5)), usage = $derived(can('admin.integrations') && Number(data.summary?.aiUsage?.totals?.requests) ? data.summary?.aiUsage : null);
+  const nextJobs = $derived(jobsAfter(jobs, now)), usage = $derived(can('admin.integrations') && Number(data.summary?.aiUsage?.totals?.requests) ? data.summary?.aiUsage : null);
   const pictured = $derived(!!jobs[0] && [jobs[0].visit?.id, jobs[0].work?.id].some(id => id && data.pictures?.[id]));
   const jobDay = (day: string | null, start?: string) => [day ? capital(dayWord(day, today)) : '', start ? `${clockText(start)} Uhr` : ''].filter(Boolean).join(', ');
 </script>
 
+{#snippet allTasks()}{#if ownTotal > ownTasks.length}<a class="text-link" href="/tasks?status=active">Alle {openTasks} Aufgaben</a>{/if}{/snippet}
 {#snippet standing(parts: Span[])}{#each parts as part}{#if part.href}<a href={part.href}>{part.text}</a>{:else}{part.text}{/if}{/each}{/snippet}
 {#snippet goods()}{#if deliveries.items.length}<section class="panel" aria-labelledby="goods-title">
   <header class="panel-header"><h2 id="goods-title">Erwartete Lieferungen</h2><a class="text-link" href="/purchase-orders?status=active">{deliveries.total > deliveries.items.length ? `Alle ${deliveries.total}` : 'Bestellungen'}</a></header>
@@ -112,8 +115,8 @@
     {#if jobs[0]}{#key jobs[0].key}<FieldStart {data} job={jobs[0]} {now} {today} {workshop}/>{/key}
     {:else}<section class="idle" id="tagesplanung"><p>Sobald die Disposition Sie einteilt, steht Ihr Einsatz hier.</p><a class="btn primary large" href="/time"><Icon name="play" size={20}/>Zeit starten</a></section>{/if}
     <div class="beside">
-      {#if jobs3.length}<section class="panel" aria-labelledby="next-title"><header class="panel-header"><h2 id="next-title">Danach</h2><a class="text-link" href="/work-packages">Alle Arbeiten</a></header>
-        <ul class="lines pictured">{#each jobs3 as job (job.key)}<li><a href={job.visit ? `/assignments/${job.visit.id}` : `/work-packages/${job.work!.id}`}><RecordImage {data} id={[job.visit?.id, job.work?.id].find(id => id && data.pictures?.[id])} slug={job.visit ? 'dispatch' : 'work-packages'}/><span><strong>{job.title}</strong><small>{[job.customer || job.order, job.visit?.place].filter(Boolean).join(', ')}</small></span><span class="when" class:late={!!job.day && job.day < today}>{jobDay(job.day, job.visit?.starts_at)}</span></a></li>{/each}</ul></section>{/if}
+      {#if nextJobs.length}<section class="panel" aria-labelledby="next-title"><header class="panel-header"><h2 id="next-title">Danach</h2><a class="text-link" href="/work-packages">Alle Arbeiten</a></header>
+        <ul class="lines pictured">{#each nextJobs as job (job.key)}<li><a href={job.visit ? `/assignments/${job.visit.id}` : `/work-packages/${job.work!.id}`}><RecordImage {data} id={[job.visit?.id, job.work?.id].find(id => id && data.pictures?.[id])} slug={job.visit ? 'dispatch' : 'work-packages'}/><span><strong>{job.title}</strong><small>{[job.customer || job.order, job.visit?.place].filter(Boolean).join(', ')}</small></span><span class="when" class:late={!!job.day && job.day < today}>{jobDay(job.day, job.visit?.starts_at)}</span></a></li>{/each}</ul></section>{/if}
       {#if tasks.length}<section class="panel" aria-labelledby="queue-title"><header class="panel-header"><h2 id="queue-title">Ihre Aufgaben</h2>{#if openTasks > tasks.length}<a class="text-link" href="/tasks?status=active">Alle {openTasks}</a>{/if}</header><WorkQueue {data} rows={tasks.map(task => taskRow(task, today))} headings={false}/></section>{/if}
       {@render goods()}
     </div>
@@ -125,13 +128,13 @@
     <section class="panel" id="ohne-termin" aria-labelledby="open-title"><header class="panel-header"><h2 id="open-title">Noch ohne Termin</h2><a class="text-link" href="/dispatch">Einteilen</a></header>
       {#if facts.board?.work?.length}<ul class="tray well">{#each facts.board.work.slice(0, 6) as work (work.id)}<li><a href={`/work-packages/${work.id}`}>{#if data.pictures?.[work.plan_id]}<RecordImage {data} id={work.plan_id} slug="work-packages"/>{/if}<span><strong>{work.name}</strong><small>{work.customer_name ?? work.order_title ?? work.order_number}</small></span>{#if work.due_date}<span class="when" class:late={work.due_date < today} class:today={work.due_date === today}>{work.due_date < today ? 'überfällig' : `bis ${dayWord(work.due_date, today)}`}</span>{/if}</a></li>{/each}</ul>
       {:else}<p class="quiet">Jede offene Arbeit hat einen Termin.</p>{/if}</section>
-    <section class="panel" id="wartet" aria-labelledby="queue-title"><header class="panel-header"><h2 id="queue-title">Wartet auf Sie</h2></header><WorkQueue {data} rows={queue} headings={false}/></section>
+    <section class="panel" id="wartet" aria-labelledby="queue-title"><header class="panel-header"><h2 id="queue-title">Wartet auf Sie</h2>{@render allTasks()}</header><WorkQueue {data} rows={queue} headings={false}/></section>
   </div>
 {:else}
   {#if role === 'Planner'}{@render recent(true)}{/if}
   <div class="day" class:single={!side}>
     <section class="panel" id="wartet" aria-labelledby="queue-title">
-        <header class="panel-header"><h2 id="queue-title">{office ? 'Was ansteht' : 'Wartet auf Sie'}</h2>{#if office && openTasks > ownTasks.length}<a class="text-link" href="/tasks?status=active">Alle {openTasks} Aufgaben</a>{/if}</header>
+        <header class="panel-header"><h2 id="queue-title">{office ? 'Was ansteht' : 'Wartet auf Sie'}</h2>{@render allTasks()}</header>
         <WorkQueue {data} rows={queue}/>
         {#if teamTasks > 0}<p class="quiet"><a class="text-link" href="/tasks?status=active">{capital(counted(teamTasks, ownTasks.length ? 'eine weitere Aufgabe' : 'eine Aufgabe', ownTasks.length ? 'weitere Aufgaben' : 'Aufgaben'))}</a> {teamTasks === 1 ? 'liegt' : 'liegen'} im Team.</p>{/if}
       </section>
@@ -140,7 +143,7 @@
         {#if visits.length}<DayPlan {data} {visits} {now} {today}/>{:else}<p class="quiet">Heute ist kein Einsatz geplant.</p>{@render nextDay()}{/if}</section>{/if}
       {#if starts.length}<section class="panel" aria-labelledby="new-title"><header class="panel-header"><h2 id="new-title">Neu anlegen</h2></header><div class="starts">{#each starts as start}<a class="btn" href={start.href} aria-label={`${start.label} anlegen`}><Icon name="plus" size={18}/>{start.label}</a>{/each}</div></section>{/if}
       {#if role === 'HR' || (away.length || awaySoon.length) && !can('dispatch')}<section class="panel" aria-labelledby="away-title"><header class="panel-header"><h2 id="away-title">Abwesend</h2><a class="text-link" href="/leave">Urlaub &amp; Abwesenheit</a></header>
-        {#if away.length || awaySoon.length}<ul class="lines">{#each [...away, ...awaySoon] as person}<li><span class="plain"><span><strong>{person.name}</strong></span><span class="when">{person.starts_on <= today ? `bis ${dayWord(person.ends_on, today)}` : `ab ${dayWord(person.starts_on, today)}`}</span></span></li>{/each}</ul>{:else}<p class="quiet">In den nächsten sieben Tagen ist niemand abwesend gemeldet.</p>{/if}</section>{/if}
+        {#if away.length || awaySoon.length}<ul class="lines">{#each [...away, ...awaySoon].slice(0, 10) as person}<li><span class="plain"><span><strong>{person.name}</strong></span><span class="when">{person.starts_on <= today ? `bis ${dayWord(person.ends_on, today)}` : `ab ${dayWord(person.starts_on, today)}`}</span></span></li>{/each}</ul>{#if away.length + awaySoon.length > 10}<p class="quiet"><a class="text-link" href="/leave">{capital(counted(away.length + awaySoon.length - 10, 'eine weitere Abwesenheit', 'weitere Abwesenheiten'))}</a> in den nächsten sieben Tagen.</p>{/if}{:else}<p class="quiet">In den nächsten sieben Tagen ist niemand abwesend gemeldet.</p>{/if}</section>{/if}
       {@render goods()}
       {@render lastOrders()}
       {@render figures()}
@@ -150,7 +153,7 @@
   {#if role !== 'Planner' && !can('dispatch')}{@render recent(false, true)}{/if}
 {/if}
 
-<footer class="data-stamp"><span>Stand {clockText(data.summary?.dataAsOf ?? now)} Uhr</span>{#if usage}<a class="text-link" href="/settings?tab=usage">KI-Verbrauch im {usageMonth(usage.period)}: {usage.totals.requests && usage.totals.missing_cost === usage.totals.requests ? 'Kosten noch offen' : `${usageAmount(usage.totals.cost)} geschätzt`} für {usageCount(usage.totals.requests)} Anfragen</a>{/if}</footer>
+<footer class="data-stamp"><span>Stand {clockText(data.summary?.dataAsOf ?? now)} Uhr</span>{#if usage}<a class="text-link" href="/settings?tab=usage">KI-Verbrauch im {usageMonth(usage.period)}: {usage.totals.requests && usage.totals.missing_cost === usage.totals.requests ? 'Kosten noch offen' : `${usageAmount(usage.totals.cost)} geschätzt`} für {Number(usage.totals.requests) === 1 ? 'eine Anfrage' : `${usageCount(usage.totals.requests)} Anfragen`}</a>{/if}</footer>
 
 <style>
   .dashboard-heading { align-items: flex-start; margin-bottom: 36px; }

@@ -7,6 +7,7 @@
   import {enqueueTime, getLocalTime, initializeTime, reconcileTimeCorrections, saveOfflineAssignments, syncTime, type LocalReceipt, type LocalTimeState, type TimeOperation} from '#lib/client/offline-time.ts';
   import {activities, choicesOf, draftOf, edgesOf, lastDays, moveEdge, pauseHint, piecesOf, totalsOf, type Piece, type correctionPayload} from '#lib/client/time-day.ts';
   import {businessDay, clockTime, dateTimeText, dayText, durationText, hoursText, orderParts, shiftDay} from '#lib/client/time-format.ts';
+  import {sendable, sendFromField} from '#lib/client/field-sender.ts';
   import {focusTrap} from '#lib/client/focus-trap.ts';
   import Icon from './Icon.svelte';
   import RecordImage from './ui/RecordImage.svelte';
@@ -116,7 +117,7 @@
     if (!data.user) return;
     let stopped = false; const userId = data.user.id;
     reload = async () => { const local = await getLocalTime(userId); if (stopped) return; timer = local.state; receipts = local.commands; if (!orderId) orderId = local.state.order_id || data.summary?.todayOrder?.id || ''; };
-    const sync = async () => { if (stopped) return; try { await synchronize(); } catch { /* Recordings stay on the device until focus, network or a manual retry. */ } };
+    let sender: ReturnType<typeof sendFromField> | undefined;
     const init = async () => {
       try {
         await reconcileTimeCorrections(userId, data.related?.time_corrections || []);
@@ -126,14 +127,16 @@
         const lastActivity = display(local.state.activity || 'general', 'activity'); activity = activities.includes(lastActivity) ? lastActivity : 'Allgemeines'; ready = true;
         if (data.summary?.offlineOrders) await saveOfflineAssignments(userId, data.summary.offlineOrders);
         if (navigator.storage?.persisted) storagePersistent = await navigator.storage.persisted();
-        void sync();
+        if (stopped) return;
+        // Recordings that do not get through stay on the device and are tried again: with the network, on return, and now and then in between.
+        sender = sendFromField(userId, {clocked: true, sync: synchronize});
       } catch (cause) { error = cause instanceof Error ? cause.message : 'Der Speicher dieses Geräts ist nicht verfügbar.'; }
     };
     void init();
-    const second = setInterval(() => now = Date.now(), 1000), focus = () => { void reload(); void sync(); }, connection = () => { online = navigator.onLine; if (online) void sync(); };
+    const second = setInterval(() => now = Date.now(), 1000), focus = () => { void reload(); }, connection = () => { online = navigator.onLine; };
     addEventListener('focus', focus); addEventListener('online', connection); addEventListener('offline', connection); online = navigator.onLine;
-    let channel: BroadcastChannel | undefined; try { channel = new BroadcastChannel(`schubert-time:${userId}`); channel.onmessage = () => reload(); } catch { /* Other tabs catch up on focus. */ }
-    return () => { stopped = true; clearInterval(second); removeEventListener('focus', focus); removeEventListener('online', connection); removeEventListener('offline', connection); channel?.close(); };
+    let channel: BroadcastChannel | undefined; try { channel = new BroadcastChannel(`schubert-time:${userId}`); channel.onmessage = async () => { await reload(); if (sendable(receipts)) sender?.later(); }; } catch { /* Other tabs catch up on focus. */ }
+    return () => { stopped = true; sender?.stop(); clearInterval(second); removeEventListener('focus', focus); removeEventListener('online', connection); removeEventListener('offline', connection); channel?.close(); };
   });
   async function synchronize() { if (!data.user || syncing) return; syncing = true; try { const local = await syncTime(data.user.id); timer = local.state; receipts = local.commands; online = true; syncIssue = ''; } catch (cause) { syncIssue = cause instanceof Error ? cause.message : 'Übertragung ausstehend.'; throw cause; } finally { syncing = false; } }
   async function manualSync() { error = ''; try { await synchronize(); await refreshAll(); await tick(); if (data.user) { await reconcileTimeCorrections(data.user.id, data.related?.time_corrections || []); await reload(); } notice = pending.length ? '' : 'Alles ist übertragen.'; } catch (cause) { error = cause instanceof Error ? cause.message : 'Der Stand konnte nicht aktualisiert werden.'; } }
@@ -258,7 +261,7 @@
       {#if ofDay.some(item => corrections.has(item.id))}<p class="field-help">Hier steht der freigegebene Stand nach der Korrektur. Die ursprüngliche Aufzeichnung finden Sie weiter unten.</p>{/if}
       {#if lines.length}<footer>
         {#if stand}<div class="stand" tabindex="-1" bind:this={badge}><span class="status {stand.tone}"><span class="status-dot"></span>{stand.text}</span>{#if stand.detail}<p>{stand.detail}</p>{/if}</div>{/if}
-        {#if submissionIds.length || !stand}{#if dayRuns}<p>Abgeben können Sie den Tag nach dem Feierabend.</p>{:else if deciding}<p>Abgeben können Sie den Tag, sobald über Ihre Korrektur entschieden ist.</p>{:else if pauseHint(totals)}<p>{pauseHint(totals)}</p>{/if}<button class="btn" class:primary={(finished || day !== today) && !deciding} type="button" disabled={busy || dayRuns || deciding || !submissionIds.length} onclick={() => { problem = ''; submitting = true; }}>Tag prüfen & abgeben<Icon name="arrow" size={16}/></button>{/if}
+        {#if submissionIds.length || !stand}{#if dayRuns}<p>Abgeben können Sie den Tag nach dem Feierabend.</p>{:else if deciding}<p>Abgeben können Sie den Tag, sobald über Ihre Korrektur entschieden ist.</p>{:else if pauseHint(totals)}<p>{pauseHint(totals)}</p>{/if}<button class="btn" class:primary={(finished || day !== today) && !deciding} type="button" disabled={busy || dayRuns || deciding || !submissionIds.length} onclick={() => { problem = ''; submitting = true; }}>Tag prüfen & abgeben</button>{/if}
       </footer>{/if}
       <TimeSessionHistory {data} {day} oncorrect={session => correct(session.id)}/>
     </section>
@@ -275,7 +278,7 @@
             <div><dt>Urlaub verfügbar</dt><dd class:missing={data.summary?.leaveBalance == null}>{data.summary?.leaveBalance != null ? `${data.summary.leaveBalance} Tage` : 'Noch nicht hinterlegt'}</dd></div>
           </dl>
           {#if data.summary?.timeBalanceMessage}<p class="field-help">{data.summary.timeBalanceMessage}</p>{/if}
-          <a class="text-link" href="/leave">Urlaub und Anträge<Icon name="arrow" size={16}/></a>
+          <a class="text-link" href="/leave">Urlaub und Anträge</a>
         </section>
       </div>
     </div>

@@ -4,6 +4,7 @@ const fields:Record<string,string>={roughWidthMeasureId:'Rohmaß X',roughHeightM
 const constraintNames:Record<string,string>={coincident:'Deckungsgleich',horizontal:'Waagerecht',vertical:'Senkrecht',parallel:'Parallel',perpendicular:'Rechtwinklig',distance:'Abstand',centered:'Zentrierung',fixed:'Fixierung',minimum_clearance:'Mindestabstand',rests_on:'Steht auf'};
 /** UI labels and direct repair targets come from the actual immutable snapshot. */
 export function describeStudioIssue(snapshot:DesignSnapshot|null,raw:string):StudioIssue{
+ if(raw.startsWith('Bogenkonturen benötigen'))return{message:'Diese Form hat einen Bogen. Ändern Sie Breite und Höhe unter „Grundform und Außenmaße ändern“.',elementId:null,measureId:null,fieldLabel:null};
  let message=raw,elementId:string|null=null,measureId:string|null=null,fieldLabel:string|null=null;if(!snapshot)return{message,elementId,measureId,fieldLabel};
  const namedOwner=snapshot.elements.find(e=>raw.includes(`„${e.label}“`));
  const measures:Array<{id:string;element:DesignElement;label:string}>=[];
@@ -17,6 +18,34 @@ export function describeStudioIssue(snapshot:DesignSnapshot|null,raw:string):Stu
  if(namedOwner&&fieldLabel)message=message.split(`„${namedOwner.label} · ${fieldLabel}“`).join(fieldLabel);
  return{message,elementId,measureId,fieldLabel};
 }
+
+/** Inside a group the part is already named above, so a point only says what is open: „Breite 600 mm – …“. */
+export const withoutPart=(text:string,label:string):string=>{const short=text.split(` ${label}`).join('');return short.trim()&&short!==text?short:text;};
+
+/** The domain names its points precisely for the record; on the sheet they read the way people talk in the workshop. A sentence that is not listed stays as it is. */
+const spoken:Record<string,string>={
+  'konkrete Materialversion fehlt.':'Das Material ist noch nicht gewählt.',
+  'vorgesehenes Rohmaß oder konkrete Rohplatte und Zuschnittbezug sind noch offen.':'Rohmaß oder Rohplatte für den Zuschnitt fehlt noch.',
+  'tatsächliche Bearbeitungstiefe ist noch offen.':'Wie tief gearbeitet wird, ist noch offen.',
+  'erforderlichen Mindestreststeg ausdrücklich festlegen; ein unbekannter Wert gilt nicht als null.':'Wie viel Stein daneben mindestens stehen bleibt, fehlt noch.',
+  'keine bestätigten Befestigungsdaten; keine Bohrschablone freigeben.':'Daten zur Befestigung fehlen. Noch keine Bohrschablone weitergeben.',
+  'neutrale Form, noch kein bestellbares Produkt zugeordnet.':'Platzhalter. Es ist noch kein Produkt gewählt.',
+  'darstellung vereinfacht; Produktgeometrie nicht verifiziert.':'Vereinfacht gezeichnet. Die Form des Produkts ist nicht geprüft.',
+  'wörtlicher Inschrifttext fehlt.':'Der Text der Inschrift fehlt noch.',
+  'konkrete Herstellerschrift auswählen.':'Die Schrift des Herstellers ist noch nicht gewählt.',
+  'angefragte maximale Schriftbreite überschreitet die Steinbreite.':'Die Schrift darf breiter werden, als der Stein ist.',
+  'fachliche Anschluss-/Ausführungsreferenz noch offen.':'Wie der Anschluss ausgeführt wird, ist noch offen.',
+  'bestätigte Freiraum-/Einbauregel noch offen.':'Wie viel Platz frei bleiben muss, ist noch nicht bestätigt.',
+  'bestätigter Untergrundmaterialstand fehlt.':'Der Untergrund ist noch nicht bestätigt.',
+  'fachliche Aufbau-/Flächenregel noch offen.':'Der Aufbau der Fläche ist noch nicht geprüft.',
+  'bandseite für den tatsächlichen Türschwenkbereich fehlt.':'Auf welcher Seite die Tür angeschlagen ist, fehlt noch.',
+  'nischentiefe ab Wandkernoberfläche fehlt.':'Die Tiefe der Nische fehlt noch.',
+  'gefälle ohne bestätigte Ausführungsregel.':'Das Gefälle ist noch nicht geprüft.',
+  'plan enthält noch kein Bauteil oder keinen Raum.':'Der Plan ist noch leer.',
+};
+/** The same missing material means the stone of a stone part and the letters of an inscription. */
+const material:Record<string,string>={stone_piece:'Der Stein ist noch nicht gewählt.',inscription:'Das Material der Schrift ist noch nicht gewählt.'};
+export const spokenIssue=(text:string,kind=''):string=>(/^konkrete Materialversion fehlt\.$/i.test(text)?material[kind]:undefined)??spoken[text.charAt(0).toLowerCase()+text.slice(1)]??text.replace(/(Wunschmaß )?noch nicht fachlich bestätigt/,'noch nicht bestätigt');
 
 /** Which work an open point blocks: a draft error blocks everything (also presenting), a release issue blocks production. */
 export type StudioIssueGate='presentation'|'production'|'note';

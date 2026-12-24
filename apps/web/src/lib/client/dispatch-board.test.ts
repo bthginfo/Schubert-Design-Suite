@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {absenceOn, axisFor, clockOf, firstGap, instantOf, lengthText, minutesBetween, moveSlot, nationalHolidays, obstacleFor, openingAt, parseTime, placeSlot, plannedMinutes, proposedLength, resizeSlot, slotOf, slotPayload, slotText, stack, stretchOn} from './dispatch-board';
+import {absenceOn, axisFor, clockOf, fieldTime, firstGap, instantOf, lengthText, minutesBetween, moveSlot, nationalHolidays, obstacleFor, openingAt, parseTime, placeSlot, plannedMinutes, proposedLength, resizeSlot, slotOf, slotPayload, slotText, stack, stretchOn, timeFromField} from './dispatch-board';
 
 const anna = 'a', jonas = 'j';
 const visit = (id: string, employee_id: string, starts_at: string, ends_at: string, more = {}) => ({id, employee_id, starts_at, ends_at, status: 'draft', title: 'Aufmaß', ...more});
@@ -74,6 +74,11 @@ describe('Planning board', () => {
   });
   it('names only holidays that apply everywhere', () => {
     expect([...nationalHolidays(['2026-12-24', '2026-12-25', '2027-01-01', '2027-01-06', '2027-10-31'])]).toEqual([['2026-12-25', '1. Weihnachtstag'], ['2027-01-01', 'Neujahr']]);
+  });
+  it('fills and reads date fields in Berlin time, whatever zone the device is set to', () => {
+    expect([fieldTime('2026-12-24T06:30:00Z'), fieldTime('2026-07-01T22:15:00Z')]).toEqual(['2026-12-24T07:30', '2026-07-02T00:15']);
+    expect([timeFromField('2026-12-24T07:30'), timeFromField('2026-07-02T00:15:00')]).toEqual(['2026-12-24T06:30:00.000Z', '2026-07-01T22:15:00.000Z']);
+    expect(() => timeFromField('gestern')).toThrow(RangeError);
   });
   it('accepts only real times and speaks German about lengths', () => {
     expect(parseTime('09:15')).toBe(555);

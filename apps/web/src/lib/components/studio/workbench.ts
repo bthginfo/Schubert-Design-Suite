@@ -48,7 +48,8 @@ export function workbenchPopover(node: HTMLElement, anchorId: string) {
     const anchor = document.getElementById(anchorId);
     if (!anchor || !node.matches(':popover-open')) return;
     const bounds = anchor.getBoundingClientRect();
-    const width = Math.min(340, window.innerWidth - 24);
+    // A menu with several groups may ask for more room; a phone shows it in one column.
+    const width = Math.min(window.innerWidth <= 760 ? 366 : Number(node.dataset.popoverWidth) || 340, window.innerWidth - 24);
     const gap = 8;
     const roomBelow = window.innerHeight - bounds.bottom - gap - 12;
     const roomAbove = bounds.top - gap - 12;
@@ -68,7 +69,8 @@ export function workbenchPopover(node: HTMLElement, anchorId: string) {
     if ((event as ToggleEvent).newState === 'open') {
       place();
       listen(true);
-      node.querySelector<HTMLElement>('button:not(:disabled),input:not(:disabled),a[href]')?.focus({ preventScroll: true });
+      // A menu that only holds text takes the focus itself, so the arrow keys scroll it straight away.
+      (node.querySelector<HTMLElement>('button:not(:disabled),input:not(:disabled),a[href]') ?? (node.tabIndex === 0 ? node : null))?.focus({ preventScroll: true });
     } else {
       listen(false);
       if (node.contains(document.activeElement)) document.getElementById(anchorId)?.focus({ preventScroll: true });

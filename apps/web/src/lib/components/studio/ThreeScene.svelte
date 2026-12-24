@@ -185,7 +185,7 @@
     const box=new THREE.Box3().setFromObject(root);if(box.isEmpty()||!controls)return;
     const direction=resetDirection?(snapshot.kind==='memorial'?threeQuarter():new THREE.Vector3(.62,1.05,.9)):camera.position.clone().sub(controls.target);
     // The plan fills the part of the picture that neither tools nor an open sheet cover.
-    const width=Math.max(1,size.current.width),height=Math.max(1,size.current.height),wide=Math.max(120,width-(insets?.left??0)-(insets?.right??0)),high=Math.max(120,height-(insets?.bottom??0)),lens=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(19))*high/height);
+    const width=Math.max(1,size.current.width),height=Math.max(1,size.current.height),wide=Math.max(120,width-(insets?.left??0)-(insets?.right??0)),high=Math.max(120,height-(insets?.bottom??0)-(insets?.top??0)),lens=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(19))*high/height);
     camera.clearViewOffset();camera.fov=THREE.MathUtils.radToDeg(lens);camera.aspect=wide/high;
     fitPerspectiveBounds(camera,box,direction);const fit=balancePerspective(camera,box,snapshot.kind==='memorial'?undefined:1.05);fittedDistance=fit.distance;controls.target.copy(fit.target);
     camera.fov=38;camera.aspect=width/height;camera.updateProjectionMatrix();shift();

@@ -3,7 +3,6 @@
   import {metricDrilldown, reportMetrics, reportMetricValue, reportMoney, reportMonthDrilldown, reportNumber} from '#lib/client/reports.ts';
   import {sourceHref} from '#lib/client/source-links.ts';
   import type {AppData, Row} from '#lib/client/types.ts';
-  import Icon from '../Icon.svelte';
   import MonthColumns from './MonthColumns.svelte';
   /** Four figures of the period; the chosen one gets its sentence, its course and the months behind it. */
   let {data, rows, metrics, from, to, business, period, currency = 'EUR', definitions = []}: {data: AppData; rows: Row[]; metrics: Row; from: string; to: string; business: string; period: string; currency?: string; definitions?: Row[]} = $props();
@@ -33,7 +32,7 @@
         <h2>{view.text}</h2>
         {#if view.chart}<MonthColumns {months} label={`${selected.label} je Monat`} best={view.best} money={value => reportMoney(value, unit)} currency={unit} bind:active/>{/if}
         <p class="basis">{selected.help}</p>
-        {#if !view.chart && filled.length < 1}<a class="text-link" href={all}>Belege ansehen<Icon name="arrow" size={16}/></a>{/if}
+        {#if !view.chart && filled.length < 1}<a class="text-link" href={all}>Belege ansehen</a>{/if}
       </div>
       {#if filled.length}<div class="months">
         <table class="data-table"><caption class="sr-only">{selected.label} je Monat</caption>

@@ -47,7 +47,7 @@
   .tile input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .picture { flex: none; }
   .words { min-width: 0; }
-  strong { display: -webkit-box; overflow: hidden; font-weight: 600; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
   small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--type-note); }
   .mark { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--forest); color: var(--on-accent); opacity: 0; transform: scale(.7); transition: opacity var(--move-fast) var(--ease), transform var(--move-fast) var(--ease); }
   .tile:has(:checked) { box-shadow: inset 0 0 0 2px var(--forest), var(--contact); }

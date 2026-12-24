@@ -46,7 +46,7 @@ export function dayWord(day: string, today: string) {
 /** A moment in time: „heute, 10:07 Uhr“; a plain day stays a day. */
 export const momentWord = (value: string, today: string) => /T\d|\d \d\d:/.test(value) ? `${dayWord(dayOf(value), today)}, ${clockText(value)} Uhr` : dayWord(value, today);
 const small = ['null', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'];
-const number = (count: number) => small[count] ?? String(count);
+export const number = (count: number) => small[count] ?? String(count);
 /** „eine Zahlung“, „fünf Zahlungen“, „13 Zahlungen“. The singular brings its own article. */
 export const counted = (count: number, one: string, many: string) => count === 1 ? one : `${number(count)} ${many}`;
 export const capital = (text: string) => text.charAt(0).toLocaleUpperCase('de') + text.slice(1);
@@ -76,8 +76,9 @@ const kinds: Record<string, Kind> = {
   inquiry_contact: {slug: 'inquiries', one: 'eine Rückmeldung an Kunden', many: 'Rückmeldungen an Kunden', list: '/inquiries', deadline: true, reason: () => 'Beim Kunden melden'},
   supplier_invoice: {slug: 'supplier-invoices', one: 'eine Eingangsrechnung', many: 'Eingangsrechnungen', list: '/supplier-invoices', deadline: true, reason: () => 'Eingangsrechnung prüfen'},
   invoice_issue: {slug: 'invoices', one: 'eine geprüfte Rechnung', many: 'geprüfte Rechnungen', list: '/invoices?status=validated', deadline: false, reason: () => 'Geprüft, noch nicht ausgestellt'},
-  overdue: {slug: 'receivables', one: 'eine überfällige Rechnung', many: 'überfällige Rechnungen', list: '/receivables?status=open', deadline: true, reason: () => 'Zahlung steht aus'},
-  payment: {slug: 'payments', one: 'eine Zahlung ohne Rechnung', many: 'Zahlungen ohne Rechnung', list: '/payments?status=unallocated', deadline: false, reason: () => 'Noch keiner Rechnung zugeordnet'}
+  overdue: {slug: 'receivables', one: 'eine überfällige Rechnung', many: 'überfällige Rechnungen', list: '/receivables?due=late', deadline: true, reason: () => 'Zahlung steht aus'},
+  payment: {slug: 'payments', one: 'eine Zahlung ohne Rechnung', many: 'Zahlungen ohne Rechnung', list: '/payments?status=unallocated', deadline: false, reason: () => 'Noch keiner Rechnung zugeordnet'},
+  payment_rest: {slug: 'payments', one: 'eine Zahlung mit offenem Rest', many: 'Zahlungen mit offenem Rest', list: '/payments?status=partially_allocated', deadline: false, reason: () => 'Ein Rest ist noch keiner Rechnung zugeordnet'}
 };
 
 export function urgencyOf(due: string | null | undefined, today: string): Urgency {
@@ -156,11 +157,11 @@ export function waitingSentence(waiting: Waiting[]): Span[] {
   const all = totals.reduce((sum, [, total]) => sum + total, 0);
   return [...parts.flatMap((part, index) => index === 0 ? [part] : [{text: index === parts.length - 1 ? ' und ' : ', '}, part]), {text: verb(all, ' wartet auf Sie.', ' warten auf Sie.')}];
 }
-/** „Zwei Aufgaben sind überfällig, eine ist heute fällig.“ Without pressing ones the next day is named. */
+/** „Zwei Aufgaben sind überfällig, eine ist heute fällig.“ Without pressing ones the next day is named. The server counts more than it lists. */
 export function taskSentence(tasks: Row[], total: number, today: string, href = '/tasks?status=active'): Span[] {
   if (!total) return [];
   const due = tasks.map(task => task.due_date ? String(task.due_date).slice(0, 10) : '').filter(Boolean).sort();
-  const late = due.filter(day => day < today).length, now = due.filter(day => day === today).length, first = late || now;
+  const late = Math.max(due.filter(day => day < today).length, Number(tasks[0]?.late_total) || 0), now = Math.max(due.filter(day => day === today).length, Number(tasks[0]?.today_total) || 0), first = late || now;
   if (first) return [
     {text: capital(counted(first, 'eine Aufgabe', 'Aufgaben')), href},
     {text: (late ? verb(late, ' ist überfällig', ' sind überfällig') : verb(now, ' ist heute fällig', ' sind heute fällig')) + (late && now ? `, ${now === 1 ? 'eine ist' : `${number(now)} sind`} heute fällig` : '') + '.'}
@@ -214,14 +215,19 @@ export function jobsOf(visits: Row[], packages: Row[], pieces: Row[], now: numbe
   for (const work of packages) if (!used.has(work.id)) jobs.push({key: work.id, title: text(work.name) || 'Arbeitspaket', order_id: work.order_id ?? null, customer: text(work.customer_name), order: text(work.order_title) || text(work.order_number), visit: null, work, piece: byOrder.get(work.order_id) ?? null, day: work.due_date ? String(work.due_date).slice(0, 10) : null});
   // What is running comes first, then today by the clock, then open work, then the days ahead.
   const step = (job: Job) => job.visit && Date.parse(job.visit.starts_at) <= now ? 0 : job.work?.status === 'in_progress' ? 1 : job.visit && job.day === today ? 2 : job.visit ? 4 : 3;
-  return jobs.map((job, index) => ({job, index})).toSorted((a, b) => step(a.job) - step(b.job) || a.index - b.index).map(({job}) => job);
+  const sort = (list: Job[], before: (a: Job, b: Job) => number) => list.map((job, index) => ({job, index})).toSorted((a, b) => before(a.job, b.job) || a.index - b.index).map(({job}) => job);
+  const [first, ...rest] = sort(jobs, (a, b) => step(a) - step(b));
+  // The first one is for now; what follows reads like a calendar, work without a date at the end.
+  return first ? [first, ...sort(rest, (a, b) => (a.day ?? '9999').localeCompare(b.day ?? '9999'))] : [];
 }
+/** What stands below the first job: every visit of today, however many there are, and at least four lines in all. */
+export const jobsAfter = (jobs: Job[], now: number) => jobs.slice(1).filter((job, index) => index < 4 || !!job.visit && job.day! <= dayOf(now));
 export function jobSentence(jobs: Job[], now: number): Span[] {
   const job = jobs[0], today = dayOf(now);
   if (!job) return [{text: 'Heute ist nichts für Sie eingeplant.'}];
   if (!job.visit) return [{text: `Als Nächstes: ${job.title}.`}];
   const start = Date.parse(job.visit.starts_at);
-  if (start <= now) return [{text: `Seit ${clockText(start)} Uhr: ${job.title}.`}];
+  if (start <= now) return [{text: `Seit ${dayOf(start) === today ? clockText(start) + ' Uhr' : dayWord(dayOf(start), today)}: ${job.title}.`}];
   return [{text: job.day === today ? `Um ${clockText(start)} Uhr: ${job.title}.` : `Heute ist nichts für Sie eingeplant. Weiter geht es ${dayWord(job.day!, today).replace(/^(?=\p{Lu}|\d)/u, 'am ')} um ${clockText(start)} Uhr.`}];
 }
 

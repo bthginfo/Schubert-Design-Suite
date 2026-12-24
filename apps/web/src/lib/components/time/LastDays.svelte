@@ -7,12 +7,12 @@
   let {days, selected, now}: {days: DaySummary[]; selected: string; now: number} = $props();
   const words: Record<DaySummary['state'], [string, string]> = {open: ['Noch abgeben', 'warning'], running: ['Läuft', 'info'], submitted: ['Wird geprüft', 'warning'], approved: ['Genehmigt', 'success'], returned: ['Rückfrage', 'danger']};
   const axis = $derived(axisFor(days.flatMap(item => item.pieces.map(piece => ({from: minuteOn(item.day, piece.from), to: minuteOn(item.day, piece.to ?? now)})))));
-  const name = new Intl.DateTimeFormat('de-DE', {weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC'}), full = new Intl.DateTimeFormat('de-DE', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'});
+  const name = new Intl.DateTimeFormat('de-DE', {weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC'});
   const noon = (day: string) => new Date(day + 'T12:00:00Z');
 </script>
 <ul>
   {#each days as item (item.day)}
-    <li><a href={`/time?date=${item.day}`} data-sveltekit-reset="false" aria-current={item.day === selected ? 'date' : undefined} aria-label={`${full.format(noon(item.day))}: ${hoursText(item.work)} Arbeit, ${words[item.state][0]}`}>
+    <li><a href={`/time?date=${item.day}`} data-sveltekit-reset="false" aria-current={item.day === selected ? 'date' : undefined}>
       <span class="day">{name.format(noon(item.day))}</span><MiniBand day={item.day} pieces={item.pieces} {now} {axis} height={20} label=""/><span class="hours">{hoursText(item.work)}</span><span class="status {words[item.state][1]}"><span class="status-dot"></span>{words[item.state][0]}</span>
     </a></li>
   {/each}

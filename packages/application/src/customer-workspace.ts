@@ -20,7 +20,7 @@ export async function customerWorkspace(db: DbClient, ctx: ActorContext, custome
     {key:'invoices', label:'Rechnungen', icon:'file', table:'invoices', permission:'billing', active:"status IN('draft','review','under_review','approved')"},
   ];
   /** What a row needs to name its next step with the same rule as the list of its area. */
-  const facts: Record<string,string> = {orders:',due_date', quotes:',valid_until', invoices:',due_date,payment_status,legal_status'};
+  const facts: Record<string,string> = {orders:',due_date,business_unit', quotes:',valid_until', invoices:',due_date,payment_status,legal_status,kind'};
   for (const spec of specs) {
     if (!has(ctx, spec.permission)) continue;
     let scope = 'customer_id=$1';
@@ -34,7 +34,7 @@ export async function customerWorkspace(db: DbClient, ctx: ActorContext, custome
       FROM ${ident(spec.table)} WHERE legal_entity_id=$2 AND (${scope})
       ORDER BY (${spec.active}) DESC,updated_at DESC,id DESC LIMIT 8`,
       ['Employee','Workshop'].includes(ctx.role) && ['orders','studio'].includes(spec.key) ? [customerId,ctx.legalEntityId,ctx.employeeId] : [customerId,ctx.legalEntityId]);
-    if (spec.key === 'orders') await listDetails(db,ctx,'orders',result);
+    if (['orders','invoices'].includes(spec.key)) await listDetails(db,ctx,spec.key,result);
     const params = new URLSearchParams({customer_id:customerId});
     sections.push({key:spec.key,label:spec.label,icon:spec.icon,slug:spec.key,total:Number(result[0]?.total_count??0),active:Number(result[0]?.active_count??0),
       items:result.map(({total_count,active_count,...item})=>item),href:`/${spec.key}?${params}`});

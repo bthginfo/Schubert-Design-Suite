@@ -149,7 +149,7 @@
       <button class="btn mt" disabled={!!busy}>{busy==='openai'?'Wird gespeichert …':'Bild- und Sprachdienst speichern'}</button>
     </form>
   </section>
-  <section class="panel usage-link-card"><div class="panel-body"><div><h2>KI-Verbrauch & Kosten</h2><p>Monatsbudget, Kosten je Aufgabe und der kostenpflichtige Verbindungstest stehen gesammelt unter „KI-Verbrauch“.</p></div><a class="btn" href="/settings?tab=usage">KI-Verbrauch öffnen<Icon name="arrow" size={15}/></a></div></section>
+  <section class="panel usage-link-card"><div class="panel-body"><div><h2>KI-Verbrauch & Kosten</h2><p>Monatsbudget, Kosten je Aufgabe und der kostenpflichtige Verbindungstest stehen gesammelt unter „KI-Verbrauch“.</p></div><a class="btn" href="/settings?tab=usage">KI-Verbrauch öffnen</a></div></section>
 </div>
 {/if}
 

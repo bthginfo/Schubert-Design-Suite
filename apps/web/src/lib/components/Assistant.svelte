@@ -217,6 +217,17 @@
   let error = $state("");
   let phase = $state("idle");
   const busy = $derived(phase !== "idle");
+  /** While an answer is on its way, field and button are locked and would drop the focus on the page behind: Escape would no longer close the assistant. It waits on the panel and returns to the field, without opening the keyboard of a phone. */
+  let worked = false;
+  $effect(() => {
+    const working = busy; if (working === worked) return; worked = working;
+    void tick().then(() => {
+      const panel = document.getElementById("assistant-drawer"), active = document.activeElement; if (!panel) return;
+      if (working && (!active || active === document.body)) panel.focus({ preventScroll: true });
+      else if (!working && (active === panel || active === document.body) && matchMedia("(pointer:fine)").matches) document.getElementById("assistant-message")?.focus({ preventScroll: true });
+      else if (!working && active === document.body) panel.focus({ preventScroll: true });
+    });
+  });
   let recording = $state(false);
   let recordingStarting = $state(false);
   let transcribing = $state(false);
@@ -1049,7 +1060,7 @@
                     class="text-link mt"
                     href="/settings"
                     onclick={close}
-                    >Integration prüfen<Icon name="arrow" size={14} /></a
+                    >Integration prüfen</a
                   >{:else}<p class="field-help mt">
                     Die zuständige Administration kann die Verbindung in den
                     Betriebseinstellungen einrichten.
@@ -1157,7 +1168,7 @@
                         : "Übernommen und gespeichert."}
                     </p>
                     {#if message.records?.length}<div class="proposal-actions">{#each message.records as item}<a class="btn small" href={item.href} onclick={close}><Icon name="arrow" size={14}/>{item.record.number??item.record.title??item.record.name??'Entwurf'} öffnen</a>{/each}</div>{/if}
-                    {#if !message.records?.length && message.proposal.validation?.planningTarget?.href}<div class="proposal-actions"><a class="btn small" href={message.proposal.validation.planningTarget.href} onclick={close}>Plan öffnen <Icon name="arrow" size={14}/></a></div>{/if}
+                    {#if !message.records?.length && message.proposal.validation?.planningTarget?.href}<div class="proposal-actions"><a class="btn small" href={message.proposal.validation.planningTarget.href} onclick={close}>Plan öffnen</a></div>{/if}
                     {#if message.undo && !message.undone}<button
                         type="button"
                         class="btn small"
@@ -1328,7 +1339,7 @@
                 </div>
             </div></details>
 
-            {#if permitted(data,"documents.upload")}<input class="assistant-attachment-input" type="file" tabindex="-1" aria-hidden="true" accept="image/jpeg,image/png,image/webp,image/tiff,application/pdf" multiple bind:this={attachmentInput} onchange={event=>{void addAttachments(Array.from(event.currentTarget.files??[]));event.currentTarget.value="";}} aria-label="Foto oder PDF im Chat hochladen"/><button type="button" class="btn small" aria-label="Foto oder PDF im Chat hochladen" disabled={busy||studioLoading||sources.length>=2} onclick={()=>attachmentInput?.click()}><Icon name="camera" size={15}/>Foto / PDF</button>{/if}
+            {#if permitted(data,"documents.upload")}<input class="assistant-attachment-input" type="file" tabindex="-1" aria-hidden="true" accept="image/jpeg,image/png,image/webp,image/tiff,application/pdf" multiple bind:this={attachmentInput} onchange={event=>{void addAttachments(Array.from(event.currentTarget.files??[]));event.currentTarget.value="";}} aria-label="Foto oder PDF im Chat hochladen"/><button type="button" class="btn small" aria-label="Foto / PDF im Chat hochladen" disabled={busy||studioLoading||sources.length>=2} onclick={()=>attachmentInput?.click()}><Icon name="camera" size={15}/>Foto / PDF</button>{/if}
             {#if ["preparing", "requesting"].includes(phase)}<button
                 type="button"
                 class="btn small"
@@ -1360,7 +1371,7 @@
                 transcribing ||
                 !input.trim() ||
                 sources.some((source) => !sourceReady(source))}
-              >Senden<Icon name="arrow" size={16} /></button
+              >Senden</button
             >
           </div>
           {#if studioLoading}<p class="field-help" role="status">Der aktuelle Planstand wird geladen. Danach können Sie die Nachricht senden.</p>{/if}
@@ -1386,7 +1397,7 @@
   .chat-scope-options { display:flex; flex-wrap:wrap; gap:4px; }
   .chat-scope-options button { font:inherit; font-size: var(--type-note); min-height:44px; padding:0 10px; border:0; border-radius:9px; color:var(--muted); background:transparent; }
   .chat-scope-options button[aria-pressed="true"] { color:var(--forest); background:var(--accent-soft,var(--wash)); font-weight:600; }
-  .chat-scope-options button:hover:not(:disabled) { background:var(--wash); color:var(--ink); }
+  @media (hover: hover) { .chat-scope-options button:hover:not(:disabled) { background:var(--wash); color:var(--ink); } }
   .chat-scope-status { margin:5px 0 0; display:flex; gap:8px; align-items:flex-start; color:var(--muted); font-size: var(--type-note); line-height:1.5; }
   .companion-page-context { display:flex; align-items:center; gap:10px; min-height:44px; padding-top:7px; color:var(--ink); font-size: var(--type-note); cursor:pointer; }
   .companion-page-context input { flex:none; width:17px; height:17px; accent-color:var(--forest); }
@@ -1399,15 +1410,15 @@
   .chat-start p { margin:8px 0 15px; max-width:48ch; color:var(--muted); font-size: var(--type-note); line-height:1.6; }
   .chat-prompts { display:flex; flex-wrap:wrap; gap:7px; }
   .chat-prompts button { display:flex; gap:7px; align-items:center; min-height:44px; padding:7px 10px; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--ink); font:inherit; font-size: var(--type-note); text-align:left; }
-  .chat-prompts button:hover { background:var(--wash); }
+  @media (hover: hover) { .chat-prompts button:hover { background:var(--wash); } }
   .chat-prompts :global(svg) { color:var(--forest); flex:none; }
   .assistant-record-links { margin:12px 0 4px; border-top:1px solid var(--line); }
   .assistant-record-links a { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; min-height:44px; padding:7px 3px; border-bottom:1px solid var(--line); color:var(--ink); text-decoration:none; }
-  .assistant-record-links a:hover { color:var(--forest); }
+  @media (hover: hover) { .assistant-record-links a:hover { color:var(--forest); } }
   .assistant-record-links strong,.assistant-record-links small { display:block; white-space:normal; overflow-wrap:anywhere; }
   .assistant-record-links strong { font-size: var(--type-note); }
   .assistant-record-links small { font-size: var(--type-note); color:var(--muted); }
-  .assistant-drawer { overflow: hidden; }
+  .assistant-drawer { overflow: hidden; } .assistant-drawer:focus { outline: none; }
   .assistant-messages { min-height: 100px; flex: 1 1 200px; position: relative; padding: 20px 24px; overscroll-behavior: contain; }
   .assistant-messages :global(.chat-message) { overflow-wrap: anywhere; white-space: normal; font-size: 1rem; }
   .chat-body { white-space: pre-wrap; }
@@ -1451,7 +1462,7 @@
   .assistant-boundaries legend { font-size: var(--type-note); font-weight: 600; padding: 0 5px; color: var(--ink); }
   .assistant-scope-link { display: flex; align-items: center; gap: 8px; justify-content: space-between; width: 100%; min-height: 40px; font: inherit; font-size: var(--type-note); line-height: 1.5; text-align: left; color: var(--forest); border: 0; background: transparent; padding: 5px 0; }
   .assistant-scope-link :global(svg) { flex: none; }
-  .assistant-scope-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+  @media (hover: hover) { .assistant-scope-link:hover { text-decoration: underline; text-underline-offset: 3px; } }
   .assistant-boundaries label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--type-note); color: var(--ink); }
   .assistant-boundaries input { width: 16px; height: 16px; accent-color: var(--forest); }
   .assistant-boundaries > p, .reply-origin { font-size: var(--type-note); line-height: 1.6; }
@@ -1480,7 +1491,7 @@
   @media (max-width:760px) {
     .assistant-header { padding: 8px 12px; gap: 4px; }
     .assistant-header p, .assistant-resize, .assistant-input > p, .assistant-context small { display: none; }
-    .companion-tabs { padding: 0 12px 6px; }
+    .companion-tabs { padding: 8px 12px 6px; }
     .chat-scope { padding-inline:12px; }
     .assistant-context { padding: 8px 14px; }
     .assistant-context p { font-size: var(--type-note); }

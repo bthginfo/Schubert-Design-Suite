@@ -347,11 +347,10 @@ test("Office photo attachment prepares automatically and creates an actual linke
   ).toBeLessThanOrEqual(391);
   await link.click();
   await expect(page).toHaveURL(new RegExp("/orders/" + orderId));
-  await page
-    .getByRole("button", { name: /Dokumente/ })
-    .first()
-    .click();
-  await expect(page.locator("main")).toContainText("TEST Papierskizze.png");
+  // The files of an order lie on the order itself, nothing has to be opened first.
+  await expect(
+    page.getByRole("region", { name: /^Unterlagen/ }),
+  ).toContainText("TEST Papierskizze.png");
 });
 test("Planner sketch from the overview creates a room and opens a prefilled customer-image handoff without generating an image", async ({
   page,
@@ -454,7 +453,7 @@ test("Planner sketch from the overview creates a room and opens a prefilled cust
     .getByRole("button", { name: "Kundenbild vorbereiten", exact: true })
     .click();
   const dialog = page.getByRole("dialog", {
-    name: "Die Planung wird zum Bild.",
+    name: "Realistisches Bild erstellen",
   });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator("#visualization-prompt")).toHaveValue(

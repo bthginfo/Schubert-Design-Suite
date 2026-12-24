@@ -3,6 +3,7 @@
   import { dec } from "@schubert/domain";
   import type { HistoryEntry } from "@schubert/contracts";
   import { afterNavigate, goto, refreshAll } from "$app/navigation";
+  import { openPart } from "#lib/client/open-part.ts";
   import { page } from "$app/state";
   import { actionDoneText } from "#lib/client/action-done.ts";
   import { createHref, paymentHref } from "#lib/client/create-context.ts";
@@ -10,7 +11,7 @@
   import { currencyAmount } from "#lib/client/finance.ts";
   import { advancedInvoiceKeys, command, display, label, recordName, permitted } from "#lib/client/api.ts";
   import { showSavedToast } from "#lib/client/saved-toast.ts";
-  import { nextStep, orderFields, type OrderField } from "#lib/client/next-step.ts";
+  import { nextStep, orderFields, owed, type OrderField } from "#lib/client/next-step.ts";
   import { orderDoor } from "#lib/client/record-step.ts";
   import { kin } from "#lib/client/record-view.ts";
   import { keepDots } from "#lib/client/text.ts";
@@ -176,7 +177,7 @@
   const tab = $derived(pages.includes(formerly[wanted] ?? wanted) ? formerly[wanted] ?? wanted : "overview");
   const address = $derived((id: string) => { const url = new URL(page.url.href); url.hash = ""; if (id === "overview") url.searchParams.delete("tab"); else url.searchParams.set("tab", id); return url.pathname + url.search; });
   async function open(id: string) {
-    await goto(address(id), { shallow: true, state: { ...page.state, tab: id } });
+    await openPart(address(id), { ...page.state, tab: id });
     await tick();
     const heading = document.getElementById("file-page");
     heading?.focus({ preventScroll: true });
@@ -427,7 +428,8 @@
   const deadline = $derived.by(() => {
     const key = isQuote ? "valid_until" : module.slug === "purchase-orders" ? record.confirmed_delivery_date ? "confirmed_delivery_date" : "delivery_date" : "due_date", day = record[key] ? String(record[key]).slice(0, 10) : "";
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-    const over = ["completed", "done", "cancelled", "paid", "closed", "received", "accepted", "rejected"].includes(record.status) || record.payment_status === "paid", word = dayWord(day, today);
+    const over = module.slug === "invoices" ? !owed({ ...record, corrected: data.summary?.correction?.complete })
+      : ["completed", "done", "cancelled", "paid", "closed", "received", "accepted", "rejected"].includes(record.status) || record.payment_status === "paid", word = dayWord(day, today);
     const name = isQuote ? "Gültig bis" : key.endsWith("delivery_date") ? "Lieferung" : isOrder ? "Zieltermin" : "Fällig";
     return { text: `${name} ${isQuote || !/^\d/.test(word) ? word : isOrder ? word : "am " + word}`, late: !over && daysUntil(day, today) < 0 };
   });
@@ -445,7 +447,7 @@
 <RecordHead {data} id={record.id} slug={module.slug} title={keepDots(recordName(record, data))} person={customer} kind={record.business_unit === "memorial" ? "memorial" : undefined} picture={pictured}>
   {#snippet about()}
     {#each belongs as item (item.label)}<p class="whose">{#if item.href}<a href={item.href}>{keepDots(item.label)}</a>{:else}{keepDots(item.label)}{/if}</p>{/each}
-    <p class="line">{#if record.status && module.slug !== "audit"}<Status value={record.status} />{/if}<span>{module.singular}{record.number ? ` ${record.number}` : ""}</span>{#if deadline}<span class:late={deadline.late}>{deadline.text}{deadline.late ? ", überfällig" : ""}</span>{/if}{#if amount}<strong>{amount}</strong>{/if}</p>
+    <p class="line">{#if record.status && module.slug !== "audit"}<Status value={record.status} />{/if}<span>{module.singular}{record.number ? ` ${record.number}` : ""}</span>{#if deadline}<span class:late={deadline.late}>{deadline.text}{deadline.late ? (isQuote ? ", abgelaufen" : ", überfällig") : ""}</span>{/if}{#if amount}<strong>{amount}</strong>{/if}</p>
     {#if summaryText}<p>{summaryText}</p>{/if}
   {/snippet}
   {#snippet actions()}
@@ -535,7 +537,7 @@
         {#if filledFields.length || missingFields.length}<Facts fields={filledFields} empty={missingFields} onfill={editable ? (field) => fill(field.key) : undefined} {record} {data} {now} hrefOf={fieldHref} wide />{/if}
         {#if module.slug === "work-packages" && data.context?.employeeId}<details class="report"><summary class="btn">Arbeitsrückmeldung erfassen</summary><WorkReport {data} initialOrderId={record.order_id} initialWorkPackageId={record.id} /></details>{/if}
         {#if module.slug === "deliveries"}<DeliverySummary rows={lineRows} /><ReceiptDeclaration {record} />{:else if module.slug === "acceptances"}<ReceiptDeclaration {record} acceptance />{/if}
-        {#if data.summary?.leaveDecision}<section class="panel" aria-labelledby="leave-decision-title"><header class="panel-header"><h2 id="leave-decision-title">Für die Entscheidung</h2></header>
+        {#if data.summary?.leaveDecision}<section class="panel" aria-labelledby="leave-decision-title"><header class="panel-header" style="border-bottom:0"><h2 id="leave-decision-title">Für die Entscheidung</h2></header>
           <div class="panel-body">{#if data.summary.leaveDecision.own}<p class="field-help mb">Das ist Ihr eigener Antrag. Genehmigen kann ihn nur eine andere berechtigte Person.</p>{/if}<LeaveDecision decision={data.summary.leaveDecision} employeeId={permitted(data, "hr") ? record.employee_id : undefined} linked={permitted(data, "dispatch")} /></div></section>{/if}
         {#if data.related?.stock_reservations}<StockReservations items={data.related.stock_reservations} {data} />{/if}
         {#if data.related?.stock_movements}<StockMovements items={data.related.stock_movements} {data} />{/if}

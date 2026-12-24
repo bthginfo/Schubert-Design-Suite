@@ -4,7 +4,6 @@
   import {reportList, reportMoney, reportNumber} from '#lib/client/reports.ts';
   import {sourceHref} from '#lib/client/source-links.ts';
   import type {AppData, Row} from '#lib/client/types.ts';
-  import Icon from '../Icon.svelte';
   import TwoLines from './TwoLines.svelte';
   /** What each order brings in and what it costs, all on one scale. An order without complete costs is named, never estimated. */
   let {data, rows, currency = 'EUR', canWrite = false}: {data: AppData; rows: Row[]; currency?: string; canWrite?: boolean} = $props();
@@ -35,7 +34,7 @@
     </li>{/each}</ul>
     {#if view.open.length > FEW}<button type="button" class="btn small more" aria-expanded={all} onclick={() => all = !all}>{all ? 'Weniger zeigen' : `Alle ${view.open.length} Aufträge zeigen`}</button>{/if}
   </div>{/if}
-  {#if canWrite && rows.length}<p class="next"><a class="btn" href={sourceHref(data, '/cost-estimates')}>Restliche Kosten schätzen<Icon name="arrow" size={16}/></a></p>{/if}
+  {#if canWrite && rows.length}<p class="next"><a class="btn" href={sourceHref(data, '/cost-estimates')}>Restliche Kosten schätzen</a></p>{/if}
 </section>
 
 {#snippet proof(row: Row)}{@const unit = row.currency || currency}
@@ -43,7 +42,7 @@
     <dl>{#each facts as [key, name]}<div><dt>{name}</dt><dd>{reportNumber(row[key]) === null ? 'Offen' : reportMoney(row[key], unit)}</dd></div>{/each}</dl>
     {#if reportList(row.by_type).length}<table class="data-table"><caption class="sr-only">Bisher verbraucht nach Art</caption><thead><tr><th scope="col">Bisher verbraucht</th><th scope="col" class="number">Betrag</th></tr></thead><tbody>{#each reportList(row.by_type) as type}<tr><td>{kinds[type.label] ?? type.label ?? 'Direkte Kosten'}</td><td class="number">{reportNumber(type.direct_actual_costs) === null ? 'Offen' : reportMoney(type.direct_actual_costs, unit)}</td></tr>{/each}</tbody></table>{/if}
     <p>{row.estimate_version ? `Schätzung vom ${display(row.estimate_date, 'date')}, Version ${row.estimate_version}${row.estimate_basis ? `: ${row.estimate_basis}` : ''}` : 'Für die restlichen Kosten ist noch keine Schätzung bestätigt.'}</p>
-    <div class="ways"><a class="text-link" href={sourceHref(data, `/orders/${row.order_id}`)}>Auftrag öffnen<Icon name="arrow" size={16}/></a>{#if canWrite}<a class="text-link" href={sourceHref(data, `/cost-estimates?order_id=${row.order_id}`)}>Restliche Kosten<Icon name="arrow" size={16}/></a><a class="text-link" href={sourceHref(data, `/performance-valuations?order_id=${row.order_id}`)}>Erbrachte Leistung<Icon name="arrow" size={16}/></a>{/if}</div>
+    <div class="ways"><a class="text-link" href={sourceHref(data, `/orders/${row.order_id}`)}>Auftrag öffnen</a>{#if canWrite}<a class="text-link" href={sourceHref(data, `/cost-estimates?order_id=${row.order_id}`)}>Restliche Kosten</a><a class="text-link" href={sourceHref(data, `/performance-valuations?order_id=${row.order_id}`)}>Erbrachte Leistung</a>{/if}</div>
   </div>
 {/snippet}
 

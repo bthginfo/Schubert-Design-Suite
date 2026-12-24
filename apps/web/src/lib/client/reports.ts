@@ -10,7 +10,7 @@ export const reportMetrics = [
   {key:'direct_actual_costs',legacy:'directActualCosts',label:'Direkte Istkosten',unit:'currency',href:'/orders',help:'Tatsächlich verbrauchtes Material, freigegebene Arbeit und bestätigte direkte Fremdleistungen. Offene Bewertungsgrundlagen werden ausgewiesen.'},
   {key:'quote_win_rate',legacy:'winRate',label:'Abschlussquote',unit:'percent',href:'/quotes',help:'Gewonnene geteilt durch gewonnene und verlorene Angebotsfälle im ausgewiesenen Zeitraum; Versionen zählen nicht als neue Fälle.'},
   {key:'planned_utilization',legacy:'utilization',label:'Geplante Auslastung',unit:'percent',href:'/dispatch',help:'Geplante Stunden im Verhältnis zur bestätigten verfügbaren Kapazität nach Abwesenheiten.'},
-  {key:'time_completeness',legacy:'timeCompleteness',label:'Vollständigkeit der Zeiten',unit:'percent',href:'/time-reviews',help:'Bestätigte Zeitgrundlagen für den betrachteten Zeitraum. Fehlende Abgaben sind keine Nullstunden.'}
+  {key:'time_completeness',legacy:'timeCompleteness',label:'Vollständigkeit der Zeiten',unit:'percent',href:'/time?tab=review',help:'Bestätigte Zeitgrundlagen für den betrachteten Zeitraum. Fehlende Abgaben sind keine Nullstunden.'}
 ] as const;
 
 export function reportNumber(value:unknown):number|null {

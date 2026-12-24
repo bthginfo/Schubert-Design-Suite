@@ -38,6 +38,10 @@ describe('the sentence above the list', () => {
     expect(resultSentence('orders', 1, 1, false, {status: 'active'})).toBe('1 laufender Auftrag.');
     expect(resultSentence('quotes', 1, 1, false, {waiting: true})).toBe('1 Angebot wartet auf den Kunden.');
     expect(resultSentence('orders', 2, 2, false, {query: 'Lenz', mine: true})).toBe('2 Aufträge zu „Lenz“ sind Ihnen zugeteilt.');
+    expect(resultSentence('orders', 2, 2, false, {due: 'week', mine: true})).toBe('2 Aufträge sind diese Woche fällig und Ihnen zugeteilt.');
+    expect(resultSentence('tasks', 5, 5, false, {status: 'open', due: 'week'})).toBe('5 offene Aufgaben sind diese Woche fällig.');
+    expect(resultSentence('defects', 1, 1, false, {status: 'open', mine: true})).toBe('1 offener Mangel ist Ihnen zugeteilt.');
+    expect(resultSentence('orders', 4, 4, false, {status: 'in_progress', due: 'week'})).toBe('4 Aufträge in Arbeit sind diese Woche fällig.');
   });
   test('without a filter for the day it says what presses, the overdue first', () => {
     expect(resultSentence('orders', 13, 13, false, {quick: {week: 4, late: 0}})).toBe('13 Aufträge, 4 davon diese Woche fällig.');

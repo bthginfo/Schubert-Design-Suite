@@ -11,7 +11,7 @@
    * Work in trays. Orders stand where something has to happen next; that follows from the records, so nobody has to
    * move them. Other entries stand by their status and move on with the button on the card.
    */
-  let {data,module,rows,states,counts,today,may,actionsFor,onaction,statusHref}:{data:AppData;module:Module;rows:Row[];/** Working states in their order. */states:string[];counts:Record<string,number>;today:string;may:May;actionsFor:(row:Row)=>Action[];onaction:(action:Action,row:Row)=>void;statusHref:(status:string)=>string}=$props();
+  let {data,module,rows,states,counts,filtered=false,today,may,actionsFor,onaction,statusHref}:{data:AppData;module:Module;rows:Row[];/** Working states in their order. */states:string[];counts:Record<string,number>;/** Shows a single status only. */filtered?:boolean;today:string;may:May;actionsFor:(row:Row)=>Action[];onaction:(action:Action,row:Row)=>void;statusHref:(status:string)=>string}=$props();
   type Tray={key:string;name:string;rows:Row[];total:number;href?:string};
   const orders=$derived(module.slug==='orders');
   const trays=$derived.by<Tray[]>(()=>{
@@ -22,7 +22,8 @@
     return states.filter(state=>!isSettled(state)).map(state=>{const list=rows.filter(row=>row.status===state);return {key:state,name:display(state,'status'),rows:list,total:counts[state]??list.length,href:statusHref(state)};});
   });
   const shown=$derived(trays.filter(tray=>tray.rows.length)),empty=$derived(trays.filter(tray=>!tray.rows.length));
-  const settledCount=$derived(rows.length-shown.reduce((sum,tray)=>sum+tray.rows.length,0));
+  /** Finished entries of the whole list; the loader leaves them out here. */
+  const settledCount=$derived(filtered?0:Object.entries(counts).reduce((sum,[state,count])=>sum+(isSettled(state)?count:0),0));
 </script>
 {#if shown.length}<div class="board" style:--trays={shown.length} use:scrollRegion={`${module.label} als Tafel`}>
   {#each shown as tray (tray.key)}<section class="tray" aria-labelledby={`tray-${tray.key}`}>
@@ -36,7 +37,7 @@
     {#if tray.total>tray.rows.length&&tray.href}<a class="text-link more" href={tray.href}>Alle {tray.total} ansehen</a>{/if}
   </section>{/each}
 </div>{/if}
-{#if empty.length||settledCount>0}<p class="hint">{#if empty.length}Nichts offen in {empty.map(tray=>tray.name).join(', ').replace(/, ([^,]*)$/,' und $1')}.{/if}{#if settledCount>0} {settledCount} {settledCount===1?'erledigter oder stornierter Eintrag steht':'erledigte oder stornierte Einträge stehen'} nur in der Liste.{/if}</p>{/if}
+{#if empty.length||settledCount>0}<p class="hint">{[empty.length?`Zurzeit leer: ${empty.map(tray=>tray.name).join(', ')}.`:'',settledCount?`${settledCount} ${settledCount===1?'erledigter oder stornierter Eintrag steht':'erledigte oder stornierte Einträge stehen'} nur in der Liste.`:''].filter(Boolean).join(' ')}</p>{/if}
 <style>
   .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(258px, 360px); justify-content: start; align-items: start; gap: 14px; margin: 18px -6px 0; padding: 0 6px 14px; overflow-x: auto; }
   .tray { min-width: 0; padding: 14px 12px 12px; border-radius: var(--radius-panel); background: var(--well); box-shadow: var(--pressed); }

@@ -74,7 +74,7 @@
   {#if packageUrl}<p>Buchungsstapel und Belege in einer ZIP-Datei.</p><a class="btn primary" href={packageUrl} data-sveltekit-reload download><Icon name="download" size={17}/>DATEV-Paket herunterladen</a>{#if !record.import_confirmed_at}<p class="quiet">Hat die Kanzlei das Paket eingelesen, bestätigen Sie das hier. Erst dann gilt die Übergabe als abgeschlossen.</p>{/if}
   {:else}<p class="quiet">Das Paket gibt es noch nicht. Prüfen Sie den Zeitraum und erzeugen Sie dann den Stapel.</p>{/if}
   {#if record.import_confirmed_at}<p class="settled"><Icon name="check" size={18}/>{`Von der Kanzlei eingelesen, bestätigt am ${display(record.import_confirmed_at, 'date')}`}</p>{/if}
-  {#if exportItems.length}<div class="table-scroll" use:scrollRegion={'Beträge'}><table class="data-table"><thead><tr><th scope="col">Beleg</th><th scope="col" class="number">Betrag</th><th scope="col">Konto</th><th scope="col">Gegenkonto</th><th scope="col">Steuerschlüssel</th></tr></thead><tbody>{#each exportItems as item}<tr><td>{#if sourceUrl(item)}<a class="text-link" href={sourceUrl(item)}>{sourceName(item)}</a>{:else}{sourceName(item)}{/if}</td><td class="number">{currencyAmount(item.amount, item.currency || 'EUR')}</td><td>{item.account || 'Fehlt'}</td><td>{item.counter_account || 'Fehlt'}</td><td>{item.tax_key || 'Ohne'}</td></tr>{/each}</tbody></table></div>{/if}
+  {#if exportItems.length}<div class="table-scroll bookings" use:scrollRegion={'Beträge'}><table class="data-table"><thead><tr><th scope="col">Beleg</th><th scope="col" class="number">Betrag</th><th scope="col">Konto</th><th scope="col">Gegenkonto</th><th scope="col">Steuerschlüssel</th></tr></thead><tbody>{#each exportItems as item}<tr><td>{#if sourceUrl(item)}<a class="text-link" href={sourceUrl(item)}>{sourceName(item)}</a>{:else}{sourceName(item)}{/if}</td><td class="number">{currencyAmount(item.amount, item.currency || 'EUR')}</td><td data-label="Konto">{item.account || 'Fehlt'}</td><td data-label="Gegenkonto">{item.counter_account || 'Fehlt'}</td><td data-label="Steuerschlüssel">{item.tax_key || 'Ohne'}</td></tr>{/each}</tbody></table></div>{/if}
 </section>
 {:else if slug === 'dunning'}<section class="panel money-part" aria-labelledby="money-part">
   <header class="panel-header"><h2 id="money-part">{reminder ? reminder.party_name : 'Zahlungserinnerung'}</h2></header>
@@ -84,7 +84,7 @@
   {#if record.blocked}<div class="notice warning"><Icon name="lock"/><div>{`Gesperrt, es wird nicht weiter gemahnt.${record.notes ? ` Grund: ${record.notes}` : ''}`}</div></div>{/if}
   {#if record.status === 'closed' && record.notes}<p>{`Beendet: ${record.notes}`}</p>{/if}
   {#if dunningEvents.length}<ul>{#each dunningEvents as event}<li class="letter"><span class="what"><strong>{Number(event.stage) > 1 ? `${event.stage}. Mahnschreiben` : 'Zahlungserinnerung'}</strong><span>{`Erstellt am ${display(event.created_at, 'date')}${event.snapshot?.next_due_date ? `, zahlbar bis ${display(event.snapshot.next_due_date, 'date')}` : ''}`}</span></span>{#if event.document_id}<a class="btn small" href={`/api/v1/documents/${event.document_id}/download?inline=1`} target="_blank" rel="noreferrer" data-sveltekit-reload><Icon name="file" size={17}/>PDF ansehen</a>{:else}<span class="quiet">PDF wird erstellt</span>{/if}</li>{/each}</ul>
-    {#if record.document_id && canMail}<p class="quiet">Das Schreiben geht nicht von selbst raus. Drucken Sie es aus oder senden Sie es als E-Mail. Die nächste Mahnung ist möglich, sobald die Frist abgelaufen ist.</p><button class="btn" type="button" aria-expanded={mailOpen} aria-controls="reminder-mail" onclick={() => (mailOpen = !mailOpen)}><Icon name="mail" size={17}/>Per E-Mail senden</button>{#if mailOpen}<div id="reminder-mail"><EmailOutbox data={mailData} start={mailStart}/></div>{/if}{/if}
+    {#if record.document_id && canMail}<p class="quiet">Das Schreiben geht nicht von selbst raus. Drucken Sie es aus oder senden Sie es als <span class="whole">E-Mail</span>. Die nächste Mahnung ist möglich, sobald die Frist abgelaufen ist.</p><button class="btn" type="button" aria-expanded={mailOpen} aria-controls="reminder-mail" onclick={() => (mailOpen = !mailOpen)}><Icon name="mail" size={17}/>Per E-Mail senden</button>{#if mailOpen}<div id="reminder-mail"><EmailOutbox data={mailData} start={mailStart}/></div>{/if}{/if}
   {:else}<p class="quiet">Noch kein Schreiben erstellt.</p>{/if}
 </section>{/if}
 
@@ -98,4 +98,12 @@
   .what { display: grid; min-width: 0; line-height: 1.45; overflow-wrap: anywhere; } .what strong { font-weight: 600; } .what > span { color: var(--muted); font-size: var(--type-note); } .what .warn { color: var(--warning); } .amount { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
   @media (hover: hover) { li a:not(.btn):hover strong { color: var(--forest); } }
   @media (max-width: 600px) { li a:not(.btn) { grid-template-columns: minmax(0, 1fr) auto; } li a:not(.btn) > :global(.status) { grid-row: 2; } .amount { grid-column: 2; grid-row: 1; } }
+  .whole, .bookings td:first-child { white-space: nowrap; }
+  /* On the phone one booking takes two rows: voucher and amount, below them the accounts. */
+  @media (max-width: 600px) {
+    .bookings thead { display: none; } .bookings :is(table, tbody) { display: block; width: 100%; min-width: 0; }
+    .bookings tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; gap: 6px 16px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+    .bookings td { display: block; min-width: 0; padding: 0; border: 0; } .bookings .number + td[data-label] { padding-left: 0; } .bookings td:first-child { grid-column: 1 / 3; font-weight: 600; } .bookings .number { font-weight: 600; }
+    .bookings td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: var(--type-note); }
+  }
 </style>

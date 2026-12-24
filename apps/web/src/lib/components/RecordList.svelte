@@ -1,6 +1,6 @@
 <script lang="ts">
-  import {onMount,untrack,type Component} from 'svelte';
-  import {afterNavigate,goto,replaceState} from '$app/navigation';
+  import {onMount,untrack} from 'svelte';
+  import {afterNavigate,goto} from '$app/navigation';
   import {page} from '$app/state';
   import {activeStatusGroup,isActiveStatus} from '@schubert/contracts';
   import {ownTaskRoles} from '@schubert/domain';
@@ -27,10 +27,8 @@
   import RecordPictures from './list/RecordPictures.svelte';
   import RecordPreview from './list/RecordPreview.svelte';
   import RecordTable from './list/RecordTable.svelte';
+  import SlabStore from './stock/SlabStore.svelte';
   import ViewSwitch from './ui/ViewSwitch.svelte';
-  /** Areas with their own picture of the work; the plain list stays one click away. */
-  const docks=import.meta.glob('./stock/SlabStore.svelte',{eager:true,import:'default'}) as Record<string,Component<{data:AppData;oncreate?:()=>void}>>;
-  const SlabStore=docks['./stock/SlabStore.svelte'];
   type View={name:string;q:string;status:string;filters?:Record<string,string>};
   let {data}:{data:AppData}=$props();
   let query=$state(''),status=$state(''),selected:string[]=$state([]),editor=$state(false),editorInitial:Row=$state({}),activeAction:Action|null=$state(null),actionRows:Row[]=$state([]);
@@ -70,7 +68,7 @@
   function filterHref(params:URLSearchParams){const applied=new URLSearchParams([...params].filter(([key,value])=>filterKeys.includes(key)&&value!==''));applied.sort();return '/'+slug+(applied.size?'?'+applied:'');}
   const viewHref=(view:View)=>filterHref(new URLSearchParams(view.filters??{q:view.q,status:view.status}));
   const currentViewHref=$derived(filterHref(listParams()));
-  function nextHref(){const params=listParams();params.set('cursor',String(data.summary?.nextCursor||''));return listHref(params);}
+  function nextHref(){const params=listParams();params.set('cursor',String(data.summary?.nextCursor||''));if(look==='board')params.set('view','board');return listHref(params);}
   /** Everything off; the calendar keeps its period and person. */
   function resetHref(){const params=new URLSearchParams();if(slug==='dispatch')for(const key of ['mode','date','employee_id']){const value=param(key);if(value)params.set(key,value);}return listHref(params);}
   const exportFilters=$derived(new URLSearchParams({kind:slug,...Object.fromEntries([...normalizedFilters()].filter(([key])=>filterKeys.includes(key)))}));
@@ -126,7 +124,8 @@
   const looks=$derived(looksFor(slug));
   let preferred=$state<Look>('list');
   const look=$derived.by<Look>(()=>{const asked=param('view') as Look;return looks.includes(asked)?asked:looks.includes(preferred)?preferred:'list';});
-  const docked=$derived(slug==='dispatch'||slug==='stock'&&!!SlabStore),plainList=$derived(!docked||param('view')==='list');
+  /** Areas with their own picture of the work; the plain list stays one click away. */
+  const docked=$derived(['dispatch','stock'].includes(slug)),plainList=$derived(!docked||param('view')==='list');
   function show(value:Look){
     preferred=value;try{localStorage.setItem(`schubert-look:${data.user?.id}:${slug}`,value);}catch{/* the choice then lasts until the page is left */}
     selecting=false;selected=[];previewId='';
@@ -170,7 +169,7 @@
     const order=requested.searchParams.get('purchase_order_id')??'';receivingOrder=slug==='stock'&&/^[a-f0-9-]{36}$/i.test(order)?order:'';
     if(canCreate)openEditor(data.summary?.createInitialValues||{});else if(canUpload)uploading=true;
     // History availability must not prevent working in the already opened editor.
-    void replaceState(consumed,page.state).catch(()=>{});
+    void goto(consumed,{shallow:true,replace:true,state:page.state}).catch(()=>{});
   }));
   /** Set while a slab is created from a delivery that is being booked. */
   let receivingOrder=$state('');
@@ -207,7 +206,7 @@
 {#if !rows.length&&!filtered&&!createBlocked}<WorkflowGuide {data}/>{/if}
 {#if slug==='credit-offsets'}<CreditOffset {data}/>{/if}
 {#if canUpload&&(uploading||!rows.length&&!filtered)}<UploadPanel {data} importMode={slug!=='documents'} entityType={uploadCustomer?'customers':undefined} entityId={uploadCustomer?.id} entityName={uploadCustomer?.name}/>{/if}
-{#if slug==='dispatch'}<DispatchCalendar {data} oncreate={canCreate?createDispatch:undefined}/>{:else if slug==='stock'&&SlabStore}<SlabStore {data} oncreate={canCreate?()=>openEditor():undefined}/>{/if}
+{#if slug==='dispatch'}<DispatchCalendar {data} oncreate={canCreate?createDispatch:undefined}/>{:else if slug==='stock'}<SlabStore {data} oncreate={canCreate?()=>openEditor():undefined}/>{/if}
 {#if plainList}<section class="records-workspace" aria-label={module.label}>
   <div class="tools">
     <form class="find" onsubmit={search} role="search">
@@ -246,7 +245,7 @@
   </div>{/if}
   {#if rows.length}
     {#if look==='pictures'}<RecordPictures {data} {module} rows={ordered} {today} {may}/>
-    {:else if look==='board'}<RecordBoard {data} {module} rows={ordered} states={[...new Set([...workflow,...Object.keys(statusCounts)])]} counts={statusCounts} {today} {may} {actionsFor} onaction={(action,row)=>start(action,[row])} statusHref={value=>hrefWith({status:value})}/>
+    {:else if look==='board'}<RecordBoard {data} {module} rows={ordered} states={[...new Set([...workflow,...Object.keys(statusCounts)])]} counts={statusCounts} filtered={!!param('status')} {today} {may} {actionsFor} onaction={(action,row)=>start(action,[row])} statusHref={value=>hrefWith({status:value})}/>
     {:else}<div class="layout" class:previewing={!!preview}>
       <div class="record-rows">
         <RecordTable {data} {module} rows={ordered} {columns} {today} {may} {selecting} {selected} previewId={preview?.id??''} ontoggle={toggle} onall={checked=>selected=checked?rows.map(row=>row.id):[]} onpreview={previewable&&!selecting?row=>previewId=row?.id??'':undefined}/>
@@ -255,11 +254,12 @@
       {#if preview}<div class="aside"><RecordPreview {data} {module} row={preview} {columns} {today} {may} onclose={closePreview}/></div>{/if}
     </div>{/if}
   {:else}<div class="empty-state">
-    <h3>{filtered?'Dazu gibt es keinen Eintrag':showsArchive?'Das Archiv ist leer':'Hier ist noch nichts angelegt'}</h3>
+    <h2>{filtered?'Dazu gibt es keinen Eintrag':showsArchive?'Das Archiv ist leer':'Hier ist noch nichts angelegt'}</h2>
     <p>{filtered?'Vielleicht ist das Wort anders geschrieben, oder ein Filter ist zu eng.':canCreate?`Mit „${createLabel}“ legen Sie den ersten Eintrag an.`:canUpload?'Laden Sie oben die erste Datei hoch.':emptyHint}</p>
     {#if filtered}<a class="btn" href={resetHref()}>Alle Filter aufheben</a>{:else if canCreate}<button class="btn primary" onclick={()=>openEditor()}><Icon name="plus" size={18}/>{createLabel}</button>{/if}
   </div>{/if}
   {#if param('cursor')||data.summary?.hasMore}<nav class="pages" aria-label="Weitere Seiten">
+    {#if look==='board'}<p>Die Tafel zeigt {rows.length} Einträge auf einmal, die neuesten zuerst.</p>{/if}
     {#if param('cursor')}<a class="btn" href={currentViewHref}>Zum Anfang</a>{/if}
     {#if data.summary?.hasMore}<a class="btn" href={nextHref()}>{look==='board'?'Weitere Einträge':'Nächste 25 Einträge'}<Icon name="chevron" size={17}/></a>{/if}
   </nav>{/if}
@@ -297,7 +297,8 @@
   .about p { max-width: 80ch; }
   .layout { margin-top: 14px; }
   .record-rows { container: records / inline-size; min-width: 0; }
-  .pages { display: flex; justify-content: center; gap: 10px; padding: 26px 0 0; }
+  .pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 26px 0 0; }
+  .pages p { flex: 1 0 100%; color: var(--muted); text-align: center; }
   .selection { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; margin: 18px 0 0; padding: 12px 16px; background: var(--surface-raised); box-shadow: var(--bevel), var(--overlay-shadow); }
   .selection p { color: var(--ink); font-weight: 600; }
   .bulk { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

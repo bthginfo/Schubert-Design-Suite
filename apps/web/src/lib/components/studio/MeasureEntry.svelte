@@ -20,6 +20,7 @@
     return true;
   }
   function keys(event: KeyboardEvent) {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') return;
     event.stopPropagation();
     if (event.key === 'Escape') { event.preventDefault(); done = true; onclose(true); }
     if (event.key === 'Enter') { event.preventDefault(); if (take()) { done = true; onclose(true); } }
@@ -32,7 +33,7 @@
 
 <div class="measure-entry" role="group" aria-label={name} style="left:{left}px;top:{top}px" bind:offsetWidth={own} bind:offsetHeight={tall} onfocusout={leave}>
   <label for={uid}>{name}</label>
-  <span class="field" class:wrong={!!problem}><input id={uid} type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" readonly={!!reason} bind:value={draft} oninput={() => problem = ''} onkeydown={keys} aria-invalid={!!problem} aria-describedby={problem || reason ? uid + '-note' : undefined} {@attach ready}/><span aria-hidden="true">{unit}</span></span>
+  <span class="number" class:wrong={!!problem}><input id={uid} type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" readonly={!!reason} bind:value={draft} oninput={() => problem = ''} onkeydown={keys} aria-invalid={!!problem} aria-describedby={problem || reason ? uid + '-note' : undefined} {@attach ready}/><span aria-hidden="true">{unit}</span></span>
   {#if problem}<p id={uid + '-note'} role="alert">{problem}</p>{:else if reason}<p id={uid + '-note'} class="reason">{reason}</p>{/if}
 </div>
 
@@ -41,10 +42,10 @@
   .measure-entry:has(p) { width: 272px; }
   @keyframes entry-in { from { opacity: 0; } }
   label { color: var(--muted); font-size: var(--type-note); line-height: 1.3; }
-  .field { display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 48px; padding: 0 12px; border-radius: var(--radius-control); background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--forest); }
-  .field.wrong { box-shadow: inset 0 0 0 2px var(--danger); }
+  .number { display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 48px; padding: 0 12px; border-radius: var(--radius-control); background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--forest); }
+  .number.wrong { box-shadow: inset 0 0 0 2px var(--danger); }
   input { flex: 1; width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 600 1.25rem/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
   input:read-only { color: var(--muted); }
-  .field span { color: var(--muted); font-size: 1rem; }
+  .number span { color: var(--muted); font-size: 1rem; }
   p { margin: 4px 0 0; color: var(--danger); font-size: var(--type-note); line-height: 1.4; } .reason { color: var(--muted); }
 </style>

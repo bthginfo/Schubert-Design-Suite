@@ -35,6 +35,16 @@ export function instantOf({day, minutes}: Clock) {
   for (let pass = 0; pass < 2; pass++) instant = wanted - (wallClock(instant) - Math.floor(instant / 1000) * 1000);
   return new Date(instant);
 }
+/** What a field for day and time shows. Times are Berlin times everywhere in the suite, also on a device that is set to another zone. */
+export function fieldTime(value: string | number | Date) {
+  const {day, minutes} = clockOf(value);
+  return `${day}T${timeText(minutes)}`;
+}
+/** The instant behind what somebody entered in such a field. */
+export function timeFromField(text: string) {
+  const [, day, hours, minutes] = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::\d{2})?$/.exec(text) ?? [];
+  return (day ? instantOf({day, minutes: Number(hours) * 60 + Number(minutes)}) : new Date(text)).toISOString();
+}
 export function shiftClock(clock: Clock, days: number, minutes = 0): Clock {
   const total = clock.minutes + minutes, carry = Math.floor(total / DAY);
   const date = new Date(clock.day + 'T12:00:00Z');

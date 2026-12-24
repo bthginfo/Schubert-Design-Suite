@@ -55,9 +55,9 @@
         </button>
       </li>
     {/each}{#if item.open}{#each edgesOf(item.pieces) as instant, edge (edge)}
-      <li class="edge" class:held={held?.id === item.id && held.edge === edge} role="presentation" style="left:{at(minuteOn(day, instant))}%" onpointerdown={event => grab(event, recordings.find(other => other.id === item.id)!, edge)}>{#if held?.id === item.id && held.edge === edge}<b>{timeText(minuteOn(day, instant) % 1440)}</b>{/if}</li>
+      <li class="edge" class:held={held?.id === item.id && held.edge === edge} aria-hidden="true" style="left:{at(minuteOn(day, instant))}%" onpointerdown={event => grab(event, recordings.find(other => other.id === item.id)!, edge)}>{#if held?.id === item.id && held.edge === edge}<b>{timeText(minuteOn(day, instant) % 1440)}</b>{/if}</li>
     {/each}{/if}{/each}
-    {#if hint}<li class="hint" role="presentation" style="left:{at(hint.from)}%;width:{at(hint.to) - at(hint.from)}%">{timeText(hint.from)}–{timeText(hint.to)}</li>{/if}
+    {#if hint}<li class="hint" aria-hidden="true" style="left:{at(hint.from)}%;width:{at(hint.to) - at(hint.from)}%">{timeText(hint.from)}–{timeText(hint.to)}</li>{/if}
   </ol>
   {#if present > axis.from && present < axis.to}<i class="now" style="left:{at(present)}%"></i>{/if}
 </div>

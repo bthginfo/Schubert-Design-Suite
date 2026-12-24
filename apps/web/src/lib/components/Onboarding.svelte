@@ -7,7 +7,6 @@
  import {tourSteps,tourNeighbour,tourResumeIndex,tourPosition,TOUR_VERSION,type TourRect,type TourScope} from '#lib/client/onboarding-tour.ts';
  import type {AppData,Row} from '#lib/client/types.ts';
  import {defaultAppearance,type Appearance} from '@schubert/contracts';
- import Icon from './Icon.svelte';
  import AppearancePicker from './AppearancePicker.svelte';
  let {data}:{data:AppData}=$props();
  const steps=$derived(tourSteps(data.context?.permissions??[],data.context?.role));
@@ -72,8 +71,8 @@
    {#if !onRoute||retryRoute}<p class="tour-hint">Sie sind auf einer anderen Seite. Öffnen Sie die Station, um die Hervorhebung zu sehen.</p><button class="btn" disabled={busy} onclick={async()=>{busy=true;error='';try{await locate();}catch{error='Die Seite konnte nicht geöffnet werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.';}finally{busy=false;await focusError();}}}>Station öffnen</button>{/if}
    {#if error}<p bind:this={errorNode} class="field-error tour-error" role="alert" tabindex="-1">{error}</p><button class="text-link" onclick={()=>{closed=true;dialog.close();}}>Ohne Speichern schließen</button>{/if}
   </div>
-  <footer>{#if index>0}<button class="btn" disabled={busy} onclick={()=>move(tourNeighbour(steps,index,-1,scope))}>Zurück</button>{/if}<button class="btn primary" disabled={busy||(!onRoute&&index>0)} onclick={()=>index===steps.length-1?finish('completed'):move(tourNeighbour(steps,index,1,scope))}>{busy?'Wird gespeichert …':index===0?'Tour starten':index===steps.length-1?'Einführung abschließen':'Weiter'}<Icon name={index===steps.length-1?'check':'arrow'} size={18}/></button></footer>
-  {#if index>0&&index<steps.length-1&&onRoute}<button class="tour-explore text-link" disabled={busy} onclick={()=>finish('deferred')}>Hier selbst ausprobieren<Icon name="arrow" size={15}/></button>{/if}
+  <footer>{#if index>0}<button class="btn" disabled={busy} onclick={()=>move(tourNeighbour(steps,index,-1,scope))}>Zurück</button>{/if}<button class="btn primary" disabled={busy||(!onRoute&&index>0)} onclick={()=>index===steps.length-1?finish('completed'):move(tourNeighbour(steps,index,1,scope))}>{busy?'Wird gespeichert …':index===0?'Tour starten':index===steps.length-1?'Einführung abschließen':'Weiter'}</button></footer>
+  {#if index>0&&index<steps.length-1&&onRoute}<button class="tour-explore text-link" disabled={busy} onclick={()=>finish('deferred')}>Hier selbst ausprobieren</button>{/if}
  </section>
 </dialog>
 <style>

@@ -51,7 +51,7 @@
         <p>Das Angebot selbst ist gespeichert und unverändert.{#if permitted(data, "system")}{" "}<a class="text-link" href={`/jobs/${output.job?.id}`}>Erstellung prüfen und erneut starten</a>{:else}{" "}Bitte sagen Sie der technischen Administration Bescheid. Sie kann die Erstellung erneut starten.{/if}</p></div></div>
     {:else}<p>Zu dieser Version gibt es noch kein PDF.</p>{/if}
     <div class="inline-actions">
-      {#if pdfHref}<a class="btn primary" href={pdfHref} target="_blank" rel="noreferrer" data-sveltekit-reload><Icon name="file" size={17} />PDF ansehen</a>{/if}
+      {#if pdfHref}<a class="btn" href={pdfHref} target="_blank" rel="noreferrer" data-sveltekit-reload><Icon name="file" size={17} />PDF ansehen</a>{/if}
       {#if canMail}<button class="btn" type="button" aria-expanded={mailOpen} aria-controls="quote-mail" onclick={() => (mailOpen = !mailOpen)}><Icon name="mail" size={17} />Per E-Mail senden</button>{/if}
       {#if working}<button class="btn" type="button" disabled={refreshing} onclick={refresh}><Icon name="refresh" size={17} />Stand aktualisieren</button>{/if}
     </div>

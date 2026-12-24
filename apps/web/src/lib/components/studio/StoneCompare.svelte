@@ -10,7 +10,7 @@
   const name = (material: any) => String(material.name ?? 'Ohne Bezeichnung').replace(/\s*·\s*Katalogreferenz$/, '');
   const facts = (material: any) => [material.properties?.stoneType, material.properties?.origin].filter(Boolean).join(', ');
   const sides = $derived(pair.map(material => {
-    let card = null; try { card = localPlanCard(applyOperations(snapshot, [{ type: 'set_stone_spec', elementId, materialSpecVersionId: material.id }]), [...materials, material], { joints: 60 }); } catch { /* The names still help to decide. */ }
+    let card = null; try { card = localPlanCard(applyOperations(snapshot, [{ type: 'set_stone_spec', elementId, materialSpecVersionId: material.id }]), [...materials, material], { joints: 60, text: true }); } catch { /* The names still help to decide. */ }
     return { material, card, hint: stoneAppearance(material).hint };
   }));
   let close: HTMLButtonElement;

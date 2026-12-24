@@ -40,6 +40,10 @@
     return text.words.map((row,index)=>{let x=(text.align==='center'?-widths[index]!/2:text.align==='right'?-widths[index]!:0)*scale;const y=Math.round((text.words.length-1-index)*advance+text.heightMm*.42);return row.map(word=>{const w=word*letter*scale,d=`M${Math.round(x)} ${-y}h${Math.round(w)}`;x+=w+letter*.7*scale;return d;}).join('');}).join('');
   }
   const matrix=(values:number[])=>`matrix(${values.join(' ')})`;
+  /** A card made with its wording (`{text:true}`) shows it in its own letters, because somebody reads and approves it there. */
+  const worded=$derived(fine&&!!card?.texts.some(text=>text.rows?.length));
+  let Letters=$state.raw<typeof import('./studio/PictureLetters.svelte').default|null>(null);
+  $effect(()=>{if(worded&&!Letters)void import('./studio/PictureLetters.svelte').then(module=>{Letters=module.default;}).catch(()=>{});});
 </script>
 
 <span class={['plan-image',size,card?.view,{section:!!section}]} data-morph={morph} role={label?'img':undefined} aria-label={label||undefined} aria-hidden={label?undefined:'true'}>
@@ -75,7 +79,7 @@
           <g transform={matrix(part.at)}>{#each objectSymbol(part.shape,part.w,part.h,card.view) as piece}<path class="object {piece.tone}" d={piece.d} fill={piece.tone==='body'?objectColor(part.shape,part.color):undefined}/>{/each}</g>
         {:else}<path class={part.as} d={part.d}/>{/if}
       {/each}
-      {#each card.texts as text}<g transform={matrix(text.at)}><path class="letters" d={strokes(text)} stroke={text.color??inscriptionPreviewDefaults.color} stroke-width={text.heightMm*.42}/></g>{/each}
+      {#each card.texts as text}<g transform={matrix(text.at)}>{#if worded&&Letters&&text.rows}<Letters {text}/>{:else}<path class="letters" d={strokes(text)} stroke={text.color??inscriptionPreviewDefaults.color} stroke-width={text.heightMm*.42}/>{/if}</g>{/each}
     </svg>
   {:else if fallback}{@render fallback()}
   {:else}

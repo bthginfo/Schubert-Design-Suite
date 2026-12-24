@@ -110,7 +110,7 @@
 
 <style>
   .assign { max-width: 820px; }
-  .modal-body { display: grid; gap: 22px; }
+  .modal-body { display: grid; grid-auto-rows: max-content; gap: 22px; }
   .modal-body .notice { margin: 0; }
   .when { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: end; }
   .stepper { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 6px; }

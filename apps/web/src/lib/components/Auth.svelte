@@ -1,7 +1,7 @@
 <script lang="ts">
   import {onMount} from 'svelte';
   import {page} from '$app/state';
-  import {replaceState} from '$app/navigation';
+  import {goto} from '$app/navigation';
   import {request} from '#lib/client/api.ts';
   import type {AppData} from '#lib/client/types.ts';
   import slab from '#lib/styles/slab.webp';
@@ -42,7 +42,7 @@
       if(mode==='reset'&&!setup){
         if(password!==repeatedPassword)throw new Error('Die beiden Passwörter stimmen noch nicht überein.');
         await request('/api/auth/reset-password',{newPassword:password,token});
-        password='';repeatedPassword='';mode='login';notice='Ihr Passwort wurde geändert. Melden Sie sich mit Ihrem persönlichen Zugang an.';replaceState('/login',{});return;
+        password='';repeatedPassword='';mode='login';notice='Ihr Passwort wurde geändert. Melden Sie sich mit Ihrem persönlichen Zugang an.';void goto('/login',{shallow:true,replace:true});return;
       }
       if(setup)await request('/api/v1/setup',{token,name,email,password,companyName});
       await request('/api/auth/sign-in/email',{email,password});

@@ -31,6 +31,9 @@
   const choices = $derived(planChoices(visible).filter(choice => choice.item.snapshot || choice.item.inscriptions?.length)), choice = $derived(choices.find(item => item.id === proposal) ?? choices[0]), plan = $derived(choice?.item);
   const texts = $derived((plan?.inscriptions ?? []).map((text: Row) => ({id: String(text.id), lines: letteringLines(String(text.text ?? ''))})).filter((text: {lines: string[]}) => text.lines.length));
   const parts = $derived(plan?.snapshot ? planParts(plan.snapshot, materials) : []), objects = $derived(planObjects(plan?.snapshot));
+  /** A published design never changes. The view keeps the same objects after every message, otherwise it would build the whole stone again. */
+  let held: {id: string; snapshot: any; materials: Row[]} | null = null;
+  const scene = $derived.by(() => !plan?.snapshot ? null : held?.id === plan.id ? held : (held = {id: String(plan.id), snapshot: plan.snapshot, materials}));
   const heading = $derived(plan?.order_title ? titleParts(String(plan.order_title)) : {lead: 'Ihr Entwurf', rest: ''});
   const offers = $derived(visible.filter(item => item.entity_type === 'quote' && !['replaced', 'closed'].includes(item.state)));
   const rest = $derived(visible.filter(item => !offers.includes(item) && !choices.some(entry => entry.item.id === item.id)));
@@ -53,7 +56,9 @@
     catch (cause) { writing = failure(cause, 'Die Nachricht konnte nicht gesendet werden.'); } finally { busy = false; }
   }
   const begin = (item: Row, kind: DeclarationKind) => { error = notice = ''; open = {item, kind}; };
-  async function declared(person: string) { const kind = open!.kind; sender = person || sender; open = null; notice = thanks(kind); await refreshAll().catch(() => {}); await tick(); said?.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); }
+  /** What a customer has written stays when the sheet is closed, until it has been sent. */
+  const drafts = new Map<string, string>(), draftOf = (step: {item: Row; kind: DeclarationKind}) => `${step.item.id}:${step.kind}`;
+  async function declared(person: string) { const kind = open!.kind; drafts.delete(draftOf(open!)); sender = person || sender; open = null; notice = thanks(kind); await tick(); said?.scrollIntoView({block: 'center', behavior: 'instant'}); said?.focus({preventScroll: true}); await refreshAll().catch(() => {}); }
   const doneAt = (item: Row, kind: StepKind) => item.declared?.find((row: Row) => row.kind === kind)?.received_at;
 </script>
 
@@ -79,12 +84,12 @@
   <header class="bar"><div><span class="brand-name">SCHUBERT</span><span class="brand-sub">Ihr Projektbereich</span></div><button class="btn ghost small" disabled={busy || !ready} onclick={logout}><Icon name="logout" size={17}/>Abmelden</button></header>
   <main>
     <div class="hello"><h1>{shared || !data.summary?.contactName ? 'Ihr Vorhaben' : `Guten Tag, ${data.summary.contactName}`}</h1><p>{openingLine(visible, value => display(value, 'gross_total'))}</p></div>
-    <div bind:this={said} role="status">{#if notice}<div class="notice info"><Icon name="check"/><div>{notice}</div></div>{/if}</div>
+    <div class="said" bind:this={said} role="status" tabindex="-1">{#if notice}<div class="notice info"><Icon name="check"/><div>{notice}</div></div>{/if}</div>
     {#if error && !open}<div class="notice error" role="alert"><Icon name="alert"/><div>{error}</div></div>{/if}
     {#if projects.length > 1}<div class="projects" role="group" aria-label="Vorhaben">{#each [{id: '', name: 'Alle Vorhaben'}, ...projects] as entry (entry.id)}<button type="button" class:active={project === entry.id} aria-pressed={project === entry.id} onclick={() => { project = entry.id; proposal = ''; }}>{entry.id ? titleParts(String(recordName(entry)).replace(/^\S*\d\S* · /, '')).lead : entry.name}</button>{/each}</div>{/if}
 
     {#if plan && choice}<section class="plan" aria-labelledby="plan-title">
-      <div class="view">{#if plan.snapshot}{#key plan.id}<PlanStage snapshot={plan.snapshot} {materials} name={publicationName(plan)}/>{/key}{/if}</div>
+      <div class="view">{#if scene}{#key scene.id}<PlanStage snapshot={scene.snapshot} materials={scene.materials} name={publicationName(plan)}/>{/key}{/if}</div>
       <div class="about">
         <header><h2 id="plan-title">{heading.lead}</h2>{#if heading.rest}<p>{heading.rest}</p>{/if}<p>{`${publicationName(plan)} vom ${longDay(plan.planned_at ?? plan.published_at)}`}</p></header>
         {#if choices.length > 1}<div class="projects" role="group" aria-label="Vorschläge">{#each choices as entry (entry.id)}<button type="button" class:active={entry.id === choice.id} aria-pressed={entry.id === choice.id} onclick={() => proposal = entry.id}>{entry.name}</button>{/each}</div>{/if}
@@ -111,7 +116,7 @@
 </div>
 {/if}
 
-{#if open}{#key open}<Declaration item={open.item} kind={open.kind} name={sender} {materials} onclose={() => open = null} ondone={declared}/>{/key}{/if}
+{#if open}{#key open}<Declaration item={open.item} kind={open.kind} name={sender} draft={drafts.get(draftOf(open))} {materials} onwrite={text => drafts.set(draftOf(open!), text)} onclose={() => open = null} ondone={declared}/>{/key}{/if}
 
 <style>
   .intro { margin: 10px 0 26px; font-size: 1.0625rem; line-height: 1.55; } .portal-login-form { display: grid; gap: 18px; } .portal-login-form .field { margin: 0; }
