@@ -33,6 +33,7 @@
   let { data }: { data: AppData } = $props();
   let section = $state<"help" | "chat" | "products">("help"),
     mobile = $state(false),
+    roomy = $state(false),
     headerHeight = $state(72), composerHeight = $state(180),
     optionsOpen = $state(false),
     expanded = $state(false);
@@ -50,9 +51,9 @@
         ? candidate
         : null;
     let trap: ReturnType<typeof focusTrap> | undefined;
-    const media = matchMedia("(max-width:760px)"),
+    const media = matchMedia("(max-width:760px)"), room = matchMedia("(min-width:1360px)"),
       update = () => {
-        mobile = media.matches;
+        mobile = media.matches; roomy = room.matches;
         if ((media.matches || enlarged) && !trap) trap = focusTrap(node);
         else if (!media.matches && !enlarged && trap) {
           trap.destroy();
@@ -61,11 +62,11 @@
       };
     update();
     if (!media.matches) node.querySelector<HTMLElement>("button")?.focus();
-    media.addEventListener("change", update);
+    media.addEventListener("change", update); room.addEventListener("change", update);
     return {
       update(value: boolean) { enlarged = value; update(); },
       destroy() {
-        media.removeEventListener("change", update);
+        media.removeEventListener("change", update); room.removeEventListener("change", update);
         trap?.destroy();
         void tick().then(() => {
           if (
@@ -387,6 +388,8 @@
       ? $studioAssistantContext
       : null,
   );
+  /** Beside the work from 1360 px on, where both have room. The planning studio makes room for the assistant by itself. */
+  const docked = $derived(roomy && !expandedChat && !(data.view === 'studio' && !!data.detail));
   const studioLoading=$derived(usePageContext&&data.view==='studio'&&!!data.detail&&!studioWork);
   const guardrails = $derived({
     preserveMeasurements,
@@ -528,7 +531,7 @@
               source.includeImage
                 ? "Text und vorbereitete Bildreferenz"
                 : "vorhandene Textauszüge",
-            ].join(" · "),
+            ].join(", "),
           ),
         },
       ];
@@ -905,6 +908,7 @@
       class="assistant-drawer"
       class:chat={section === "chat"}
       class:expanded={expandedChat}
+      class:docked
       role="dialog"
       aria-modal={mobile || expandedChat ? "true" : undefined}
       aria-label="Assistent"
@@ -918,12 +922,8 @@
       }}
     >
       <header class="assistant-header" bind:clientHeight={headerHeight}>
-        <div class="empty-icon" style="width:35px;height:35px;margin:0">
-          <Icon name="spark" size={18} />
-        </div>
-        <div>
-          <h2>Assistent</h2>
-        </div>
+        <Icon name="spark" size={20} />
+        <h2>Assistent</h2>
         <button
           class="icon-button"
           disabled={busy || recording || recordingStarting || transcribing || studioLoading}
@@ -980,13 +980,13 @@
           </div>
           <p>
             {studioWork.historic
-              ? "Historischer Stand · aktuellen Plan zum Bearbeiten öffnen"
+              ? "Früherer Stand. Zum Bearbeiten den aktuellen Plan öffnen."
               : studioWork.dirty
                 ? "Letzte Änderungen werden vor dem Senden gespeichert."
                 : "Aktueller gespeicherter Planstand"}{studioWork.selectedLabels
               .length
-              ? " · " + studioWork.selectedLabels.slice(0, 2).join(", ")
-              : " · gesamter Plan"}{studioWork.selectedLabels.length > 2
+              ? " Ausgewählt: " + studioWork.selectedLabels.slice(0, 2).join(", ")
+              : ""}{studioWork.selectedLabels.length > 2
               ? " + " + (studioWork.selectedLabels.length - 2) + " weitere"
               : ""}
           </p>
@@ -1001,9 +1001,9 @@
               >{guardrails.selectionOnly
                 ? "Nur Auswahl"
                 : "Gesamter Plan"}{preserveMeasurements
-                ? " · Maßwerte geschützt"
+                ? ", Maße geschützt"
                 : ""}{preserveWording && studioWork.kind === "memorial"
-                ? " · Wortlaut geschützt"
+                ? ", Wortlaut geschützt"
                 : ""}<Icon name="settings" size={14} /></button
             >
         </div>{/if}
@@ -1074,7 +1074,7 @@
               data-message-id={message.id}
             >
               <div class="chat-role">
-                {message.role === "user" ? "Sie" : "Assistent · KI"}
+                {message.role === "user" ? "Sie" : "Assistent (KI)"}
               </div>
               {#if message.role === "assistant"}<AssistantReply
                   text={message.text}
@@ -1102,7 +1102,7 @@
                       message.work.kind,
                       message.work.step,
                       message.work.presetId,
-                    )} · {message.work.selectedLabels?.join(", ") ||
+                    )}, {message.work.selectedLabels?.join(", ") ||
                       "gesamter Plan"}
                   </p>{/if}{#if proposalStale(message)}<p
                     class="reply-stale"
@@ -1120,10 +1120,10 @@
                   </p>{/if}{/if}{#if message.sources?.length}<p
                   class="field-help mt"
                 >
-                  Bewusst gewählte Quellen: {message.sources.join(" · ")}
+                  Bewusst gewählte Quellen: {message.sources.join(", ")}
                 </p>{/if}{#if message.proposal}<div class="assistant-proposal">
                   <h3>Änderungsvorschlag prüfen</h3>
-                  {#if message.proposal.validation?.planningTarget?.label}<p class="field-help">{message.proposal.validation.planningTarget.label} · Version {message.proposal.validation.planningTarget.baseVersion}</p>{/if}
+                  {#if message.proposal.validation?.planningTarget?.label}<p class="field-help">{message.proposal.validation.planningTarget.label}, Version {message.proposal.validation.planningTarget.baseVersion}</p>{/if}
                   {#if planPreviewNeeded(message) && !message.applied && !message.dismissed}
                     <button type="button" class="btn small mt" disabled={busy || message.previewLoading} onclick={() => loadPlanPreview(message)}>
                       <Icon name="grid" size={16} />{message.previewLoading ? "Planvorschau wird geladen …" : "Planvorschau laden"}
@@ -1135,7 +1135,7 @@
                     revision={message.planRevision}
                   />{/if}
                   {#if isAdmin}<details class="mt">
-                    <summary style="font-size:13px;cursor:pointer"
+                    <summary style="font-size: var(--type-note);cursor:pointer"
                       >Technische Details ansehen</summary
                     >
                     <pre>{JSON.stringify(
@@ -1150,7 +1150,7 @@
                   {#if message.proposal.validation?.blocking?.length && !message.applied && !message.dismissed}<div
                       class="notice error mt"
                     >
-                      <div><strong>Vor dem Übernehmen noch zu klären:</strong> {message.proposal.validation.blocking.join(" · ")}</div>
+                      <div><strong>Vor dem Übernehmen noch zu klären:</strong> {message.proposal.validation.blocking.join(", ")}</div>
                     </div>{/if}{#if message.applied}<p class="mt">
                       <Icon name="check" size={13} />{message.undone
                         ? "Änderung zurückgenommen und als neuer Stand gespeichert."
@@ -1200,7 +1200,7 @@
                 </div>{/if}
             </article>{/each}{#if busy}<p class="small muted" role="status">
               <Icon name="refresh" size={14} class="spin" />
-              {phaseLabel}{#if phase === "requesting" && elapsedSeconds >= 3}<span class="assistant-elapsed">· {elapsedSeconds} s</span>{/if}
+              {phaseLabel}{#if phase === "requesting" && elapsedSeconds >= 3}<span class="assistant-elapsed">{elapsedSeconds} s</span>{/if}
               {#if phase === "requesting" && elapsedSeconds >= 20}<span class="assistant-wait-hint">Größere Aufgaben brauchen bis zu zwei Minuten. Sie können abbrechen; dabei wird nichts geändert.</span>{/if}
             </p>{/if}{#if error}<div class="notice error" role="alert">
               <Icon name="alert" />
@@ -1212,7 +1212,7 @@
             {#if sources.length}<div class="assistant-attachments" aria-label="Anhänge dieser Nachricht">
               {#each sources as source, index (source.key)}<div class="assistant-attachment">
                 {#if source.preview?.status === "completed" && source.preview.document_id && source.preview.document_version_id}<img src={'/api/v1/documents/'+source.preview.document_id+'/download?version='+source.preview.document_version_id+'&inline=1'} alt={'Bildvorlage '+source.name}/>{:else}<Icon name="file" size={22}/>{/if}
-                <div><strong>{source.name || 'Quelle '+(index+1)}</strong><span role="status">{sourceReady(source) ? 'Bereit · wird mit Ihrer Nachricht gesendet' : source.working ? 'Wird vorbereitet …' : source.error || 'Vorbereitung prüfen'}</span></div>
+                <div><strong>{source.name || 'Quelle '+(index+1)}</strong><span role="status">{sourceReady(source) ? 'Bereit, wird mit Ihrer Nachricht gesendet' : source.working ? 'Wird vorbereitet …' : source.error || 'Vorbereitung prüfen'}</span></div>
                 <button type="button" class="icon-button" aria-label={'Anhang '+(index+1)+' prüfen'} onclick={()=>optionsOpen=true}><Icon name="settings" size={16}/></button>
                 <button type="button" class="icon-button" aria-label={'Anhang '+(index+1)+' entfernen'} disabled={busy} onclick={()=>sourcePicker?.remove(source)}><Icon name="close" size={16}/></button>
               </div>{/each}
@@ -1304,9 +1304,9 @@
                         ? "Die nächste Nachricht wird gründlicher geprüft. Das dauert länger und kostet mehr."
                         : "Für schwierige Planungsfragen können Sie eine gründlichere Prüfung einschalten. Sie dauert länger und kostet mehr."}
                     </p>{/if}{#if isAdmin && chosenProfile?.model}<p class="field-help mt">
-                      Für die Administration: Modell {chosenProfile.model} · höchstens {dollars(
+                      Für die Administration: Modell {chosenProfile.model}, höchstens {dollars(
                         chosenProfile.maxRequestCost,
-                      )} je Anfrage{designContext ? "" : " · einfache Bedienfragen laufen mit geringerem Aufwand"}.
+                      )} je Anfrage{designContext ? "" : ". Einfache Bedienfragen laufen mit geringerem Aufwand"}.
                     </p>
                     <details class="mt">
                       <summary class="field-help">Kostenrahmen ansehen</summary>
@@ -1373,62 +1373,64 @@
 
 <style>
   .assistant-header { flex-shrink: 0; padding: 16px 20px; gap: 10px; }
-  .assistant-header h2 { font-size: 16px; letter-spacing: -.01em; }
-  .assistant-header p { font-size:14px; }
-  .assistant-header > div:nth-child(2) { flex: 1; min-width: 0; }
+  .assistant-header h2 { font-size: 1.125rem; }
+  .assistant-header p { font-size: var(--type-note); }
+  .assistant-header > h2 { flex: 1; min-width: 0; } .assistant-header > :global(svg) { flex: none; color: var(--forest); }
   .assistant-header > .icon-button { flex: none; margin-left: 0; width: 44px; height: 44px; }
   .companion-tabs { display: flex; gap: 4px; padding: 0 18px 10px; flex: none; }
-  .companion-tabs button { display: flex; justify-content: center; align-items: center; gap: 8px; flex: 1; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 14px; min-height: 44px; padding: 10px; }
+  .companion-tabs button { display: flex; justify-content: center; align-items: center; gap: 8px; flex: 1; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: var(--type-note); min-height: 44px; padding: 10px; }
   .companion-tabs button[aria-pressed="true"] { background: var(--wash); color: var(--ink); font-weight: 550; }
   .companion-products { padding: 14px 24px 24px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .assistant-context-area { flex: 0 1 auto; min-height: 0; max-height: 35dvh; overflow-y: auto; overscroll-behavior: contain; }
   .chat-scope { padding: 2px 18px 11px; border-bottom: 1px solid var(--line-soft,var(--line)); flex: none; }
   .chat-scope-options { display:flex; flex-wrap:wrap; gap:4px; }
-  .chat-scope-options button { font:inherit; font-size:14px; min-height:44px; padding:0 10px; border:0; border-radius:9px; color:var(--muted); background:transparent; }
+  .chat-scope-options button { font:inherit; font-size: var(--type-note); min-height:44px; padding:0 10px; border:0; border-radius:9px; color:var(--muted); background:transparent; }
   .chat-scope-options button[aria-pressed="true"] { color:var(--forest); background:var(--accent-soft,var(--wash)); font-weight:600; }
   .chat-scope-options button:hover:not(:disabled) { background:var(--wash); color:var(--ink); }
-  .chat-scope-status { margin:5px 0 0; display:flex; gap:8px; align-items:flex-start; color:var(--muted); font-size:14px; line-height:1.5; }
-  .companion-page-context { display:flex; align-items:center; gap:10px; min-height:44px; padding-top:7px; color:var(--ink); font-size:14px; cursor:pointer; }
+  .chat-scope-status { margin:5px 0 0; display:flex; gap:8px; align-items:flex-start; color:var(--muted); font-size: var(--type-note); line-height:1.5; }
+  .companion-page-context { display:flex; align-items:center; gap:10px; min-height:44px; padding-top:7px; color:var(--ink); font-size: var(--type-note); cursor:pointer; }
   .companion-page-context input { flex:none; width:17px; height:17px; accent-color:var(--forest); }
   .companion-page-context span { min-width:0; }
-  .companion-page-context small { display:block; margin-top:2px; color:var(--muted); font-size:14px; line-height:1.5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .companion-page-context small { display:block; margin-top:2px; color:var(--muted); font-size: var(--type-note); line-height:1.5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .chat-scope-status :global(svg) { flex:none; margin-top:1px; }
   .chat-scope-status span { overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; }
   .chat-start { padding:14px 2px 8px; }
   .chat-start h3 { margin:0; font-size:clamp(20px,3vw,25px); letter-spacing:-.025em; font-weight:650; }
-  .chat-start p { margin:8px 0 15px; max-width:48ch; color:var(--muted); font-size:14px; line-height:1.6; }
+  .chat-start p { margin:8px 0 15px; max-width:48ch; color:var(--muted); font-size: var(--type-note); line-height:1.6; }
   .chat-prompts { display:flex; flex-wrap:wrap; gap:7px; }
-  .chat-prompts button { display:flex; gap:7px; align-items:center; min-height:44px; padding:7px 10px; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--ink); font:inherit; font-size:14px; text-align:left; }
+  .chat-prompts button { display:flex; gap:7px; align-items:center; min-height:44px; padding:7px 10px; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--ink); font:inherit; font-size: var(--type-note); text-align:left; }
   .chat-prompts button:hover { background:var(--wash); }
   .chat-prompts :global(svg) { color:var(--forest); flex:none; }
   .assistant-record-links { margin:12px 0 4px; border-top:1px solid var(--line); }
   .assistant-record-links a { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; min-height:44px; padding:7px 3px; border-bottom:1px solid var(--line); color:var(--ink); text-decoration:none; }
   .assistant-record-links a:hover { color:var(--forest); }
   .assistant-record-links strong,.assistant-record-links small { display:block; white-space:normal; overflow-wrap:anywhere; }
-  .assistant-record-links strong { font-size:14px; }
-  .assistant-record-links small { font-size:14px; color:var(--muted); }
+  .assistant-record-links strong { font-size: var(--type-note); }
+  .assistant-record-links small { font-size: var(--type-note); color:var(--muted); }
   .assistant-drawer { overflow: hidden; }
   .assistant-messages { min-height: 100px; flex: 1 1 200px; position: relative; padding: 20px 24px; overscroll-behavior: contain; }
-  .assistant-messages :global(.chat-message) { overflow-wrap: anywhere; white-space: normal; font-size: 15px; }
+  .assistant-messages :global(.chat-message) { overflow-wrap: anywhere; white-space: normal; font-size: 1rem; }
   .chat-body { white-space: pre-wrap; }
   .assistant-messages :global(.chat-message.user) { background: var(--wash); border: 0; border-radius: 12px 12px 3px 12px; padding: 14px 16px; }
   .assistant-messages :global(.chat-message.assistant) { padding-right: 0; }
-  .assistant-messages :global(.chat-role) { font-size:14px; text-transform: none; letter-spacing: 0; color: var(--muted); margin-bottom: 6px; }
-  .assistant-messages :global(.assistant-proposal) { border-radius:var(--radius-control); background: var(--paper); padding: 16px; border: 1px solid var(--line); }
+  .assistant-messages :global(.chat-role) { font-size: var(--type-note); text-transform: none; letter-spacing: 0; color: var(--muted); margin-bottom: 6px; }
+  /* The proposal is the one thing here that asks for a decision, so it lies on top. */
+  .assistant-messages :global(.assistant-proposal) { margin-top: 16px; padding: 18px; border: 0; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  .assistant-messages :global(.assistant-proposal > h3) { margin-bottom: 8px; color: var(--muted); font-family: var(--font-body, inherit); font-size: var(--type-note); font-weight: 500; }
   .assistant-input { position: static; display: flex; flex-direction: column; flex: none; padding: 12px 20px 16px; min-height: 0; max-height: none; overflow: visible; }
   .assistant-compose-fields { min-height: 0; }
   .assistant-input textarea#assistant-message { min-height: 64px; max-height: 150px; field-sizing: content; resize: vertical; overflow-y: auto; border-radius:var(--radius-control); font-size: 16px; line-height: 1.6; }
   .assistant-input-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin-top: 8px; padding: 0; }
-  .assistant-input-actions :global(.btn), .companion-options > summary { min-height: 44px; font-size: 14px; }
+  .assistant-input-actions :global(.btn), .companion-options > summary { min-height: 44px; font-size: var(--type-note); }
   .assistant-input-actions > .primary { margin-left: auto; }
-  .assistant-input > p { margin-top: 6px; font-size:14px; line-height: 1.5; }
+  .assistant-input > p { margin-top: 6px; font-size: var(--type-note); line-height: 1.5; }
   .assistant-attachment-input { position: absolute!important; width: 1px!important; height: 1px!important; min-height: 0!important; padding: 0!important; overflow: hidden!important; clip-path: inset(50%); white-space: nowrap; }
   .assistant-attachments { display: flex; flex-direction: column; gap: 6px; max-height: 146px; overflow: auto; margin-bottom: 8px; }
   .assistant-attachment { display: flex; align-items: center; gap: 10px; padding: 5px 8px; background: var(--wash); border-radius: 8px; min-width: 0; }
   .assistant-attachment > img { width: 48px; height: 48px; object-fit: contain; border-radius: 4px; background: white; }
   .assistant-attachment > div { flex: 1; min-width: 0; }
-  .assistant-attachment strong { display: block; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .assistant-attachment span { display: block; font-size:14px; line-height: 1.5; overflow-wrap: anywhere; }
+  .assistant-attachment strong { display: block; font-size: var(--type-note); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .assistant-attachment span { display: block; font-size: var(--type-note); line-height: 1.5; overflow-wrap: anywhere; }
   .assistant-attachment .icon-button { flex: none; min-width: 44px; min-height: 44px; }
   .companion-options { position: static; border: 0; padding: 0; margin: 0; }
   .companion-options > summary { display: flex; align-items: center; gap: 6px; padding: 8px 10px; cursor: pointer; color: var(--muted); border-radius: 8px; list-style: none; }
@@ -1436,30 +1438,30 @@
   .companion-options[open] > summary { background: var(--wash); color: var(--ink); }
   .companion-options-body { position: absolute; bottom: calc(var(--composer-height) + 8px); left: 12px; right: 12px; z-index: 5; max-height: min(560px, calc(100% - var(--composer-height) - var(--header-height) - 18px)); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius:var(--radius-control); box-shadow: 0 10px 35px #0003; padding: 16px; background: var(--paper); }
   .options-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-  .options-heading strong { font-size: 15px; }
+  .options-heading strong { font-size: 1rem; }
   .companion-options :global(.assistant-sources) { border-top: 0; margin: 0; }
   .companion-options :global(.assistant-source-body) { max-height: none; overflow: visible; }
   .assistant-model-choice details summary { cursor: pointer; min-height: 40px; }
   .assistant-context { flex: none; padding: 10px 22px; border-bottom: 1px solid var(--line); background: var(--accent-wash); color: var(--forest); }
   .assistant-context > div { display: flex; align-items: center; gap: 8px; }
   .assistant-context strong { font-weight: 600; }
-  .assistant-context p { margin: 5px 0 3px; font-size: 14px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
-  .assistant-context small { font-size:14px; line-height: 1.5; color: var(--muted); }
+  .assistant-context p { margin: 5px 0 3px; font-size: var(--type-note); line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+  .assistant-context small { font-size: var(--type-note); line-height: 1.5; color: var(--muted); }
   .assistant-boundaries { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius:var(--radius-control); white-space: normal; min-width: 0; }
-  .assistant-boundaries legend { font-size: 14px; font-weight: 600; padding: 0 5px; color: var(--ink); }
-  .assistant-scope-link { display: flex; align-items: center; gap: 8px; justify-content: space-between; width: 100%; min-height: 40px; font: inherit; font-size:14px; line-height: 1.5; text-align: left; color: var(--forest); border: 0; background: transparent; padding: 5px 0; }
+  .assistant-boundaries legend { font-size: var(--type-note); font-weight: 600; padding: 0 5px; color: var(--ink); }
+  .assistant-scope-link { display: flex; align-items: center; gap: 8px; justify-content: space-between; width: 100%; min-height: 40px; font: inherit; font-size: var(--type-note); line-height: 1.5; text-align: left; color: var(--forest); border: 0; background: transparent; padding: 5px 0; }
   .assistant-scope-link :global(svg) { flex: none; }
   .assistant-scope-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .assistant-boundaries label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--ink); }
+  .assistant-boundaries label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--type-note); color: var(--ink); }
   .assistant-boundaries input { width: 16px; height: 16px; accent-color: var(--forest); }
-  .assistant-boundaries > p, .reply-origin { font-size:14px; line-height: 1.6; }
+  .assistant-boundaries > p, .reply-origin { font-size: var(--type-note); line-height: 1.6; }
   .reply-origin { color: var(--muted); margin-top: 10px; white-space: normal; }
-  .reply-stale { font-size: 14px; line-height: 1.6; padding: 10px; background: var(--warning-wash); border-radius: 9px; color: var(--warning); white-space: normal; }
+  .reply-stale { font-size: var(--type-note); line-height: 1.6; padding: 10px; background: var(--warning-wash); border-radius: 9px; color: var(--warning); white-space: normal; }
   .proposal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .proposal-actions > .primary { flex-basis: 100%; }
   .proposal-actions > .btn { min-height: 44px; }
   .companion-density { padding: 0 24px; flex: none; }
-  .companion-density button { font: inherit; font-size: 14px; color: var(--muted); min-height: 40px; text-decoration: underline; text-underline-offset: 3px; }
+  .companion-density button { font: inherit; font-size: var(--type-note); color: var(--muted); min-height: 40px; text-decoration: underline; text-underline-offset: 3px; }
   @media (max-height:650px) { .companion-options-body { bottom:8px; max-height:calc(100% - var(--header-height) - 16px); } }
   @media (min-width:761px) {
     .assistant-overlay { display: none; }
@@ -1468,14 +1470,20 @@
     .assistant-drawer.chat { width: min(620px, calc(100vw - 44px)); }
     .assistant-drawer.expanded { inset: 24px 24px 24px auto; width: min(1000px, calc(100vw - 48px)); max-height: calc(100dvh - 48px); }
   }
+  /* With enough room the assistant is a column beside the work: the frame gives it the width, so it covers nothing. */
+  @media (min-width:1360px) {
+    .assistant-drawer.docked:not(.expanded) { inset: 0 0 0 auto; z-index: 28; width: var(--companion); max-height: none; border-left: 1px solid var(--line); border-radius: 0; background: var(--canvas); box-shadow: none; animation: none; }
+    .assistant-drawer.docked:not(.expanded) .assistant-header { min-height: var(--topbar); padding: 8px 12px 8px 20px; }
+    .assistant-drawer.docked:not(.expanded) .assistant-messages { padding-inline: 20px; }
+    .assistant-drawer.docked:not(.expanded) .companion-tabs { padding-top: 10px; }
+  }
   @media (max-width:760px) {
     .assistant-header { padding: 8px 12px; gap: 4px; }
     .assistant-header p, .assistant-resize, .assistant-input > p, .assistant-context small { display: none; }
-    .assistant-header h2 { font-size: 16px; }
     .companion-tabs { padding: 0 12px 6px; }
     .chat-scope { padding-inline:12px; }
     .assistant-context { padding: 8px 14px; }
-    .assistant-context p { font-size:14px; }
+    .assistant-context p { font-size: var(--type-note); }
     .assistant-input { padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
     .assistant-input textarea#assistant-message { font-size: 16px; max-height: 112px; }
     .assistant-input-actions { gap: 4px; }
@@ -1489,10 +1497,10 @@
 
   .chat-scope { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 4px 10px; align-items: start; }
   .conversation-picker { min-width: 0; }
-  .chat-scope-hint { color: var(--muted); font-size: max(12px, .8rem); margin: 0 0 6px; }
+  .chat-scope-hint { color: var(--muted); font-size: var(--type-note); margin: 0 0 6px; }
   #assistant-drawer .conversation-picker > summary {
     min-height: 44px; padding: 6px 9px; border: 0; border-radius: 9px;
-    background: var(--wash); color: var(--ink); font-size: .82rem;
+    background: var(--wash); color: var(--ink); font-size: var(--type-note);
   }
   #assistant-drawer .conversation-picker[open] { grid-column: 1/-1; }
   #assistant-drawer .conversation-picker[open] > summary { margin-bottom: 4px; }
@@ -1500,9 +1508,9 @@
   .chat-scope .chat-scope-status { grid-column: 1/-1; }
   @media (max-width: 360px) {
     .chat-scope { gap: 4px; }
-    .chat-scope .companion-page-context { font-size:14px; }
+    .chat-scope .companion-page-context { font-size: var(--type-note); }
   }
 .assistant-elapsed{margin-left:6px;font-variant-numeric:tabular-nums;opacity:.8}
-.assistant-wait-hint{display:block;margin-top:4px;font-size:14px;line-height:1.5}
-.chat-start .chat-prompts-hint{margin:10px 0 0;font-size:14px}
+.assistant-wait-hint{display:block;margin-top:4px;font-size: var(--type-note);line-height:1.5}
+.chat-start .chat-prompts-hint{margin:10px 0 0;font-size: var(--type-note)}
 .chat-prompts button.page-prompt{border-color:color-mix(in srgb,var(--forest) 45%,var(--line));font-weight:550}</style>

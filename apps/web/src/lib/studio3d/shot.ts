@@ -9,7 +9,7 @@ export type Shot={camera:THREE.PerspectiveCamera;lens:Lens|null;target:THREE.Vec
 const UP=new THREE.Vector3(0,1,0),rad=THREE.MathUtils.degToRad,blur={none:0,soft:.0022,strong:.0062};
 /** Same viewpoint for another picture format: whatever was visible across stays visible. */
 export function photoCamera(source:THREE.PerspectiveCamera,aspect:number){
- const camera=source.clone(),half=Math.tan(rad(source.getEffectiveFOV())/2);if(aspect<source.aspect)camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(half*source.aspect/aspect));camera.aspect=aspect;camera.zoom=1;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);return camera;
+ const camera=source.clone();camera.userData={};camera.clearViewOffset();const half=Math.tan(rad(source.getEffectiveFOV())/2);if(aspect<source.aspect)camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(half*source.aspect/aspect));camera.aspect=aspect;camera.zoom=1;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);return camera;
 }
 /** Turns the chosen settings into a camera. The view on screen is never moved. */
 export function directShot(source:THREE.PerspectiveCamera,subject:Subject,direction:PhotoDirection,aspect:number):Shot{

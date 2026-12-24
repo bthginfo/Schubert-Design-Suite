@@ -48,13 +48,13 @@
   onMount(() => {
     try { const last = JSON.parse(sessionStorage.getItem(memory) ?? '{}'); ({long = '', short = '', thick = '', place = '', free = false} = last); } catch { /* starts empty */ }
     query = page.url.searchParams.get('q') ?? '';
-    const ready = setTimeout(() => asked = true, 300);
+    const ready = setTimeout(() => glide.ready = true, 300);
     return () => clearTimeout(ready);
   });
   // Slabs move only as the answer to a question. While the page takes its size they are simply in place.
-  let asked = false, moving = false;
-  $effect.pre(() => { void [long, short, thick, place, free, query]; moving = asked; });
-  $effect.pre(() => { void width; moving = false; });
+  const glide = {ready: false, now: false};
+  $effect.pre(() => { void [long, short, thick, place, free, query]; glide.now = glide.ready; });
+  $effect.pre(() => { void width; glide.now = false; });
   $effect(() => { const text = JSON.stringify({long, short, thick, place, free}); try { sessionStorage.setItem(memory, text); } catch { /* lasts until the page is left */ } });
   function clear() { long = short = thick = place = query = ''; free = false; }
   function show(value: 'racks' | 'list') { void goto(value === 'list' ? `/stock?view=list${query.trim() ? '&q=' + encodeURIComponent(query.trim()) : ''}` : '/stock', {reset: false}); }
@@ -86,7 +86,7 @@
   <div class="racks" class:ready={width > 0} bind:clientWidth={width}>
     {#each groups as group (group.title)}<section aria-label={group.title || 'Platten in dieser Größe'}>
       {#if group.title && groups.length > 1}<h2>{group.title}</h2>{/if}
-      <ul>{#each group.cells as cell (cell.item.id)}<li style:width={`${cell.cell + (cell.first ? ruler : 0)}px`} style:--lead={`${cell.first ? ruler : 0}px`} animate:flip={{duration: moving && found.length < 80 && !calm() ? 320 : 0}}>
+      <ul>{#each group.cells as cell (cell.item.id)}<li style:width={`${cell.cell + (cell.first ? ruler : 0)}px`} style:--lead={`${cell.first ? ruler : 0}px`} animate:flip={{duration: glide.now && found.length < 80 && !calm() ? 320 : 0}}>
         <Slab {cell} {scale} ruled={cell.first && ruler > 0} piece={asksForSize(wish) ? {long: Math.max(wish.long, wish.short), short: wish.long && wish.short ? Math.min(wish.long, wish.short) : 0} : null} onreserve={mayReserve && asksForSize(wish) ? item => reserving = item : undefined}/>
       </li>{/each}</ul>
     </section>{/each}

@@ -227,7 +227,7 @@
     }
   }}
 >
-  <summary>Duravit-DE · Artikeldaten importieren und aktualisieren</summary>
+  <summary>Duravit-DE: Artikeldaten importieren und aktualisieren</summary>
   <div class="delivery-body">
     <p>
       CSV-Lieferungen aus dem deutschen Sortiment prüfen und als versionierte
@@ -316,11 +316,11 @@
     {#if selected}<section class="delivery-preview">
         <h3>{selected.name}</h3>
         <p>
-          {selected.report.new ?? selected.report.added ?? 0} neu · {selected
-            .report.changed ?? 0} geändert · {selected.report.unchanged ?? 0} unverändert
+          {selected.report.new ?? selected.report.added ?? 0} neu, {selected
+            .report.changed ?? 0} geändert, {selected.report.unchanged ?? 0} unverändert
         </p>
         <p class="hint">
-          {selected.report.sourceQuality} · {selected.report.catalogCoverage}
+          {selected.report.sourceQuality}, {selected.report.catalogCoverage}
         </p>
         <p class="mobile-table-hint">
           Seitlich wischen, um alle Artikelspalten zu sehen.
@@ -416,7 +416,7 @@
             sourceConfirmed = false;
           }}
           ><strong>{delivery.name}</strong><span
-            >{delivery.status === "applied" ? "Übernommen" : "Vorschau"} · {display(
+            >{delivery.status === "applied" ? "Übernommen" : "Vorschau"}, {display(
               delivery.created_at,
               "date",
             )}</span
@@ -434,7 +434,7 @@
     .mobile-table-hint {
       display: block;
       color: var(--muted);
-      font-size:14px;
+      font-size: var(--type-note);
     }
   }
   .source-rights {
@@ -542,7 +542,7 @@
     max-width: 1000px;
   }
   .delivery-body p {
-    font-size: 14px;
+    font-size: var(--type-note);
     line-height: 1.7;
   }
   .hint {
@@ -550,7 +550,7 @@
   }
   label {
     display: block;
-    font-size: 14px;
+    font-size: var(--type-note);
     margin: 16px 0;
   }
   input,
@@ -594,7 +594,7 @@
     width: 100%;
     min-width: 600px;
     border-collapse: collapse;
-    font-size: 14px;
+    font-size: var(--type-note);
   }
   th,
   td {
@@ -626,7 +626,7 @@
     cursor: pointer;
   }
   .delivery-row span {
-    font-size:14px;
+    font-size: var(--type-note);
     color: var(--muted);
   }
   @media (max-width: 760px) {

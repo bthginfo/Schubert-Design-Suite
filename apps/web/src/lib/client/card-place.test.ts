@@ -9,6 +9,11 @@ describe('place of the selection card',()=>{
   const part={left:500,top:200,right:880,bottom:400},measures=[{left:890,top:280,right:940,bottom:300},{left:660,top:410,right:710,bottom:430}],at=placeCard(part,card,host,measures);
   expect(measures.some(box=>hits(at,box))).toBe(false);
  });
+ it('lets a low bar stand over the part, or below it when the upper edge is near',()=>{
+  const bar={width:300,height:52},part={left:300,top:200,right:500,bottom:400};
+  expect(placeCard(part,bar,host,[],14,6,'above')).toEqual({left:250,top:134});
+  expect(placeCard({...part,top:20},bar,host,[],14,6,'above')).toEqual({left:250,top:414});
+ });
  it('covers the part rather than a measure when the part fills the view',()=>{
   const measures=[{left:10,top:340,right:50,bottom:360},{left:480,top:10,right:520,bottom:30}],at=placeCard({left:60,top:40,right:990,bottom:690},card,host,measures);
   expect(measures.some(box=>hits(at,box))).toBe(false);expect(at.left).toBeGreaterThanOrEqual(6);expect(at.left+card.width).toBeLessThanOrEqual(994);

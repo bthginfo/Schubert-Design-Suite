@@ -21,9 +21,10 @@
 </script>
 {#if report}
   {#if blocking.length}<section class="panel readiness" aria-labelledby="readiness-title">
-    <header class="panel-header"><div><h2 id="readiness-title">Vor dem Ausstellen fehlt noch etwas</h2><p>Der Entwurf ist gespeichert. Ergänzen Sie die Angaben und prüfen Sie ihn dann erneut.</p></div></header>
+    <header class="panel-header"><h2 id="readiness-title">Vor dem Ausstellen fehlt noch etwas</h2></header>
+    <p class="lead">Der Entwurf ist gespeichert. Ergänzen Sie die Angaben und prüfen Sie ihn dann erneut.</p>
     <ul>{#each groups as group (group.id)}<li>
-      <div><strong>{group.title}</strong><span>{group.items.join(', ')}</span>{#if group.note}<small>{group.note}</small>{/if}</div>
+      <div><strong>{group.title}</strong><ul class="missing">{#each group.items as item}<li>{item}</li>{/each}</ul>{#if group.note}<p>{group.note}</p>{/if}</div>
       {#if group.href}<a class="btn small" href={group.href}>{group.action}</a>{:else if group.action}<button type="button" class="btn small" onclick={()=>onedit?.()}>{group.action}</button>{/if}
     </li>{/each}</ul>
   </section>{:else if record.status==='validated'}<div class="notice {report.formatValidated&&!report.warnings?.length?'success':'info'}"><Icon name={report.formatValidated?'check':'clock'}/><div>
@@ -35,13 +36,12 @@
   </div></div>{/if}
 {/if}
 <style>
-  .readiness ul{list-style:none;margin:0;padding:0}
-  .readiness li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-top:1px solid var(--line-soft,var(--line))}
-  .readiness li:first-child{border-top:0}
-  .readiness li>div{display:grid;gap:3px;min-width:0}
-  .readiness li span{overflow-wrap:anywhere}
-  .readiness li small{color:var(--muted);font-size:.875rem;line-height:1.45}
-  .readiness .btn{flex:none}
-  .notice p{margin:4px 0 0}
-  @media(max-width:560px){.readiness li{flex-direction:column;align-items:stretch;gap:10px;padding-inline:16px}}
+  .lead { padding-bottom: 12px; color: var(--muted); line-height: 1.5; }
+  .readiness > ul { margin: 0; padding: 0; border-top: 1px solid var(--line-soft); list-style: none; }
+  .readiness > ul > li { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 20px; padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
+  .readiness > ul > li > div { min-width: 0; } strong { font-weight: 600; }
+  .missing { margin: 4px 0 0; padding: 0; list-style: none; } .missing li { position: relative; padding: 1px 0 1px 20px; line-height: 1.5; overflow-wrap: anywhere; } .missing li::before { content: ''; position: absolute; top: .55em; left: 2px; width: 9px; height: 9px; border-radius: 2px; background: var(--warning); }
+  .readiness p:not(.lead) { margin-top: 4px; color: var(--muted); font-size: var(--type-note); line-height: 1.5; }
+  .readiness .btn { flex: none; min-height: 44px; } .notice p { margin: 4px 0 0; }
+  @media (max-width: 560px) { .readiness > ul > li { flex-direction: column; } .readiness .btn { width: 100%; } }
 </style>

@@ -59,6 +59,7 @@
  <svg class="tour-shade" width="100%" height="100%" aria-hidden="true"><path d={shade} fill-rule="evenodd"/></svg>
  {#if rect}<div class="tour-highlight" style:left={rect.x+'px'} style:top={rect.y+'px'} style:width={rect.width+'px'} style:height={rect.height+'px'} aria-hidden="true"></div>{/if}
  <section bind:this={card} class="tour-card" class:appearance={step.id==='appearance'} style:left={position.left+'px'} style:top={position.top+'px'} aria-busy={busy}>
+  {#if index>0}<div class="tour-progress" aria-hidden="true">{#each round as station,i (station.id)}<i class:done={i<=place}></i>{/each}</div>{/if}
   <header><span class="tour-count">{#if index>0}Schritt {place+1} von {round.length}{/if}</span><button class="text-link" disabled={busy} onclick={()=>finish('deferred')}>Für später schließen</button></header>
   <details class="tour-station"><summary>Stationen ansehen</summary><label class="sr-only" for="tour-station">Station direkt wählen</label><select use:searchableSelect={index} id="tour-station" value={index} disabled={busy} onchange={(event)=>{const next=Number(event.currentTarget.value);if(!steps[next].core)chooseScope('all');void move(next);}}>{#each steps as station,i}<option value={i}>{i+1}. {station.title}</option>{/each}</select></details>
   <div class="tour-content"><h2 bind:this={heading} id="tour-title" tabindex="-1">{step.title}</h2><p id="tour-description">{step.body}</p>
@@ -71,13 +72,47 @@
    {#if !onRoute||retryRoute}<p class="tour-hint">Sie sind auf einer anderen Seite. Öffnen Sie die Station, um die Hervorhebung zu sehen.</p><button class="btn" disabled={busy} onclick={async()=>{busy=true;error='';try{await locate();}catch{error='Die Seite konnte nicht geöffnet werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.';}finally{busy=false;await focusError();}}}>Station öffnen</button>{/if}
    {#if error}<p bind:this={errorNode} class="field-error tour-error" role="alert" tabindex="-1">{error}</p><button class="text-link" onclick={()=>{closed=true;dialog.close();}}>Ohne Speichern schließen</button>{/if}
   </div>
-  <footer>{#if index>0}<button class="btn" disabled={busy} onclick={()=>move(tourNeighbour(steps,index,-1,scope))}>Zurück</button>{/if}<button class="btn primary" disabled={busy||(!onRoute&&index>0)} onclick={()=>index===steps.length-1?finish('completed'):move(tourNeighbour(steps,index,1,scope))}>{busy?'Wird gespeichert …':index===0?'Tour starten':index===steps.length-1?'Einführung abschließen':'Weiter'}<Icon name={index===steps.length-1?'check':'arrow'} size={16}/></button></footer>
+  <footer>{#if index>0}<button class="btn" disabled={busy} onclick={()=>move(tourNeighbour(steps,index,-1,scope))}>Zurück</button>{/if}<button class="btn primary" disabled={busy||(!onRoute&&index>0)} onclick={()=>index===steps.length-1?finish('completed'):move(tourNeighbour(steps,index,1,scope))}>{busy?'Wird gespeichert …':index===0?'Tour starten':index===steps.length-1?'Einführung abschließen':'Weiter'}<Icon name={index===steps.length-1?'check':'arrow'} size={18}/></button></footer>
   {#if index>0&&index<steps.length-1&&onRoute}<button class="tour-explore text-link" disabled={busy} onclick={()=>finish('deferred')}>Hier selbst ausprobieren<Icon name="arrow" size={15}/></button>{/if}
  </section>
 </dialog>
 <style>
- .tour-scope{border:0;padding:0;margin:18px 0 0;display:grid;gap:8px}.tour-scope legend{font-size:14px;font-weight:600;margin-bottom:8px}.tour-scope label{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius-control);cursor:pointer}.tour-scope label:has(:checked){border-color:var(--forest);background:var(--wash)}.tour-scope label:has(:focus-visible){outline:2px solid var(--forest);outline-offset:2px}.tour-scope input{accent-color:var(--forest);width:18px;height:18px;flex:none}.tour-scope strong{display:block;font-size:15px;font-weight:600}.tour-scope small{font-size:14px;color:var(--muted)}
- .tour-layer{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--ink);overflow:hidden}.tour-layer::backdrop{background:transparent}.tour-shade{position:absolute;inset:0;pointer-events:none;fill:rgb(9 18 37 / .62)}.tour-highlight{position:absolute;border:2px solid var(--forest);border-radius:var(--radius-control);pointer-events:none}.tour-card{position:absolute;width:420px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--paper);border-radius:var(--radius-panel);box-shadow:var(--overlay-shadow);padding:24px}.tour-card.appearance{width:700px}.tour-card header{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:22px}.tour-count{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}.tour-card header button{font-size:14px;min-height:32px}.tour-station{display:block;font-size:14px;color:var(--muted);margin-bottom:14px}.tour-card .tour-station,.tour-card .tour-station>summary{border:0;background:none;padding:0}.tour-card .tour-station>summary{min-height:44px;width:fit-content;margin:0;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--forest);font-weight:550;list-style:none}.tour-station select{display:block;width:100%;min-width:0;max-width:100%;min-height:44px;padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:15px}.tour-station select:focus-visible{outline:2px solid var(--forest);outline-offset:3px}.tour-content h2{font-size:24px;line-height:1.25;letter-spacing:-.025em;font-weight:600;text-wrap:balance;outline-offset:6px}.tour-content>p{font-size:15px;line-height:1.7;margin-top:14px}.tour-content .tour-hint{color:var(--muted);font-size:14px;margin-top:18px}.tour-card footer{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}.tour-card footer .btn{min-height:44px}.tour-explore{display:flex;gap:8px;align-items:center;margin:18px 0 0 auto;min-height:32px;font-size:14px}.tour-error{padding:12px;background:var(--danger-wash);border-radius:6px}
- @media(max-width:650px){.tour-card{padding:20px}.tour-card header{margin-bottom:18px;gap:8px}.tour-content h2{font-size:22px}.tour-card header button,.tour-explore{min-height:44px}.tour-card footer .btn{min-height:48px}.tour-card.appearance{max-height:calc(100dvh - 32px)}.tour-card footer{position:sticky;bottom:-20px;background:var(--paper);padding:14px 0 20px;margin-bottom:-20px;margin-top:14px}.tour-card.appearance footer .primary{flex:1}.tour-explore{margin-top:26px}}
- @media(prefers-reduced-motion:no-preference){.tour-card{animation:tour-arrive .18s cubic-bezier(.16,1,.3,1)}@keyframes tour-arrive{from{transform:translateY(5px)}to{transform:translateY(0)}}}
+  .tour-layer { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: var(--ink); overflow: hidden; }
+  .tour-layer::backdrop { background: transparent; }
+  .tour-shade { position: absolute; inset: 0; pointer-events: none; fill: rgb(18 19 18 / .58); }
+  .tour-highlight { position: absolute; border: 2.5px solid light-dark(#fff, var(--forest)); border-radius: var(--radius-control); pointer-events: none; }
+  .tour-card { position: absolute; width: 440px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); padding: 26px 28px 28px; overflow-y: auto; border-radius: var(--radius-dialog); background: var(--surface-raised); box-shadow: var(--bevel), var(--overlay-shadow); }
+  .tour-card.appearance { width: 720px; }
+  /* How far the round is: one short stroke for every station. */
+  .tour-progress { display: flex; gap: 4px; margin-bottom: 14px; }
+  .tour-progress i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+  .tour-progress i.done { background: var(--forest); }
+  .tour-card header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 6px; }
+  .tour-count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tour-card header button { min-height: 44px; }
+  .tour-station { display: block; margin-bottom: 10px; }
+  .tour-card .tour-station, .tour-card .tour-station > summary { padding: 0; border: 0; background: none; }
+  .tour-card .tour-station > summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 44px; margin: 0; color: var(--forest); font-weight: 550; list-style: none; cursor: pointer; }
+  .tour-station select { display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 48px; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--well); color: var(--ink); font: inherit; }
+  .tour-content h2 { font-size: 1.625rem; font-weight: 620; line-height: 1.2; text-wrap: balance; outline-offset: 6px; }
+  .tour-content > p { margin-top: 12px; font-size: 1.0625rem; line-height: 1.55; }
+  .tour-content .tour-hint { margin-top: 14px; color: var(--muted); font-size: 1rem; }
+  .tour-scope { display: grid; gap: 10px; margin: 20px 0 0; padding: 0; border: 0; }
+  .tour-scope legend { margin-bottom: 10px; font-weight: 600; }
+  .tour-scope label { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 11px 16px; border-radius: var(--radius-control); box-shadow: inset 0 0 0 1px var(--field-edge); cursor: pointer; }
+  .tour-scope label:has(:checked) { background: var(--accent-wash); box-shadow: inset 0 0 0 2px var(--forest); }
+  .tour-scope label:has(:focus-visible) { outline: 2px solid var(--forest); outline-offset: 2px; }
+  .tour-scope input { flex: none; width: 20px; height: 20px; accent-color: var(--forest); }
+  .tour-scope strong { display: block; font-size: var(--type-card); font-weight: 600; } .tour-scope small { color: var(--muted); font-size: var(--type-note); }
+  .tour-card footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+  .tour-card footer .btn { min-height: 48px; } .tour-card footer .primary { flex: 1; }
+  .tour-explore { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 10px 0 -8px auto; }
+  .tour-error { padding: 12px 14px; border-radius: var(--radius-control); background: var(--danger-wash); }
+  @media (max-width: 650px) {
+    .tour-card { padding: 18px 18px 20px; }
+    .tour-content h2 { font-size: 1.375rem; }
+    .tour-card footer { position: sticky; bottom: -20px; margin: 14px 0 -20px; padding: 14px 0 20px; background: var(--surface-raised); }
+    .tour-explore { margin-top: 26px; }
+  }
+  @media (prefers-reduced-motion: no-preference) { .tour-card { animation: tour-arrive .18s cubic-bezier(.16, 1, .3, 1); } @keyframes tour-arrive { from { transform: translateY(5px); } to { transform: translateY(0); } } }
 </style>

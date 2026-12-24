@@ -84,9 +84,7 @@ test("Inscription addition records the existing stone and keeps new text and add
     .getByRole("button", { name: "In den Plan übernehmen", exact: true })
     .click();
   await expect(dialog).toBeHidden();
-  await page
-    .getByRole("button", { name: "Inschrift gestalten", exact: true })
-    .click();
+  await page.locator("#studio-lettering-tool").click();
   dialog = page.getByRole("dialog");
   await dialog
     .getByText("Bestand, Rückbau & Gruppierung", { exact: true })
@@ -105,7 +103,7 @@ test("Inscription addition records the existing stone and keeps new text and add
     .click();
   await expect(dialog).toBeHidden();
   await expect(
-    page.getByRole("button", { name: "Entwurf prüfen", exact: true }),
+    page.locator(".planning-steps").getByRole("button", { name: /Prüfen/ }),
   ).toBeVisible();
   await studioAdd(page, "Stein / Sockel");
   dialog = page.getByRole("dialog");
@@ -161,11 +159,9 @@ test("Window-sill preset creates an explicitly measured sill without a room and 
   ).toBeDisabled();
   await page.reload();
   await expect(page.locator(".inspector")).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Bauteile gestalten", exact: true })
-    .click();
+  await page.locator(".planning-steps button").nth(1).click();
   await expect(
-    page.getByRole("button", { name: "Entwurf prüfen", exact: true }),
+    page.locator(".planning-steps").getByRole("button", { name: /Prüfen/ }),
   ).toBeVisible();
   await capture(page, "sill-desktop", ".studio-root");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -196,9 +192,7 @@ test("Memorial next action opens the inscription on the saved stone and then rev
     .getByRole("button", { name: "In den Plan übernehmen", exact: true })
     .click();
   await expect(dialog).toBeHidden();
-  await page
-    .getByRole("button", { name: "Inschrift gestalten", exact: true })
-    .click();
+  await page.locator("#studio-lettering-tool").click();
   dialog = page.getByRole("dialog");
   await dialog
     .getByLabel("Wörtlicher Text / Namen und Daten", { exact: true })
@@ -208,11 +202,12 @@ test("Memorial next action opens the inscription on the saved stone and then rev
     .click();
   await expect(dialog).toBeHidden();
   await page
-    .getByRole("button", { name: "Entwurf prüfen", exact: true })
+    .locator(".planning-steps")
+    .getByRole("button", { name: /Prüfen/ })
     .click();
-  await expect(
-    page.getByRole("button", { name: "Prüfliste öffnen", exact: true }),
-  ).toBeVisible();
+  await expect(page.locator("#studio-properties-panel")).toContainText(
+    "Prüfstand",
+  );
   await expect(
     page.getByRole("button", { name: "Speichern", exact: true }),
   ).toBeDisabled();

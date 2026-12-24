@@ -77,6 +77,19 @@
 .rail-tooltip { position: fixed; z-index: 80; width: max-content; max-width: min(270px, calc(100vw - 100px)); transform: translateY(-50%); padding: 8px 12px; border-radius: 8px; background: var(--surface-raised); color: var(--ink); box-shadow: var(--bevel), var(--overlay-shadow); font-size: 1rem; line-height: 1.4; pointer-events: none; }
 .mobile-menu-backdrop { display: none; }
 
+/* That this is only a trial stands beside the person, on every page and in nobody's way. */
+.sidebar .training-chip { flex: none; align-self: flex-start; gap: 0; min-height: 40px; margin: 8px 0 -4px 5px; padding: 6px 10px; background: none; color: #f0d08f; font-size: var(--type-note); }
+.sidebar .training-chip::before { content: ''; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: currentColor; }
+@media (hover: hover) { .sidebar .training-chip:hover { background: var(--rail-hover); text-decoration: none; } }
+.rail-compact .sidebar .training-chip { align-self: center; margin-inline: 0; padding-inline: 6px; }
+.rail-compact .sidebar .training-chip::before, .rail-compact .sidebar .training-chip .rest { display: none; }
+/* Low screens, above all a phone held sideways: the slab scrolls in one piece and the areas get the height. */
+@media (min-width: 761px) and (max-height: 560px) {
+  .sidebar { overflow: hidden auto; scrollbar-width: none; }
+  .side-nav { flex: none; overflow: visible; }
+  .rail-compact .sidebar-heading .brand { display: none; }
+}
+
 /* -------------------------------------------------------------- Header */
 .main-wrap { min-width: 0; margin-left: var(--sidebar); margin-right: var(--companion); }
 .topbar {
@@ -125,8 +138,10 @@
   .assistant-trigger-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
+@media (min-width: 761px) { .topbar .training-chip { display: none; } }
 @media (max-width: 760px) {
   :root { --sidebar: 0px; --topbar: 58px; }
+  .sidebar .training-chip { display: none; }
   .main-wrap { margin: 0; }
   .topbar { display: flex; gap: 2px; padding: 0 6px 0 16px; }
   .topbar-place { flex: 1; }

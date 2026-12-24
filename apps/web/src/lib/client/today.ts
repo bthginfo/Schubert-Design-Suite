@@ -1,3 +1,4 @@
+import {jobTroubleMany} from '@schubert/contracts';
 import type {Row} from './types.ts';
 import {currencyAmount} from './finance.ts';
 
@@ -9,7 +10,8 @@ export type Urgency = 'late' | 'today' | 'soon' | 'later' | 'open';
 /** A piece of the sentence; with `href` it leads to the matter it names. */
 export type Span = {text: string; href?: string};
 export type Waiting = {kind: string; id: string; title: string; person: string | null; due: string | null; until: string | null; amount: string | null; currency: string | null; days: number | null; total: number};
-export type QueueRow = {key: string; slug: string; href: string; title: string; note: string; when: string; urgency: Urgency; order: string; people: string[]; task: Row | null};
+export type QueueRow = {key: string; slug: string; href: string; title: string; note: string; when: string; urgency: Urgency; order: string; people: string[]; task: Row | null;
+  /** The single matters behind a line that stands for several of one kind. */ parts?: QueueRow[]};
 
 const zone = 'Europe/Berlin';
 const dayKey = new Intl.DateTimeFormat('sv-SE', {timeZone: zone});
@@ -111,17 +113,36 @@ export function decisionRows(waiting: Waiting[], today: string): QueueRow[] {
     }];
   });
 }
-/** Why work of the system stopped, or that it is already on its way again. */
-const jobNote = (job: {status: string; reason: string | null}) => ['pending', 'retry', 'running'].includes(job.status) ? 'Läuft gerade noch einmal' : job.status === 'completed' ? 'Hat inzwischen geklappt' : String(job.reason ?? '').split(/(?<=[.!?])\s/)[0]!;
+type JobState = {id?: string; version?: number; status: string; type: string; reason?: string | null; missing?: string | null};
+/** Why work of the system stopped, or that it is already on its way again. Without the right to start it, `id` is not there. */
+function jobNote(job: JobState) {
+  if (['pending', 'retry', 'running'].includes(job.status)) return 'Läuft gerade noch einmal';
+  if (job.status === 'completed') return 'Hat inzwischen geklappt';
+  if (job.missing) return `${job.missing} fehlt noch${job.id ? '' : ', wartet auf die Einrichtung durch die Administration'}`;
+  return job.id ? String(job.reason ?? '').split(/(?<=[.!?])\s/)[0]!.replace(/\.$/, '') : 'Wartet auf die Administration';
+}
+const stopped = (task: Row) => ['failed', 'unavailable'].includes(task.job?.status);
 export function taskRow(task: Row, today: string): QueueRow {
   const due = task.due_date ? String(task.due_date).slice(0, 10) : null, urgency = urgencyOf(due, today), pressing = ['high', 'urgent'].includes(task.priority);
   return {key: `task:${task.id}`, slug: 'tasks', href: `/tasks/${task.id}`, title: task.title || 'Aufgabe',
     note: task.job ? jobNote(task.job) : [pressing ? 'Eilt' : '', task.customer_name || task.order_title || task.source_label, task.mine || !task.assigned_name ? '' : task.assigned_name].filter(Boolean).join(', '),
     when: dueWord(due, today), urgency, order: rank[urgency] + (due ?? '') + (pressing ? '0' : '1'), people: [], task};
 }
+/** Tasks in the given order. Work of the system that stopped several times for one reason is a single matter, with its parts behind it. */
+export function taskRows(tasks: Row[], today: string): QueueRow[] {
+  const groups = Map.groupBy(tasks, task => stopped(task) ? `jobs:${jobTroubleMany(task.job.type)}:${task.job.missing ?? jobNote(task.job)}` : `task:${task.id}`);
+  return [...groups].flatMap(([key, items]) => {
+    const parts = items.map(task => taskRow(task, today));
+    if (parts.length < 2) return parts;
+    // The common reason stands above; a part only says when it happened.
+    for (const [index, part] of parts.entries()) part.note = items[index]!.created_at ? capital(momentWord(items[index]!.created_at, today)) : '';
+    const first = parts.toSorted((a, b) => a.order.localeCompare(b.order))[0]!;
+    return [{...first, key, href: '', title: `${capital(number(parts.length))} ${jobTroubleMany(items[0]!.job.type)}`, note: jobNote(items[0]!.job), task: null, parts}];
+  });
+}
 /** The most urgent matter first; within a stretch of time decisions come before tasks because others wait for them. */
 export const queueOf = (waiting: Waiting[], tasks: Row[], today: string) =>
-  [...decisionRows(waiting, today), ...tasks.map(task => taskRow(task, today))].toSorted((a, b) => a.order.charAt(0).localeCompare(b.order.charAt(0)) || Number(!!a.task) - Number(!!b.task) || a.order.localeCompare(b.order));
+  [...decisionRows(waiting, today), ...taskRows(tasks, today)].toSorted((a, b) => a.order.charAt(0).localeCompare(b.order.charAt(0)) || Number(!!(a.task || a.parts)) - Number(!!(b.task || b.parts)) || a.order.localeCompare(b.order));
 
 const verb = (count: number, one: string, many: string) => count === 1 ? one : many;
 /** „Fünf Urlaubsanträge und eine Zahlung warten auf Sie.“ */

@@ -31,7 +31,9 @@ Unter **Aktueller Stand** lesen Sie Zahlung, Planung, Beschaffung und Ausführun
 
 **Absagen.** Lehnt der Kunde ein Angebot ab, wählen Sie dort **Absage vermerken** und tragen den Grund ein. Ein Angebot, dessen Gültigkeit vorbei ist, zeigt „abgelaufen“; mit einer neuen Fassung geht es weiter. Fällt ein ganzer Auftrag weg, wählen Sie **Auftrag stornieren**. Kommende Einsätze werden abgesagt und die Personen informiert, reserviertes Material wird frei, offene Arbeitspakete entfallen. Ausgestellte Rechnungen berichtigen Sie vorher, laufende Bestellungen klären Sie mit dem Lieferanten.
 
-Im Einsatz unter **Heute** stehen Ort, Termin, Kontakt und freigegebene Pläne. **Zur Stoppuhr** öffnet die Zeiterfassung mit diesem Auftrag; gestartet wird sie erst mit **Arbeit starten**.
+**Einsätze planen.** Unter **Team & Dispo → Einsatzplanung** hat jede Person eine Bahn. Offene Arbeit liegt unter **Noch ohne Termin**. Ziehen Sie sie auf eine Bahn oder wählen Sie **Zuweisen** und tragen Person, Beginn und Dauer ein; beides führt zum selben Ergebnis, auch mit der Tastatur. Urlaub, Überschneidungen und belegte Geräte prüft der Server. Passt etwas nicht, liegt der Einsatz wieder am alten Platz und der Grund steht dabei.
+
+Im Einsatz unter **Heute** stehen Ort, Termin, Kontakt und freigegebene Pläne. Unten liegen die drei Schritte des Tages: **Arbeit starten**, **Pause** und **Fertig**. Das Foto gehört gleich zum Einsatz.
 
 ## Planung und Ausführung
 
@@ -118,13 +120,17 @@ Die Abschnittsleiste im Formular führt direkt zu Grundangaben, Positionen und w
 
 Auch hier erscheinen Rückfragen und Annahmen getrennt. Antworten übernehmen Sie zunächst in **Ergänzung für die nächste Prüfung**. **Aktuelle Eingaben prüfen** prüft diese Ergänzung zusammen mit den dann sichtbaren Formularwerten. Eine laufende Prüfung lässt sich abbrechen; Formulareingaben und Ergänzung bleiben erhalten. Auf kleinen Displays stehen die Abschlussaktionen in eigenen, gut erreichbaren Zeilen.
 
+**Büro auf einen Blick.** Unter **Büro** stehen fünf Summen: angeboten, beauftragt, berechnet, bezahlt und überfällig, jeweils mit dem Hinweis, ob netto oder brutto. Ein Klick auf eine Summe zeigt die Belege, aus denen sie besteht. Darunter folgen alle Listen des Bereichs.
+
+**Die passende Platte finden.** Unter **Lager & Naturstein** stehen alle Platten im selben Maßstab. Tragen Sie bei **Mindestens** Länge und Breite des Werkstücks ein; es bleiben die Platten, aus denen es sich sägen lässt, die kleinste passende zuerst. **Tabelle** zeigt dieselben Bestände als Liste. Das Bild ist ein Musterbild der Steinsorte, solange kein eigenes Foto der Platte hinterlegt ist.
+
 Einkauf und Wareneingang dokumentieren bestellte und tatsächlich erhaltene Mengen getrennt. Reservieren Sie einen vorhandenen Bestand für einen Auftrag. Entnahmen und Zuschnitt sind Bestandsbewegungen; eine Eingangsrechnung bucht den Materialverbrauch nicht ein zweites Mal.
 
 Ein Wareneingang wird gezählt und gegen die Bestellung gebucht; die Bestellung zeigt, was noch fehlt. Beim **Zuschnitt** tragen Sie die entstandenen Teile und Reststücke ein. Die Fläche muss aufgehen, der Rest wird als Verschnitt erfasst. Kam eine Platte ohne Preis an, trägt die Buchhaltung ihn einmalig mit **Istkosten nachtragen** ein; vorher ist kein Zuschnitt möglich, weil die Kosten der Teile fehlen würden.
 
 ## Zeiten unterwegs
 
-Starten Sie die Arbeit, wählen Sie den Auftrag und erfassen Sie Pausen sowie Auftragswechsel zum tatsächlichen Zeitpunkt. Beim Beenden sehen Sie die Aufzeichnung. Fehlende Einträge können Sie mit echten Zeitgrenzen nachtragen; Pausen werden nicht erfunden.
+Starten Sie die Arbeit, wählen Sie den Auftrag und erfassen Sie Pausen sowie Auftragswechsel zum tatsächlichen Zeitpunkt. Der Tag liegt als Band darunter: Arbeit und Pausen sind Strecken. Ziehen Sie an einer Kante oder tippen Sie eine Strecke an, öffnet sich **Zeit korrigieren**. Erst dort senden Sie die Änderung mit einem Grund; eine andere Person prüft sie, die Aufzeichnung bleibt erhalten. Fehlende Einträge ergänzen Sie unter **Zeit nachtragen**; Pausen werden nicht erfunden.
 
 Die mobile Zeitansicht kann nach vorheriger Anmeldung Aufzeichnungen lokal speichern. Achten Sie auf den ausdrücklich angezeigten Speicher- und Übertragungsstand. Öffnen Sie die Anwendung wieder, wenn das Gerät online ist; bei abgelaufener Sitzung melden Sie sich erneut an. Schließen Sie offene Übertragungen vor einem Benutzerwechsel ab. Die Tagesabgabe und eine erforderliche Korrektur werden gesondert geprüft. Eine Auffälligkeit löscht keine tatsächlich geleistete Zeit.
 
@@ -142,7 +148,7 @@ Prüfen Sie den Entwurf und warten Sie auf die unabhängige Formatprüfung. Erst
 
 Nehmen Sie eine Schlussrechnung mit einer vollständigen Korrektur zurück, werden die darin angerechneten Anzahlungen wieder frei und die neue Schlussrechnung rechnet sie erneut an. Aus einem Kontoauszug übernommene Zahlungen behalten Betrag, Datum und Konto; Verwendungszweck und Notiz bleiben änderbar. Bei zugeordneten Zahlungen geht das über **Notiz ändern**. Bleibt ein Auszug beim Einlesen stehen, startet **Erneut einlesen** ihn neu; nichts wird doppelt gebucht. 
 
-**Falsch zugeordnet, Rücklastschrift, Erstattung.** Die Zahlungsakte zeigt unter **Verwendung der Zahlung**, welche Belege damit bezahlt sind und wie viel noch frei ist. **Zuordnung lösen** öffnet den Beleg wieder; die Zahlung können Sie danach richtig zuordnen. Kommt Geld zurück, erfassen Sie die Rückzahlung als eigene Zahlung und wählen dort **Verbinden**: Bei einer Rücklastschrift ist die Rechnung wieder offen, bei einer Erstattung bleibt sie bezahlt. Ist eine Zahlung schon in einer Schlussrechnung angerechnet, berichtigen Sie zuerst die Schlussrechnung. Eine Mahnung zu einer inzwischen bezahlten oder strittigen Rechnung wird nicht mehr versendet.
+**Falsch zugeordnet, Rücklastschrift, Erstattung.** Die Zahlungsakte zeigt unter **Wofür das Geld verwendet ist**, welche Belege damit bezahlt sind und wie viel noch frei ist. **Zuordnung lösen** öffnet den Beleg wieder; die Zahlung können Sie danach richtig zuordnen. Kommt Geld zurück, erfassen Sie die Rückzahlung als eigene Zahlung und wählen dort **Verbinden**: Bei einer Rücklastschrift ist die Rechnung wieder offen, bei einer Erstattung bleibt sie bezahlt. Ist eine Zahlung schon in einer Schlussrechnung angerechnet, berichtigen Sie zuerst die Schlussrechnung. Eine Mahnung zu einer inzwischen bezahlten oder strittigen Rechnung wird nicht mehr versendet.
 
 Vorschläge zur Zuordnung nennen, ob Betrag, Belegnummer und Name passen. Eine beanstandete Forderung kennzeichnen Sie mit **Als strittig vermerken**; sie wird dann nicht gemahnt.
 
@@ -152,7 +158,7 @@ DATEV benötigt bestätigte Kanzleidaten und Kontenzuordnungen. Unterschiedliche
 
 Dateien bleiben bis zur Virenprüfung in Quarantäne. Ordnen Sie sie der passenden Akte zu; Originalname und Originalbytes bleiben erhalten. Im Import prüfen Sie Originalpfade, konkrete Zuordnungen und Fehler. Eine Charge lässt sich erst abschließen, wenn alle Dateien geprüft übernommen oder begründet ausgeschlossen wurden.
 
-Im Kundenportal veröffentlichen Sie konkrete bestätigte Inhalte. Interne Notizen, Einkaufspreise und Personalangaben gehören nicht in eine Kundenfassung. Prüfen Sie Empfänger und Umfang vor einer Freigabe. Gestaltungszustimmung, Inschriftfreigabe und Vertragsannahme sind getrennte Vorgänge. Ein eingegebener Name macht einen gemeinsamen Linkzugang nicht zu einer persönlich verifizierten Identität.
+Im Kundenportal veröffentlichen Sie konkrete bestätigte Inhalte. Interne Notizen, Einkaufspreise und Personalangaben gehören nicht in eine Kundenfassung. Prüfen Sie Empfänger und Umfang vor einer Freigabe. Einen Entwurf aus der Planung zeigen Sie in der Kundenakte mit **Entwurf zeigen**; der Kunde sieht ihn von allen Seiten. Gestaltung, Inschrift und Vertragsannahme gibt er in getrennten Schritten frei, die Inschrift Zeile für Zeile. Ein eingegebener Name macht einen gemeinsamen Linkzugang nicht zu einer persönlich verifizierten Identität.
 
 Nachrichten und Erklärungen des Kunden stehen in der Kundenakte und am betroffenen Auftrag unter **Notizen und Nachrichten**. Ein Änderungswunsch oder Widerruf erzeugt zusätzlich eine Aufgabe für die zuständige Person des Auftrags. Der Auftrag wird dabei nicht automatisch geändert oder storniert.
 

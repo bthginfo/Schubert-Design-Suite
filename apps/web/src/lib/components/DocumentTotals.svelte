@@ -18,18 +18,15 @@
 </script>
 
 <div class="document-totals" aria-label="Summe der ausgewählten Positionen" aria-live="polite">
-  <div class="totals-label"><strong>Summe der Positionen</strong><span>{selectedCount} ausgewählt · Entwurf</span></div>
-  {#if summary.totals}<dl><div><dt>Netto</dt><dd>{money(summary.totals.net_total)}</dd></div><div><dt>Umsatzsteuer</dt><dd>{money(summary.totals.tax_total)}</dd></div><div class="gross"><dt>Brutto</dt><dd>{money(summary.totals.gross_total)}</dd></div></dl>
-  {:else if summary.problems.length}<p class="totals-problem">Summe noch nicht berechenbar: {summary.problems[0]}{summary.problems.length>1?` (und ${summary.problems.length-1} weitere Angabe${summary.problems.length===2?'':'n'})`:''}.</p>
-  {:else}<p>Fügen Sie eine Leistung mit Menge, Preis und Steuersatz hinzu, um die Summe zu sehen.</p>{/if}
-  {#if lines.some(line=>line.optional&&!line.selected)}<p class="totals-note">Abgewählte Optionen zählen nicht mit.</p>{/if}
+  {#if summary.totals}<dl><div><dt>Netto</dt><dd>{money(summary.totals.net_total)}</dd></div><div><dt>Umsatzsteuer</dt><dd>{money(summary.totals.tax_total)}</dd></div><div class="gross"><dt>Gesamt</dt><dd>{money(summary.totals.gross_total)}</dd></div></dl>
+  {:else if summary.problems.length}<p class="open">{`Die Summe lässt sich noch nicht berechnen: ${summary.problems[0]}${summary.problems.length > 1 ? ` (und ${summary.problems.length - 1} weitere Angabe${summary.problems.length === 2 ? '' : 'n'})` : ''}.`}</p>
+  {:else}<p>Die Summe erscheint, sobald eine Leistung Menge, Preis und Steuersatz hat.</p>{/if}
+  {#if lines.some(line=>line.optional&&!line.selected)}<p>{`Gezählt ${selectedCount === 1 ? 'ist 1 Position' : `sind ${selectedCount} Positionen`}. Abgewählte Optionen zählen nicht mit.`}</p>{/if}
 </div>
 
 <style>
-  .document-totals{margin-top:22px;padding:18px 20px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--wash)}
-  .totals-label{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.totals-label strong{font-size:14px}.totals-label span{font-size:14px;color:var(--muted)}
-  dl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin:16px 0 0}dl>div{min-width:0}dt{font-size:14px;color:var(--muted)}dd{margin:4px 0 0;font-size:18px;font-weight:500;letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}.gross dd{color:var(--forest);font-weight:600}
-  .document-totals p{font-size:14px;line-height:1.7;margin-top:12px}.document-totals .totals-note{font-size:14px;color:var(--muted)}
-  .document-totals .totals-problem{color:var(--ink)}
-  @media(max-width:500px){.document-totals{padding:16px}dl{gap:9px}dd{font-size:16px}}
+  .document-totals { display: grid; justify-items: end; gap: 10px; margin-top: 18px; } p { max-width: 60ch; color: var(--muted); font-size: var(--type-note); line-height: 1.5; text-align: right; } .open { color: var(--ink); }
+  dl { width: min(100%, 360px); margin: 0; } dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 7px 0; } dt { color: var(--muted); } dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .gross { margin-top: 5px; border-top: 1px solid var(--line); } .gross dt { color: var(--ink); font-weight: 600; } .gross dd { font-family: var(--font-display); font-size: var(--type-section); font-weight: 600; }
+  @media (max-width: 500px) { .document-totals { justify-items: stretch; } dl { width: 100%; } p { text-align: left; } }
 </style>

@@ -17,7 +17,7 @@
   async function changePassword(event:SubmitEvent){event.preventDefault();if(busy)return;busy='password';error='';notice='';try{if(newPassword!==repeatedPassword)throw new Error('Die beiden neuen Passwörter stimmen noch nicht überein.');await request('/api/auth/change-password',{currentPassword,newPassword,revokeOtherSessions:true});currentPassword='';newPassword='';repeatedPassword='';sessions=[];sessionsLoaded=false;notice='Das Passwort wurde geändert. Andere angemeldete Geräte wurden abgemeldet.';}catch(e){error=e instanceof Error?e.message:'Das Passwort konnte nicht geändert werden.';}finally{busy='';}}
   async function loadSessions(){if(busy)return;busy='sessions';error='';try{const [result,current]=await Promise.all([request('/api/auth/list-sessions',undefined,'GET'),request('/api/auth/get-session',undefined,'GET')]);currentSessionId=current.session?.id||account.currentSessionId||'';sessions=Array.isArray(result)?result:result.sessions||[];sessionsLoaded=true;}catch(e){error=e instanceof Error?e.message:'Die angemeldeten Geräte konnten nicht geladen werden.';}finally{busy='';}}
   async function revoke(){if(!revoking||busy)return;busy='revoke';error='';notice='';try{await request('/api/auth/revoke-session',{token:revoking.token});sessions=sessions.filter(session=>session.id!==revoking?.id);revoking=null;notice='Dieses Gerät wurde abgemeldet. Eine erneute Nutzung erfordert eine persönliche Anmeldung.';}catch(e){error=e instanceof Error?e.message:'Das Gerät konnte nicht abgemeldet werden.';}finally{busy='';}}
-  function deviceLabel(agent:string){const browser=/Edg\//.test(agent)?'Edge':/Firefox\//.test(agent)?'Firefox':/Chrome\//.test(agent)?'Chrome':/Safari\//.test(agent)?'Safari':'Browser';const system=/iPhone|iPad/.test(agent)?'iPhone / iPad':/Android/.test(agent)?'Android':/Windows/.test(agent)?'Windows':/Macintosh/.test(agent)?'Mac':'Gerät';return browser+' · '+system;}
+  function deviceLabel(agent:string){const browser=/Edg\//.test(agent)?'Edge':/Firefox\//.test(agent)?'Firefox':/Chrome\//.test(agent)?'Chrome':/Safari\//.test(agent)?'Safari':'Browser';const system=/iPhone|iPad/.test(agent)?'iPhone / iPad':/Android/.test(agent)?'Android':/Windows/.test(agent)?'Windows':/Macintosh/.test(agent)?'Mac':'Gerät';return browser+' auf '+(system==='Gerät'?'einem anderen Gerät':system);}
 </script>
 
 {#if error}<div class="notice error" role="alert"><Icon name="alert"/><div>{error}</div></div>{/if}
@@ -53,4 +53,8 @@
   </aside>
 </div>
 <NotificationPreferences {data}/>
-<style>.account-session{border-top:1px solid var(--line);margin-top:22px;padding-top:22px}.account-session h3{font-size:15px;font-weight:500}.account-session .mt.field-help{margin-top:9px}</style>
+<style>
+  .account-session { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line-soft); }
+  .account-session h3 { font-size: var(--type-card); font-weight: 600; }
+  .account-session .mt.field-help { margin-top: 2px; }
+</style>

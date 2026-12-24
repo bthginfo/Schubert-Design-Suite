@@ -128,7 +128,7 @@
   @media (max-width: 1000px) { .stage.pictured { grid-template: 'picture' 'facts' 'clock' / minmax(0, 1fr); gap: 20px; } }
   @media (max-width: 760px) {
     /* One column in which the large buttons come last and therefore stay at the lower edge from the first line to the end. */
-    .field-order { display: flex; flex-direction: column; gap: 16px; }
+    .field-order { display: flex; flex-direction: column; gap: 16px; /* The page keeps 112 px free below its content, the bar needs only the 65 px of the navigation: at the end it stays on its edge. */ margin-bottom: -47px; }
     .stage, .stage.pictured, .clock { display: contents; }
     .clock > :global(.field-clock) { order: 9; }
     .pictured .picture { align-self: stretch; padding: 8px; }

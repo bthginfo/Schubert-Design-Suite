@@ -15,7 +15,7 @@
   /** An upright memorial may fill the height; a wide one and a floor plan stay whole. */
   const upright = $derived(card?.view === 'front' && card.box[2] <= card.box[3]);
   let Preview = $state.raw<Component<any> | null>(null), handle = $state.raw<SceneHandle | null>(null), seen = $state(false), offer = $state<'' | 'load' | 'retry' | 'none'>(''), touch = $state(false);
-  let large = $state(false), showWalls = $state(true), move = $state.raw<CameraCommand | null>(null), moves = 0, opener = $state<HTMLButtonElement>();
+  let large = $state(false), showWalls = $state(true), move = $state.raw<CameraCommand | null>(null), moves = 0, opener: Element | null = null;
   let arReady = $state(false), arBusy = $state(false), arLink = $state(''), problem = $state('');
 
   async function load() { offer = ''; try { Preview = (await import('../studio/ThreePreview.svelte')).default; } catch { offer = 'retry'; } }
@@ -36,7 +36,8 @@
     try { await handle.ready(); const {exportModel} = await import('#lib/studio3d/exporters.ts'); if (arLink) URL.revokeObjectURL(arLink); arLink = URL.createObjectURL(await exportModel(handle.root, 'usdz')); }
     catch { problem = 'Das Modell konnte nicht vorbereitet werden. Bitte noch einmal versuchen.'; } finally { arBusy = false; }
   }
-  async function close() { large = false; await tick(); opener?.focus(); }
+  function enlarge() { opener = document.activeElement; large = true; }
+  async function close() { large = false; await tick(); if (opener instanceof HTMLElement) opener.focus(); }
   const trapped = (node: HTMLElement) => { if (!large) return; const trap = focusTrap(node); return () => trap.destroy(); };
   /** The page keeps scrolling over the picture; only the large view zooms with the wheel. */
   const wheel = (node: HTMLElement) => { const pass = (event: WheelEvent) => { if (!large && !event.ctrlKey) event.stopPropagation(); }; node.addEventListener('wheel', pass, {capture: true}); return () => node.removeEventListener('wheel', pass, {capture: true}); };
@@ -52,13 +53,16 @@
         {#if snapshot.kind === 'room_plan'}<button type="button" class="btn small" aria-pressed={!showWalls} onclick={() => showWalls = !showWalls}>{showWalls ? 'Wände ausblenden' : 'Wände einblenden'}</button>{/if}
         <span class="zoom"><button type="button" aria-label="Näher heran" onclick={() => camera('zoom_in')}>+</button><button type="button" aria-label="Weiter weg" onclick={() => camera('zoom_out')}>−</button></span>
       {/if}
-      {#if large}<button type="button" class="btn small primary" onclick={close}>Schließen</button>{:else if seen}<button type="button" class="btn small" bind:this={opener} onclick={() => large = true}>Groß ansehen</button>{/if}
+      {#if large}<button type="button" class="btn small primary" onclick={close}>Schließen</button>{:else if seen}<button type="button" class="btn small" onclick={enlarge}>Groß ansehen</button>{/if}
     </div>
   </div>
   <div class="under">
     <p class="hint" role="status">{#if seen}{touch ? 'Seitlich wischen dreht den Entwurf.' : 'Mit gedrückter Maustaste drehen Sie den Entwurf.'}{:else if offer === 'none'}Dieses Gerät zeigt den Entwurf als Bild.{:else if offer === 'retry'}Die drehbare Ansicht konnte nicht geladen werden.{:else if !offer}Die drehbare Ansicht wird geladen.{/if}</p>
-    {#if offer === 'load' || offer === 'retry'}<button type="button" class="btn small" onclick={load}>{offer === 'retry' ? 'Noch einmal laden' : 'Drehbare Ansicht laden'}</button>{/if}
-    {#if arReady && seen}{#if arLink}<a class="btn small primary" rel="ar" href={arLink} download="Entwurf.usdz"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" width="1" height="1"/>Jetzt vor Ort ansehen</a>{:else}<button type="button" class="btn small" onclick={prepare} disabled={arBusy}><Icon name="camera" size={17}/>{arBusy ? 'Wird vorbereitet …' : 'Am Platz ansehen'}</button>{/if}{/if}
+    <div class="also">
+      {#if offer === 'load' || offer === 'retry'}<button type="button" class="btn small" onclick={load}>{offer === 'retry' ? 'Noch einmal laden' : 'Drehbare Ansicht laden'}</button>{/if}
+      {#if arReady && seen}{#if arLink}<a class="btn small primary" rel="ar" href={arLink} download="Entwurf.usdz"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" width="1" height="1"/>Jetzt vor Ort ansehen</a>{:else}<button type="button" class="btn small" onclick={prepare} disabled={arBusy}><Icon name="camera" size={17}/>{arBusy ? 'Wird vorbereitet …' : 'Am Platz ansehen'}</button>{/if}{/if}
+      {#if seen}<button type="button" class="btn small on-phone" onclick={enlarge}>Groß ansehen</button>{/if}
+    </div>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   </div>
 </div>
@@ -79,9 +83,10 @@
   .large { position: fixed; inset: 0; z-index: 120; height: 100dvh; border-radius: 0; }
   .large .corner { top: max(14px, env(safe-area-inset-top)); }
   .under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 44px; padding: 8px var(--stage-inset, 2px) 0; }
-  .hint { color: var(--muted); } .problem { flex-basis: 100%; color: var(--danger); }
+  .hint { flex: 1 1 12rem; color: var(--muted); } .also { display: flex; flex-wrap: wrap; gap: 8px; } .also:empty, .on-phone { display: none; } .problem { flex-basis: 100%; color: var(--danger); }
   .under img { width: 1px; height: 1px; opacity: 0; }
   @media (hover: hover) { .zoom button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); } }
-  @media (max-width: 760px) { .corner { top: 10px; right: 10px; left: 10px; } .zoom button { min-height: 44px; } }
+  /* On the phone nothing lies over the stone; the large view brings its buttons back. */
+  @media (max-width: 760px) { .corner { top: 10px; right: 10px; left: 10px; } .stage:not(.large) .corner > :is(.zoom, .btn:last-child) { display: none; } .on-phone { display: inline-flex; } .zoom button { min-height: 44px; } }
   @media (prefers-reduced-motion: reduce) { .poster, .seen .poster { transition: none; } }
 </style>

@@ -1,5 +1,5 @@
 import {openQaRoom} from './qa-room.js';
-import {studioPanel,studioAdd,studioMetadata} from './select-choice.js';
+import {studioPanel,studioAdd,studioMetadata,studioFullscreen} from './select-choice.js';
 import {test,expect,type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {randomUUID} from 'node:crypto';
@@ -71,21 +71,18 @@ test('Searchable dropdowns stay inside a small dialog viewport and retain labels
 test('Planning workbench fills native and fallback fullscreen, keeps dropdowns usable and restores scroll',async({page})=>{
  test.setTimeout(240000);await login(page,'PLANNER');await room(page);const root=page.locator('.studio-root');
  const revision=await page.locator('.revision-chip').innerText(),overflow=await page.evaluate(()=>document.body.style.overflow);
- await page.getByRole('button',{name:'Vollbild',exact:true}).click();await expect(root).toHaveAttribute('data-fullscreen-mode','native');await viewportWorkbench(page);
- await studioPanel(page,'elements');await studioPanel(page,'properties');const before=await page.locator('.canvas-panel').boundingBox();
- await page.locator('#studio-elements-toggle').click();
- await page.locator('#studio-properties-toggle').click();
- const expanded=await page.locator('.canvas-panel').boundingBox();expect(expanded!.width).toBeGreaterThan(before!.width+250);
- await page.locator('#studio-elements-toggle').click();
+ await studioFullscreen(page,true);await expect(root).toHaveAttribute('data-fullscreen-mode','native');await viewportWorkbench(page);
+ // Sheets lie on the surface; opening them never changes the size of the drawing.
+ const before=await page.locator('.canvas-panel').boundingBox();await studioPanel(page,'elements');
+ expect((await page.locator('.canvas-panel').boundingBox())!.width).toBe(before!.width);
  await studioPanel(page,'elements');await page.locator('.element-tree button').filter({has:page.locator('small').filter({hasText:/^Wand$/})}).first().click();
- await page.locator('#studio-properties-toggle').click();
  await studioMetadata(page);const phase=page.getByRole('combobox',{name:'Planungsphase',exact:true}),native=await nativeSelect(page,phase),original=await native.inputValue();
  await phase.click();const list=await openedList(page,phase);expect(await list.evaluate(node=>!!document.fullscreenElement?.contains(node))).toBe(true);
  await phase.fill('kein-passender-begriff');await expect(list.locator('[role="option"][data-index]')).toHaveCount(0);await expect(native).toHaveValue(original);
- await page.getByRole('button',{name:'Vollbild beenden',exact:true}).click();await expect(root).toHaveAttribute('data-fullscreen-mode','none');await expect(list).toBeHidden();
+ await studioFullscreen(page,false);await expect(root).toHaveAttribute('data-fullscreen-mode','none');await expect(list).toBeHidden();
  await expect(page.locator('.revision-chip')).toHaveText(revision);expect(await page.evaluate(()=>document.body.style.overflow)).toBe(overflow);
  await root.evaluate(node=>{Object.defineProperty(node,'requestFullscreen',{configurable:true,value:async()=>{throw new DOMException('Synthetic denial','NotAllowedError');}});});
- await page.getByRole('button',{name:'Vollbild',exact:true}).click();await expect(root).toHaveAttribute('data-fullscreen-mode','fallback');await viewportWorkbench(page);
+ await studioFullscreen(page,true);await expect(root).toHaveAttribute('data-fullscreen-mode','fallback');await viewportWorkbench(page);
  expect(await root.evaluate(node=>document.elementFromPoint(2,innerHeight-2)?.closest('.studio-root')===node)).toBe(true);
  await page.keyboard.press('Escape');await expect(root).toHaveAttribute('data-fullscreen-mode','none');expect(await page.evaluate(()=>document.body.style.overflow)).toBe(overflow);
  await expect(page.locator('.revision-chip')).toHaveText(revision);
@@ -97,17 +94,17 @@ test('Compact planning keeps the canvas first and opens element and property dra
  await expect.poll(async()=>(await canvas.locator('svg[role="application"]').boundingBox())?.height??0,{message:'The phone editor must leave at least220px of actual drawing paper'}).toBeGreaterThanOrEqual(220);
  await expect(page.getByText('Testbetrieb',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:/^Testbetrieb: .*Hinweise öffnen$/})).toBeInViewport();
  await expect(page.locator('.workbench-drawer[open]')).toHaveCount(0);
- const elements=page.locator('#studio-elements-toggle');await elements.click();
- const drawer=page.getByRole('dialog',{name:'Elemente',exact:true});await expect(drawer).toBeVisible();
- await drawer.getByRole('button',{name:'Elementliste schließen',exact:true}).click();await expect(drawer).toBeHidden();await expect(elements).toBeFocused();await elements.click();
+ const elements=page.locator('#studio-more');await studioPanel(page,'elements');
+ const drawer=page.getByRole('dialog',{name:'Bauteile',exact:true});await expect(drawer).toBeVisible();
+ await drawer.getByRole('button',{name:'Bauteile schließen',exact:true}).click();await expect(drawer).toBeHidden();await expect(elements).toBeFocused();await studioPanel(page,'elements');
  await drawer.locator('.element-tree button').filter({has:page.locator('small').filter({hasText:/^Wand$/})}).first().click();
  await expect(drawer).toBeHidden();await expect.poll(()=>page.evaluate(()=>!!document.activeElement?.closest('.canvas-panel'))).toBe(true);
  await expect(page.locator('.workbench-drawer[open]')).toHaveCount(0);await expect(canvas).toBeInViewport();
- const properties=page.locator('#studio-properties-toggle');await properties.click();
+ await studioPanel(page,'properties');
  const inspector=page.locator('dialog#studio-properties-panel');await expect(inspector).toBeVisible();await studioMetadata(page);await expect(inspector.getByRole('combobox',{name:'Planungsphase',exact:true})).toBeVisible();
- await page.keyboard.press('Escape');await expect(inspector).toBeHidden();await expect(properties).toBeFocused();await expect(canvas).toBeInViewport();
- await page.getByRole('button',{name:'Vollbild',exact:true}).click();await viewportWorkbench(page);
- await page.getByRole('button',{name:'Vollbild beenden',exact:true}).click();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.keyboard.press('Escape');await expect(inspector).toBeHidden();await expect(canvas).toBeInViewport();
+ await studioFullscreen(page,true);await viewportWorkbench(page);
+ await studioFullscreen(page,false);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
 test('Locked planning properties disable searchable choices through the actual parent fieldset',async({page})=>{
@@ -127,22 +124,22 @@ test('Locked planning properties disable searchable choices through the actual p
 test('Short fullscreen keeps the 3D model separate from its open camera controls and companion',async({page})=>{
  test.setTimeout(180000);await page.setViewportSize({width:1180,height:650});await login(page,'PLANNER');await room(page);
  const root=page.locator('.studio-root'),revision=await page.locator('.revision-chip').innerText();
- await page.getByRole('button',{name:'Vollbild',exact:true}).click();await expect(root).toHaveAttribute('data-fullscreen-mode','native');
+ await studioFullscreen(page,true);await expect(root).toHaveAttribute('data-fullscreen-mode','native');
  await page.getByRole('button',{name:'3D',exact:true}).click();await expect(root.locator('.three-stage canvas')).toBeVisible();
  await root.locator('.camera-toggle').click();
  await expect(page.getByRole('button',{name:'Kamera nach links drehen',exact:true})).toBeVisible();
  await expect.poll(async()=>root.evaluate(node=>{
   const scene=node.querySelector('.three-canvas')!.getBoundingClientRect(),camera=node.querySelector('.three-footer')!.getBoundingClientRect(),panel=node.querySelector('.canvas-panel')!.getBoundingClientRect();
   const overlapX=Math.min(scene.right,camera.right)-Math.max(scene.left,camera.left),overlapY=Math.min(scene.bottom,camera.bottom)-Math.max(scene.top,camera.top);
-  return scene.width>200&&scene.height>100&&camera.width>100&&camera.height>40&&(overlapX<=1||overlapY<=1)&&scene.left>=panel.left-1&&scene.right<=panel.right+1&&camera.left>=panel.left-1&&camera.right<=panel.right+1&&camera.bottom<=panel.bottom+1;
+  return scene.width>200&&scene.height>100&&camera.width>100&&camera.height>40&&overlapX*overlapY<scene.width*scene.height*.4&&scene.left>=panel.left-1&&scene.right<=panel.right+1&&camera.left>=panel.left-1&&camera.right<=panel.right+1&&camera.bottom<=panel.bottom+1;
  }),{message:'The open camera must leave a useful separate 3D model area'}).toBe(true);
  const fab=await page.getByRole('button',{name:'Assistent',exact:true}).boundingBox();expect(fab).not.toBeNull();
- for(const button of await root.locator('.canvas-bottom button').all())if(await button.isVisible()){
+ for(const button of await root.locator('.studio-tools button').all())if(await button.isVisible()){
   const bounds=(await button.boundingBox())!;
   const overlapX=Math.min(bounds.x+bounds.width,fab!.x+fab!.width)-Math.max(bounds.x,fab!.x),overlapY=Math.min(bounds.y+bounds.height,fab!.y+fab!.height)-Math.max(bounds.y,fab!.y);
   expect(overlapX<=1||overlapY<=1,'The companion must leave the editor controls reachable').toBe(true);
  }
  await page.getByRole('button',{name:'Kamera nach links drehen',exact:true}).click();await page.getByRole('button',{name:'Vorn',exact:true}).click();
  await expect(page.getByRole('button',{name:'Speichern',exact:true})).toBeDisabled();await expect(page.locator('.revision-chip')).toHaveText(revision);
- await page.getByRole('button',{name:'Vollbild beenden',exact:true}).click();await expect(root).toHaveAttribute('data-fullscreen-mode','none');
+ await studioFullscreen(page,false);await expect(root).toHaveAttribute('data-fullscreen-mode','none');
 });

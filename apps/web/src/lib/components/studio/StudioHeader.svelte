@@ -15,11 +15,13 @@
   } = $props();
   const words: Record<SaveState, string> = { conflict: 'Konflikt', failed: 'Erneut speichern', saving: 'Speichert …', pending: 'Ungespeichert', saved: 'Gespeichert' };
 
-  /** The suite keeps its marks at the right end of this line; the header ends where they begin. */
+  /** The suite keeps its marks at the right end of this line; the header ends where they begin. On a phone they stand below the name. */
   function besideSuite(node: HTMLElement) {
     void fullscreen;
     const inFullscreen = fullscreen;
+    const phone = matchMedia('(max-width: 760px)');
     const measure = () => {
+      if (phone.matches) { node.style.setProperty('--suite-marks', '0px'); return; }
       const edge = node.getBoundingClientRect().right;
       const marks = [...(inFullscreen ? [] : [document.querySelector('.topbar .top-actions')]), document.querySelector('.assistant-trigger')];
       const left = marks.reduce((least, mark) => { const box = mark?.getBoundingClientRect(); return box?.width ? Math.min(least, box.left) : least; }, Infinity);
@@ -50,17 +52,17 @@
       </div>
       <button id="studio-share" type="button" class="word share-plan" aria-label="Teilen: Link für Kunden erstellen" title="Link zum Ansehen für Kunden erstellen" onclick={onshare}>Teilen</button>
       <button id="studio-project-actions" type="button" class="word" popovertarget="studio-project-menu" aria-label="Projekt: Aktionen öffnen"><span class="word-text">Projekt</span><Icon name="down" size={14}/><span class="word-dots" aria-hidden="true"><Icon name="more" size={20}/></span></button>
-      <button type="button" class="save-plan" title="Speichern · Strg S. Änderungen werden auch von selbst gespeichert." aria-keyshortcuts="Control+S Meta+S" onclick={onsave} disabled={!canSave}><svg class="save-mark" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span class="save-label">Speichern</span></button>
+      <button type="button" class="save-plan" title="Speichern · Strg S. Änderungen werden auch von selbst gespeichert." aria-keyshortcuts="Control+S Meta+S" onclick={onsave} disabled={!canSave}>Speichern</button>
     </div>
   </div>
 </header>
 
 <style>
   .studio-heading { --side: 12px; position: relative; z-index: 6; flex: none; box-sizing: border-box; padding: 0 calc(var(--suite-marks, 196px) + 6px) 0 var(--side); color: var(--ink); }
-  .studio-title-row { container: heading / inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 4px; min-height: var(--topbar, 60px); }
+  .studio-title-row { container: heading / inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 4px; min-height: var(--topbar, 64px); }
   .studio-back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-control); color: var(--muted); }
   .studio-project-title { min-width: 0; padding: 0 20px 0 2px; }
-  h1 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 1rem; font-weight: 620; font-stretch: 104%; line-height: 1.18; letter-spacing: -.004em; text-wrap: pretty; overflow-wrap: anywhere; }
+  h1 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 1rem; font-weight: 620; font-stretch: 104%; line-height: 1.2; letter-spacing: -.004em; text-wrap: pretty; overflow-wrap: anywhere; }
   p { display: flex; align-items: center; gap: 0 12px; height: 20px; overflow: hidden; font-size: var(--type-note); line-height: 20px; white-space: nowrap; }
   .save-chip { flex: none; color: var(--muted); }
   .save-chip[data-state=pending] { color: var(--warning); }
@@ -80,7 +82,6 @@
   .word > :global(svg) { color: var(--muted); }
   .word-dots { display: none; }
   .save-plan { min-height: 40px; min-width: 104px; margin-left: 6px; background: var(--forest); color: var(--on-accent); box-shadow: inset 1px 1px 0 #ffffff2e, inset -1px -1px 0 #0000002e, var(--contact); transition: background var(--move-fast) var(--ease), color var(--move-fast) var(--ease), box-shadow var(--move-fast) var(--ease); }
-  .save-mark { display: none; }
   /* Nothing to save: the button rests in the bench instead of asking for attention. */
   .save-plan:disabled { background: none; color: var(--muted); box-shadow: none; opacity: .72; }
   .studio-back:focus-visible, button:focus-visible { outline: 2px solid var(--forest); outline-offset: -1px; }
@@ -90,19 +91,21 @@
   }
 
   /* The row counts its own width: rail, assistant and marks of the suite are already gone. */
-  @container heading (max-width: 1010px) { .word { padding-inline: 9px; } .heading-actions { padding-left: 8px; } .studio-project-title { padding-right: 12px; } }
+  @container heading (max-width: 1130px) { .word { padding-inline: 9px; } .heading-actions { padding-left: 8px; } .studio-project-title { padding-right: 12px; } .save-plan { min-width: 98px; margin-left: 2px; padding-inline: 10px; } }
   @container heading (max-width: 820px) {
     /* The steps get a line of their own; the name keeps its room. */
     .heading-steps { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; }
   }
   @container heading (max-width: 640px) {
+    /* Phone: where you are, how far it is saved, everything else in one menu. Changes are saved by themselves. */
+    h1 { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .header-history, .share-plan { display: none; }
+    .heading-actions { padding-left: 0; }
     .word-text, #studio-project-actions > :global(svg) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .word-dots { display: grid; } #studio-project-actions { width: 44px; padding: 0; }
+    .word-dots { display: grid; } #studio-project-actions { width: 48px; min-height: 48px; padding: 0; }
     .studio-project-title { padding-right: 4px; }
     .revision-chip { display: none; }
-    .save-plan { width: 44px; min-width: 44px; min-height: 44px; margin-left: 0; padding: 0; }
-    .save-mark { display: block; } .save-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .save-plan:not(:focus-visible) { position: absolute; width: 1px; min-width: 0; height: 1px; min-height: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
   }
-  @media (max-width: 760px) { .studio-heading { --side: 2px; padding-right: calc(var(--suite-marks, 96px) + 2px); } }
+  @media (max-width: 760px) { .studio-heading { --side: 2px; padding-right: 2px; } }
 </style>

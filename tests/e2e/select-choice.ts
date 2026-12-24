@@ -44,16 +44,35 @@ export async function chooseSelect(page:Page,control:Locator,choice:Choice){
  return option.value;
 }
 
+/** Rare tools, units and display settings share the menu „Mehr“ in the bar below the plan. */
+export async function studioMore(page:Page){
+ const menu=page.locator('#studio-more-menu');if(!await menu.isVisible())await page.locator('#studio-more').click();
+ await expect(menu).toBeVisible();return menu;
+}
+/** Full screen of the editor, in „Mehr“ like every rare tool. */
+export async function studioFullscreen(page:Page,on:boolean){
+ await (await studioMore(page)).getByRole('button',{name:on?/^Vollbild(?! beenden)/:/^Vollbild beenden/}).click();
+}
+/** The unit of all lengths, in „Mehr“. */
+export async function studioUnit(page:Page,unit:'mm'|'cm'|'m'){
+ const menu=await studioMore(page);await menu.getByRole('combobox',{name:'Maßeinheit',exact:true}).selectOption(unit);
+ if(await menu.isVisible())await page.keyboard.press('Escape');await expect(menu).toBeHidden();
+}
+export async function studioStepAssistant(page:Page){await (await studioMore(page)).getByRole('button',{name:/^KI für diesen Schritt/}).click();}
+/** The small tools beside a part stand there while its sheet is closed. */
+export async function studioPartTools(page:Page){
+ const close=page.getByRole('button',{name:'Eigenschaften schließen',exact:true});if(await close.isVisible())await close.click();
+ const tools=page.getByRole('group',{name:'Aktionen für die aktuelle Auswahl'});await expect(tools).toBeVisible();return tools;
+}
 /** Display settings are secondary controls; open their actual editor menu. */
 export async function setDisplayOption(page:Page,name:string,checked:boolean){
  // Two settings include their explanation in the wrapping label. Match the
  // visible setting name at the start while retaining that useful description.
  const checkbox=page.getByRole('checkbox',{name:new RegExp('^'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:\\s|$)')});
- const menu=page.getByRole('button',{name:'Darstellung',exact:true});
  const opened=!await checkbox.isVisible();
- if(opened)await menu.click();
+ if(opened)await studioMore(page);
  await expect(checkbox).toBeVisible();await checkbox.setChecked(checked);
- if(opened&&await menu.getAttribute('aria-expanded')==='true')await menu.click();
+ if(opened&&await page.locator('#studio-more-menu').isVisible())await page.keyboard.press('Escape');
 }
 
 /** Document tasks remain explicit destinations in the compact project menu. */
@@ -63,10 +82,13 @@ export async function studioAction(page:Page,name:string){
  await expect(action).toBeVisible();await action.click();
 }
 
-/** The canvas starts clear; open a panel only when the scenario needs it. */
+/** The plan keeps the whole surface: the parts list is in „Mehr“, the sheet of a part opens with its selection. */
 export async function studioPanel(page:Page,side:'elements'|'properties'){
  const panel=page.locator('#studio-'+(side==='elements'?'elements':'properties')+'-panel');
- if(!await panel.isVisible())await page.locator('#studio-'+(side==='elements'?'elements':'properties')+'-toggle').click();
+ if(!await panel.isVisible()){
+  if(side==='elements')await (await studioMore(page)).locator('#studio-elements-toggle').click();
+  else await page.locator('#studio-measure-tool').click();
+ }
  await expect(panel).toBeVisible();return panel;
 }
 export async function studioAdd(page:Page,name:string){

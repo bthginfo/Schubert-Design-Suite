@@ -1,4 +1,4 @@
-import {studioPanel,studioAdd,studioMetadata} from './select-choice.js';
+import {studioPanel,studioAdd,studioMetadata,studioStepAssistant} from './select-choice.js';
 import { test, expect, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { config } from "dotenv";
@@ -128,9 +128,7 @@ function assistant(page: Page) {
   return page.getByRole("dialog", { name: "Assistent", exact: true });
 }
 async function openAssistant(page: Page) {
-  await page
-    .getByRole("button", { name: "KI für diesen Schritt", exact: true })
-    .click();
+  await studioStepAssistant(page);
   await expect(assistant(page)).toBeVisible();
   return assistant(page);
 }

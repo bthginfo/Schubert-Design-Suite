@@ -76,7 +76,7 @@
   </Gate>
 {:else}
 <div class="portal">
-  <header class="bar"><div><span class="brand-name">SCHUBERT</span><span class="brand-sub">Ihr Projektbereich</span></div><button class="btn small" disabled={busy || !ready} onclick={logout}><Icon name="logout" size={17}/>Abmelden</button></header>
+  <header class="bar"><div><span class="brand-name">SCHUBERT</span><span class="brand-sub">Ihr Projektbereich</span></div><button class="btn ghost small" disabled={busy || !ready} onclick={logout}><Icon name="logout" size={17}/>Abmelden</button></header>
   <main>
     <div class="hello"><h1>{shared || !data.summary?.contactName ? 'Ihr Vorhaben' : `Guten Tag, ${data.summary.contactName}`}</h1><p>{openingLine(visible, value => display(value, 'gross_total'))}</p></div>
     <div bind:this={said} role="status">{#if notice}<div class="notice info"><Icon name="check"/><div>{notice}</div></div>{/if}</div>
@@ -118,10 +118,10 @@
   .portal { --edge: max(32px, calc((100vw - 1360px) / 2)); min-height: 100dvh; background: var(--canvas); }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px var(--edge); }
   main { padding: 36px var(--edge) 72px; } footer { margin-inline: var(--edge); padding: 22px 0 36px; border-top: 1px solid var(--line); }
-  .hello { margin-bottom: 32px; } .hello h1 { font-size: var(--type-stage); line-height: 1.08; text-wrap: balance; overflow-wrap: anywhere; } .hello p { max-width: 38em; margin-top: 10px; font-size: 1.1875rem; line-height: 1.5; }
+  .hello { margin-bottom: 32px; } .hello h1 { font-size: var(--type-stage); line-height: 1.08; text-wrap: balance; overflow-wrap: anywhere; } .hello p { max-width: 62ch; margin-top: 10px; font-size: 1.1875rem; line-height: 1.5; text-wrap: pretty; }
   .notice { margin-bottom: 24px; }
   .projects { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 24px; } .projects button { min-height: 40px; padding: 5px 14px; border: 0; border-radius: var(--radius-control); background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font: inherit; font-weight: 500; text-align: left; cursor: pointer; } .projects button.active { background: var(--well); box-shadow: var(--pressed), inset 0 0 0 1px var(--field-edge); color: var(--ink); font-weight: 600; } .projects button:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
-  .plan { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; gap: 48px; margin-bottom: 72px; } .view { position: sticky; top: 24px; min-width: 0; --stage-height: clamp(420px, calc(100dvh - 150px), 820px); }
+  .plan { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; gap: 48px; margin-bottom: 72px; } .view { position: sticky; top: 24px; min-width: 0; --stage-height: clamp(420px, calc(100dvh - 300px), 820px); }
   .about { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; } .about .projects { margin: -14px 0 0; }
   .about h2 { font-size: var(--type-list, 1.75rem); line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; } .about header p { margin-top: 5px; color: var(--muted); }
   .about section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } .about h3 { font-size: var(--type-section, 1.25rem); } .about section > p { color: var(--muted); }

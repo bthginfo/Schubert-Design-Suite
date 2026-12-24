@@ -215,7 +215,7 @@
           ...(action.fields || []),
           {
             key: "mapping",
-            label: "CSV-Spalten zuordnen · optional",
+            label: "CSV-Spalten zuordnen (optional)",
             type: "textarea" as const,
           },
         ]
@@ -446,7 +446,7 @@
               {#if data.module?.hr && action.name.endsWith(".approve")}{#each data.module.fields.filter((field) => !["employee_id", "starts_on", "ends_on"].includes(field.key) && !["", null, undefined].includes(record[field.key])) as field}<dt>{field.label.split(" · ")[0]}</dt>
                 <dd>{field.options?.find((option) => option.value === record[field.key])?.label ?? (field.type === "number" ? (field.key === "year" ? record[field.key] : new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(Number(record[field.key]))) : display(record[field.key], field.type === "date" ? "date" : field.key))}</dd>{/each}{/if}
               {#if record.starts_on}<dt>Zeitraum</dt>
-                <dd>{display(record.starts_on, "date")}{record.ends_on && record.ends_on !== record.starts_on ? " – " + display(record.ends_on, "date") : ""}{record.days ? ` · ${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(Number(record.days))} Arbeitstage` : ""}</dd>{/if}
+                <dd>{display(record.starts_on, "date")}{record.ends_on && record.ends_on !== record.starts_on ? " – " + display(record.ends_on, "date") : ""}{record.days ? `, ${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(Number(record.days))} Arbeitstage` : ""}</dd>{/if}
               {#if record.starts_at}<dt>Zeitraum</dt>
                 <dd>{displayRange(record.starts_at, record.ends_at)}</dd>{/if}
               {#if record.location}<dt>Ort</dt>
@@ -518,7 +518,7 @@
                       >{line.description}{#if line.optional}<p
                           class="record-subtitle"
                         >
-                          Option · {(quoteOptions.length ? selectedOptions.includes(Number(line.position)) : line.selected)
+                          Auf Wunsch, {(quoteOptions.length ? selectedOptions.includes(Number(line.position)) : line.selected)
                             ? "im Umfang enthalten"
                             : "nicht ausgewählt"}
                         </p>{/if}</td
@@ -579,7 +579,7 @@
             </p>
             {#each quoteOptions as option}<label class="check-field"
                 ><input type="checkbox" value={Number(option.position)} bind:group={selectedOptions} /><span
-                  >{option.description} · {currencyAmount(optionNet(option), records[0]?.currency || data.settings?.currency || "EUR")} netto</span
+                  >{option.description}, {currencyAmount(optionNet(option), records[0]?.currency || data.settings?.currency || "EUR")} netto</span
                 ></label
               >{/each}
           </fieldset>{/if}
@@ -666,7 +666,7 @@
 
 <style>
   .goods-open { list-style: none; margin: 0 0 18px; padding: 0; border-block: 1px solid var(--line); }
-  .goods-open li { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 10px 0; font-size: 14px; }
+  .goods-open li { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 10px 0; font-size: var(--type-note); }
   .goods-open li + li { border-top: 1px solid var(--line); }
   .goods-open strong { font-weight: 600; font-variant-numeric: tabular-nums; }
   .conversion summary { min-height: 44px; display: flex; align-items: center; color: var(--forest); font-weight: 600; cursor: pointer; }

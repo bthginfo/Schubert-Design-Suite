@@ -81,11 +81,11 @@
 </div>
 
 <style>
-  .label { font-weight: 600; font-size: 14px; }
+  .label { font-weight: 600; font-size: var(--type-note); }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .camera { display: none; }
   @media (pointer: coarse) { .camera { display: inline-flex; } }
   @media (max-width: 560px) { .buttons .btn { flex: 1 1 100%; justify-content: center; } }
   ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
-  li { display: flex; gap: 8px; align-items: center; font-size: 14px; overflow-wrap: anywhere; }
+  li { display: flex; gap: 8px; align-items: center; font-size: var(--type-note); overflow-wrap: anywhere; }
 </style>

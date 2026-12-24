@@ -118,7 +118,7 @@
       <ul>
         {#each skillsUsed as skill (skill.id)}<li>
             <span>{skill.label}</span><small
-              >Deutschland · Version {skill.version}</small
+              >Für Deutschland, Version {skill.version}</small
             >
           </li>{/each}
       </ul>
@@ -134,30 +134,36 @@
     white-space: normal;
   }
   .reply-summary p {
+    max-width: 68ch;
     margin: 0 0 12px;
-    font-size: 15px;
-    line-height: 1.8;
+    line-height: 1.6;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  /* The answer itself comes first and stands out; the explanation follows. */
+  .reply-summary p:first-child:not(:only-child) {
+    font-size: var(--type-card, 1.0625rem);
+    font-weight: 600;
+    line-height: 1.5;
   }
   .reply-summary p:last-child {
     margin-bottom: 0;
   }
   .clarifications {
     margin-top: 16px;
-    padding: 14px;
-    border: 1px solid var(--line);
-    border-radius:var(--radius-control);
-    background: var(--paper);
+    padding: 16px;
+    border-radius: var(--radius-control);
+    background: var(--well);
+    box-shadow: var(--pressed);
   }
   h4 {
-    font-size: 14px;
+    font-size: 1rem;
     margin: 0 0 6px;
     font-weight: 600;
   }
   .reply-hint {
-    font-size:14px;
-    line-height: 1.7;
+    font-size: var(--type-note);
+    line-height: 1.55;
     color: var(--muted);
     margin: 0 0 12px;
   }
@@ -166,9 +172,8 @@
   }
   .clarification label {
     display: block;
-    font-size:14px;
     font-weight: 500;
-    line-height: 1.6;
+    line-height: 1.5;
     margin-bottom: 7px;
   }
   .clarification textarea {
@@ -176,27 +181,27 @@
     min-height: 64px;
     padding: 9px 11px;
     background: var(--input-surface);
-    border: 1px solid var(--line);
-    border-radius: 9px;
+    border: 1px solid var(--field-edge);
+    border-radius: var(--radius-control);
     font: inherit;
-    font-size: 14px;
+    font-size: 1rem;
     line-height: 1.6;
     color: var(--ink);
     resize: vertical;
   }
   .clarification .text-link {
-    min-height: 36px;
-    font-size:14px;
+    min-height: 44px;
+    font-size: var(--type-note);
     margin-top: 3px;
   }
   .reply-assumptions {
     margin-top: 14px;
-    font-size:14px;
+    font-size: var(--type-note);
     line-height: 1.7;
   }
   .reply-skills {
     margin-top: 10px;
-    font-size:14px;
+    font-size: var(--type-note);
     line-height: 1.7;
     color: var(--muted);
   }
@@ -212,10 +217,10 @@
   }
   .reply-skills small {
     display: block;
-    font-size:14px;
+    font-size: var(--type-note);
   }
   .reply-assumptions summary {
-    min-height: 40px;
+    min-height: 44px;
     cursor: pointer;
     color: var(--warning);
   }
@@ -231,7 +236,7 @@
   }
   .reply-assumptions li .text-link {
     min-height: 44px;
-    font-size:14px;
+    font-size: var(--type-note);
   }
   @media (max-width: 760px) {
     .clarification textarea {

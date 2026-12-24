@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { login } from './login.js';
-import { chooseSelect } from './select-choice.js';
+import {chooseSelect,studioFullscreen,studioPartTools} from './select-choice.js';
 
 const evidence = 'work/liquid-glass-review';
 async function checkLayout(page: Page, selector: string) {
@@ -39,13 +39,14 @@ test('Planning starts at the chosen task, previews entered dimensions and preser
   await expect(page.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled({ timeout: 30_000 });
   const planUrl = page.url();
   // The selection's actions sit next to it in plain words; rarer ones follow under "Weitere Aktionen".
-  const selectionActions = page.getByRole('group', { name: 'Aktionen für die aktuelle Auswahl' });
+  const selectionActions = await studioPartTools(page);
   await expect(selectionActions.getByRole('button', { name: 'Maße ändern', exact: true })).toBeVisible();
   await selectionActions.getByRole('button', { name: 'Weitere Aktionen', exact: true }).click();
   await selectionActions.getByRole('button', { name: 'Auswahl einpassen', exact: true }).click();
   await expect(page.locator('.zoom-control span')).not.toHaveText('100 %');
   await selectionActions.getByRole('button', { name: 'Maße ändern', exact: true }).click();
   await expect(page.locator('.inspector-section input:focus')).toHaveCount(1);
+  await studioPartTools(page);
   await selectionActions.getByRole('button', { name: 'Weitere Aktionen', exact: true }).click();
   await selectionActions.getByRole('button', { name: 'Auswahl duplizieren', exact: true }).click();
   await expect(page.locator('.plan-shape')).toHaveCount(2);
@@ -54,14 +55,14 @@ test('Planning starts at the chosen task, previews entered dimensions and preser
   await expect(page.locator('.plan-shape')).toHaveCount(2);
   await page.locator('.plan-shape').first().focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Vollbild', exact: true }).click();
+  await studioFullscreen(page,true);
   await expect(page.locator('.studio-root')).toHaveClass(/is-fullscreen/);
   expect(await page.locator('.studio-root').evaluate(node => Math.abs(node.getBoundingClientRect().height - innerHeight))).toBeLessThanOrEqual(1);
   await page.screenshot({ path: evidence + '/planner-fullscreen.png' });
-  await page.getByRole('button', { name: 'Vollbild beenden', exact: true }).click();
+  await studioFullscreen(page,false);
   await page.setViewportSize({ width: 390, height: 844 });
   await checkLayout(page, '.studio-root');
-  await expect(page.getByRole('group', { name: 'Aktionen für die aktuelle Auswahl' }).getByRole('button', { name: 'Maße ändern', exact: true })).toBeVisible();
+  await expect((await studioPartTools(page)).getByRole('button', { name: 'Maße ändern', exact: true })).toBeVisible();
   await page.screenshot({ path: evidence + '/planner-mobile.png' });
 });
 

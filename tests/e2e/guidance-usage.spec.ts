@@ -19,7 +19,7 @@ const login=(page:Page,role='OWNER')=>sharedLogin(page,role);
 async function capture(page:Page,name:string){
  await mkdir('work/features-browser',{recursive:true});await page.setViewportSize({width:1440,height:1000});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'work/features-browser/'+name+'-desktop.png',fullPage:true,animations:'disabled'});
  const audit=await new AxeBuilder({page}).include('.page-content').analyze();expect(audit.violations.filter(v=>['serious','critical'].includes(v.impact??''))).toEqual([]);
- await page.setViewportSize({width:375,height:812});await expect.poll(async()=>{const box=await page.locator('.sidebar').boundingBox();return box?box.x+box.width:0;}).toBeLessThanOrEqual(1);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'work/features-browser/'+name+'-mobile.png',fullPage:true,animations:'disabled'});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();await page.setViewportSize({width:1440,height:1000});
+ await page.setViewportSize({width:375,height:812});await expect(page.locator('.sidebar')).toBeHidden();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'work/features-browser/'+name+'-mobile.png',fullPage:true,animations:'disabled'});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();await page.setViewportSize({width:1440,height:1000});
 }
 test('Usage dashboard, historical month and permission boundary',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await login(page);

@@ -91,16 +91,18 @@
     const refresh = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const top = node.getBoundingClientRect().top + 80;
+        const top = Math.max(0, node.getBoundingClientRect().top) + 80;
         const sections = [...node.querySelectorAll<HTMLElement>('[data-editor-section],[data-editor-lines]')]
           .filter(section => section.getBoundingClientRect().height > 0);
         const current = sections.filter(section => section.getBoundingClientRect().top <= top).at(-1) ?? sections[0];
         if (current) activeSection = current.dataset.editorSection ?? 'lines';
       });
     };
-    node.addEventListener('scroll', refresh, { passive: true });
+    // On low screens the whole dialog scrolls instead of its body; capturing hears both.
+    const dialog = node.closest<HTMLElement>('.modal') ?? node;
+    dialog.addEventListener('scroll', refresh, { passive: true, capture: true });
     refresh();
-    return { destroy() { cancelAnimationFrame(frame); node.removeEventListener('scroll', refresh); } };
+    return { destroy() { cancelAnimationFrame(frame); dialog.removeEventListener('scroll', refresh, { capture: true }); } };
   }
   let initialized = $state(false);
   let localVersion: number | undefined = $state();
@@ -177,6 +179,8 @@
           !(ownLeaveOnly && field.key === "employee_id"),
       ),
     );
+    // Beside positions every part needs a name of its own, also the first one.
+    if (hasLines && base[0] && !base[0].title) base[0] = { ...base[0], title: data.module?.singular || "Angaben" };
     return data.module?.slug === "invoices" ? arrangeInvoiceSections(base) : base;
   });
   // Disclosures open for values and errors but never close while the person clears a value.
@@ -334,14 +338,17 @@
     return shown === value ? "" : shown;
   }
   const missingKeys = $derived(new Set(missingRequired.map((field) => field.key)));
+  /** An untouched form does not begin with a reproach: a part only names its gaps once a field was left empty, or after „Speichern“. */
+  let left = $state<string[]>([]), attempted = $state(false);
   const headed = $derived(sections.filter((section) => section.title).length);
   /** Longer forms get the whole page: their parts on the left, the emerging document on the right. Short ones slide in from the side. */
   const paged = $derived(headed > 1 || hasLines);
   const outline = $derived.by((): OutlineItem[] => {
     const parts = sections.flatMap((section, index) => {
       if (!section.title) return [];
-      const { mark, words, missing } = sectionState(section.fields, values, missingKeys, referenceName);
-      return [{ key: String(index), title: section.title, mark, words, missing, index }];
+      const state = sectionState(section.fields, values, missingKeys, referenceName);
+      const missing = section.fields.filter((field) => missingKeys.has(field.key) && (attempted || left.includes(field.key))).length;
+      return [{ key: String(index), title: section.title, mark: state.mark === "missing" && !missing ? "empty" : state.mark, words: state.words, missing, index }];
     });
     if (!hasLines) return parts;
     const items = lines.filter((line) => (line.line_type ?? "item") === "item").length;
@@ -567,6 +574,12 @@
   function validateOnBlur(event: FocusEvent) {
     const target = event.target as HTMLElement | null;
     const id = target?.id || "";
+    // A chooser consists of several elements; the field is only left once the focus leaves all of them.
+    const place = target?.closest(".field, .check-field");
+    if (place && !place.contains(event.relatedTarget as Node | null)) {
+      const key = data.module?.fields.find((item) => item.required && place.querySelector("#field-" + item.key))?.key;
+      if (key && !left.includes(key)) left = [...left, key];
+    }
     const line = id.match(/^line-(quantity|price|tax|discount|cost)-(\d+)$/);
     if (line) {
       const index = Number(line[2]),
@@ -805,6 +818,7 @@
       orderPrefillBusy = false;
     }
   }
+  const moneySign = $derived((values.currency || record?.currency || "EUR") === "EUR" ? "€" : values.currency || record?.currency);
   function lineAmount(line: Row) {
     const net = lineNet(line);
     return net === null ? "–" : currencyAmount(net, values.currency || record?.currency || "EUR");
@@ -1124,7 +1138,7 @@
               .join(", ")}
           </p>{:else if record?.number}<p class="create-context">{record.number}</p>{/if}
       </div>
-      {#if sheetKind}<button type="button" class="btn sheet-switch" aria-pressed={viewing} onclick={() => (viewing = !viewing)}><Icon name={viewing ? "edit" : "file"} size={18} />{viewing ? "Weiter ausfüllen" : "Blatt ansehen"}</button>{/if}
+      {#if sheetKind}<button type="button" class="btn sheet-switch" aria-pressed={viewing} onclick={() => (viewing = !viewing)}><Icon name={viewing ? "edit" : "file"} size={18} /><span>{viewing ? "Formular" : "Blatt"}<span class="more-words">{viewing ? " ausfüllen" : " ansehen"}</span></span></button>{/if}
       <button
         class="icon-button"
         aria-label="Schließen"
@@ -1186,8 +1200,8 @@
           </div>{/if}
         {#if record&&planChanges}<div class="notice info"><Icon name="file"/><div><strong>Stand der Planung eingesetzt</strong><p class="field-help">Geänderte Mengen und Texte stehen schon in den Positionen. Bitte Preise prüfen.</p></div></div>{/if}
         {#if !record&&data.module?.slug==='quotes'&&data.summary?.createSource?.kind==='planning'}{@const plan=data.summary.createSource}<div class="notice info"><Icon name="file"/><div><strong>{plan.lines.length?`${plan.lines.length-plan.services.length} ${plan.lines.length-plan.services.length===1?'Position':'Positionen'} aus der Planung übernommen`:'Die Planung enthält noch keine Leistungen'}</strong><p class="field-help"><a class="text-link" href={plan.href} target="_blank" rel="noreferrer">{plan.title}, {plan.state}</a></p><p class="field-help">{plan.lines.length?`Mengen und Maße stammen aus dem gespeicherten Plan${plan.waste?plan.waste.percent?`, Beläge mit ${String(plan.waste.percent).replace('.',',')} % Verschnitt`:', Beläge ohne Verschnitt':''}. ${plan.priced?`${plan.priced===1?'Ein Preis stammt':plan.priced+' Preise stammen'} aus Ihrem Preisverzeichnis. `:''}${plan.services.length?`${plan.services.map((item:string)=>item==='delivery'?'Lieferung':'Montage').join(' und ')} ${plan.services.length===1?'ist':'sind'} am Ende vorgeschlagen. `:''}${plan.skipped.length?`Nicht vorgeschlagen, ${plan.skipped.join(', ')}. `:''}${plan.priced<plan.lines.length?'Bitte die offenen Preise ergänzen.':''}`:'Erfassen Sie die Leistungen selbst oder ergänzen Sie zuerst den Plan.'}</p>{#if permitted(data,'admin')}<p class="field-help"><a class="text-link" href="/settings?tab=planning-quotes" target="_blank" rel="noreferrer">Vorgaben für Lieferung, Montage und Verschnitt</a></p>{/if}</div></div>{:else if !record&&data.module?.slug==='quotes'&&data.summary?.createSource}<div class="notice info"><Icon name="file"/><div><strong>Aus Anfrage übernommen</strong><p class="field-help"><a class="text-link" href={data.summary.createSource.href}>{data.summary.createSource.number?data.summary.createSource.number+' · ':''}{data.summary.createSource.title}</a></p><p class="field-help">Titel, Kunde und Kundenwunsch sind vorbelegt und bearbeitbar. Ergänzen Sie die tatsächlichen Leistungen und Preise.</p>{#if data.summary.createSource.truncated}<p class="field-help">Die lange Beschreibung ist im Entwurf gekürzt. Den vollständigen Text finden Sie in der verknüpften Anfrage.</p>{/if}</div></div>{/if}
-        {#if !record&&data.module?.slug==='invoices'&&(orderPrefill||orderPrefillBusy||orderPrefillError)}<div class="notice" class:info={!orderPrefillError} class:warning={!!orderPrefillError} role="status"><Icon name={orderPrefillError?'alert':'file'}/><div>{#if orderPrefillBusy}<strong>Positionen aus dem Auftrag werden geladen …</strong>{:else if orderPrefillError}<strong>Positionen nicht übernommen</strong><p class="field-help">{orderPrefillError}</p>{:else if orderPrefill}<strong>{orderPrefill.count?`Positionen aus Auftrag ${orderPrefill.number} übernommen – bitte prüfen`:`Auftrag ${orderPrefill.number} enthält noch keine Positionen`}</strong><p class="field-help"><a class="text-link" href={orderPrefill.href} target="_blank" rel="noreferrer">Auftrag {orderPrefill.number} öffnen</a></p><p class="field-help">{orderPrefill.count?`Titel und ${orderPrefill.count} Position${orderPrefill.count===1?'':'en'} sind vorbelegt und bearbeitbar. Für Anzahlungs-, Abschlags- oder Teilrechnungen Mengen und Preise anpassen.`:'Bitte die abzurechnenden Leistungen unter Positionen erfassen.'}</p>{#if orderPrefill.changes.some(change=>change.line_count)}<p class="field-help">Darin enthalten: beauftragte Nachträge {orderPrefill.changes.filter(change=>change.line_count).map(change=>change.number||change.title||'ohne Nummer').join(', ')}.</p>{/if}{#if orderPrefill.changes.some(change=>!change.line_count)}<p class="field-help"><strong>Ohne eigene Positionen, bitte selbst ergänzen:</strong> {orderPrefill.changes.filter(change=>!change.line_count).map(change=>`${change.number||change.title||'Nachtrag'} (${currencyAmount(change.amount_net,values.currency||'EUR')} netto)`).join(', ')}.</p>{/if}{/if}</div></div>{/if}
-        {#if !record&&data.module?.slug==='invoices'&&orderPrefill?.billed.length}<div class="notice warning" role="status"><Icon name="alert"/><div><strong>Zu diesem Auftrag gibt es bereits {orderPrefill.billed.length===1?'eine Rechnung':`${orderPrefill.billed.length} Rechnungen`}</strong><p class="field-help">{#each orderPrefill.billed as item,index}{index?', ':''}<a class="text-link" href={'/invoices/'+item.id} target="_blank" rel="noreferrer">{item.number||'Entwurf'} · {display(item.kind,'kind')} · {currencyAmount(item.gross_total,item.currency||'EUR')}</a>{/each}</p><p class="field-help">Bitte nur Leistungen aufnehmen, die dort noch nicht berechnet sind. Anzahlungen und Abschläge rechnet eine Schlussrechnung an.</p></div></div>{/if}
+        {#if !record&&data.module?.slug==='invoices'&&(orderPrefill||orderPrefillBusy||orderPrefillError)}<div class="notice" class:info={!orderPrefillError} class:warning={!!orderPrefillError} role="status"><Icon name={orderPrefillError?'alert':'file'}/><div>{#if orderPrefillBusy}<strong>Positionen aus dem Auftrag werden geladen …</strong>{:else if orderPrefillError}<strong>Positionen nicht übernommen</strong><p class="field-help">{orderPrefillError}</p>{:else if orderPrefill}<strong>{orderPrefill.count?`Positionen aus Auftrag ${orderPrefill.number} übernommen, bitte prüfen`:`Auftrag ${orderPrefill.number} enthält noch keine Positionen`}</strong><p class="field-help"><a class="text-link" href={orderPrefill.href} target="_blank" rel="noreferrer">Auftrag {orderPrefill.number} öffnen</a></p><p class="field-help">{orderPrefill.count?`Titel und ${orderPrefill.count} Position${orderPrefill.count===1?'':'en'} sind vorbelegt und bearbeitbar. Für Anzahlungs-, Abschlags- oder Teilrechnungen Mengen und Preise anpassen.`:'Bitte die abzurechnenden Leistungen unter Positionen erfassen.'}</p>{#if orderPrefill.changes.some(change=>change.line_count)}<p class="field-help">Darin enthalten: beauftragte Nachträge {orderPrefill.changes.filter(change=>change.line_count).map(change=>change.number||change.title||'ohne Nummer').join(', ')}.</p>{/if}{#if orderPrefill.changes.some(change=>!change.line_count)}<p class="field-help"><strong>Ohne eigene Positionen, bitte selbst ergänzen:</strong> {orderPrefill.changes.filter(change=>!change.line_count).map(change=>`${change.number||change.title||'Nachtrag'} (${currencyAmount(change.amount_net,values.currency||'EUR')} netto)`).join(', ')}.</p>{/if}{/if}</div></div>{/if}
+        {#if !record&&data.module?.slug==='invoices'&&orderPrefill?.billed.length}<div class="notice warning" role="status"><Icon name="alert"/><div><strong>Zu diesem Auftrag gibt es bereits {orderPrefill.billed.length===1?'eine Rechnung':`${orderPrefill.billed.length} Rechnungen`}</strong><p class="field-help">{#each orderPrefill.billed as item,index}{index?', ':''}<a class="text-link" href={'/invoices/'+item.id} target="_blank" rel="noreferrer">{item.number||'Entwurf'}, {display(item.kind,'kind')}, {currencyAmount(item.gross_total,item.currency||'EUR')}</a>{/each}</p><p class="field-help">Bitte nur Leistungen aufnehmen, die dort noch nicht berechnet sind. Anzahlungen und Abschläge rechnet eine Schlussrechnung an.</p></div></div>{/if}
         {#snippet sectionFields(
           fields: import("#lib/client/types.ts").Field[],
         )}<div class="field-grid">
@@ -1277,8 +1291,8 @@
               </p>
               <div class="action-preview mt">
                 {#each lines as line, index}<p class="small">
-                    {index + 1}. {line.description}{#if line.line_type === "item"}
-                      · {display(line.quantity, "quantity")}
+                    {index + 1}. {line.description}{#if line.line_type === "item"},
+                      {display(line.quantity, "quantity")}
                       {display(line.unit)}{/if}
                   </p>{/each}
               </div>
@@ -1301,6 +1315,7 @@
                   davon abweichender Gesamtbetrag wird nicht zusätzlich
                   eingegeben.
                 </p>{/if}
+              {#if !lines.length}<p class="first-line">Beginnen Sie mit der ersten Leistung. Aus Menge, Preis und Steuersatz entsteht die Summe.</p>{/if}
               <div class="line-items">
                 {#each lines as line, index}<div class="line-item">
                     <div class="line-item-header">
@@ -1380,9 +1395,7 @@
                         </div>
                         <div class="field line-price">
                           <label for={`line-price-${index}`}
-                            >Einzelpreis netto · {values.currency ||
-                              record?.currency ||
-                              "EUR"} *</label
+                            >Einzelpreis in {moneySign} *</label
                           ><input
                             id={`line-price-${index}`}
                             aria-invalid={!!lineFieldError(index,'unit_price')}
@@ -1395,7 +1408,7 @@
                         </div>
                         <div class="field line-tax">
                           <label for={`line-tax-${index}`}
-                            >Steuersatz · % *</label
+                            >Steuer % *</label
                           ><input
                             id={`line-tax-${index}`}
                             aria-invalid={!!lineFieldError(index,'tax_rate')}
@@ -1416,7 +1429,7 @@
                           >
                           <div class="field mt">
                             <label for={`line-product-${index}`}
-                              >{buying ? 'Produkt' : 'Produkt / Leistung · optional'}</label
+                              >{buying ? 'Produkt' : 'Produkt / Leistung (optional)'}</label
                             ><ReferencePicker
                               id={`line-product-${index}`}
                               bind:value={line.product_id}
@@ -1463,9 +1476,7 @@
                           <div class="field-grid">
                             {#if permitted(data, "finance")}<div class="field">
                                 <label for={`line-cost-${index}`}
-                                  >Geplante Einzelkosten · {values.currency ||
-                                    record?.currency ||
-                                    "EUR"}</label
+                                  >Geplante Einzelkosten in {moneySign}</label
                                 ><input
                                   id={`line-cost-${index}`}
                                   aria-invalid={!!lineFieldError(index,'cost_unit')}
@@ -1480,7 +1491,7 @@
                               </div>{/if}
                             <div class="field">
                               <label for={`line-discount-${index}`}
-                                >Rabatt · %</label
+                                >Rabatt in %</label
                               ><input
                                 id={`line-discount-${index}`}
                                 aria-invalid={!!lineFieldError(index,'discount_percent')}
@@ -1493,7 +1504,7 @@
                                 class="field description"
                               >
                                 <label for={`line-tax-category-${index}`}
-                                  >Besonderer Steuerfall dieser Position · optional</label
+                                  >Besonderer Steuerfall dieser Position (optional)</label
                                 ><select
                                   use:searchableSelect={line.tax_category}
                                   id={`line-tax-category-${index}`}
@@ -1554,7 +1565,6 @@
                     ><Icon name="file" size={16} />Positionen aus Auftrag übernehmen</button
                   >{/if}
               </div>
-              {#if !lines.length}<p class="field-help mt">Beginnen Sie mit der ersten Leistung. Menge, Preis und Steuersatz ergeben die Summe.</p>{/if}
             </section>
           {/if}
         </div>
@@ -1595,7 +1605,7 @@
             disabled={busy}
             onclick={undoAutosave}
             ><Icon name="back" size={15} />Rückgängig</button
-          >{/if}<button class="btn primary" type="submit" disabled={busy}
+          >{/if}<button class="btn primary" type="submit" disabled={busy} onclick={() => (attempted = true)}
           >{#if busy}<Icon name="refresh" size={16} class="spin" />{:else}<Icon
               name="check"
               size={16}
@@ -1620,7 +1630,7 @@
   .page .modal-body > .editor-column { width: 100%; max-width: 760px; margin-inline: auto; }
   .page > .modal :global(.document-sheet) { grid-area: sheet; }
   .page .modal-footer { grid-area: foot; padding: 14px 28px 14px 38px; }
-  .sheet-switch { display: none; flex: none; }
+  .sheet-switch { display: none; flex: none; } .more-words { white-space: pre; }
 
   .modal-backdrop.side { place-items: stretch end; padding: 0; }
   .side > .modal { max-width: 640px; max-height: none; height: 100dvh; border-radius: var(--radius-sheet) 0 0 var(--radius-sheet); background: var(--canvas); }
@@ -1643,7 +1653,9 @@
 
   /* Positions lie flush on the page; a line parts one from the next. */
   .line-items { container-type: inline-size; gap: 0; border-bottom: 1px solid var(--line); }
-  .line-items:empty { border: 0; }
+  .line-items:empty { border: 0; } .first-line { color: var(--muted); }
+  /* The name of the work is written across the whole width. */
+  .modal :global(.field:has(> #field-title)) { grid-column: 1 / -1; }
   .line-item { padding: 20px 0 14px; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
   .line-item-header { margin-bottom: 8px; color: var(--ink); font-size: var(--type-card); font-weight: 600; }
   .line-item-header .icon-button { margin-right: -10px; color: var(--muted); }
@@ -1658,6 +1670,7 @@
   .line-net span { color: var(--muted); }
   .line-net strong { display: flex; align-items: center; min-height: 52px; font-size: var(--type-card); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .line-fields > details.field { grid-column: span 6; align-self: start; padding: 0; border: 0; background: none; }
+  .line-fields > details.catalog-line { grid-column: span 7; } .line-fields > details.line-advanced { grid-column: span 5; }
   .line-fields > details.field[open] { grid-column: 1 / -1; }
   .line-fields > details > summary { display: inline-flex; align-items: center; width: fit-content; min-height: 44px; padding: 4px 0; border: 0; background: none; color: var(--forest); font-size: 1rem; font-weight: 550; cursor: pointer; }
   .line-fields > details[open] > :global(:not(summary)) { margin-top: 8px; }
@@ -1667,7 +1680,11 @@
     .line-net { grid-template-columns: 1fr auto; grid-column: 1 / -1; align-items: baseline; justify-items: start; padding-top: 4px; }
     .line-net strong { min-height: 0; }
   }
-  @container (max-width: 480px) { .line-fields > details.field { grid-column: 1 / -1; } }
+  @container (max-width: 560px) { .line-fields > details.field { grid-column: 1 / -1; } }
+
+  /* The sum closes the list of positions; it needs no box of its own beside the document. */
+  .modal :global(.document-totals) { margin-top: 26px; padding: 0; border: 0; background: none; }
+  .modal :global(.document-totals :is(strong, span, dt, p)) { font-size: 1rem; } .modal :global(.document-totals dd) { font-size: var(--type-section); letter-spacing: 0; }
 
   .problems { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; } .problems button { min-height: 32px; font-weight: 600; }
   .discard-confirmation { margin-bottom: 26px; padding: 20px 22px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--cast); }
@@ -1701,12 +1718,16 @@
   @media (max-width: 760px) {
     .page .modal-header { padding: 8px 6px 8px 16px; } .page .modal-header h2, .side .modal-header h2 { font-size: 1.375rem; }
     .page .modal-body { padding: 20px 16px 48px; }
-    .sheet-switch { padding-inline: 12px; }
+    .sheet-switch { padding-inline: 12px; } .sheet-switch .more-words, .page .create-context { display: none; }
     .editor-sections { gap: 40px; } .form-section { margin-top: 40px; }
     .side > .modal { align-self: end; max-width: none; height: auto; max-height: 94dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
     .side .modal-header { padding: 18px 10px 8px 16px; } .side .modal-body { padding: 10px 16px 28px; }
     .page .modal-footer, .side .modal-footer { gap: 4px 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
     .standing { flex-basis: 100%; }
     .record-editor-footer > .btn { flex: 1 1 110px; min-width: 0; } .record-editor-footer > .btn.primary { flex-grow: 2; }
+  }
+  @media (max-height: 480px) {
+    .page > .modal, .page > .modal.with-sheet { display: block; overflow-y: auto; }
+    .page > .modal.viewing .modal-body { display: none; }
   }
 </style>

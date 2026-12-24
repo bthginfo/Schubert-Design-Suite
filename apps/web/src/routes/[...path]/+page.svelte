@@ -27,6 +27,7 @@
   import Reports from '#lib/components/Reports.svelte';
   import SectionNavigation from '#lib/components/SectionNavigation.svelte';
   import Settings from '#lib/components/Settings.svelte';
+  import SharedPlan from '#lib/components/SharedPlan.svelte';
   import StudioOpening from '#lib/components/studio/StudioOpening.svelte';
   import TimeView from '#lib/components/TimeView.svelte';
   import Withdrawal from '#lib/components/Withdrawal.svelte';
@@ -146,7 +147,7 @@
 {#if navigating.to}<div class="loading-bar" role="progressbar" aria-label="Arbeitsbereich wird geladen"></div>{/if}
 {#if open}
   <div class="public-theme" style={appearanceStyle({accent:defaultAppearance.accent,mode:'system'})}>
-    {#if data.view==='share'}{#await import('#lib/components/SharedPlan.svelte') then module}<module.default share={data.summary.share} token={data.path.slice('ansicht/'.length)}/>{/await}
+    {#if data.view==='share'}<SharedPlan share={data.summary.share} token={data.path.slice('ansicht/'.length)}/>
     {:else if data.view==='login'||data.view==='setup'}<Auth {data}/>
     {:else if data.view==='portal'&&data.path!=='withdrawal'}<Portal {data}/>
     {:else}<Withdrawal available={data.summary?.intakeAvailable!==false}/>{/if}
@@ -166,7 +167,7 @@
         </div>
         <WorkspaceSearch {data} {groups} {hrefOf}/>
         <div class="top-actions">
-          {#if data.summary?.trainingMode}<a class="training-chip" href="/help?from=test" title="Beispieldaten zum Ausprobieren. Hinweise zum Testen öffnen." aria-label="Testbetrieb: Beispieldaten zum Ausprobieren, Hinweise öffnen">Test<span class="rest">betrieb</span></a>{/if}
+          {#if data.summary?.trainingMode&&(phone||!mounted)}<a class="training-chip" href="/help?from=test" title="Beispieldaten zum Ausprobieren. Hinweise zum Testen öffnen." aria-label="Testbetrieb: Beispieldaten zum Ausprobieren, Hinweise öffnen">Test<span class="rest">betrieb</span></a>{/if}
           {#if data.view!=='time'}<ActiveTime {data}/>{/if}
           {#if !online}<span class="online-indicator" role="status"><span class="online-dot"></span>Ohne Netz</span>{/if}
           <a class="icon-button desktop-only" href={'/help?from='+encodeURIComponent(slug)+(slug==='settings'&&page.url.searchParams.get('tab')?'&tab='+encodeURIComponent(page.url.searchParams.get('tab')!):'')} aria-label="Hilfe zu dieser Seite" title="Hilfe zu dieser Seite"><Icon name="help"/></a>

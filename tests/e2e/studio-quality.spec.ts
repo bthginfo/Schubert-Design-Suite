@@ -62,7 +62,7 @@ test('Representative memorial and room: persisted dimensions, drawings, camera a
     }
     await page.reload();
     const svg=page.locator('svg[role="application"]');await expect(svg).toBeVisible();
-    for(const label of ['Front','Seite',kind==='memorial'?'Draufsicht':'Grundriss']){
+    for(const label of ['Front','Seite',kind==='memorial'?'Oben':'Grundriss']){
       await page.getByRole('button',{name:label,exact:true}).click();
       const strokes=await svg.locator('.plan-shape path').evaluateAll(paths=>paths.map(path=>Number(path.getAttribute('stroke-width'))*Math.abs((path as SVGGraphicsElement).getScreenCTM()!.a)));
       expect(strokes.length).toBeGreaterThan(0);expect(Math.min(...strokes)).toBeGreaterThanOrEqual(1);
@@ -99,15 +99,15 @@ test('Representative memorial and room: persisted dimensions, drawings, camera a
     await expect(page.getByRole('button',{name:'Speichern',exact:true})).toBeDisabled();
     for(const viewport of [{width:1440,height:1000},{width:375,height:812}]){
       await page.setViewportSize(viewport);await expect(canvas).toBeVisible();
-      const geometry=await page.evaluate(()=>{const model=document.querySelector('.three-canvas')!.getBoundingClientRect(),tools=document.querySelector('.three-footer')!.getBoundingClientRect();return {width:document.documentElement.scrollWidth,modelBottom:model.bottom,toolsTop:tools.top};});
+      const geometry=await page.evaluate(()=>{const model=document.querySelector('.three-canvas')!.getBoundingClientRect(),tools=document.querySelector('.three-footer')!.getBoundingClientRect();return {width:document.documentElement.scrollWidth,modelBottom:tools.bottom,toolsTop:model.bottom};});
       expect(geometry.width).toBeLessThanOrEqual(viewport.width+1);expect(geometry.modelBottom).toBeLessThanOrEqual(geometry.toolsTop+1);
-      const caption=page.locator('.three-caption'),zoomBar=(await page.locator('.canvas-bottom').boundingBox())!;
+      const caption=page.locator('.three-caption'),zoomBar=(await page.locator('.studio-tools').boundingBox())!;
       if(await caption.isVisible()){const bounds=(await caption.boundingBox())!;expect(bounds.y+bounds.height).toBeLessThanOrEqual(zoomBar.y+1);}
       else await expect(page.locator('.camera-toggle')).toBeVisible();
       await page.locator('.canvas-panel').screenshot({path:'work/final-studios/'+kind+'-3d-'+viewport.width+'.png'});
       if(viewport.width===375){
-        await page.locator('.camera-toggle').click();await page.getByRole('button',{name:'Oben',exact:true}).scrollIntoViewIfNeeded();await expect(page.getByRole('button',{name:'Oben',exact:true})).toBeVisible();
-        const bottom=await page.getByRole('button',{name:'Oben',exact:true}).boundingBox(),panel=await page.locator('.canvas-panel').boundingBox();
+        await page.locator('.camera-toggle').click();await page.getByRole('button',{name:'Von oben',exact:true}).scrollIntoViewIfNeeded();await expect(page.getByRole('button',{name:'Von oben',exact:true})).toBeVisible();
+        const bottom=await page.getByRole('button',{name:'Von oben',exact:true}).boundingBox(),panel=await page.locator('.canvas-panel').boundingBox();
         expect(bottom!.y+bottom!.height).toBeLessThan(panel!.y+panel!.height);await page.locator('.camera-toggle').click();
       }
       const a11y=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();expect(a11y.violations).toEqual([]);

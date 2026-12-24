@@ -2,6 +2,7 @@ import {expect,test,type Page} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import {login} from './login.js';
+import {studioPanel} from './select-choice.js';
 
 async function command(page:Page,name:string,payload:unknown){
   const response=await page.request.post('/api/v1/commands',{headers:{origin:new URL(page.url()).origin},data:{name,payload,idempotencyKey:randomUUID()}});
@@ -18,7 +19,7 @@ async function save(page:Page){const button=page.getByRole('button',{name:'Speic
 for(const phone of [false,true])test(`plans a sloped ceiling ${phone?'on the phone':'at the desk'} and keeps it`,async({page})=>{
   await page.setViewportSize(phone?{width:390,height:844}:{width:1440,height:950});
   await login(page,'PLANNER');await roomPlan(page,'Dachraum','Rechteck');
-  const slopes=page.locator('.slopes');if(!await slopes.isVisible())await page.locator('#studio-properties-toggle').click();
+  const slopes=page.locator('.slopes');if(!await slopes.isVisible())await studioPanel(page,'properties');
   await slopes.getByRole('button',{name:'Dachschräge hinzufügen',exact:true}).click();
   await slopes.getByLabel('Kniestock',{exact:true}).fill('90 cm');await slopes.getByLabel('Kniestock',{exact:true}).press('Tab');
   await slopes.getByLabel('Volle Höhe ab',{exact:true}).fill('1600');await slopes.getByLabel('Volle Höhe ab',{exact:true}).press('Tab');
@@ -56,7 +57,7 @@ test('a quote draft says what changed in its plan and takes it over',async({page
   const lines=page.locator('.line-item');await expect(lines.first()).toBeVisible();const before=await lines.count();for(let i=0;i<before;i++)await page.locator(`#line-price-${i}`).fill('100');
   const combo=page.getByRole('combobox',{name:'Kunde *'});await combo.click();await page.keyboard.type(customer);await page.getByRole('option',{name:new RegExp(customer)}).first().click();
   await page.getByRole('button',{name:'Speichern',exact:true}).click();await page.waitForURL(/\/quotes\/[0-9a-f-]{36}/);const quote=page.url();await expect(page.locator('.plan-changes')).toHaveCount(0);
-  await page.goto(studio);await expect(page.locator('.studio-workspace')).toBeVisible();await page.locator('#studio-elements-toggle').click();await page.locator('#studio-elements-panel').getByRole('button',{name:/^Spiegel/}).first().click();
+  await page.goto(studio);await expect(page.locator('.studio-workspace')).toBeVisible();await studioPanel(page,'elements');await page.locator('#studio-elements-panel').getByRole('button',{name:/^Spiegel/}).first().click();
   await page.getByRole('button',{name:'Löschen',exact:true}).first().click();const confirm=dialog.getByRole('button',{name:/Entfernen|Löschen/}).first();if(await confirm.isVisible())await confirm.click();await save(page);
   await page.goto(quote);await expect(page.locator('.plan-changes')).toContainText('Spiegel');await page.getByRole('button',{name:'Ins Angebot übernehmen',exact:true}).click();
   await expect(dialog.locator('.line-item')).toHaveCount(before-1);await dialog.getByRole('button',{name:'Speichern',exact:true}).click();await expect(dialog).toBeHidden();await expect(page.locator('.plan-changes')).toHaveCount(0);

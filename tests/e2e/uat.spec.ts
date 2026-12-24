@@ -46,14 +46,14 @@ test('Inquiry: invalid draft can be resumed or discarded without losing the save
   await page.keyboard.press('Escape');await dialog.getByRole('button',{name:'Ungespeicherte Eingaben verwerfen',exact:true}).click();
   await expect(dialog).toBeHidden();await page.reload();await page.waitForLoadState('networkidle');await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Bearbeiten',exact:true}).click();await dialog.locator('#field-title').fill(title+' geändert');
-  await expect(dialog.getByText('Vom Server bestätigt gespeichert',{exact:true})).toBeVisible();
+  await expect(dialog.getByText('Gespeichert',{exact:true})).toBeVisible();
   await dialog.getByRole('button',{name:'Rückgängig',exact:true}).click();await expect(dialog.locator('#field-title')).toHaveValue(title);
-  await expect(dialog.getByText('Letztes Autospeichern nachvollziehbar zurückgenommen',{exact:true})).toBeVisible();
+  await expect(dialog.getByText('Letzte Änderung zurückgenommen',{exact:true})).toBeVisible();
   await dialog.getByRole('button',{name:'Schließen',exact:true}).last().click();await page.reload();await page.waitForLoadState('networkidle');await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
 });
 
 test('Unsaved new forms protect browser back navigation and can be deliberately discarded',async({page})=>{
-  await login(page);await navigate(page,'/customers');await page.getByRole('button',{name:'Alle Bereiche',exact:true}).click();await page.locator('.directory-links').getByRole('link',{name:'Anfragen',exact:true}).click();
+  await login(page);await navigate(page,'/customers');await page.locator('#workspace-sidebar').getByRole('link',{name:'Anfragen',exact:true}).click();
   await page.getByRole('button',{name:'Anfrage anlegen',exact:true}).first().click();const dialog=page.getByRole('dialog');
   await dialog.locator('#field-title').fill(unique+' nicht speichern');
   await page.goBack();await expect(dialog.getByRole('heading',{name:'Ungespeicherte Eingaben',exact:true})).toBeVisible();
@@ -147,7 +147,7 @@ test('Employee mobile: offline work, pause and finish sync once connection retur
     await expect(page.getByRole('button',{name:'Arbeit starten',exact:true})).toBeVisible();
   }finally{await context.setOffline(false);}
   await page.getByRole('button',{name:'Synchronisieren',exact:true}).click();
-  await expect(page.getByText('Keine ausstehenden Übertragungen. Bestätigte Zeiten und genehmigte Klärungen sind im Serverbestand gespeichert.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Alles übertragen. Ihre Zeiten liegen auf dem Server.',{exact:true})).toBeVisible();
   await page.reload();await page.waitForLoadState('networkidle');await expect(page.getByRole('button',{name:'Arbeit starten',exact:true})).toBeVisible();
 });
 

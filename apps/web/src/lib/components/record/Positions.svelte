@@ -3,6 +3,7 @@
   import type {Row} from '#lib/client/types.ts';
   import {display} from '#lib/client/api.ts';
   import {amountText} from '#lib/client/amount.ts';
+  import {plural} from '#lib/client/text.ts';
   import {currencyAmount} from '#lib/client/finance.ts';
   /** What was offered, agreed, ordered or billed. Amounts come from the server; without the right to see them the columns are absent. */
   let {lines,record,currency,title='Leistungsumfang',note,level=2}:{lines:Row[];record:Row;currency:string;title?:string;note?:Snippet;level?:2|3}=$props();
@@ -22,7 +23,7 @@
       {:else if line.line_type==='subtotal'}{#if priced}<tr class="sum"><th colspan={columns-1} scope="row">{line.description||'Zwischensumme'}</th><td class="number">{currencyAmount(line.net_amount,currency)}</td></tr>{/if}
       {:else}<tr>
         <td class="what">{line.description}{#if line.optional}<span class="aside">{line.selected?'Auf Wunsch, vom Kunden gewählt':'Auf Wunsch, nicht gewählt'}</span>{/if}{#if line.received_quantity!==undefined}<span class="aside">{display(line.received_quantity,'quantity')} von {display(line.quantity,'quantity')} erhalten</span>{/if}{#if line.cost_review_required}<span class="aside">Die interne Kalkulation nach der Änderung neu prüfen.</span>{/if}</td>
-        <td class="number" data-label="Menge">{amountText(line.quantity,line.unit)}</td>
+        <td class="number" data-label="Menge">{plural(amountText(line.quantity,line.unit))}</td>
         {#if priced}<td class="number" data-label="Einzelpreis">{currencyAmount(line.unit_price,currency)}</td>{#if mixed}<td class="number" data-label="Steuer">{known(line.tax_rate)?percent(line.tax_rate):'—'}</td>{/if}<td class="number amount" data-label="Betrag netto">{currencyAmount(line.net_amount??line.total_net,currency)}</td>{/if}
       </tr>{/if}{/each}</tbody></table>
   {#if priced&&(known(net)||known(gross))}<dl class="total">{#if known(net)}<div><dt>Netto</dt><dd>{currencyAmount(net,currency)}</dd></div>{/if}{#if tax!==null}<div><dt>Umsatzsteuer{rates.length===1?` ${percent(rates[0])}`:''}</dt><dd>{currencyAmount(tax,currency)}</dd></div>{/if}{#if known(gross)}<div class="gross"><dt>Gesamt</dt><dd>{currencyAmount(gross,currency)}</dd></div>{/if}</dl>

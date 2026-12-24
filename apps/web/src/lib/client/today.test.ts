@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {activityFor, clockText, daySentence, dayWord, decisionRows, dueWord, greeting, jobsOf, jobSentence, named, nowIndex, planSentence, queueOf, taskSentence, visitsOn, waitingSentence, type Span, type Waiting} from './today.ts';
+import {activityFor, clockText, daySentence, dayWord, decisionRows, dueWord, greeting, jobsOf, jobSentence, named, nowIndex, planSentence, queueOf, taskRows, taskSentence, visitsOn, waitingSentence, type Span, type Waiting} from './today.ts';
 
 const today = '2026-12-24', at = (time: string, day = today) => Date.parse(`${day}T${time}:00+01:00`);
 const read = (parts: Span[]) => parts.map(part => part.text).join('');
@@ -30,6 +30,20 @@ describe('What waits for a person', () => {
     expect(decisionRows(leave, today)).toMatchObject([{title: 'Fünf Urlaubsanträge', note: 'Anna, Ben, Clara und 2 weitere', when: 'ab morgen', href: '/leave?status=requested', urgency: 'soon'}]);
     const [row] = decisionRows([waiting('leave', 'a1', {due: '2026-12-28', until: '2026-12-30', days: 3})], today);
     expect(row).toMatchObject({title: 'Anna Beispiel', note: 'Urlaubsantrag für Montag bis Mittwoch, 3 Tage', href: '/leave/a1'});
+  });
+  it('tells several stopped jobs of one kind as a single matter', () => {
+    const job = (id: string, type: string, more = {}) => ({id, title: type, created_at: `2026-12-24T0${id}:30:00+00:00`, job: {id, version: 1, type, status: 'unavailable', reason: 'Privater Dateispeicher ist noch nicht eingerichtet. Die übrigen Funktionen bleiben verfügbar.', missing: 'Dateispeicher', ...more}});
+    const tasks = [job('1', 'reports.export'), {id: 't', title: 'Muster anfragen'}, job('2', 'reports.export'), job('3', 'reports.export'), job('4', 'business.pdf'), job('5', 'dunning.pdf')];
+    const rows = taskRows(tasks, today);
+    expect(rows.map(row => row.title)).toEqual(['Drei Auswertungen wurden nicht exportiert', 'Muster anfragen', 'Zwei PDFs wurden nicht erstellt']);
+    expect(rows[0]).toMatchObject({note: 'Dateispeicher fehlt noch', task: null, parts: [{href: '/tasks/1', note: 'Heute, 2:30 Uhr'}, {}, {}]});
+    // Another reason is another matter, and work that already runs again is none.
+    expect(taskRows([job('1', 'reports.export'), job('2', 'reports.export', {missing: null, reason: 'Der Bericht wurde gelöscht.'}), job('3', 'reports.export', {status: 'running'})], today).map(row => row.note)).toEqual(['Dateispeicher fehlt noch', 'Der Bericht wurde gelöscht', 'Läuft gerade noch einmal']);
+  });
+  it('tells people who cannot start work again whom it waits for', () => {
+    const [row] = taskRows([{id: 'a', title: 'Auswertung wurde nicht exportiert', job: {type: 'reports.export', status: 'unavailable', missing: 'Dateispeicher'}}], today);
+    expect(row!.note).toBe('Dateispeicher fehlt noch, wartet auf die Einrichtung durch die Administration');
+    expect(taskRows([{id: 'b', title: 'x', job: {type: 'email.send', status: 'failed', missing: null}}], today)[0]!.note).toBe('Wartet auf die Administration');
   });
   it('puts what is late first and decisions before tasks', () => {
     const rows = queueOf([waiting('payment', 'p', {title: 'Rechnung 12', due: '2026-12-20', amount: '500', currency: 'EUR'})], [

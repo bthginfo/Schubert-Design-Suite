@@ -208,7 +208,7 @@
 
   @container entry (max-width: 860px) {
     .project-form { grid-template: 'shelf' auto 'sheet' auto 'details' auto / minmax(0, 1fr); gap: 20px; }
-    .shelf { display: flex; gap: 4px; margin-inline: -16px; padding: 4px 16px 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 16px; scrollbar-width: thin; }
+    .shelf { display: flex; gap: 4px; margin-inline: -14px; padding: 4px 14px 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 14px; scrollbar-width: thin; }
     .blank { flex: 0 0 104px; scroll-snap-align: start; }
     .room_plan .shelf { display: flex; } .room_plan .blank { flex-basis: 158px; } .room_plan .blank-picture { flex: none; height: 128px; }
     .sheet { max-width: 620px; margin-inline: auto; }

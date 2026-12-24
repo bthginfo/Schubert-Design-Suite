@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
 import { login } from "./login.js";
+import {studioFullscreen,studioPanel} from './select-choice.js';
 import { planningDraftOperations } from "@schubert/ai";
 
 async function command(page: Page, name: string, payload: Record<string, unknown>, row?: { id: string; version: number }) {
@@ -67,8 +68,8 @@ test("The floating chat finds a customer and saves a real invoice draft inside s
   const path = "/studio/" + plan.project.id;
   await page.goto(path);
   await expect(page.locator(".studio-workspace")).toBeVisible();
-  await page.getByRole("button", { name: "Vollbild", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Vollbild beenden" })).toBeVisible();
+  await studioFullscreen(page,true);
+  await expect(page.locator('.studio-root')).toHaveClass(/is-fullscreen/);
   const fab = page.getByRole("button", { name: "Assistent", exact: true });
   await expect(fab).toBeInViewport();
   await fab.click();
@@ -150,7 +151,7 @@ test("Short forms from the assistant become real stones, an edge and a neutral l
   await expect(proposal.getByRole("button", { name: "Vorschlag übernehmen" })).toHaveCount(0);
   await panel.getByRole("button", { name: "Assistent schließen" }).click();
   await page.goto("/studio/" + plan.project.id + "?variant=" + saved.variant.id);
-  await page.locator("#studio-elements-toggle").click();
+  await studioPanel(page,'elements');
   const outline = page.locator("#studio-elements-panel");
   await expect(outline.getByRole("button", { name: /^Gartentreppe/ }).first()).toBeVisible();
   await expect(outline.getByRole("button", { name: /^Grablaterne/ }).first()).toBeVisible();

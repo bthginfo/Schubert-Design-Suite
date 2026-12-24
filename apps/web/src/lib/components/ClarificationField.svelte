@@ -119,7 +119,7 @@
   }
   .field-error {
     color: var(--danger);
-    font-size:14px;
+    font-size: var(--type-note);
     line-height: 1.5;
   }
   .unit-choice {

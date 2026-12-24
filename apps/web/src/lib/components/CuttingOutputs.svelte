@@ -47,5 +47,5 @@
   .cutting-outputs{grid-column:1/-1}.cutting-outputs>h3{font-size:17px;margin-bottom:8px}
   .cutting-output{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}.cutting-output-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.cutting-output-header h4{font-size:15px;font-weight:600}.cutting-outputs .field-grid{gap:16px}
   .cut-balance{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-top:20px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--wash)}
-  .cut-balance strong{font-size:15px;font-variant-numeric:tabular-nums}.cut-balance p{font-size:14px;color:var(--muted);margin-top:3px}.cut-balance.done{border-color:var(--forest)}.cut-actions{display:flex;flex-wrap:wrap;gap:8px}
+  .cut-balance strong{font-size:15px;font-variant-numeric:tabular-nums}.cut-balance p{font-size: var(--type-note);color:var(--muted);margin-top:3px}.cut-balance.done{border-color:var(--forest)}.cut-actions{display:flex;flex-wrap:wrap;gap:8px}
 </style>

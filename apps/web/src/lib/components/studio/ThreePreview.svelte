@@ -10,11 +10,13 @@
   import {exportModel,modelFormats,saveFile,type ModelFormat} from '#lib/studio3d/exporters.ts';
   import type {SceneHandle} from '#lib/studio3d/photo.ts';
   import type {SlabPhoto} from '#lib/studio3d/stone-library.ts';
+  import type {FlatPose,SceneInsets} from '#lib/studio3d/flight.ts';
+  import {photoLights,type PhotoDirection} from '@schubert/contracts';
   import PhotoDialog,{type PhotoDirector} from './PhotoDialog.svelte';
   import {photoScene} from '#lib/client/photo-scene.ts';
   import {request} from '#lib/client/api.ts';
   import * as THREE from 'three';
-  let { snapshot, children, showWalls=true, resetKey = 0,materials=[],assets=[],glyphs=[],navigationCommand=null,selectedIds=[],onzoomchange=()=>{},onselect=()=>{},name='Planung',slabPhoto=undefined,onkeepphoto=null,assistant=null,viewer=false,onhandle=()=>{} }:{ /** Whether the assistant may set up photos; null hides the offer. */assistant?:{available:boolean}|null;/** Read-only presentation: no files, no internal notes. */viewer?:boolean;onhandle?:(handle:SceneHandle|null)=>void;name?:string;slabPhoto?:(material:any)=>SlabPhoto|null;onkeepphoto?:((image:Blob)=>Promise<void>)|null;selectedIds?:string[];snapshot:DesignSnapshot;children?:Snippet;showWalls?:boolean;resetKey?:number;materials?:any[];assets?:any[];glyphs?:any[];navigationCommand?:CameraCommand|null;onzoomchange?:(zoom:number)=>void;onselect?:(id:string)=>void }=$props();
+  let { snapshot, children, showWalls=true, resetKey = 0,materials=[],assets=[],glyphs=[],navigationCommand=null,selectedIds=[],onzoomchange=()=>{},onselect=()=>{},name='Planung',slabPhoto=undefined,onkeepphoto=null,assistant=null,viewer=false,insets=null,entry=null,onentered=()=>{},onhandle=()=>{},bare=false,tour=false,swaying=false }:{ /** Only the picture, for presenting. */bare?:boolean;tour?:boolean;swaying?:boolean; /** Strips of the picture that lie under tools and sheets. */insets?:SceneInsets|null;/** Where the plan was drawn just before. */entry?:FlatPose|null;onentered?:()=>void; /** Whether the assistant may set up photos; null hides the offer. */assistant?:{available:boolean}|null;/** Read-only presentation: no files, no internal notes. */viewer?:boolean;onhandle?:(handle:SceneHandle|null)=>void;name?:string;slabPhoto?:(material:any)=>SlabPhoto|null;onkeepphoto?:((image:Blob)=>Promise<void>)|null;selectedIds?:string[];snapshot:DesignSnapshot;children?:Snippet;showWalls?:boolean;resetKey?:number;materials?:any[];assets?:any[];glyphs?:any[];navigationCommand?:CameraCommand|null;onzoomchange?:(zoom:number)=>void;onselect?:(id:string)=>void }=$props();
   const director=$derived<PhotoDirector|null>(assistant?{available:assistant.available,ask:(wish,current,image,signal)=>request('/api/v1/ai/photo-direction',{wish,current,image,requestId:crypto.randomUUID(),scene:photoScene(snapshot,handle!.subject.box.getSize(new THREE.Vector3()),materials)},'POST',signal)}:null);
   let letteringRetryKey=$state(0),letteringStates:Record<string,'loading'|'ready'|'unavailable'>=$state({});
   function reportLettering(states:typeof letteringStates){letteringStates=states;}
@@ -27,8 +29,12 @@
   function navigate(action:CameraAction){standing=action==='inside'||(standing&&!['overview','front','side','top'].includes(action));cameraCommand={id:++commandNumber,action};}
   /** Visitors enter a room at eye height instead of looking at it from above. */
   async function enter(value:SceneHandle){await value.ready();if(handle===value)navigate('inside');}
-  let toolsOpen=$state<''|'camera'|'export'>(''),captureNote=$state(''),chosenSurrounding=$state<Surrounding|null>(null),furnish=$state(true),handle:SceneHandle|null=$state.raw(null),photoOpen=$state(false),exporting=$state<ModelFormat|''>('');
-  const cameraOpen=$derived(toolsOpen==='camera'),surrounding=$derived(chosenSurrounding??defaultSurrounding(snapshot.kind));
+  let toolsOpen=$state<''|'light'|'camera'|'export'>(''),captureNote=$state(''),chosenSurrounding=$state<Surrounding|null>(null),furnish=$state(true),handle:SceneHandle|null=$state.raw(null),photoOpen=$state(false),exporting=$state<ModelFormat|''>('');
+  /** Work happens in the even light of the workshop; every other light is a mood for talking with customers. */
+  type SceneLight='workshop'|PhotoDirection['light'];
+  let chosenLight=$state<SceneLight>('workshop');
+  const cameraOpen=$derived(toolsOpen==='camera'),surrounding=$derived(viewer?chosenSurrounding??defaultSurrounding(snapshot.kind):chosenLight==='workshop'?'studio':defaultSurrounding(snapshot.kind));
+  const lights:{key:SceneLight;label:string;hint:string}[]=[{key:'workshop',label:'Werkstatt',hint:'Ruhiges Licht von links oben, gut zum Beurteilen des Steins'},...photoLights],light=$derived(viewer||chosenLight==='workshop'?'day':chosenLight);
   async function saveModel(format:ModelFormat){
     if(!handle)return;exporting=format;captureNote='';
     try{await handle.ready();const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date());saveFile(await exportModel(handle.root,format),`${name.replace(/[^\p{L}\p{N} _-]/gu,'').trim().replace(/\s+/g,'-')||'Planung'}-${day}.${format}`);captureNote=`${format.toUpperCase()}-Datei gespeichert. Sie zeigt einen Entwurf, keine Fertigungsfreigabe.`;}
@@ -44,29 +50,31 @@
 {#snippet sceneOptions()}<label class="three-surrounding"><span>Umgebung</span><select value={surrounding} onchange={event=>chosenSurrounding=event.currentTarget.value as Surrounding}>{#each surroundings as item}<option value={item.key}>{item.label}</option>{/each}</select></label>{#if surrounding!=='studio'}<label class="three-furnish" title="Bepflanzung und Dekoration gehören nicht zur Planung und erscheinen in keiner Liste."><input type="checkbox" bind:checked={furnish}/>Ausstattung</label>{/if}{/snippet}
 <div class="three-stage" class:viewer aria-label="Interaktive dreidimensionale Planvorschau">
   <div class="three-canvas"><svelte:boundary>
-    <Canvas renderMode="on-demand" shadows={true} dpr={Math.min(globalThis.devicePixelRatio||1,2)}><Scene {materials} {snapshot} {showWalls} {resetKey} {assets} {glyphs} {cameraCommand} {onzoomchange} {onselect} {selectedIds} onletteringstate={reportLettering} {letteringRetryKey} {surrounding} {furnish} {slabPhoto} onscene={value=>{handle=value;onhandle(value);if(value&&viewer&&snapshot.kind==='room_plan')void enter(value);}}/></Canvas>
-    {#if inscriptions.length&&!(viewer&&failedLettering.length)}<div class="lettering-status" class:quiet={!pendingLettering&&!failedLettering.length} class:failed={failedLettering.length>0} role="status"><span>{pendingLettering?'Schrift wird geladen …':failedLettering.length?`${failedLettering.length} ${failedLettering.length===1?'Inschrift':'Inschriften'} nicht darstellbar`:`${inscriptions.length} ${inscriptions.length===1?'Inschrift':'Inschriften'} dargestellt`}</span>{#if failedLettering.length}<button type="button" onclick={()=>letteringRetryKey++}>Erneut laden</button><small>Die Inschrift bleibt gespeichert. Entwurfsschrift oder benötigte Originaldateien prüfen.</small>{/if}</div>{/if}
+    <Canvas renderMode="on-demand" shadows={true} dpr={Math.min(globalThis.devicePixelRatio||1,2)}><Scene {materials} {snapshot} {showWalls} {resetKey} {assets} {glyphs} {cameraCommand} {onzoomchange} {onselect} {selectedIds} onletteringstate={reportLettering} {letteringRetryKey} {surrounding} {light} {furnish} {slabPhoto} {insets} {entry} {onentered} {tour} {swaying} onscene={value=>{handle=value;onhandle(value);if(value&&viewer&&snapshot.kind==='room_plan')void enter(value);}}/></Canvas>
+    {#if inscriptions.length&&!bare&&!(viewer&&failedLettering.length)}<div class="lettering-status" class:quiet={!pendingLettering&&!failedLettering.length} class:failed={failedLettering.length>0} role="status"><span>{pendingLettering?'Schrift wird geladen …':failedLettering.length?`${failedLettering.length} ${failedLettering.length===1?'Inschrift':'Inschriften'} nicht darstellbar`:`${inscriptions.length} ${inscriptions.length===1?'Inschrift':'Inschriften'} dargestellt`}</span>{#if failedLettering.length}<button type="button" onclick={()=>letteringRetryKey++}>Erneut laden</button><small>Die Inschrift bleibt gespeichert. Entwurfsschrift oder benötigte Originaldateien prüfen.</small>{/if}</div>{/if}
     {#snippet failed(_error,reset)}<div class="three-error"><strong>3D ist auf diesem Gerät nicht verfügbar.</strong><p>Die maßhaltigen 2D-Ansichten und alle Eingabefelder bleiben nutzbar.</p><button class="btn" onclick={reset}>Erneut versuchen</button></div>{/snippet}
   </svelte:boundary>{@render children?.()}</div>
-  <div class="three-footer">
+  {#if !bare}<div class="three-footer">
   <div class="three-actions">
+    {#if !viewer}<button type="button" class="light-toggle" aria-expanded={toolsOpen==='light'} aria-controls="studio-light-tools" onclick={()=>toolsOpen=toolsOpen==='light'?'':'light'}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.7"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/></svg><span class="long">Licht:&nbsp;</span>{lights.find(item=>item.key===chosenLight)!.label}</button>{/if}
     <button type="button" class="camera-toggle" aria-expanded={cameraOpen} aria-controls="studio-camera-tools" onclick={()=>toolsOpen=cameraOpen?'':'camera'}><Icon name="box" size={16}/><span class="long">Kamera bewegen</span><span class="short">Ansicht</span></button>
     {#if inscriptions.length}<button type="button" aria-label="Schriftseite anzeigen" onclick={()=>navigate('inscription')}>Schriftseite<span class="long">&nbsp;anzeigen</span></button>{/if}
     {#if snapshot.kind==='room_plan'}<button type="button" aria-label={standing?'Ganzen Raum zeigen':'Im Raum stehen'} onclick={()=>navigate(standing?'overview':'inside')}>{standing?'Ganzen':'Im'}&nbsp;Raum<span class="long">&nbsp;{standing?'zeigen':'stehen'}</span></button>{/if}
-    <span class="scene-options in-row">{@render sceneOptions()}</span>
+    {#if viewer}<span class="scene-options in-row">{@render sceneOptions()}</span>{/if}
     <button type="button" class="three-save" aria-label="Foto erstellen" onclick={()=>{captureNote='';photoOpen=true;}} disabled={!handle}><Icon name="camera" size={16}/>Foto<span class="long">&nbsp;erstellen</span></button>
     {#if !viewer}<button type="button" aria-expanded={toolsOpen==='export'} aria-controls="studio-model-files" onclick={()=>toolsOpen=toolsOpen==='export'?'':'export'} disabled={!handle}><Icon name="download" size={16}/>3D-Datei</button>{/if}
-    {#if captureNote}<p class="three-caption" role="status">{captureNote}</p>{:else if !viewer}<p class="three-caption" title="Steinfarben sind Richtwerte, kein Foto der Platte. Produkte ohne freigegebenes Modell erscheinen als Hülle.">Entwurfsansicht: Steinfarben sind Richtwerte, Produkte ohne Modell erscheinen als Hülle.</p>{/if}
+    {#if captureNote}<p class="three-caption" role="status">{captureNote}</p>{/if}
   </div>
+  {#if toolsOpen==='light'}<div id="studio-light-tools" class="light-tools"><div class="lights" role="radiogroup" aria-label="Licht">{#each lights as item (item.key)}<button type="button" role="radio" aria-checked={chosenLight===item.key} title={item.hint} onclick={()=>chosenLight=item.key}>{item.label}</button>{/each}</div>{#if chosenLight!=='workshop'}<label class="three-furnish" title="Bepflanzung und Dekoration gehören nicht zur Planung und erscheinen in keiner Liste."><input type="checkbox" bind:checked={furnish}/>Ausstattung</label>{/if}<p>{chosenLight==='workshop'?'':'Stimmungsbild, keine Sonnenberechnung. '}Steinfarben sind Richtwerte, Produkte ohne Modell erscheinen als Hülle.</p></div>{/if}
   {#if cameraOpen}<div id="studio-camera-tools" class="camera-tools" role="group" aria-label="3D-Kamera ohne Ziehen bedienen">
-    <div class="scene-options in-panel">{@render sceneOptions()}</div>
+    {#if viewer}<div class="scene-options in-panel">{@render sceneOptions()}</div>{/if}
     <div role="group" aria-label="Drehen"><span>Drehen</span><button aria-label="Kamera nach links drehen" onclick={()=>navigate('left')}><Icon name="rotate-ccw" size={17}/></button><button aria-label="Kamera nach rechts drehen" onclick={()=>navigate('right')}><Icon name="refresh" size={17}/></button><button aria-label="Kamera nach oben drehen" onclick={()=>navigate('up')}><Icon name="arrow-up" size={17}/></button><button aria-label="Kamera nach unten drehen" onclick={()=>navigate('down')}><Icon name="arrow-down" size={17}/></button></div>
     <div role="group" aria-label="Verschieben"><span>Verschieben</span><button aria-label="Kamera nach links verschieben" onclick={()=>navigate('pan_left')}><Icon name="back" size={17}/></button><button aria-label="Kamera nach rechts verschieben" onclick={()=>navigate('pan_right')}><Icon name="arrow" size={17}/></button><button aria-label="Kamera nach oben verschieben" onclick={()=>navigate('pan_up')}><Icon name="arrow-up" size={17}/></button><button aria-label="Kamera nach unten verschieben" onclick={()=>navigate('pan_down')}><Icon name="arrow-down" size={17}/></button></div>
-    <div role="group" aria-label="Blickrichtung"><span>Blickrichtung</span><button onclick={()=>navigate('front')}>Vorn</button><button onclick={()=>navigate('side')}>Seitlich</button><button onclick={()=>navigate('top')}>Oben</button></div>
+    <div role="group" aria-label="Blickrichtung"><span>Blickrichtung</span><button onclick={()=>navigate('front')}>Vorn</button><button onclick={()=>navigate('side')}>Seitlich</button><button onclick={()=>navigate('top')}>Von oben</button></div>
   </div>{/if}
   {#if toolsOpen==='export'}<div id="studio-model-files" class="model-files" role="group" aria-label="3D-Datei speichern">{#each modelFormats as item}<button type="button" onclick={()=>saveModel(item.key)} disabled={!!exporting}><strong>{exporting===item.key?'Wird erstellt …':item.label}</strong><span>{item.hint}</span></button>{/each}</div>{/if}
   {#if unresolved.length&&!viewer}<p class="three-unresolved" role="status">Geometrieangaben offen: {unresolved.join(', ')}. Unbekannte Tiefen, Öffnungen und nachfolgende Schichtlagen werden nicht ergänzt.</p>{/if}
-  </div>
+  </div>{/if}
 </div>
 {#if photoOpen&&handle}<PhotoDialog scene={handle} {name} onkeep={onkeepphoto} director={viewer?null:director} onclose={()=>photoOpen=false}/>{/if}
 <style>
@@ -76,7 +84,7 @@
   .three-footer { flex: none; max-height: 45%; overflow: auto; border-top: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 14px; overscroll-behavior: contain; }
   /* In the studio the tools of the suite's plan lie below; the scene's own row stands in the upper left corner. */
   .three-stage:not(.viewer) { position: relative; }
-  .three-stage:not(.viewer) .three-footer { position: absolute; top: 6px; left: 12px; z-index: 2; max-width: calc(100% - 24px); max-height: calc(100% - 120px); border: 0; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  .three-stage:not(.viewer) .three-footer { position: absolute; top: 6px; left: calc(var(--free-left, 0px) + 12px); z-index: 2; max-width: calc(100% - 24px - var(--free-left, 0px) - var(--free-right, 0px)); max-height: calc(100% - 120px); border: 0; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
   .three-actions { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 3px 10px; }
   .three-actions button, .camera-tools button { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 0; box-sizing: border-box; min-width: 38px; min-height: 38px; padding: 6px 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; line-height: 1.3; white-space: nowrap; cursor: pointer; }
   .three-actions button > :global(svg) { margin-right: 7px; }
@@ -92,6 +100,15 @@
   .three-surrounding { display: inline-flex; align-items: center; flex: none; gap: 6px; padding-left: 10px; font-size: 14px; font-weight: 500; }
   .three-surrounding select { min-height: 34px; max-width: 190px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; }
   .short { display: none; }
+  .light-toggle svg { width: 18px; height: 18px; margin-right: 7px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+  .light-tools { padding: 6px 10px 10px; border-top: 1px solid var(--line-soft); }
+  .lights { display: flex; flex-wrap: wrap; gap: 2px; }
+  .light-tools button { min-height: 44px; padding: 6px 12px; border-radius: var(--radius-control); color: var(--ink); font-size: 1rem; font-weight: 500; }
+  .light-tools button[aria-checked=true] { background: var(--well); box-shadow: var(--pressed); font-weight: 600; }
+  .light-tools button:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; }
+  .light-tools p { max-width: 62ch; margin: 6px 12px 0; color: var(--muted); font-size: var(--type-note); line-height: 1.45; }
+  .light-tools .three-furnish { min-height: 44px; margin-left: 4px; font-size: 1rem; }
+  @media (hover: hover) { .light-tools button:hover:not([aria-checked=true]) { background: var(--wash); } }
   .scene-options { flex: none; } span.scene-options { display: inline-flex; align-items: center; }
   .three-furnish { display: inline-flex; align-items: center; flex: none; gap: 6px; min-height: 38px; padding: 0 8px; font-size: 14px; font-weight: 500; cursor: pointer; } .three-furnish input { width: 17px; height: 17px; accent-color: var(--forest); }
   .model-files { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: 8px; padding: 8px 14px 12px; border-top: 1px solid var(--line-soft, var(--line)); }

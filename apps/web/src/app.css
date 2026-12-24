@@ -118,8 +118,8 @@ small, .small { font-size: var(--type-note); }
 .mt { margin-top: 22px; }
 .mb { margin-bottom: 22px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.skip-link { position: fixed; top: -90px; left: 20px; z-index: 999; padding: 12px 16px; border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: var(--overlay-shadow); }
-.skip-link:focus { top: 12px; }
+.skip-link { position: fixed; top: -90px; left: 20px; z-index: 999; padding: 12px 16px; border-radius: var(--radius-control); background: var(--surface-raised); }
+.skip-link:focus { top: 12px; box-shadow: var(--overlay-shadow); }
 .mobile-only { display: none; }
 .spin { animation: spin 1.5s linear infinite; }
 
@@ -362,6 +362,9 @@ a.metric:hover, button.metric:hover { border-top-color: var(--forest); }
 .modal-backdrop { display: grid; place-items: center; position: fixed; inset: 0; z-index: 100; padding: 28px; background: light-dark(rgb(24 25 24 / .46), rgb(0 0 0 / .64)); }
 .modal { display: flex; flex-direction: column; width: 100%; max-width: 760px; max-height: 90dvh; border-radius: var(--radius-dialog); overflow: hidden; background: var(--paper); box-shadow: var(--bevel), var(--overlay-shadow); animation: schubert-panel-enter var(--move) var(--ease); }
 .modal.wide { max-width: 1060px; }
+.modal:focus { outline: none; }
+/* So little height that fixed rows would leave nothing for the content (a phone held sideways, strong zoom): the dialog scrolls in one piece. */
+@media (max-height: 480px) { .modal { display: block; overflow-y: auto; } .modal > .modal-body, .modal > form > .modal-body { overflow: visible; } }
 .modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 24px 28px 14px; }
 .modal-header h2 { font-size: 1.5rem; }
 .modal-header .icon-button { width: 44px; height: 44px; margin: -6px -8px 0 0; }

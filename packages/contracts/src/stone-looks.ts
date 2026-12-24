@@ -242,7 +242,7 @@ export function rampFromColor(color:string,contrast=.3):string{
 
 /** What a material record shows: a named trade stone, an own colour, a colour word, or an honest "unknown". */
 export type ResolvedLook={known:boolean;key:string|null;look:StoneLook;color:string;origin:'stone'|'own_colour'|'name'|'colour_word'|'unknown'};
-export const UNKNOWN_LOOK_COLOR='#b4b6b3';
+export const UNKNOWN_LOOK_COLOR='#d0ccc3';
 const slug=(value:string)=>value.toLowerCase().replace(/·.*$/,'').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const colourWords:Array<[RegExp,string]>=[
  [/belgisch|belgian[- ]blue|blue[- ]limestone|blaustein|bluestone|petit granit/,'#3e4548'],

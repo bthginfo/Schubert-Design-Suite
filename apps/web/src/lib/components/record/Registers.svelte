@@ -17,7 +17,7 @@
   .registers { margin-bottom: 36px; }
   ul { display: grid; grid-template-columns: repeat(var(--parts), minmax(0, 1fr)); gap: 0 4px; margin: 0 -10px; padding: 0; list-style: none; }
   li { display: grid; min-width: 0; }
-  .register { display: grid; align-content: start; min-width: 0; padding: 12px 10px 14px; border-radius: var(--radius-control); color: inherit; }
+  .register { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; padding: 12px 10px 14px; border-radius: var(--radius-control); color: inherit; }
   .groove { position: relative; height: 8px; margin-bottom: 11px; overflow: hidden; border-radius: 4px; background: var(--well); box-shadow: var(--pressed), inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
   .groove::after { content: ''; position: absolute; inset: 0; border-radius: 4px; background: var(--ink); transform: translateX(-101%); }
   .done .groove::after { transform: none; }
@@ -37,4 +37,6 @@
     ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin-inline: -8px; }
     .register { min-height: 78px; padding: 10px 8px; } .groove { height: 7px; margin-bottom: 8px; }
   }
+  /* Three words side by side need the room of the arrows. */
+  @media (max-width: 420px) { .part :global(svg) { display: none; } }
 </style>

@@ -62,6 +62,7 @@ export const guides:HelpGuide[]=[
  {id:'portal',section:'sales',permission:'portal.publish',title:'Dem Kunden etwas im Portal zeigen',intro:'Angebote, Rechnungen und Unterlagen teilen, Fragen beantworten.',href:'/customers',action:'Kunden öffnen',words:'kundenportal zugang teilen freigeben nachricht passwort link widerruf',steps:[
   'In der Kundenakte unter „Kundenportal“ einen „Portalzugang anlegen“. Link und Passwort auf zwei verschiedenen Wegen weitergeben.',
   'Das Angebot oder die Unterlage öffnen und „Für Kunden sichtbar machen“ wählen. Der Kunde sieht nur, was Sie so geteilt haben.',
+  'Einen Entwurf aus der Planung zeigen Sie in der Kundenakte mit „Entwurf zeigen“. Der Kunde sieht ihn von allen Seiten und gibt Inschrift und Gestaltung dort frei.',
   'Schreibt der Kunde oder wünscht er eine Änderung, erscheint eine Aufgabe. Antworten Sie in der Kundenakte unter „Nachrichten und E-Mails“ mit „Nachricht im Kundenportal“.',
   'Mit „Zurückziehen“ nehmen Sie etwas wieder aus dem Portal, mit „Sperren“ beenden Sie den ganzen Zugang.',
  ],tip:'Das Portal verschickt keine E-Mail. Sagen Sie dem Kunden Bescheid, wenn etwas Neues bereitliegt.'},
@@ -85,8 +86,8 @@ export const guides:HelpGuide[]=[
  ]},
  {id:'dispatch',section:'orders',permission:'dispatch',title:'Einsätze planen',intro:'Wer arbeitet wann an welchem Auftrag?',href:'/dispatch?mode=month',action:'Einsatzplanung öffnen',words:'kalender disposition einteilen team fahrzeug',steps:[
   'Zwischen Tag, Woche und Monat wechseln und bei Bedarf nach Mitarbeiter filtern.',
-  'Auf den Tag klicken und „Einsatz für diesen Tag anlegen“ wählen, oder oben „Einsatz anlegen“.',
-  'Auftrag, Person und Zeitraum eintragen. Überschneidungen mit anderen Einsätzen, Urlaub oder Geräten werden beim Speichern gemeldet.',
+  'Unter „Noch ohne Termin“ liegt offene Arbeit. Ziehen Sie sie auf die Bahn einer Person oder wählen Sie „Zuweisen“. Einen neuen Einsatz beginnen Sie mit „Einsatz anlegen“.',
+  'Person, Beginn und Dauer lassen sich jederzeit ändern. Überschneidungen mit anderen Einsätzen, Urlaub oder Geräten meldet die Planung sofort; dann bleibt alles, wie es war.',
   '„Einsatz bestätigen“, wenn alles passt. Verschiebt sich der Termin, zuerst „Zur Umplanung öffnen“ wählen.',
  ]},
  {id:'handover',section:'orders',permission:'orders',title:'Lieferung, Abnahme und Mängel festhalten',intro:'Was beim Kunden übergeben wurde und was noch offen ist.',href:'/acceptances',action:'Abnahmen öffnen',words:'lieferschein unterschrift reklamation gewährleistung übergabe',steps:[
@@ -100,12 +101,12 @@ export const guides:HelpGuide[]=[
   'Schritt „Maße“: Stein und Sockel anlegen. Weitere Bauteile kommen über „Hinzufügen“ dazu.',
   'Schritt „Inschrift“: Text eingeben und auf dem Stein verschieben. Namen und Daten Zeichen für Zeichen mit der Vorlage vergleichen.',
   'Schritt „Prüfen“: die offenen Punkte abarbeiten. Schritt „Präsentieren“: Zeichnung, PDF oder Kundenbild ausgeben.',
- ],tip:'Unter der Zeichnung stellen Sie mm, cm oder m ein. „So geht’s“ erklärt die Bedienung direkt im Studio.'},
+ ],tip:'Unter „Mehr“ stellen Sie mm, cm oder m ein. „So geht’s“ im selben Menü erklärt Bedienung und Tasten.'},
  {id:'room',section:'planning',permission:'planning',title:'Einen Grundriss planen',intro:'Raum, Öffnungen und Naturstein maßhaltig zeichnen.',href:'/studio',action:'Planungsstudio öffnen',words:'bad küche raum wand tür fenster fensterbank arbeitsplatte aufmaß einrichten dusche wanne wc waschtisch dachschräge dach kniestock neigung',steps:[
   '„Raum & Naturstein“ wählen und mit Maßen oder mit einem vorhandenen Plan beginnen. Bei einem Plan zuerst den Maßstab an einem bekannten Maß einstellen.',
   'Raum als Rechteck oder L-Form anlegen und angeben, ob Ihre Maße Innenmaße oder Achsmaße sind. Türen und Fenster über „Hinzufügen“ ergänzen, Dachschrägen am ausgewählten Raum.',
   'Mit „Bad einrichten“ setzen Sie Waschplatz, WC, Dusche oder Wanne auf einmal in den Raum. Danach lässt sich jedes Teil verschieben oder durch ein Herstellerprodukt ersetzen.',
-  'Arbeitsplatten, Fensterbänke oder Beläge hinzufügen. Zum Ändern das Bauteil anklicken; seine Angaben stehen unter „Eigenschaften“, am Handy unter „Details“.',
+  'Arbeitsplatten, Fensterbänke oder Beläge hinzufügen. Zum Ändern das Bauteil anklicken; seine Angaben öffnen sich rechts, am Handy über den Knopf unter dem Plan.',
   'In 3D prüfen, ob alles passt. Verdeckte Bauteile sehen Sie, wenn Sie dort die Wände ausschalten.',
  ]},
  {id:'stonework',section:'planning',permission:'planning',title:'Treppe, Arbeitsplatte oder Abdeckung in einem Schritt',intro:'Eine Baugruppe setzt alle Steine aus wenigen Maßen zusammen.',href:'/studio',action:'Planungsstudio öffnen',words:'baugruppe stufen fensterbank sockelleisten mauerabdeckung grababdeckung kante gehrung fase wassernase fugen gewicht',steps:[
@@ -175,8 +176,8 @@ export const guides:HelpGuide[]=[
   'Stimmt alles, „Sachlich und rechnerisch freigeben“. Abweichungen vorher begründen.',
  ]},
  {id:'inventory',section:'stock',permission:'inventory',title:'Material finden und entnehmen',intro:'Platten, Reststücke und Zubehör im Lager.',href:'/stock',action:'Lager öffnen',words:'bestand platte rest reservieren zuschnitt',steps:[
-  'Material suchen und Lagerort, Maße und freie Menge ansehen.',
-  'Für einen Auftrag „Material reservieren“, damit es niemand anderes verplant.',
+  'Bei „Mindestens“ die Maße des Werkstücks eintragen. Es bleiben die Platten stehen, aus denen es sich sägen lässt, alle im selben Maßstab.',
+  'Für einen Auftrag „Reservieren“, damit das Material niemand anderes verplant.',
   'Beim Entnehmen „Bewegung buchen“, beim Sägen „Zuschnitt dokumentieren“. Ein brauchbares Reststück bekommt einen eigenen Eintrag.',
  ],tip:'Kam die Platte ohne Preis an, trägt die Buchhaltung ihn mit „Istkosten nachtragen“ ein. Danach lässt sie sich zuschneiden.'},
  {id:'count',section:'stock',permission:'inventory',title:'Inventur zählen',intro:'Gezählte Mengen mit dem Bestand vergleichen.',href:'/inventory',action:'Inventur öffnen',words:'zählen differenz bestand',steps:[
@@ -213,10 +214,9 @@ export const guides:HelpGuide[]=[
   'Mit der Suche nach Name oder Vorgang wiederfinden. Eine neue Fassung als Version ergänzen, statt die alte zu löschen.',
  ]},
  {id:'reports',section:'files',permission:'reports',title:'Auswertungen lesen',intro:'Zahlen einordnen, bevor Sie entscheiden.',href:'/reports',action:'Auswertungen öffnen',words:'umsatz gewinn kennzahlen bericht',steps:[
-  'Zeitraum wählen und „Auswerten“ antippen.',
-  'Jede Seite nennt das Ergebnis zuerst in einem Satz, darunter stehen die Zahlen dazu.',
-  'Unter „Was noch fehlt“ sehen Sie, welche Angaben für ein vollständiges Bild noch einzutragen sind.',
-  'Unter „Belege“ stehen die Aufträge und Rechnungen, aus denen eine Zahl besteht.',
+  'Oben den Zeitraum antippen, zum Beispiel „Dieses Jahr“. Die Zahlen wechseln sofort.',
+  'Jede Überschrift ist die Antwort: Umsatz unter „Verlauf“, einzelne Aufträge unter „Aufträge“, offene Rechnungen unter „Offene Beträge“.',
+  'Unter „Was noch fehlt“ stehen die Angaben, die für ein vollständiges Bild noch einzutragen sind. Eine Säule oder „Belege“ zeigt, woraus eine Zahl besteht.',
  ],tip:'Eine Lücke ist kein Nullwert. Fehlen zum Beispiel Kostensätze, wird kein Gewinn angezeigt.'},
 
  {id:'assistant',section:'assistant',permission:'',title:'Den Assistenten um etwas bitten',intro:'Fragen, suchen und Entwürfe vorbereiten lassen.',href:'/',action:'Heute öffnen',words:'ki claude chat fragen sprechen diktieren künstliche intelligenz',steps:[
@@ -231,7 +231,7 @@ export const guides:HelpGuide[]=[
   'Abgelesene Namen, Daten und Maße mit dem Original vergleichen. Unleserliches fragt der Assistent nach.',
  ]},
  {id:'assistant-plan',section:'assistant',permission:'planning',title:'Im Studio mit dem Assistenten arbeiten',intro:'Entwürfe ändern, ohne Maße oder Wortlaut zu verlieren.',href:'/studio',action:'Planungsstudio öffnen',words:'ki entwurf ändern vorschlag studio',steps:[
-  'Im geöffneten Plan „KI für diesen Schritt“ wählen. Die Frage passt zum Arbeitsschritt und lässt sich vor dem Senden ändern.',
+  'Im geöffneten Plan unter „Mehr“ den Eintrag „KI für diesen Schritt“ wählen. Die Frage passt zum Arbeitsschritt und lässt sich vor dem Senden ändern.',
   'Ein ganzer Satz genügt, zum Beispiel: Setze eine Treppe mit vier Stufen und gestockten Trittflächen vor die Tür. Mit „Nur Auswahl bearbeiten“, „Maßwerte beibehalten“ und „Wortlaut beibehalten“ legen Sie fest, was unverändert bleiben muss.',
   'Vorher und Vorschlag vergleichen und übernehmen. Mit „KI-Änderung rückgängig“ stellen Sie den alten Stand wieder her.',
  ]},
@@ -281,9 +281,9 @@ export const faqs:HelpFaq[]=[
  {section:'sales',permission:'sales',q:'Kann ich ein veröffentlichtes Angebot noch ändern?',a:'Nicht dieselbe Fassung, denn der Kunde hat sie bereits. Mit „Zur Überarbeitung / neue Version“ beginnen Sie eine neue Version auf Grundlage der alten.'},
  {section:'sales',permission:'sales',q:'Der Kunde hat telefonisch zugesagt. Wie halte ich das fest?',a:'Im Angebot „Annahme dokumentieren“ wählen und eintragen, wer wann was zugesagt hat. Liegt eine E-Mail oder Unterschrift vor, können Sie sie als Nachweis auswählen.'},
  {section:'orders',permission:'orders',q:'Woher kommt ein Auftrag?',a:'Meist aus einem angenommenen Angebot; dann sind Kunde und Positionen schon eingetragen. Aufträge ohne Angebot können Sie auch direkt anlegen.'},
- {section:'planning',permission:'planning',q:'Wie bewege ich eine Inschrift auf dem Stein?',a:'Den Text anklicken und ziehen. Pfeiltasten bewegen um 1 mm, mit Umschalt um 10 mm. Zentrieren, Drehen und genaue Lage finden Sie unter „Eigenschaften“. Halten Sie Alt gedrückt, wenn der Text beim Ziehen nicht einrasten soll.'},
+ {section:'planning',permission:'planning',q:'Wie bewege ich eine Inschrift auf dem Stein?',a:'Den Text anklicken und ziehen. Pfeiltasten bewegen um 1 mm, mit Umschalt um 10 mm. Zentrieren, Drehen und genaue Lage finden Sie in den Angaben zum Text, die sich beim Anklicken öffnen. Halten Sie Alt gedrückt, wenn der Text beim Ziehen nicht einrasten soll.'},
  {section:'planning',permission:'planning',q:'Wie ändere ich Steinform, Ecken oder Rundungen?',a:'Das Bauteil anklicken und „Form & Ausschnitte bearbeiten“ wählen. Dort stehen fertige Grundformen, einzelne Ecken und Radien. Mit „Rückgängig“ nehmen Sie einen Schritt zurück.'},
- {section:'planning',permission:'planning',q:'Ich habe zu wenig Platz auf dem Bildschirm.',a:'Oben im Plan „Vollbild“ wählen. Die Bereiche „Bauteile“ und „Eigenschaften“ lassen sich einzeln ausblenden.'},
+ {section:'planning',permission:'planning',q:'Ich habe zu wenig Platz auf dem Bildschirm.',a:'Unter „Mehr“ gibt es „Vollbild“. Ohne Auswahl gehört die ganze Fläche dem Plan; ein Klick neben den Stein schließt die Angaben.'},
  {section:'planning',permission:'planning',q:'Sieht der Stein genau so aus wie in der Bibliothek?',a:'Die Muster zeigen Farbe und Struktur ungefähr. Naturstein fällt immer anders aus. Mit „Plattenfoto hinzufügen“ zeigt die Planung die Platte, die Sie wirklich verarbeiten.'},
  {section:'planning',permission:'planning',q:'Warum steht bei Wannen und Armaturen „Darstellung vereinfacht“?',a:'Die Maße stammen aus den Angaben des Herstellers, die Form ist neutral nachgebaut. Marken und Designs gehören den jeweiligen Herstellern. „Beim Hersteller ansehen“ öffnet dort das Original. Bei „Quelle ansehen (Händler)“ vor einem Angebot die Maße mit dem Hersteller abgleichen.'},
  {section:'planning',permission:'planning',q:'Wie bringe ich Fliesen oder Tapete an die Wand?',a:'Die Wand anklicken und unter „Fliesen und Tapete“ Hersteller und Format wählen. Türen, Fenster und Nischen bleiben ausgespart, die Zahl der Platten oder Bahnen steht darunter. Motiv und Farbe wählen Sie danach als Material.'},

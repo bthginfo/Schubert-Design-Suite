@@ -16,7 +16,7 @@
     {#each months as month, index (month.key)}
       <a href={month.href} class:active={index === active} class:best={index === best} aria-label={`${month.name}: ${month.value === null ? 'steht noch nicht fest' : money(month.amount)}. Belege öffnen.`} onpointerenter={event => { if (event.pointerType !== 'touch') active = index; }} onfocus={() => active = index} onblur={() => active = -1}>
         {#if month.value}<span class="bar" class:minus={month.value < 0} style:bottom={`${share(Math.min(0, month.value))}%`} style:height={`${Math.abs(share(month.value) - share(0))}%`}></span>{/if}
-        <span class="name"><span class="long">{month.short}</span><span class="letter">{month.short.charAt(0)}</span>{#if !index || month.key.endsWith('-01')}<span class="year">{month.year}</span>{/if}</span>
+        <span class="name"><span class="long">{month.short}</span><span class="letter">{month.short.charAt(0)}</span>{#if !index || month.key.endsWith('-01')}<span class="year" class:tight={!index && months[1]?.key.endsWith('-01')}>{month.year}</span>{/if}</span>
       </a>
     {/each}
     {#if shown?.value}<span class="value" aria-hidden="true" style:left={`clamp(3.4rem, ${(named + .5) / months.length * 100}%, calc(100% - 3.4rem))`} style:bottom={`${share(top)}%`}>{money(shown.amount)}</span>{/if}
@@ -41,5 +41,5 @@
   .letter { display: none; }
   .value { position: absolute; z-index: 1; padding: 0 0 7px; color: var(--ink); font-size: 1rem; font-weight: 600; line-height: 1.2; white-space: nowrap; pointer-events: none; translate: -50% 0; }
   a:focus-visible { outline: 3px solid var(--forest); outline-offset: 2px; border-radius: var(--radius-mark); }
-  @container plot (max-width: 640px) { .long { display: none; } .letter { display: inline; } .year { font-size: .875rem; } .ticks { min-width: 3.9rem; font-size: .875rem; } .plot { gap: 8px; } }
+  @container plot (max-width: 640px) { .long { display: none; } .letter { display: inline; } .year { font-size: .875rem; } .year.tight { display: none; } .ticks { min-width: 3.9rem; font-size: .875rem; } .plot { gap: 8px; } }
 </style>

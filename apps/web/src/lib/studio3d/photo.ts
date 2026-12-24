@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import {StillRenderer,type Lens} from './still.ts';
-import {plainMood,type Stage} from './stage.ts';
+import {plainMood,type Mood,type Stage} from './stage.ts';
+import type {FlatPose} from './flight.ts';
 import type {PhotoDirection} from '@schubert/contracts';
 import {directShot,type Shot,type Subject} from './shot.ts';
 
 /** What the 3D view hands out for pictures and files. The plan itself stays untouched. */
-export type SceneHandle={readonly renderer:THREE.WebGLRenderer;readonly scene:THREE.Scene;readonly camera:THREE.PerspectiveCamera;readonly root:THREE.Group;readonly stage:Stage;readonly lens:Lens|null;readonly subject:Subject;ready:()=>Promise<void>;pause:(paused:boolean)=>void;/** Opens the walls between this viewpoint and the room; null returns to the 3D view. */openTo:(shot:Shot|null)=>void;/** Plants and decoration for the picture only; null returns to the choice of the 3D view. */decorate:(shown:boolean|null)=>void};
+export type SceneHandle={readonly renderer:THREE.WebGLRenderer;readonly scene:THREE.Scene;readonly camera:THREE.PerspectiveCamera;readonly root:THREE.Group;readonly stage:Stage;readonly lens:Lens|null;readonly subject:Subject;ready:()=>Promise<void>;pause:(paused:boolean)=>void;/** Opens the walls between this viewpoint and the room; null returns to the 3D view. */openTo:(shot:Shot|null)=>void;/** Plants and decoration for the picture only; null returns to the choice of the 3D view. */decorate:(shown:boolean|null)=>void;/** Light of the 3D view, to which it returns after a photo. */readonly mood?:Mood;/** Flies to where the flat plan is drawn. */leaveTo?:(pose:FlatPose)=>Promise<void>};
 export const photoFormats=[
  {key:'landscape',label:'Quer 3:2',width:2400,height:1600},{key:'wide',label:'Breit 16:9',width:2560,height:1440},
  {key:'square',label:'Quadrat',width:2000,height:2000},{key:'portrait',label:'Hoch 3:4',width:1800,height:2400},
@@ -29,5 +30,5 @@ export async function takePhoto(handle:SceneHandle,format:{width:number;height:n
    if(last)resolveDone();else requestAnimationFrame(step);
   }catch(cause){rejectDone(cause);}
  };requestAnimationFrame(step);
- return{done,finish(){stopped=true;},blob:type=>toBlob(canvas,type),dispose(){if(disposed)return;disposed=true;still.dispose();handle.stage.setMood(plainMood);handle.decorate(null);handle.openTo(null);handle.pause(false);resolveDone();}};
+ return{done,finish(){stopped=true;},blob:type=>toBlob(canvas,type),dispose(){if(disposed)return;disposed=true;still.dispose();handle.stage.setMood(handle.mood??plainMood);handle.decorate(null);handle.openTo(null);handle.pause(false);resolveDone();}};
 }

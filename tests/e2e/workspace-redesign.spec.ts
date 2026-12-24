@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {randomUUID} from 'node:crypto';
 import {mkdir} from 'node:fs/promises';
 import {login} from './login.js';
+import {studioUnit} from './select-choice.js';
 
 const evidence='work/experience-2026-10-25/browser';
 async function command(page:Page,name:string,payload:Record<string,unknown>){
@@ -41,7 +42,7 @@ for(const kind of ['memorial','room_plan'] as const)test('Studio '+kind+': large
   test.setTimeout(120000);await login(page,'PLANNER');
   const plan=await command(page,'planning.project.create',{kind,name:'TEST · Einheiten '+kind+' '+randomUUID().slice(0,8)});
   await page.goto('/studio/'+plan.project.id+'?variant='+plan.variant.id);await expect(page.locator('.studio-workspace')).toBeVisible();
-  const unit=page.getByRole('combobox',{name:'Maßeinheit',exact:true});await unit.selectOption('cm');
+  const unit=page.getByRole('combobox',{name:'Maßeinheit',exact:true});await studioUnit(page,'cm');
   await expect(page.locator('#studio-elements-panel')).toHaveCount(0);await expect(page.locator('#studio-properties-panel')).toHaveCount(0);
   const canvas=await page.locator('svg[role=application]').boundingBox();expect(canvas!.width).toBeGreaterThan(1000);expect(canvas!.height).toBeGreaterThan(570);
   await page.getByRole('button',{name:kind==='memorial'?'Ersten Stein anlegen':'Raum anlegen',exact:true}).click();const dialog=page.getByRole('dialog');
@@ -55,10 +56,10 @@ for(const kind of ['memorial','room_plan'] as const)test('Studio '+kind+': large
   else {const nodes=state.revision.snapshot.elements.filter((e:any)=>e.kind==='node');expect(nodes[0].point).toEqual({xMm:'-100',yMm:'-100',zMm:'0'});expect(nodes[2].point).toEqual({xMm:'4300',yMm:'3300',zMm:'0'});}
   await expect(page.getByRole('button',{name:'Speichern',exact:true})).toBeDisabled();
   const revision=await page.locator('.revision-chip').innerText();let writes=0;page.on('request',r=>{if(r.method()==='POST'&&/\/designs\/.+\/commands$/.test(new URL(r.url()).pathname))writes++;});
-  await unit.selectOption('m');await expect(unit).toHaveValue('m');
+  await studioUnit(page,'m');await expect(unit).toHaveValue('m');
   await expect(page.locator('.revision-chip')).toHaveText(revision);await page.reload();await expect(unit).toHaveValue('m');
   await expect(page.locator('.revision-chip')).toHaveText(revision);await expect(page.locator('svg[role=application]')).toContainText(kind==='memorial'?'1,2':'4,2');
-  await unit.selectOption('mm');await expect(page.locator('.revision-chip')).toHaveText(revision);expect(writes).toBe(0);
+  await studioUnit(page,'mm');await expect(page.locator('.revision-chip')).toHaveText(revision);expect(writes).toBe(0);
   await page.screenshot({path:evidence+'/'+kind+'-desktop.png',animations:'disabled'});await audit(page,'.studio-root');
   await page.setViewportSize({width:390,height:844});await expect(page.locator('.desktop-panel-label')).toBeHidden();await expect(page.locator('.mobile-panel-label')).toBeVisible();await noOverflow(page);expect((await page.locator('.canvas-panel').boundingBox())!.height).toBeGreaterThan(300);await audit(page,'.studio-root');await page.screenshot({path:evidence+'/'+kind+'-mobile.png',animations:'disabled'});
 });
@@ -72,18 +73,18 @@ test('Büro and Einkauf open concise task hubs rather than a long module strip',
 
 test('Studio: invalid lengths stay visible, cannot be submitted or silently converted, and explicit suffixes commit canonical values',async({page})=>{
   await login(page,'PLANNER');const plan=await command(page,'planning.project.create',{kind:'memorial',name:'TEST · Eingabeprüfung '+randomUUID().slice(0,8)});
-  await page.goto('/studio/'+plan.project.id+'?variant='+plan.variant.id);const unit=page.getByRole('combobox',{name:'Maßeinheit',exact:true});await unit.selectOption('cm');
+  await page.goto('/studio/'+plan.project.id+'?variant='+plan.variant.id);const unit=page.getByRole('combobox',{name:'Maßeinheit',exact:true});await studioUnit(page,'cm');
   await page.getByRole('button',{name:'Ersten Stein anlegen',exact:true}).click();const dialog=page.getByRole('dialog'),width=dialog.getByRole('textbox',{name:'Breite (cm)',exact:true});
   await width.fill('80,0,0');await width.press('Tab');await expect(width).toHaveAttribute('aria-invalid','true');await expect(width).toHaveAccessibleDescription(/Ein eindeutiges Maß eingeben/);
   await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();await expect(dialog).toBeVisible();await expect(width).toHaveValue('80,0,0');
   await width.fill('0,8 m');await dialog.getByLabel('Höhe (cm)',{exact:true}).fill('1.2 m');await dialog.getByLabel('Materialstärke (cm)',{exact:true}).fill('160 mm');
   await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();await expect(dialog).toBeHidden();
   const thickness=page.getByRole('textbox',{name:/^Materialstärke cm$/});await expect(thickness).toHaveValue('16');
-  await thickness.fill('2,5,0');await unit.selectOption('m');await expect(unit).toHaveValue('cm');await expect(thickness).toHaveValue('2,5,0');await expect(thickness).toBeFocused();
+  await thickness.fill('2,5,0');await studioUnit(page,'m');await expect(unit).toHaveValue('cm');await expect(thickness).toHaveValue('2,5,0');await expect(thickness).toBeFocused();
   const save=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===`/api/v1/designs/${plan.variant.id}/commands`);
   await thickness.fill('18');await thickness.press('Tab');const response=await save;expect(response.ok()).toBe(true);const body=await response.json(),snapshot=(body.result??body).revision.snapshot;
   const stone=snapshot.elements.find((e:any)=>e.kind==='stone_piece');expect(snapshot.measurements[stone.thicknessMeasureId].valueMm).toBe('180');
-  await unit.selectOption('m');await expect(page.getByRole('textbox',{name:/^Materialstärke m$/})).toHaveValue('0,18');await unit.selectOption('mm');
+  await studioUnit(page,'m');await expect(page.getByRole('textbox',{name:/^Materialstärke m$/})).toHaveValue('0,18');await studioUnit(page,'mm');
 });
 
 test('Dark blue manufacturer filters and customer tiles remain readable, named and within the mobile viewport',async({page})=>{

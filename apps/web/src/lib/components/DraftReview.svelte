@@ -169,9 +169,9 @@
         <summary>Diese Angaben werden übermittelt</summary>
         <p>
           {sharedLabels.length
-            ? sharedLabels.join(" · ")
+            ? sharedLabels.join(", ")
             : "Noch keine Texteingaben."}{lines.length
-            ? ` · ${Math.min(lines.length, 20)} von ${lines.length} Positionen`
+            ? `, ${Math.min(lines.length, 20)} von ${lines.length} Positionen`
             : ""}. Außerdem: welche Grundangaben ausgefüllt sind. Interne
           Einzelkosten und andere Akten werden nicht übermittelt.
         </p>
@@ -251,7 +251,7 @@
     gap: 9px;
     min-height: 52px;
     padding: 13px 16px;
-    font-size: 14px;
+    font-size: var(--type-note);
     font-weight: 500;
     color: var(--forest);
     cursor: pointer;
@@ -272,7 +272,7 @@
   }
   .optional {
     margin-left: auto;
-    font-size:14px;
+    font-size: var(--type-note);
     font-weight: 400;
     color: var(--muted);
   }
@@ -280,7 +280,7 @@
     padding: 0 16px 16px;
   }
   .review-body p {
-    font-size:14px;
+    font-size: var(--type-note);
     line-height: 1.7;
     color: var(--muted);
   }
@@ -288,7 +288,7 @@
     margin: 13px 0;
   }
   .shared-context summary {
-    font-size:14px;
+    font-size: var(--type-note);
     line-height: 1.6;
     min-height: 32px;
     cursor: pointer;
@@ -302,13 +302,13 @@
     border-radius:var(--radius-control);
     background: var(--wash);
     color: var(--ink);
-    font-size: 14px;
+    font-size: var(--type-note);
     line-height: 1.8;
     overflow-wrap: anywhere;
   }
   .followup-label {
     display: block;
-    font-size:14px;
+    font-size: var(--type-note);
     font-weight: 500;
     margin: 14px 0 7px;
   }
@@ -326,7 +326,7 @@
     margin-top: 14px;
   }
   .review-actions > span {
-    font-size:14px;
+    font-size: var(--type-note);
     color: var(--muted);
   }
   .review-body .review-error {

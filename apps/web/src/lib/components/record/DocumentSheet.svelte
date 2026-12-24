@@ -1,9 +1,10 @@
 <script lang="ts">
   import {calculateLines} from '@schubert/domain';
-  import {display} from '#lib/client/api.ts';
+  import {amountText} from '#lib/client/amount.ts';
   import {currencyAmount} from '#lib/client/finance.ts';
   import {lineNet, salesLine} from '#lib/client/sales-line.ts';
-  import {lineProblems} from '#lib/client/number-input.ts';
+  import {plural} from '#lib/client/text.ts';
+  import {canonicalNumber, lineProblems} from '#lib/client/number-input.ts';
   import type {Row} from '#lib/client/types.ts';
   /**
    * The document while it is being written: what somebody types on the left appears here in its place.
@@ -19,6 +20,7 @@
   const amount = (value: string | null) => value === null ? '' : currencyAmount(value, currency);
   const sum = (index: number) => totals?.lines[index]?.net_amount ?? null;
   const position = (index: number) => lines.slice(0, index + 1).filter(line => (line.line_type ?? 'item') === 'item').length;
+  const much = (line: Row) => { const value = canonicalNumber(line.quantity, 'decimal'); return value === null || value === undefined ? '' : plural(amountText(value, line.unit || 'piece')); };
   const percent = (value: unknown) => Number(value).toLocaleString('de-DE', {maximumFractionDigits: 2});
   let paper = $state<HTMLElement>();
   // The part being written stays in view, also on a long list of positions.
@@ -38,7 +40,7 @@
           <div class="line {type}" class:now={mark === `line-${index}`} class:off={line.optional && !line.selected}>
             {#if type === 'item'}<span class="nr">{position(index)}</span>
               <span class="what">{#if line.description}{line.description}{:else}<span class="blank" style="width:80%"></span>{/if}
-                <small>{[line.quantity ? `${line.quantity} ${display(line.unit || 'piece')}` : '', line.unit_price ? `zu ${line.unit_price} ${currency === 'EUR' ? '€' : currency}` : '', Number(String(line.discount_percent ?? '0').replace(',', '.')) ? `abzüglich ${line.discount_percent} %` : ''].filter(Boolean).join(' ')}{#if line.optional}<em>{line.selected ? 'Auf Wunsch, gewählt' : 'Auf Wunsch'}</em>{/if}</small></span>
+                <small>{[much(line), line.unit_price ? `zu ${line.unit_price} ${currency === 'EUR' ? '€' : currency}` : '', Number(String(line.discount_percent ?? '0').replace(',', '.')) ? `abzüglich ${line.discount_percent} %` : ''].filter(Boolean).join(' ')}{#if line.optional}<em>{line.selected ? 'Auf Wunsch, gewählt' : 'Auf Wunsch'}</em>{/if}</small></span>
               <span class="net">{amount(lineNet(line))}</span>
             {:else if type === 'subtotal'}<span class="what">{line.description || 'Zwischensumme'}</span><span class="net">{amount(sum(index))}</span>
             {:else}<span class="what">{line.description}</span>{/if}
@@ -63,9 +65,9 @@
   .letterhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 1em; padding-bottom: 5cqi; }
   .wordmark { font-family: var(--font-display); font-size: 1.12em; font-stretch: 112%; font-weight: 700; letter-spacing: .02em; }
   .kind { font-family: var(--font-display); font-size: 1.62em; font-weight: 600; line-height: 1.1; text-align: right; } .kind small { display: block; margin-top: .3em; font-family: var(--font-body, inherit); font-size: .56em; font-weight: 400; color: #5b5e5c; }
-  .address { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.4em; min-height: 6.6em; }
+  .address { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.4em; min-height: 6.6em; }
   .to { font-weight: 550; overflow-wrap: anywhere; }
-  dl { margin: 0; } .address dl > div { display: flex; justify-content: space-between; gap: .8em; } dt { color: #5b5e5c; } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  dl { margin: 0; } .address dl > div { display: flex; justify-content: space-between; gap: .8em; white-space: nowrap; } dt { color: #5b5e5c; } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   .subject { padding: .9em 0 .8em; font-size: 1.2em; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
   .line { display: grid; grid-template-columns: 1.7em minmax(0, 1fr) auto; gap: .2em .5em; padding: .62em 0; border-top: 1px solid #1d1f1e1f; }
   .line:last-child { border-bottom: 1px solid #1d1f1e1f; }

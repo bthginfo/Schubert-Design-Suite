@@ -208,7 +208,7 @@
   @media (max-width: 1000px) { .file-grid { grid-template-columns: minmax(0, 1fr); } .customer-tiles { grid-template-columns: repeat(var(--few), minmax(0, 1fr)); max-width: none; } }
   @media (max-width: 760px) {
     .reach a { min-height: 44px; flex-basis: 100%; }
-    .beside { display: none; } .first { order: -1; }
+    .beside { display: none; }
     .also a { padding-inline: 16px; }
     .drawers { margin-bottom: 26px; } .customer-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .customer-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }

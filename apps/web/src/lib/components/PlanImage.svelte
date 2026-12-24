@@ -1,6 +1,6 @@
 <script lang="ts">
   import type {Snippet} from 'svelte';
-  import type {PictureText,PlanCard} from '@schubert/geometry';
+  import type {PicturePart,PictureText,PlanCard} from '@schubert/geometry';
   import {inscriptionPreviewDefaults} from '@schubert/contracts';
   import {isGlossy,paleness,reliefTile,stoneTile} from '#lib/studio3d/stone-tiles.ts';
   import {objectColor,objectSymbol} from './studio/object-symbols.ts';
@@ -33,7 +33,7 @@
     return{x:Math.round(x+w/2-bw/2+(front?bw*.025:0)),y:Math.round(front?y+h+pad*1.15-bh:y+h/2-bh/2),w:Math.round(bw),h:Math.round(bh)};
   });
   const stones=$derived((card?.stones??[]).map(stone=>({...stone,tile:stoneTile(stone),relief:fine?reliefTile(stone.finish):null,pale:paleness(stone.finish),glossy:stone.known&&isGlossy(stone.finish)})));
-  const flat=$derived((card?.parts??[]).filter(part=>part.as==='floor'||part.as==='bed')),raised=$derived((card?.parts??[]).filter(part=>part.as!=='floor'&&part.as!=='bed'));
+  const flat=$derived((card?.parts??[]).filter((part):part is Extract<PicturePart,{d:string}>=>part.as==='floor'||part.as==='bed')),raised=$derived((card?.parts??[]).filter(part=>part.as!=='floor'&&part.as!=='bed'));
   /** Letters as fine strokes: at this size nobody reads them, and no font has to load. */
   function strokes(text:PictureText){
     const letter=text.heightMm*.78,advance=text.heightMm*1.38+text.gapMm,widths=text.words.map(row=>row.reduce((sum,word)=>sum+word,0)*letter+Math.max(0,row.length-1)*letter*.7),natural=Math.max(1,...widths),scale=text.maxMm>0?Math.min(1,text.maxMm/natural):1;

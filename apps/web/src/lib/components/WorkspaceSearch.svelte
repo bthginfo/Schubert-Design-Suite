@@ -140,7 +140,7 @@
 <style>
   .workspace-search-trigger { display: flex; align-items: center; gap: 11px; width: 100%; min-width: 0; height: 44px; padding: 0 10px 0 13px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); box-shadow: var(--pressed); color: var(--muted); font-size: 1rem; text-align: left; }
   .trigger-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  kbd { flex: none; padding: 2px 7px; border-radius: 5px; background: var(--wash); color: var(--muted); font: inherit; font-size: .875rem; line-height: 1.4; white-space: nowrap; }
+  kbd { flex: none; padding: 2px 7px; border-radius: 5px; background: var(--wash); color: var(--muted); font: inherit; font-size: var(--type-note); line-height: 1.4; white-space: nowrap; }
   .workspace-search-dialog { width: min(680px, calc(100vw - 32px)); max-width: none; max-height: min(78dvh, 720px); margin: min(11dvh, 96px) auto auto; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-dialog); background: var(--paper); color: var(--ink); box-shadow: var(--bevel), var(--overlay-shadow); }
   .workspace-search-dialog[open] { display: flex; flex-direction: column; }
   .workspace-search-field { display: flex; align-items: center; flex: none; gap: 14px; padding: 8px 10px 8px 22px; border-bottom: 1px solid var(--line); background: var(--input-surface); color: var(--muted); }

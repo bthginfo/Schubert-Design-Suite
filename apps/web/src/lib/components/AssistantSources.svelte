@@ -274,8 +274,8 @@
   <summary
     >{imageMode
       ? "Foto oder Bildvorlage auswählen"
-      : "Unterlagen hinzufügen · optional"}{rows.length
-      ? ` · ${rows.length}/${maxSources}`
+      : "Unterlagen hinzufügen (optional)"}{rows.length
+      ? `, ${rows.length} von ${maxSources}`
       : ""}<Icon name="file" size={14} /></summary
   >
   <div class="assistant-source-body">
@@ -387,7 +387,7 @@
                   loading="lazy"
                 />
                 <p class="field-help">
-                  Vorbereitet: {row.preview.width} × {row.preview.height} Pixel ·
+                  Vorbereitet: {row.preview.width} × {row.preview.height} Pixel.
                   Quelle und Seite vor dem Senden prüfen.
                 </p>
                 <a class="btn small mt" href={imageUrl(row)!} target="_blank" rel="noopener" aria-label="Bildvorlage groß ansehen – öffnet einen neuen Tab">Bildvorlage groß ansehen</a>
@@ -460,7 +460,7 @@
     overflow-wrap: anywhere;
   }
   .upload-progress {
-    font-size: 14px;
+    font-size: var(--type-note);
     line-height: 1.6;
     color: var(--forest);
   }
@@ -470,7 +470,7 @@
     margin-bottom: 15px;
   }
   .assistant-sources > summary {
-    font-size:14px;
+    font-size: var(--type-note);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -500,18 +500,18 @@
     margin-bottom: 12px;
   }
   .assistant-source-header h3 {
-    font-size: 14px;
+    font-size: var(--type-note);
     font-weight: 550;
   }
   .assistant-source :global(.field label) {
-    font-size:14px;
+    font-size: var(--type-note);
   }
   .assistant-source :global(.field-help) {
-    font-size:14px;
+    font-size: var(--type-note);
     line-height: 1.65;
   }
   .assistant-source :global(.reference-search > summary) {
-    font-size:14px;
+    font-size: var(--type-note);
   }
   .assistant-preview-status img {
     display: block;
@@ -529,7 +529,7 @@
     flex-basis: 100%;
   }
   .assistant-source .check-field {
-    font-size:14px;
+    font-size: var(--type-note);
     align-items: start;
   }
   .assistant-source .check-field input {
@@ -537,17 +537,17 @@
   }
   @media (max-width: 760px) {
     .assistant-sources > summary {
-      font-size: 14px;
+      font-size: var(--type-note);
       min-height: 44px;
     }
     .assistant-source-body {
       max-height: 34dvh;
     }
     .assistant-source :global(.field-help) {
-      font-size:14px;
+      font-size: var(--type-note);
     }
     .assistant-source .check-field {
-      font-size: 14px;
+      font-size: var(--type-note);
     }
     .assistant-source .btn {
       min-height: 44px;

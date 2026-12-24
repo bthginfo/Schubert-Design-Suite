@@ -152,11 +152,11 @@
                 member.user_name ||
                 member.email ||
                 "Persönlicher Zugang"}{member.user_id === data.user?.id
-                ? " · Ihr Zugang"
+                ? ", Ihr Zugang"
                 : ""}
             </h3>
             <p>
-              {member.email || member.user_email || ""} · {roles.find(
+              {member.email || member.user_email || ""}, {roles.find(
                 (r) => r.key === member.role,
               )?.name || member.role}
             </p>
@@ -208,7 +208,7 @@
           >
             <legend class="field-label"
               >Zusätzliche ausdrücklich erteilte Fähigkeiten</legend
-            >{#each [...(data.context?.role === "SuperAdmin" ? [{ key: "manufacturer_assets", label: "Herstellerbibliothek verwalten · Dateien, Nutzungszwecke und Studiozuordnung" }] : []), { key: "billing.invoice.issue", label: "Rechnungen ausstellen" }, { key: "finance.bank.manage", label: "Bankverbindungen verwalten" }, { key: "planning.release", label: "Technische Freigabe · dokumentierte Qualifikation erforderlich" }, { key: "purchasing.receive", label: "Wareneingang buchen · ohne Preise" }, { key: "time.approve", label: "Fremde Zeiten und Anträge genehmigen" }, { key: "portal.publish", label: "Kundeninhalte ausdrücklich veröffentlichen" }] as permission}<label
+            >{#each [...(data.context?.role === "SuperAdmin" ? [{ key: "manufacturer_assets", label: "Herstellerbibliothek verwalten (Dateien, Nutzungszwecke und Studiozuordnung)" }] : []), { key: "billing.invoice.issue", label: "Rechnungen ausstellen" }, { key: "finance.bank.manage", label: "Bankverbindungen verwalten" }, { key: "planning.release", label: "Technische Freigabe (dokumentierte Qualifikation erforderlich)" }, { key: "purchasing.receive", label: "Wareneingang buchen (ohne Preise)" }, { key: "time.approve", label: "Fremde Zeiten und Anträge genehmigen" }, { key: "portal.publish", label: "Kundeninhalte ausdrücklich veröffentlichen" }] as permission}<label
                 class="check-field mt"
                 ><input
                   type="checkbox"

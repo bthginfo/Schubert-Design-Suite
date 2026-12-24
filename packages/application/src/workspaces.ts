@@ -2,6 +2,7 @@ import {mayRead,moduleBySlug,workspaces,type ActorContext,type WorkspaceArea} fr
 import {rows,ident,type DbClient} from '@schubert/db';
 import {requireRule} from '@schubert/domain';
 import {releasedPurchases} from './queries.js';
+import {moneyStages} from './money-stages.js';
 
 export async function workspaceOverview(db:DbClient,ctx:ActorContext,area:WorkspaceArea){
   const definition=workspaces[area];
@@ -23,5 +24,5 @@ export async function workspaceOverview(db:DbClient,ctx:ActorContext,area:Worksp
       amounts:open?own.filter(group=>group.state).map(group=>({currency:group.state!,amount:group.amount!})):[]};
   });
   const extra=definition.extra.flatMap(slug=>{const module=moduleBySlug(slug);return module&&mayRead(ctx.permissions,module)?[{slug,label:module.label,href:'/'+slug}]:[];});
-  return {title:definition.title,intro:definition.intro,cards,extra};
+  return {title:definition.title,intro:definition.intro,cards,extra,money:area==='office'?await moneyStages(db,ctx):[]};
 }

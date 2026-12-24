@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {mkdir} from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import {login} from './login.js';
+import {studioPanel,studioUnit} from './select-choice.js';
 
 for (const role of ['OFFICE','EMPLOYEE']) for (const kind of ['memorial','room_plan']) {
   test(`${role}: create, edit and reopen ${kind} using the visible studio flow`,async({page})=>{
@@ -22,9 +23,9 @@ for (const role of ['OFFICE','EMPLOYEE']) for (const kind of ['memorial','room_p
     await expect(dialog).toBeHidden();
     const closeProperties=page.getByRole('button',{name:'Eigenschaften schließen',exact:true});
     if(await closeProperties.isVisible())await closeProperties.click();
-    await page.getByRole('combobox',{name:'Maßeinheit',exact:true}).selectOption('m');
+    await studioUnit(page,'m');
     if(kind==='room_plan'){
-      await page.locator('#studio-properties-toggle').click();
+      await studioPanel(page,'properties');
       await expect(page.locator('.inspector-body')).not.toContainText('isabled}');
       await page.getByText('Raum versetzen',{exact:true}).click();await expect(page.getByRole('textbox',{name:'Auswahlversatz X (m)',exact:true})).toBeVisible();
       await page.getByRole('textbox',{name:'Auswahlversatz X (m)',exact:true}).fill('0,1');

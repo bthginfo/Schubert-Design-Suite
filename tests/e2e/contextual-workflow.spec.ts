@@ -6,7 +6,7 @@ import {mkdir} from 'node:fs/promises';
 import {withTenant,insert,one,closePools} from '@schubert/db';
 import type {ActorContext} from '@schubert/contracts';
 import {login} from './login.js';
-import {chooseSelect,nativeSelect} from './select-choice.js';
+import {chooseSelect,nativeSelect,studioStepAssistant} from './select-choice.js';
 config({quiet:true});
 const fixtureActor:ActorContext={tenantId:process.env.TEST_TENANT_ID!,legalEntityId:process.env.TEST_LEGAL_ENTITY_ID!,actorId:process.env.TEST_SUPERADMIN_ID!,role:'SuperAdmin',permissions:[],permissionVersion:1,correlationId:randomUUID(),employeeId:null,actorType:'employee',identityAssurance:'individual_session'};
 let syntheticConnection:string|null=null;
@@ -43,8 +43,8 @@ test('Steinmetz: four clear steps, exact inscription, saved geometry and a usabl
  await expect(page.getByRole('button',{name:'Speichern',exact:true})).toBeDisabled({timeout:30000});await page.reload();
  await expect(page.locator('.lettering-preview text')).toHaveText(exact.split('\n'));await expect(page.locator('.planning-steps button[aria-current=step]')).toContainText('Inschrift & Details');
  await page.screenshot({path:'work/ux-review/memorial-desktop.png',animations:'disabled'});await audit(page,'.studio-root');
- await page.locator('.planning-steps').getByRole('button',{name:/Prüfen/}).click();await expect(page.locator('.inspector')).toContainText('Prüfstand');await expect(page.getByRole('button',{name:'Fertigungsfreigabe vorbereiten',exact:true})).toBeDisabled();
- await page.locator('.planning-steps').getByRole('button',{name:/Präsentieren/}).click();await expect(page.locator('.inspector')).toContainText('Planungsunterlagen');
+ await page.locator('.planning-steps').getByRole('button',{name:/Prüfen/}).click();await expect(page.locator('#studio-properties-panel')).toContainText('Prüfstand');await expect(page.getByRole('button',{name:'Fertigungsfreigabe vorbereiten',exact:true})).toBeDisabled();
+ await page.locator('.planning-steps').getByRole('button',{name:/Präsentieren/}).click();await expect(page.locator('#studio-start-presentation')).toBeVisible();
  await page.setViewportSize({width:375,height:812});await expect(page.locator('.canvas-panel')).toBeVisible();expect((await page.locator('.canvas-panel').boundingBox())!.height).toBeGreaterThanOrEqual(200);expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(376);
  await page.screenshot({path:'work/ux-review/memorial-mobile.png',animations:'disabled'});await audit(page,'.studio-root');
 });
@@ -65,11 +65,11 @@ test('AI contract (stubbed model): saves before sending, binds revision and step
  page.on('response',response=>{if(response.ok()&&new URL(response.url()).pathname===`/api/v1/designs/${plan.variant.id}/commands`)void response.json().then(body=>savedRevision=(body.result??body).revision.id);});
  await page.route('**/api/v1/ai/chat',async route=>{const body=route.request().postDataJSON();calls.push(body);modelRevision=body.context.planning_work.revision_id;await route.fulfill({json:{ok:true,result:{text:'Synthetischer Schritthinweis. Keine Modellkosten.'}}});});
  const thickness=page.getByLabel('Materialstärke',{exact:false}).first();await thickness.fill('180');await thickness.press('Tab');
- await page.getByRole('button',{name:'KI für diesen Schritt',exact:true}).click();const assistant=page.getByRole('dialog',{name:'Assistent',exact:true});await assistant.locator('.conversation-picker > summary').click();await assistant.getByRole('button',{name:'Separater Seitenchat',exact:true}).click();await expect(assistant.locator('.assistant-context')).toContainText('Stein & Maße');await assistant.getByRole('button',{name:'Senden',exact:true}).click();await expect(assistant.getByText('Synthetischer Schritthinweis. Keine Modellkosten.',{exact:true})).toBeVisible();
+ await studioStepAssistant(page);const assistant=page.getByRole('dialog',{name:'Assistent',exact:true});await assistant.locator('.conversation-picker > summary').click();await assistant.getByRole('button',{name:'Separater Seitenchat',exact:true}).click();await expect(assistant.locator('.assistant-context')).toContainText('Stein & Maße');await assistant.getByRole('button',{name:'Senden',exact:true}).click();await expect(assistant.getByText('Synthetischer Schritthinweis. Keine Modellkosten.',{exact:true})).toBeVisible();
  expect(savedRevision).toBeTruthy();expect(modelRevision).toBe(savedRevision);expect(calls[0].context.planning_work.step).toBe('geometry');expect(calls[0].context.selected_element_ids).toHaveLength(1);
- await assistant.getByRole('button',{name:'Assistent schließen',exact:true}).click();await page.locator('.planning-steps').getByRole('button',{name:/Prüfen/}).click();await page.getByRole('button',{name:'KI für diesen Schritt',exact:true}).click();await assistant.getByRole('button',{name:'Senden',exact:true}).click();await expect.poll(()=>calls.length).toBe(2);expect(calls[1].context.planning_work.step).toBe('review');expect(calls[1].history).toEqual([]);
+ await assistant.getByRole('button',{name:'Assistent schließen',exact:true}).click();await page.locator('.planning-steps').getByRole('button',{name:/Prüfen/}).click();await studioStepAssistant(page);await assistant.getByRole('button',{name:'Senden',exact:true}).click();await expect.poll(()=>calls.length).toBe(2);expect(calls[1].context.planning_work.step).toBe('review');expect(calls[1].history).toEqual([]);
  await assistant.getByRole('button',{name:'Assistent schließen',exact:true}).click();await page.locator('.planning-steps').getByRole('button',{name:/Stein & Maße/}).click();
- await page.route(`**/api/v1/designs/${plan.variant.id}/commands`,route=>route.fulfill({status:503,json:{error:{message:'Synthetisch unterbrochene Verbindung.'}}}));await page.getByLabel('Materialstärke',{exact:false}).first().fill('190');await page.getByLabel('Materialstärke',{exact:false}).first().press('Tab');await page.getByRole('button',{name:'KI für diesen Schritt',exact:true}).click();await assistant.getByRole('button',{name:'Senden',exact:true}).click();await expect(assistant.getByRole('alert')).toContainText('Synthetisch unterbrochene Verbindung');expect(calls).toHaveLength(2);
+ await page.route(`**/api/v1/designs/${plan.variant.id}/commands`,route=>route.fulfill({status:503,json:{error:{message:'Synthetisch unterbrochene Verbindung.'}}}));await page.getByLabel('Materialstärke',{exact:false}).first().fill('190');await page.getByLabel('Materialstärke',{exact:false}).first().press('Tab');await studioStepAssistant(page);await assistant.getByRole('button',{name:'Senden',exact:true}).click();await expect(assistant.getByRole('alert')).toContainText('Synthetisch unterbrochene Verbindung');expect(calls).toHaveLength(2);
  await page.screenshot({path:'work/ux-review/ai-context-save-failure.png',animations:'disabled'});
 });
 

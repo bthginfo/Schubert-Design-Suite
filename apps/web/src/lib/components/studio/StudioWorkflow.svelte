@@ -23,14 +23,14 @@
   .open-points { min-width: 20px; padding: 0 5px; border-radius: var(--radius-mark); background: var(--warning-wash); color: var(--warning); font-size: var(--type-note); font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
   .step-short { display: none; }
   @media (hover: hover) { button:not(.current):hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); } }
-  @container heading (max-width: 1130px) {
+  @container heading (max-width: 1170px) {
     .step-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .step-short { display: inline; }
   }
   @container heading (max-width: 1010px) { button { padding-inline: 10px; } }
   @container heading (max-width: 820px) {
-    .planning-steps { gap: 2px; padding: 0 4px 6px 0; }
-    button { flex: 1 1 auto; min-height: 44px; padding-inline: 6px; }
+    .planning-steps { gap: 2px; padding: 0 6px 6px; }
+    button { flex: 1 1 auto; min-height: 44px; padding-inline: 4px; }
   }
   @container heading (min-width: 641px) and (max-width: 820px) {
     .step-long { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }

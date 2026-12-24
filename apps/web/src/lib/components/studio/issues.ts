@@ -24,7 +24,7 @@ export type StudioIssueItem={raw:string;text:string;gate:StudioIssueGate;element
 export type StudioIssueGroup={key:string;label:string;elementId:string|null;gate:StudioIssueGate;items:StudioIssueItem[]};
 type Validation={blocking:string[];warnings:string[]};
 const gateRank:Record<StudioIssueGate,number>={presentation:0,production:1,note:2};
-export const gateLabels:Record<StudioIssueGate,string>={presentation:'blockiert Präsentation',production:'blockiert Fertigung',note:'Hinweis'};
+export const gateLabels:Record<StudioIssueGate,string>={presentation:'Vor dem Zeigen klären',production:'Vor der Fertigung klären',note:'Hinweis'};
 const unconfirmed=/^„(.+)“: (.+?) \((-?[\d.,]+) mm\) ist (als Planmaß eingetragen, aber )?noch nicht fachlich bestätigt\.$/,unknown=/^„(.+)“: (.+?) ist noch unbekannt\.$/,estimated=/^„(.+)“: (.+?) ist geschätzt\.$/;
 const generic=new Set(['Dieses Maß','Maß','Stärke']);
 const sockel=/sockel|unterbau|fundament/i;

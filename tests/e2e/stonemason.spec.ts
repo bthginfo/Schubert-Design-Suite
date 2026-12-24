@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {login} from './login.js';
-import {chooseSelect} from './select-choice.js';
+import {chooseSelect,studioPanel} from './select-choice.js';
 
 /** The working day of a stonemason in the studio: build it, finish it, read the list, hand out every file. */
 async function newMemorial(page:Page,name:string){
@@ -20,7 +20,7 @@ const audit=async(page:Page)=>expect((await new AxeBuilder({page}).withTags(['wc
 
 test('A stonemason builds stairs, works an edge and takes every file along',async({page})=>{
  test.setTimeout(240000);await login(page,'OFFICE');await newMemorial(page,'TEST Steinmetz '+randomUUID().slice(0,6));await addStairs(page);
- await expect(page.getByText('10 Steine',{exact:false}).first()).toBeVisible();const outline=page.locator('#studio-elements-panel');await page.locator('#studio-elements-toggle').click();
+ await expect(page.getByText('10 Steine',{exact:false}).first()).toBeVisible();const outline=page.locator('#studio-elements-panel');await studioPanel(page,'elements');
  // One tread gets a rounded front edge and a bush-hammered face.
  await outline.getByRole('button',{name:/^Trittstufe 1/}).first().click();const work=page.locator('.stone-work');await expect(work).toBeVisible();
  await work.getByRole('button',{name:/^Kante 1,/}).focus();await page.keyboard.press('Enter');const profile=work.getByLabel('Kantenprofil');await profile.selectOption('half_round');await expect(work.locator('ul li').first()).toBeVisible();
@@ -62,7 +62,7 @@ test('A product is found by plain words, and a missing one is added in the same 
  await expect(dialog.getByText('320 × 320 × 140 mm')).toBeVisible();await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();await expect(dialog).toBeHidden();await page.keyboard.press('Control+s');await expect(page.getByText(/^Gespeichert/).first()).toBeVisible();
 });
 test('A stone is found by colour or a mistyped name, and an own one is ready at once',async({page})=>{
- test.setTimeout(120000);await login(page,'OFFICE');await newMemorial(page,'TEST Steinmetz Stein '+randomUUID().slice(0,6));await page.locator('#studio-elements-toggle').click();await page.locator('#studio-elements-panel').getByRole('button',{name:/Grabstein/}).first().click();
+ test.setTimeout(120000);await login(page,'OFFICE');await newMemorial(page,'TEST Steinmetz Stein '+randomUUID().slice(0,6));await studioPanel(page,'elements');await page.locator('#studio-elements-panel').getByRole('button',{name:/Grabstein/}).first().click();
  const finder=page.locator('#studio-inspector .stone-finder, .inspector .stone-finder').first(),search=finder.getByRole('searchbox'),stones=finder.getByRole('group',{name:'Stein auswählen'});await search.fill('impla');await expect(stones.getByRole('button',{name:/^Impala/}).first()).toBeVisible();await expect(finder.getByRole('status')).toContainText('ähnlich geschrieben');
  await search.fill('');await finder.getByRole('button',{name:'Grün',exact:true}).click();await expect(finder.getByRole('status')).toContainText('in Grün');await audit(page);await finder.getByRole('button',{name:'Grün',exact:true}).click();
  const name='Hausstein '+randomUUID().slice(0,6);await search.fill(name);await finder.getByRole('button',{name:/selbst anlegen/}).click();await expect(finder.getByRole('textbox',{name:'Name des Steins'})).toHaveValue(name);await finder.getByRole('button',{name:'Speichern und verwenden'}).click();await expect(finder.getByRole('alert')).toContainText('Farbe');
@@ -70,7 +70,7 @@ test('A stone is found by colour or a mistyped name, and an own one is ready at 
 });
 test('Stairs can be set and read on a phone without sideways scrolling',async({page})=>{
  test.setTimeout(120000);await page.setViewportSize({width:390,height:844});await login(page,'OFFICE');await newMemorial(page,'TEST Steinmetz Handy '+randomUUID().slice(0,6));await addStairs(page);
- expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);await page.locator('#studio-elements-toggle').click();await expect(page.locator('#studio-elements-panel').getByRole('button',{name:/^Treppe/}).first()).toBeVisible();await audit(page);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);await studioPanel(page,'elements');await expect(page.locator('#studio-elements-panel').getByRole('button',{name:/^Treppe/}).first()).toBeVisible();await audit(page);
 });
 test('Bathroom equipment lands on the countertop and inside the room',async({page})=>{
  test.setTimeout(150000);await login(page,'OFFICE');await page.goto('/studio');await page.getByRole('heading',{name:'Was möchten Sie planen?',exact:true}).waitFor();
@@ -114,7 +114,7 @@ test('A wall takes a covering in strips, and a ceiling light hangs below the cei
  const sent:any[]=[];page.on('request',request=>{if(request.method()!=='GET'&&request.postData()?.includes('add_element'))sent.push(request.postDataJSON());});
  const elements=()=>{const found:any[]=[];const collect=(value:any)=>{if(value&&typeof value==='object'){if(value.kind&&value.label)found.push(value);Object.values(value).forEach(collect);}};sent.forEach(collect);return found;};
  await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Ausstattung/}).click();await dialog.locator('#add-product-version').fill('Nimbus Deckenleuchte');await dialog.locator('.results button').first().click();await expect(dialog.locator('.selected-product')).toContainText('Quelle ansehen (Händler)');await apply.click();await expect(dialog).toBeHidden();
- await page.locator('#studio-elements-toggle').click();await page.locator('#studio-elements-panel').getByRole('button',{name:/Wand 1/}).first().click();
+ await studioPanel(page,'elements');await page.locator('#studio-elements-panel').getByRole('button',{name:/Wand 1/}).first().click();
  await page.getByLabel('Wandbelag in Bahnen').selectOption({label:'Glamora GlamFusion Plus, Bahn 95 cm'});
  await expect(page.locator('.cover-count')).toContainText('Bahnen');await expect(page.locator('.covering')).toContainText('0,4 mm stark');await audit(page);
  await page.getByLabel('Wandbelag in Bahnen').selectOption({label:'Wall&decò WET System, Bahn 94 cm'});await expect(page.locator('.covering')).toContainText('Quelle ansehen (Händler)');
@@ -147,7 +147,7 @@ test('An L-shaped room is drawn in one step, furnished and measured by its clear
  await dialog.getByRole('button',{name:'In den Plan übernehmen',exact:true}).click();await expect(dialog).toBeHidden();
  await page.locator('#studio-add-element').click();await page.locator('#studio-add-menu').getByRole('button',{name:/^Bad einrichten/}).click();await expect(dialog.locator('li svg')).toHaveCount(4);await dialog.getByRole('button',{name:/^Wannenbad/}).click();await expect(dialog).toBeHidden();
  await expect(page.locator('.plan-shape.kind-catalog_object[tabindex="0"]').first()).toBeVisible();await page.keyboard.press('Control+s');await expect(page.getByText(/^Gespeichert/).first()).toBeVisible();
- await page.reload();await page.locator('#studio-elements-toggle').click();await page.locator('#studio-elements-panel').getByRole('button',{name:/^Raum\s+Raum$/}).click();await expect(page.getByText(/10,20\sm²/).first()).toBeVisible();await audit(page);
+ await page.reload();await studioPanel(page,'elements');await page.locator('#studio-elements-panel').getByRole('button',{name:/^Raum\s+Raum$/}).click();await expect(page.getByText(/10,20\sm²/).first()).toBeVisible();await audit(page);
  await page.getByRole('button',{name:'3D',exact:true}).first().click();await expect(page.locator('.three-canvas canvas')).toBeVisible();expect(problems).toEqual([]);
 });
 test('A plan opened on the phone leads to a readable quote without sideways scrolling',async({page})=>{
@@ -160,7 +160,7 @@ test('The 3D view stays large on the phone and keeps every tool beside an open p
  await page.getByRole('button',{name:'3D',exact:true}).first().click();const canvas=page.locator('.three-canvas'),row=page.locator('.three-actions');await expect(canvas.locator('canvas')).toBeVisible();
  const clipped=()=>row.evaluate(node=>node.scrollWidth-node.clientWidth);
  expect((await canvas.boundingBox())!.height).toBeGreaterThan(300);expect(await clipped()).toBeLessThanOrEqual(0);expect((await row.boundingBox())!.height).toBeLessThan(60);
- await page.getByRole('button',{name:'Ansicht',exact:true}).click();await page.locator('#studio-camera-tools select').selectOption('studio');await audit(page);
- await page.setViewportSize({width:1100,height:800});const panel=page.locator('#studio-properties-toggle');if(await panel.getAttribute('aria-expanded')!=='true')await panel.click();
+ await page.getByRole('button',{name:/^Licht/}).click();await page.locator('#studio-light-tools').getByRole('radio',{name:'Tageslicht',exact:true}).click();await audit(page);
+ await page.setViewportSize({width:1100,height:800});await studioPanel(page,'properties');
  await expect(page.getByRole('button',{name:'Foto erstellen'})).toBeInViewport({ratio:1});await expect(page.getByRole('button',{name:'3D-Datei',exact:true})).toBeInViewport({ratio:1});expect(await clipped()).toBeLessThanOrEqual(0);
 });

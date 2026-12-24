@@ -43,48 +43,23 @@
 
 {#if output}
   <section class="panel quote-output" aria-labelledby="quote-output-heading">
-    <header class="panel-header">
-      <div>
-        <h2 id="quote-output-heading">Angebotsdokument</h2>
-        <p class="small muted">Version {output.revision}{output.validUntil ? " · gültig bis " + display(output.validUntil, "date") : ""}</p>
-      </div>
-      <Icon name="file" size={18} />
-    </header>
-    <div class="panel-body">
-      {#if output.document}
-        <p class="field-help">Das PDF dieser unveränderlichen Kundenversion ist erstellt. Ansehen, drucken oder geprüft per E-Mail senden.</p>
-      {:else if !output.documentsReadable}
-        <p class="field-help">Für das Ansehen des PDFs benötigen Sie Zugriff auf Dokumente.</p>
-      {:else if working}
-        <div class="notice info" role="status"><Icon name="refresh" size={16} /><div>{watching ? 'Das Angebots-PDF wird erstellt und erscheint hier automatisch.' : 'Das Angebots-PDF ist noch in Arbeit. Sie können den Stand später aktualisieren.'}</div></div>
-      {:else if failed}
-        <div class="notice warning" role="status">
-          <Icon name="alert" size={16} />
-          <div>
-            <strong>Das Angebots-PDF ist nicht verfügbar.</strong>
-            <p class="small">Die Erstellung oder Ablage im privaten Dateispeicher ist fehlgeschlagen. Die veröffentlichte Version bleibt unverändert.{#if permitted(data, "system")}{' '}<a class="text-link" href={`/jobs/${output.job?.id}`}>Verarbeitung prüfen und erneut ausführen</a>{:else} Bitte die technische Administration informieren; dort kann die Verarbeitung erneut gestartet werden.{/if}</p>
-          </div>
-        </div>
-      {:else}
-        <p class="field-help">Für diese Version liegt noch kein PDF vor.</p>
-      {/if}
-      <div class="inline-actions mt">
-        {#if pdfHref}<a class="btn primary" href={pdfHref} target="_blank" rel="noreferrer" data-sveltekit-reload><Icon name="file" size={16} />PDF ansehen</a>
-        {:else}<button class="btn" type="button" disabled title="Das PDF ist noch nicht verfügbar."><Icon name="file" size={16} />PDF ansehen</button>{/if}
-        {#if canMail}<button class="btn" type="button" aria-expanded={mailOpen} aria-controls="quote-mail" onclick={() => (mailOpen = !mailOpen)}><Icon name="mail" size={16} />Per E-Mail senden</button>{/if}
-        {#if working}<button class="btn small" type="button" disabled={refreshing} onclick={refresh}><Icon name="refresh" size={15} />Stand aktualisieren</button>{/if}
-      </div>
-      {#if canMail && mailOpen}
-        <div class="quote-mail mt" id="quote-mail">
-          {#if !output.document}<p class="field-help mb">Ohne verfügbares PDF können Sie die Nachricht vorbereiten; das Angebot lässt sich erst nach der Erstellung als Anlage auswählen.</p>{/if}
-          <EmailOutbox data={mailData} />
-        </div>
-      {/if}
+    <header class="panel-header"><h2 id="quote-output-heading">PDF für den Kunden</h2></header>
+    <p>{`Version ${output.revision}${output.validUntil ? `, gültig bis ${display(output.validUntil, "date")}` : ""}. Diese Fassung ändert sich nicht mehr.`}</p>
+    {#if output.document}{:else if !output.documentsReadable}<p>Zum Ansehen brauchen Sie Zugriff auf „Dokumente“.</p>
+    {:else if working}<div class="notice info" role="status"><Icon name="refresh" size={17} /><div>{watching ? "Das PDF wird erstellt und erscheint hier von selbst." : "Das PDF ist noch in Arbeit. Sehen Sie später noch einmal nach."}</div></div>
+    {:else if failed}<div class="notice warning" role="status"><Icon name="alert" size={17} /><div><strong>Das PDF konnte nicht erstellt werden.</strong>
+        <p>Das Angebot selbst ist gespeichert und unverändert.{#if permitted(data, "system")}{" "}<a class="text-link" href={`/jobs/${output.job?.id}`}>Erstellung prüfen und erneut starten</a>{:else}{" "}Bitte sagen Sie der technischen Administration Bescheid. Sie kann die Erstellung erneut starten.{/if}</p></div></div>
+    {:else}<p>Zu dieser Version gibt es noch kein PDF.</p>{/if}
+    <div class="inline-actions">
+      {#if pdfHref}<a class="btn primary" href={pdfHref} target="_blank" rel="noreferrer" data-sveltekit-reload><Icon name="file" size={17} />PDF ansehen</a>{/if}
+      {#if canMail}<button class="btn" type="button" aria-expanded={mailOpen} aria-controls="quote-mail" onclick={() => (mailOpen = !mailOpen)}><Icon name="mail" size={17} />Per E-Mail senden</button>{/if}
+      {#if working}<button class="btn" type="button" disabled={refreshing} onclick={refresh}><Icon name="refresh" size={17} />Stand aktualisieren</button>{/if}
     </div>
+    {#if canMail && mailOpen}<div class="mail" id="quote-mail">{#if !output.document}<p>Sie können die Nachricht schon schreiben. Anhängen lässt sich das Angebot, sobald das PDF da ist.</p>{/if}<EmailOutbox data={mailData} /></div>{/if}
   </section>
 {/if}
 
 <style>
-  .quote-output .panel-header p { margin-top: .2rem; }
-  .quote-mail { border-top: 1px solid var(--line-soft, var(--line)); padding-top: 1rem; }
+  .quote-output { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } .quote-output > p, .mail > p { color: var(--muted); line-height: 1.5; } .notice { margin: 0; } .notice p { margin-top: 2px; }
+  .mail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 18px; border-top: 1px solid var(--line-soft); }
 </style>

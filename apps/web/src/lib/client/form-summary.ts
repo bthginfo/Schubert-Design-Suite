@@ -23,7 +23,8 @@ export type SectionState = {mark: SectionMark; words: string; missing: number};
 /** How far one part of a form is: what still has to be given, and the first few things that already stand there. */
 export function sectionState(fields: Field[], values: Row, missing: ReadonlySet<string>, nameOf: (field: Field) => string, limit = 3): SectionState {
   const open = fields.filter(field => missing.has(field.key)).length;
-  const words = fields.filter(field => field.key !== 'currency').map(field => enteredWord(field, values[field.key], field.type === 'reference' ? nameOf(field) : '', values.currency || 'EUR')).filter(Boolean);
+  // Currency and country come filled in; they say nothing about the work already done.
+  const words = fields.filter(field => !['currency', 'country'].includes(field.key)).map(field => enteredWord(field, values[field.key], field.type === 'reference' ? nameOf(field) : '', values.currency || 'EUR')).filter(Boolean);
   return {mark: open ? 'missing' : words.length ? 'filled' : 'empty', words: words.slice(0, limit).join(', '), missing: open};
 }
 const lineLabels: Record<string, string> = {description: 'Leistung', quantity: 'Menge', unit: 'Einheit', unit_price: 'Einzelpreis', tax_rate: 'Steuersatz', discount_percent: 'Rabatt', cost_unit: 'Geplante Kosten', line_type: 'Art der Position'};

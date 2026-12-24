@@ -14,10 +14,10 @@
   {#if messages.length}<div class="talk">{#each shown as message (message.id)}<article class="portal-message" class:company={message.from_company}><p class="who"><strong>{message.from_company ? 'Schubert' + (message.sender_name ? `, ${message.sender_name}` : '') : message.sender_name || 'Sie'}</strong><span>{displayTimestamp(message.created_at)}</span></p><div>{message.body}</div></article>{/each}</div>
   {:else}<p class="empty">Fragen Sie uns, was Sie wissen möchten. Wir antworten hier.</p>{/if}
   <form onsubmit={onsend}>
-    {#if shared}<div class="field"><label for="portal-name">Ihr Name *</label><input id="portal-name" bind:value={sender} autocomplete="name" required/></div>{/if}
-    <div class="field"><label for="portal-message">Ihre Nachricht *</label><textarea id="portal-message" bind:value={body} rows="3" required></textarea></div>
+    {#if shared}<div class="field"><label for="portal-name">Ihr Name</label><input id="portal-name" bind:value={sender} autocomplete="name" required/></div>{/if}
+    <div class="field"><label for="portal-message">Ihre Nachricht</label><textarea id="portal-message" bind:value={body} rows="3" required></textarea></div>
     {#if error}<p class="field-error" role="alert">{error}</p>{/if}
-    <div class="foot"><button class="btn primary" type="submit" disabled={busy || !ready}>{busy ? 'Wird gesendet …' : 'Nachricht senden'}</button><p role="status">{sent}</p></div>
+    <div class="foot"><button class="btn" type="submit" disabled={busy || !ready}>{busy ? 'Wird gesendet …' : 'Nachricht senden'}</button><p role="status">{sent}</p></div>
   </form>
 </section>
 

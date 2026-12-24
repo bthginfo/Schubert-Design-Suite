@@ -5,7 +5,7 @@ import { workshopList } from '@schubert/geometry';
 import { needsAssignedOrder } from './core.js';
 import { dispatchBoard, type DispatchBoard } from './dispatch-board.js';
 import { materialIds } from './planning-share-view.js';
-import { amountsHidden } from './queries.js';
+import { amountsHidden, integrations } from './queries.js';
 
 /**
  * What a person needs to see first in the morning: what waits for a decision, who works where today, which plans
@@ -76,7 +76,7 @@ export async function todayDetails(db: DbClient, ctx: ActorContext): Promise<{ t
 
   const customer = 'c.name customer_name', order = 'o.number order_number,o.title order_title';
   // Work of the system that did not succeed can be started again right from the task, by whoever may do that at all.
-  const stopped = "(SELECT jsonb_build_object('id',j.id,'version',j.version,'status',j.status,'type',j.job_type,'reason',j.last_error) FROM job_runs j WHERE t.action_link='/jobs/'||j.id AND j.legal_entity_id=t.legal_entity_id)";
+  const stopped = "(SELECT jsonb_build_object('id',j.id,'version',j.version,'status',j.status,'type',j.job_type,'reason',j.last_error) FROM job_runs j WHERE t.action_link='/jobs/'||j.id AND j.legal_entity_id=t.legal_entity_id) job";
   const facts = await one<any>(db, `SELECT
     ${waiting.length ? list('waiting', waiting.join(' UNION ALL ')) : none('waiting')},
     ${orders || dispatch ? list('assignments', `SELECT a.id,a.version,a.title,a.status,a.starts_at,a.ends_at,a.location,a.order_id,a.employee_id,a.work_package_id,(a.employee_id=$2) IS TRUE mine,
@@ -87,7 +87,7 @@ export async function todayDetails(db: DbClient, ctx: ActorContext): Promise<{ t
       LEFT JOIN work_packages w ON w.id=a.work_package_id LEFT JOIN equipment q ON q.id=a.equipment_id
       WHERE a.legal_entity_id=$1 AND a.status NOT IN('cancelled','deleted') AND a.ends_at>${startOfDay} AND a.starts_at<${startOfDay}+interval '8 days'
       ${dispatch ? '' : 'AND a.employee_id=$2'} ORDER BY a.starts_at,a.id LIMIT 80`) : none('assignments')},
-    ${has('tasks') ? list('tasks', `SELECT t.id,t.version,t.title,t.description,t.status,t.due_date::text,t.priority,t.order_id,t.assigned_to,e.name assigned_name,(t.assigned_to=$2) IS TRUE mine,${has('system') ? stopped : 'NULL'} job,${orders ? `o.title order_title,${customer}` : 'NULL order_title,NULL customer_name'}
+    ${has('tasks') ? list('tasks', `SELECT t.id,t.version,t.title,t.description,t.status,t.due_date::text,t.priority,t.order_id,t.assigned_to,e.name assigned_name,(t.assigned_to=$2) IS TRUE mine,t.created_at,${stopped},${orders ? `o.title order_title,${customer}` : 'NULL order_title,NULL customer_name'}
       FROM tasks t LEFT JOIN employees e ON e.id=t.assigned_to ${orders ? `LEFT JOIN orders o ON o.id=t.order_id AND o.legal_entity_id=t.legal_entity_id ${field ? "AND EXISTS(SELECT 1 FROM dispatch_assignments a WHERE a.order_id=o.id AND a.employee_id=$2 AND a.status NOT IN('cancelled','deleted'))" : ''} LEFT JOIN parties c ON c.id=o.customer_id` : ''} WHERE t.legal_entity_id=$1 AND ${activeStatusSql('tasks', 't.status')} ${ownTasks ? 'AND t.assigned_to=$2' : ''}
       ORDER BY (t.assigned_to=$2) IS TRUE DESC,t.due_date NULLS LAST,CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 ELSE 2 END,t.created_at,t.id LIMIT 12`) : none('tasks')},
     ${field && orders ? list('packages', `SELECT w.id,w.version,w.name,w.kind,w.status,w.due_date::text,w.planned_hours::text,w.completion_criteria,w.order_id,${order},${customer},o.due_date::text order_due,(w.assigned_to=$2) IS TRUE mine
@@ -114,6 +114,11 @@ export async function todayDetails(db: DbClient, ctx: ActorContext): Promise<{ t
     ${finance ? list('backlog', `SELECT currency,sum(budget_net)::text amount FROM orders WHERE legal_entity_id=$1 AND ${activeStatusSql('orders')} AND budget_net IS NOT NULL GROUP BY currency ORDER BY currency`) : none('backlog')},
     ${day}::text today,$1::uuid company,$2::uuid employee,$3::text actor`, [ctx.legalEntityId, ctx.employeeId ?? null, ctx.actorId]);
 
+  // Starting again does not help as long as the service behind it is missing. Who may not start work only learns that it waits.
+  for (const task of facts.tasks as any[]) if (task.job) {
+    const { id, version, status, type, reason } = task.job, missing = status === 'unavailable' ? missingService(reason) : null;
+    task.job = has('system') ? { id, version, status, type, reason, missing } : { status, type, missing };
+  }
   // The same rule as for every list: these roles never see amounts, also not with an additional right.
   if (amountsHidden(ctx)) for (const item of facts.waiting) item.amount = null;
   const tomorrow = new Date(Date.parse(facts.today + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
@@ -126,6 +131,16 @@ export async function todayDetails(db: DbClient, ctx: ActorContext): Promise<{ t
     },
     related: { tasks: facts.tasks, dispatch_assignments: facts.assignments, work_packages: facts.packages, planning_projects: facts.plans },
   };
+}
+
+/** The service a stopped job named, as long as it is still not set up. */
+const services: [RegExp, string, string][] = [
+  [/dateispeicher/i, 'storage', 'Dateispeicher'], [/smtp|e-mail/i, 'mail', 'E-Mail-Versand'], [/viren/i, 'scanner', 'Dateiprüfung'],
+  [/openai|sprachdienst/i, 'media', 'Bilddienst'], [/anthropic|assistent|\bki\b/i, 'ai', 'KI-Dienst'], [/worker|render/i, 'renderer', 'Bilddienst'],
+];
+export function missingService(reason: string | null, available: Record<string, { available: boolean }> = integrations()): string | null {
+  const service = services.find(([name]) => name.test(reason ?? ''));
+  return service && !available[service[1]]?.available ? service[2] : null;
 }
 
 /** Stone, finish and size of the largest piece, taken from the plan that was approved for the person's own assignment. */
