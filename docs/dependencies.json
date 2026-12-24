@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-10-17",
+  "checkedAt": "2026-12-24",
   "packages": [
     {
       "name": "@anthropic-ai/sdk",
@@ -113,12 +113,21 @@
     },
     {
       "name": "better-auth",
-      "version": "1.7.10",
+      "version": "1.7.16",
       "license": "MIT",
       "repository": {
         "type": "git",
         "url": "git+https://github.com/better-auth/better-auth.git",
         "directory": "packages/better-auth"
+      }
+    },
+    {
+      "name": "cheerio",
+      "version": "1.2.0",
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "git://github.com/cheeriojs/cheerio.git"
       }
     },
     {
@@ -160,7 +169,7 @@
     },
     {
       "name": "fast-xml-parser",
-      "version": "5.11.2",
+      "version": "5.12.1",
       "license": "MIT",
       "repository": {
         "type": "git",
@@ -208,7 +217,7 @@
     },
     {
       "name": "nodemailer",
-      "version": "10.1.2",
+      "version": "10.1.7",
       "license": "MIT-0",
       "repository": {
         "type": "git",
@@ -402,7 +411,7 @@
     },
     {
       "name": "@sveltejs/kit",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "license": "MIT",
       "repository": {
         "type": "git",
@@ -422,7 +431,7 @@
     },
     {
       "name": "@sveltejs/adapter-node",
-      "version": "6.0.0",
+      "version": "6.0.1",
       "license": "MIT",
       "repository": {
         "type": "git",
@@ -432,7 +441,7 @@
     },
     {
       "name": "@sveltejs/adapter-vercel",
-      "version": "7.0.1",
+      "version": "7.0.2",
       "license": "MIT",
       "repository": {
         "type": "git",
@@ -461,7 +470,7 @@
     },
     {
       "name": "vite",
-      "version": "8.3.4",
+      "version": "8.3.8",
       "license": "MIT",
       "repository": {
         "type": "git",

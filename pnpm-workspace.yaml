@@ -4,3 +4,14 @@ packages:
 allowBuilds:
   esbuild: true
   sharp: true
+# Nur die verwundbaren Fassungen in Unterpaketen anheben; entfällt, sobald das jeweilige Paket selbst eine neuere verlangt.
+overrides:
+  'css-what@<8.1.0': '8.1.0'
+  'domutils@<4.1.0': '4.1.2'
+  'glob@<14.0.6': '14.0.9'
+  'minimatch@<11.0.10': '11.0.12'
+  'parse5@<8.1.1': '8.1.1'
+  'tar@<8.0.2': '8.1.6'
+  'zod@<4.6.6': '4.6.7'
+patchedDependencies:
+  domutils@4.1.2: patches/domutils@4.1.2.patch
