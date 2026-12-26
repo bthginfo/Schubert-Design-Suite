@@ -95,7 +95,7 @@
           </ul>
         {:else}
           <div class="days" data-person={person.id}>
-            {#each days as item, index}{@const gone = absenceOn(item, person.id, absences)}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span class="cell" class:off={index > 4 || holidays.has(item)} style:grid-column={index + 1} onclick={() => propose(item, person.id)}>{#if gone}<span class="away" class:asked={gone.status !== 'approved'}><span>{gone.status === 'approved' ? 'Abwesend' : 'Beantragt'}</span></span>{/if}</span>{/each}
+            {#each days as item, index}{@const gone = absenceOn(item, person.id, absences)}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span class="cell" class:off={index > 4 || holidays.has(item)} style:grid-column={index + 1} title={gone ? gone.status === 'approved' ? 'Abwesend' : 'Abwesenheit beantragt' : undefined} onclick={() => propose(item, person.id)}>{#if gone}<span class="away" class:asked={gone.status !== 'approved'}><span>{gone.status === 'approved' ? 'Abwesend' : 'Beantragt'}</span></span>{/if}</span>{/each}
             <ul>{#each items as item (item.id)}<li style:grid-column={`${item.column + 1} / span ${item.columns}`}>
               <ShiftBlock assignment={item.assignment} context={contexts.get(item.id)} picture={pictures[contexts.get(item.id)?.plan_id]} time={when(item)} from={item.before ? '' : brief(slotOf(item.assignment).start.minutes)} state={states[item.assignment.status]} overlap={overlaps.has(item.id)} held={held === item.id} blocked={held === item.id && blocked} saving={!!saving[item.id]} band={item.columns === 1 ? band(item) : undefined} {help} {onassign} {ongrab} {onstretch} {onkey}/>
             </li>{/each}</ul>
@@ -149,7 +149,13 @@
   .away.asked { background: none; }
   .away.asked > span { padding-inline: 0; background: none; }
   .track .away { position: absolute; inset: 0; justify-content: flex-start; padding-left: 14px; }
+  .cell { container-type: inline-size; }
   .cell .away { height: 100%; align-items: flex-end; padding: 6px 4px; }
+  /* Too narrow for the word: the pattern says it, the name appears on pointing and for screen readers. */
+  @container (max-width: 78px) {
+    .cell .away > span { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .cell .away.asked { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 16%, transparent) 0 1px, transparent 1px 8px); }
+  }
   .hint { position: absolute; inset-block: 5px; display: grid; place-content: start; padding: 6px 10px; border: 1.5px dashed var(--field-edge); border-radius: 10px; color: var(--muted); font-size: var(--type-note); pointer-events: none; font-variant-numeric: tabular-nums; }
   /* The present lies on the groove and under the work. */
   .now { position: absolute; z-index: 1; inset-block: 34px 0; left: calc(var(--who) + (100% - var(--who)) * var(--at)); width: 2px; margin-left: -1px; background: var(--bronze); pointer-events: none; }

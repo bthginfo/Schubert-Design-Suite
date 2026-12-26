@@ -55,7 +55,7 @@
     {#if inscriptions.length&&!bare&&!(viewer&&failedLettering.length)}<div class="lettering-status" class:quiet={!pendingLettering&&!failedLettering.length} class:failed={failedLettering.length>0} role="status"><span>{pendingLettering?'Schrift wird geladen …':failedLettering.length?`${failedLettering.length} ${failedLettering.length===1?'Inschrift':'Inschriften'} nicht darstellbar`:`${inscriptions.length} ${inscriptions.length===1?'Inschrift':'Inschriften'} dargestellt`}</span>{#if failedLettering.length}<button type="button" onclick={()=>letteringRetryKey++}>Erneut laden</button><small>Die Inschrift bleibt gespeichert. Entwurfsschrift oder benötigte Originaldateien prüfen.</small>{/if}</div>{/if}
     {#snippet failed(_error,reset)}<div class="three-error"><strong>3D ist auf diesem Gerät nicht verfügbar.</strong><p>Die maßhaltigen 2D-Ansichten und alle Eingabefelder bleiben nutzbar.</p><button class="btn" onclick={reset}>Erneut versuchen</button></div>{/snippet}
   </svelte:boundary>{@render children?.()}</div>
-  {#if !bare}<div class="three-footer" bind:offsetHeight={barHeight}>
+  {#if !bare}<div class="three-bar"><div class="three-footer" bind:offsetHeight={barHeight}>
   <div class="three-actions">
     {#if !viewer}<button type="button" class="light-toggle" aria-label={`Licht: ${lights.find(item=>item.key===chosenLight)!.label}`} aria-expanded={toolsOpen==='light'} aria-controls="studio-light-tools" onclick={()=>toolsOpen=toolsOpen==='light'?'':'light'}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.7"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/></svg><span class="long">Licht:&nbsp;</span>{lights.find(item=>item.key===chosenLight)!.label}</button>{/if}
     <button type="button" class="camera-toggle" aria-expanded={cameraOpen} aria-controls="studio-camera-tools" onclick={()=>toolsOpen=cameraOpen?'':'camera'}><Icon name="box" size={16}/><span class="long">Kamera bewegen</span><span class="short">Ansicht</span><span class="tiny">Mehr</span></button>
@@ -76,17 +76,20 @@
   </div>{/if}
   {#if toolsOpen==='export'}<div id="studio-model-files" class="model-files" role="group" aria-label="3D-Datei speichern">{#each modelFormats as item}<button type="button" onclick={()=>saveModel(item.key)} disabled={!!exporting}><strong>{exporting===item.key?'Wird erstellt …':item.label}</strong><span>{item.hint}</span></button>{/each}</div>{/if}
   {#if unresolved.length&&!viewer}<p class="three-unresolved" role="status">Geometrieangaben offen: {unresolved.join(', ')}. Unbekannte Tiefen, Öffnungen und nachfolgende Schichtlagen werden nicht ergänzt.</p>{/if}
-  </div>{/if}
+  </div></div>{/if}
 </div>
 {#if photoOpen&&handle}<PhotoDialog scene={handle} {name} onkeep={onkeepphoto} director={viewer?null:director} onclose={()=>photoOpen=false}/>{/if}
 <style>
   /* The physical scene stays neutral; the row of tools follows the personal theme. */
   .three-stage { container-type: inline-size; display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; height: 100%; background: #f0f0f4; }
   .three-canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-  .three-footer { flex: none; max-height: 45%; overflow: auto; border-top: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: var(--type-note); overscroll-behavior: contain; }
+  /* The room for the row is what an open panel leaves free, so the row measures itself against this and not against the whole stage. */
+  .three-bar { container-type: inline-size; display: flex; flex-direction: column; flex: none; min-width: 0; max-height: 45%; }
+  .three-footer { min-height: 0; overflow: auto; border-top: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: var(--type-note); overscroll-behavior: contain; }
   /* In the studio the tools of the suite's plan lie below; the scene's own row stands in the upper left corner. */
   .three-stage:not(.viewer) { position: relative; }
-  .three-stage:not(.viewer) .three-footer { position: absolute; top: 6px; left: calc(var(--free-left, 0px) + 12px); z-index: 2; max-width: calc(100% - 24px - var(--free-left, 0px) - var(--free-right, 0px)); max-height: calc(100% - 120px); border: 0; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--contact); }
+  .three-stage:not(.viewer) .three-bar { position: absolute; top: 6px; left: calc(var(--free-left, 0px) + 12px); right: calc(var(--free-right, 0px) + 12px); z-index: 2; align-items: flex-start; max-height: calc(100% - 120px); pointer-events: none; }
+  .three-stage:not(.viewer) .three-footer { max-width: 100%; pointer-events: auto; border: 0; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--contact); }
   .three-actions { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 3px 10px; }
   .three-actions button, .camera-tools button { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 0; box-sizing: border-box; min-width: 38px; min-height: 38px; padding: 6px 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: inherit; font-size: var(--type-note); font-weight: 500; line-height: 1.3; white-space: nowrap; cursor: pointer; }
   .three-actions button > :global(svg) { margin-right: 7px; }
@@ -127,7 +130,7 @@
   .lettering-status.failed { border-color: var(--warning); background: var(--warning-wash); }
   .lettering-status button { min-height: 44px; padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--forest); font: inherit; font-weight: 600; cursor: pointer; }
   .lettering-status small { flex-basis: 100%; font-size: var(--type-note); line-height: 1.5; }
-  /* The row follows the width of the drawing, which shrinks beside an open panel: first shorter words, then the scene settings move into the panel. */
+  /* The row follows the width left beside an open panel: first shorter words, then the scene settings move into the panel. */
   @container (max-width: 960px) {
     .long { display: none; } .short { display: inline; }
     .three-surrounding span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

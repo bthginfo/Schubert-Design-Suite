@@ -92,7 +92,9 @@
   const statusName=(value:string)=>names[value]??display(value,'status');
   const allCount=$derived(Object.values(statusCounts).reduce((sum,count)=>sum+count,0));
   const activeCount=$derived(Object.entries(statusCounts).reduce((sum,[value,count])=>sum+(isActiveStatus(slug,value)?count:0),0));
-  const stateMarks=$derived<Mark[]>(quickStatuses.length>1||param('status')?[{key:'',name:'Alle',href:hrefWith({status:null}),active:!param('status'),count:allCount},...quickStatuses.map(value=>({key:value,name:statusName(value),href:hrefWith({status:value}),active:param('status')===value,count:value==='active'&&activeStatusGroup(slug)?activeCount:statusCounts[value]??0}))]:[]);
+  /** Some lists, such as the processing log, are not counted per state; then no number is better than a zero. */
+  const counted=$derived(!!data.summary?.statusCounts);
+  const stateMarks=$derived<Mark[]>(quickStatuses.length>1||param('status')?[{key:'',name:'Alle',href:hrefWith({status:null}),active:!param('status'),count:counted?allCount:undefined},...quickStatuses.map(value=>({key:value,name:statusName(value),href:hrefWith({status:value}),active:param('status')===value,count:!counted?undefined:value==='active'&&activeStatusGroup(slug)?activeCount:statusCounts[value]??0}))]:[]);
   const own=$derived(data.context?.employeeId??null),onlyMine=$derived(!!own&&param('assigned_to')===own);
   const showsArchive=$derived(slug==='documents'&&param('archived')==='true');
   const quickMarks=$derived.by<Mark[]>(()=>{

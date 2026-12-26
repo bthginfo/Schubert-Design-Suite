@@ -10,11 +10,11 @@ Quellen: https://developers.openai.com/api/docs/guides/prompt-caching und https:
 
 Beim ersten Aufruf der Startseite erscheint eine Einführung passend zur Rolle. Sie lässt sich abschließen oder für später schließen. Der persönliche Status ist im Serverbestand gespeichert, wird durch Mandant, juristische Einheit und Akteur geschützt und kann über **Hilfe & Einführung → Einführung neu starten** zurückgesetzt werden. Die Schritte selbst lösen keine laufenden Schreib- oder KI-Aufrufe aus.
 
-Das Fragezeichen oben öffnet Hilfe zur aktuellen Seite. Für Fachlisten werden die tatsächlich berechtigten Felder und Aktionen erklärt. Der Hilfebereich enthält Suchfunktion, Anleitungen und FAQs; er funktioniert ohne KI-Verbindung. Auf kleinen Bildschirmen ist die Auswahl der Einstellungsbereiche als beschriftetes Auswahlfeld erreichbar.
+Das Fragezeichen oben öffnet Hilfe zur aktuellen Seite. Für Fachlisten werden die tatsächlich berechtigten Felder und Aktionen erklärt. Der Hilfebereich enthält Suchfunktion, Anleitungen und FAQs; er funktioniert ohne KI-Verbindung. Jeder Schritt einer Anleitung zeigt ein Bild der Seite mit der hervorgehobenen Stelle, für Handy und Rechner getrennt. Nach Änderungen an der Oberfläche werden die Bilder neu aufgenommen: [Bilder in der Hilfe](../help-pictures.md). Auf kleinen Bildschirmen ist die Auswahl der Einstellungsbereiche als beschriftetes Auswahlfeld erreichbar.
 
 ## Nummernkreise
 
-Die Einführung führt durch sämtliche berechtigten Hauptarbeitsbereiche einschließlich Einkauf, Lager, Team und Disposition; mit Integrationsrecht zusätzlich KI-Verbrauch. Jede Station öffnet die tatsächliche Seite und hebt einen Bereich hervor. Eine Stationsauswahl ermöglicht direkte Sprünge. Pausierte ältere Einführungen werden auf die ursprüngliche Station abgebildet; abgeschlossene Einführungen starten nicht ungefragt erneut.
+Die Einführung führt durch sämtliche berechtigten Hauptarbeitsbereiche einschließlich Einkauf, Lager, Team und Disposition; mit Integrationsrecht zusätzlich KI-Verbrauch. Jede Station öffnet die tatsächliche Seite und hebt einen Bereich hervor. Am Handy ist die Einführung eine kleine Karte, die diesen Bereich frei lässt. Eine Stationsauswahl ermöglicht direkte Sprünge. Pausierte ältere Einführungen werden auf die ursprüngliche Station abgebildet; abgeschlossene Einführungen starten nicht ungefragt erneut.
 
 Unter **Einstellungen → Nummernkreise** stehen unter anderem Rechnungen, Angebote, Aufträge, Kunden, Lieferanten, Bestellungen und Lieferscheine zur Verfügung. Platzhalter: `{NR}`, `{JJJJ}`, `{JJ}`, `{MM}`. Mindeststellen führen nur Nullen voran und kürzen eine größere laufende Nummer niemals.
 

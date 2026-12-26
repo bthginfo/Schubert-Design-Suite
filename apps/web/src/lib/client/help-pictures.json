@@ -1,0 +1,247 @@
+{
+ "sizes": {"phone":[390,460],"desktop":[1200,750]},
+ "guides": {
+  "orientation": [
+   {"of":"3f86d681","phone":{"src":"a326c9c36e45.webp","box":[2.56,4.35,94.87,93.04]},"desktop":{"src":"98cbdc75212f.webp","box":[1.17,11.76,20,76.78]}},
+   {"of":"683b82cd","phone":{"src":"7ede2fd1a0ff.webp","box":[1.28,1.09,97.44,97.83]},"desktop":{"src":"1656b2e10ac4.webp","box":[21.5,10.73,57,78.53]}},
+   {"of":"29e09a8a","phone":{"src":"f7212d8e6f66.webp","box":[3.06,32.09,93.88,35.93]},"desktop":{"src":"13e9de7afc96.webp","box":[25.17,46.48,71,12.76]}},
+   {"of":"9266df4d","phone":{"src":"3bb971a4cc5d.webp","box":[3.59,49.82,46.92,16.09]},"desktop":{"src":"13e9de7afc96.webp","box":[80,1.07,4.67,7.47]}}
+  ],
+  "lists": [
+   {"of":"f11c6088","phone":{"src":"ab24b8995d93.webp","box":[1.28,43.17,97.44,13.48]},"desktop":{"src":"13e9de7afc96.webp","box":[23,33.54,75.33,6.67]}},
+   {"of":"43eeb230","phone":{"src":"e5c6f4bf6c67.webp","box":[5.63,37.09,91.31,25.65]},"desktop":{"src":"13e9de7afc96.webp","box":[73.96,25.68,24.37,7.47]}},
+   {"of":"144a4f64","phone":{"src":"f7212d8e6f66.webp","box":[3.06,32.09,93.88,35.93]},"desktop":{"src":"5300fedea19b.webp","box":[64.5,10.13,35.08,76.19]}},
+   {"of":"615bc020","phone":{"src":"49658e0b474a.webp","box":[5.63,25.78,88.75,48.48]},"desktop":{"src":"6fffb58bffc2.webp","box":[24.5,60.21,72.33,22]}}
+  ],
+  "states": [
+   {"of":"6c12ae32","phone":{"src":"31dda9d5bd8e.webp","box":[44.27,86.09,53.16,12.83]},"desktop":{"src":"d66ccd546297.webp","box":[86.05,90.93,12.78,8]}},
+   {"of":"f7c65bcb","phone":{"src":"9ca0049a64c2.webp","box":[8.19,45.76,83.62,13.04]},"desktop":{"src":"a1d90eccdfe8.webp","box":[76.97,39.18,19.03,7.47]}},
+   {"of":"92174618","phone":{"src":"1da451c1ddee.webp","box":[3.06,32.09,93.88,35.82]},"desktop":{"src":"9d16ec360c69.webp","box":[25.17,46.48,71,12.76]}}
+  ],
+  "feedback": [
+   {"of":"0405feb7","phone":{"src":"caf3b02351e4.webp","box":[67.18,68.48,18.46,13.04]},"desktop":{"src":"962aad8b33b2.webp","box":[14.17,88.77,4.58,6.93]}},
+   {"of":"50d6a5fd","phone":{"src":"0e76bc594353.webp","box":[8.46,33,83.08,33.91]},"desktop":{"src":"44de69afe861.webp","box":[26.83,42.72,46.33,20.8]}},
+   {"of":"105a5f1d","phone":{"src":"b4b32981dbbf.webp","box":[6.92,23.21,86.15,53.48]},"desktop":{"src":"0e332d4e1ded.webp","box":[26.33,54.39,47.33,29.8]}}
+  ],
+  "customer": [
+   {"of":"b50a9829","phone":{"src":"58c875f57c32.webp","box":[3.06,32.96,82.6,13.04]},"desktop":{"src":"fefce981c68b.webp","box":[23.5,25.54,44.33,7.73]}},
+   {"of":"92ebb558","phone":{"src":"58c875f57c32.webp","box":[63.06,14.78,33.87,12.17]},"desktop":{"src":"fefce981c68b.webp","box":[81.89,12,15.95,7.47]}},
+   {"of":"36d39bb4","phone":{"src":"0fff3dd0c769.webp","box":[48.82,43.39,48.12,13.04]},"desktop":{"src":"55d56dbae11c.webp","box":[81.02,19.2,16.82,7.47]}},
+   {"of":"14743b4a","phone":{"src":"557de8e856a5.webp","box":[3.06,43.49,93.88,13.04]},"desktop":{"src":"7c0f4db2dbfb.webp","box":[72.68,26.4,25.15,7.47]}},
+   {"of":"b3c95f00","phone":{"src":"dd32f339da7a.webp","box":[3.06,4.3,93.88,94.61]},"desktop":{"src":"368bcf0556dd.webp","box":[23.5,12.5,42.33,71.7]}}
+  ],
+  "sales": [
+   {"of":"568ae2fc","phone":{"src":"b314a01843f3.webp","box":[63.06,14.78,33.87,12.17]},"desktop":{"src":"9d16ec360c69.webp","box":[80.54,12,17.3,7.47]}},
+   {"of":"cf66f5b0","phone":{"src":"1c25c3aff70c.webp","box":[1.28,43.93,50.24,12.17]},"desktop":{"src":"01c76e086736.webp","box":[1.5,51.79,16.24,4.93]}},
+   {"of":"6f039c96","phone":{"src":"da23db34f883.webp","box":[1.52,20.32,96.96,59.57]},"desktop":{"src":"ae368d71a41c.webp","box":[23,35.98,75.33,24.8]}},
+   {"of":"9f8123a4","phone":{"src":"309b82455b15.webp","box":[8.19,43.45,83.62,13.04]},"desktop":{"src":"679b4cc83a10.webp","box":[75.73,36.23,20.27,7.47]}}
+  ],
+  "plan-quote": [
+   {"of":"39f8485d","phone":{"src":"8f52907b829d.webp","box":[3.59,41.74,92.82,12.61]},"desktop":{"src":"fbd30e04a8ac.webp","box":[46.5,19.74,26.17,8.41]}},
+   {"of":"c1daabd1","phone":{"src":"6c0283ca1130.webp","box":[1.54,40.04,96.92,20]},"desktop":{"src":"da583ea1353c.webp","box":[1.67,45.01,47.13,12.27]}},
+   {"of":"a3bc26f7","phone":{"src":"88f5ca3dc186.webp","box":[1.54,40.26,96.92,19.57]},"desktop":{"src":"e6e17eec35e6.webp","box":[1.67,45.15,47.13,12]}}
+  ],
+  "portal": [
+   {"of":"a5d5b856","phone":{"src":"f73d7f9d2104.webp","box":[8.19,43.39,62.29,13.04]},"desktop":{"src":"41d16fcf3aec.webp","box":[69.17,66.14,20.24,7.47]}},
+   {"of":"00a32517","phone":{"src":"2c2f86408331.webp","box":[3.06,26.84,93.88,46.52]},"desktop":{"src":"ed3f5ef7b3c2.webp","box":[66.83,33.85,31,29.07]}},
+   {"of":"72a242e4","phone":{"src":"69b441b8ff36.webp","box":[8.19,43.43,49.17,13.04]},"desktop":{"src":"59246a6f3dd4.webp","box":[69.17,43,15.98,7.47]}},
+   {"of":"7317737a","phone":{"src":"2d9d1c6b2462.webp","box":[6.65,43.87,59.64,12.17]},"desktop":{"src":"e5ffb129670d.webp","box":[68.67,43,19.38,7.47]}},
+   {"of":"eab63c7e","phone":{"src":"e62e7b2220ca.webp","box":[68.6,43.92,25.78,12.17]},"desktop":{"src":"a7a30ac4505e.webp","box":[87.96,49.97,8.38,6.93]}}
+  ],
+  "change": [
+   {"of":"e0fa0f22","phone":{"src":"b3f03031863d.webp","box":[63.06,14.78,33.87,12.17]},"desktop":{"src":"3fc5dc6887aa.webp","box":[80.12,12,17.72,7.47]}},
+   {"of":"1a286c71","phone":{"src":"5c13e0078cb3.webp","box":[2.56,43.37,58.17,13.04]},"desktop":{"src":"c7547062283f.webp","box":[2,64.67,18.91,7.47]}},
+   {"of":"7b062834","phone":{"src":"fab12e8668aa.webp","box":[3.06,43.49,51.41,13.04]},"desktop":{"src":"abc634651e36.webp","box":[79.62,12,18.21,7.47]}}
+  ],
+  "orders": [
+   {"of":"0dabb387","phone":{"src":"f6c6edc515eb.webp","box":[1.52,26.72,96.96,46.52]},"desktop":{"src":"ecc71e45d3ff.webp","box":[23,32.06,75.33,20]}},
+   {"of":"143c938b","phone":{"src":"bdc754970c47.webp","box":[18.73,49.33,76.41,12.17]},"desktop":{"src":"ecc71e45d3ff.webp","box":[60.59,12,20.87,7.47]}},
+   {"of":"085eecec","phone":{"src":"5a8803251699.webp","box":[3.06,26.29,93.88,47.34]},"desktop":{"src":"ecc71e45d3ff.webp","box":[23.5,53.66,74.33,16.19]}},
+   {"of":"d83a4a6d","phone":{"src":"aa3258d56df8.webp","box":[3.06,4.28,93.88,94.63]},"desktop":{"src":"8505b6e724ff.webp","box":[23.5,10.91,42.33,79.53]}},
+   {"of":"539dd0eb","phone":{"src":"b15a970530f8.webp","box":[1.52,4.28,96.96,94.63]},"desktop":{"src":"1159883f47d6.webp","box":[23,11.98,43.33,87.35]}}
+  ],
+  "assignment": [
+   {"of":"c6dc0f12","phone":{"src":"db089b8f3569.webp","box":[6.65,21.02,86.7,57.82]},"desktop":{"src":"087166751dc2.webp","box":[25.5,35.71,37.32,33.71]}},
+   {"of":"53c91b85","phone":{"src":"99ddc322b755.webp","box":[7.42,46.24,85.16,23.48]},"desktop":{"src":"087166751dc2.webp","box":[26,75.29,36.32,11.2]}},
+   {"of":"f6693252","phone":{"src":"74e83e889a9c.webp","box":[49.49,58.28,47.2,23.48]},"desktop":{"src":"47d82fe6c717.webp","box":[55.67,62.98,32.17,11.2]}}
+  ],
+  "dispatch": [
+   {"of":"b537048b","phone":{"src":"7482d87dc6b0.webp","box":[4.09,42.17,76.96,12.17]},"desktop":{"src":"ad2903fa567f.webp","box":[23.83,29.73,21.02,6.93]}},
+   {"of":"09010d8c","phone":{"src":"f4d7b57bb916.webp","box":[1.52,30.42,96.96,39.26]},"desktop":{"src":"e9795f405e05.webp","box":[23,44.8,23.33,23.55]}},
+   {"of":"4cdd10fc","phone":{"src":"afd558f704a3.webp","box":[2.05,8.04,95.9,83.71]},"desktop":{"src":"7d549092e37f.webp","box":[17.17,19.4,65.67,37.2]}},
+   {"of":"52ece0cc","phone":{"src":"00cb557ba477.webp","box":[42.62,72.17,53.79,13.04]},"desktop":{"src":"35c7d870bc34.webp","box":[66.38,86.2,15.95,7.47]}}
+  ],
+  "handover": [
+   {"of":"e0bb9dd0","phone":{"src":"60db6accc6ea.webp","box":[6.65,43.91,52.07,12.17]},"desktop":{"src":"c461aaddae35.webp","box":[47.08,44.38,16.92,4.8]}},
+   {"of":"3648c75f","phone":{"src":"26f1320db954.webp","box":[39.76,17.75,53.59,12.17]},"desktop":{"src":"c461aaddae35.webp","box":[46.58,21.06,17.42,4.8]}},
+   {"of":"671637b2","phone":{"src":"bc271b8865cd.webp","box":[63.06,14.78,33.87,12.17]},"desktop":{"src":"1d05f0d28a01.webp","box":[81.26,12,16.57,7.47]}}
+  ],
+  "memorial": [
+   {"of":"f42fe4ba","phone":{"src":"438913718575.webp","box":[4.09,40.92,46.94,18.22]},"desktop":{"src":"b0f3160fe5bb.webp","box":[58.22,71.69,20.02,8.57]}},
+   {"of":"af1ab203","phone":{"src":"fd36e769bdda.webp","box":[44.54,54.41,16.65,9.35]},"desktop":{"src":"1df7e86014c4.webp","box":[45.03,80.1,5.41,5.73]}},
+   {"of":"53146cd5","phone":{"src":"fdec1908d3dc.webp","box":[3.08,32.98,93.85,33.91]},"desktop":{"src":"a4658902e530.webp","box":[71.67,32.47,26.33,19.77]}},
+   {"of":"675b161d","phone":{"src":"3a79088178c9.webp","box":[1.54,4.39,96.92,94.52]},"desktop":{"src":"6b9dcb62e87d.webp","box":[71.17,15.47,27.33,73.6]}}
+  ],
+  "room": [
+   {"of":"26e5cf1d","phone":{"src":"cc982a1e343f.webp","box":[48.97,40.92,46.94,18.22]},"desktop":{"src":"1296f40cafe5.webp","box":[77.58,60.23,19.92,8.57]}},
+   {"of":"2d25d3be","phone":{"src":"26ee3df216a2.webp","box":[3.59,16.27,92.82,31.78]},"desktop":{"src":"65cf26771832.webp","box":[24.26,7.06,28,19.49]}},
+   {"of":"aa52af91","phone":{"src":"d3f158fc67c2.webp","box":[3.59,40.22,92.82,19.48]},"desktop":{"src":"65cf26771832.webp","box":[24.26,24.95,28,11.95]}},
+   {"of":"59811b3e","phone":{"src":"815a74b67a23.webp","box":[1.28,86.09,97.44,12.83]},"desktop":{"src":"61cad4397933.webp","box":[69.67,8.27,29.92,80.8]}},
+   {"of":"a9b80d6d","phone":{"src":"1b9bfedb1533.webp","box":[65.86,76.09,17.22,12.17]},"desktop":{"src":"09a50257f39b.webp","box":[63.2,89.6,5.17,8.27]}}
+  ],
+  "stonework": [
+   {"of":"c4d3b70d","phone":{"src":"95c332aefb25.webp","box":[1.54,4.43,96.92,94.48]},"desktop":{"src":"bfc3d5bd1594.webp","box":[21.17,17.58,57.67,73.6]}},
+   {"of":"c7b8eb17","phone":{"src":"20005bbcc3d1.webp","box":[42.57,86.09,54.86,12.83]},"desktop":{"src":"4325f6eebbd9.webp","box":[80.68,88.87,15.82,7.47]}},
+   {"of":"8ba99308","phone":{"src":"60ac8b29b6ec.webp","box":[1.54,4.39,96.92,94.52]},"desktop":{"src":"e35161c412fd.webp","box":[71.17,15.47,27.33,73.6]}},
+   {"of":"3b22215e","phone":{"src":"49f4dd913df7.webp","box":[1.54,41.78,96.92,16.52]},"desktop":{"src":"455349d2536c.webp","box":[71.17,44.13,27.33,13.13]}}
+  ],
+  "slab": [
+   {"of":"71f42057","phone":{"src":"f20a6dfe95f4.webp","box":[1.28,22.08,97.44,55.69]},"desktop":{"src":"0c44b121f535.webp","box":[6.5,13.29,59.33,75.24]}},
+   {"of":"ff26983c","phone":{"src":"e09c9a4e0273.webp","box":[8.12,25.12,83.76,49.6]},"desktop":{"src":"1502300682b8.webp","box":[6.5,18.25,56.05,65.33]}},
+   {"of":"e0052521","phone":{"src":"dbf68ea64de6.webp","box":[2.05,22.69,95.9,50.48]},"desktop":{"src":"b60ade16b292.webp","box":[6.5,16.76,56.83,68.31]}},
+   {"of":"1706a57e","phone":{"src":"ab6b9b668ad0.webp","box":[63.76,76.09,19.32,12.17]},"desktop":{"src":"80b8152de28e.webp","box":[61.86,89.6,5.17,8.27]}}
+  ],
+  "show-plan": [
+   {"of":"73f60e10","phone":{"src":"bf9bd285e4e3.webp","box":[31.51,22.61,20.95,12.17]},"desktop":{"src":"bd2c04a1d241.webp","box":[49.53,8.93,12.48,6.67]}},
+   {"of":"0e21e47e","phone":{"src":"de9074886ab0.webp","box":[4.1,74.85,91.79,13.04]},"desktop":{"src":"83bf85b42e16.webp","box":[26.42,79.92,14.74,7.47]}},
+   {"of":"c3a7f7ec","phone":{"src":"288e687442bc.webp","box":[4.1,43.56,91.79,13.04]},"desktop":{"src":"6368d9d8bdcf.webp","box":[58.81,38.52,14.77,7.47]}},
+   {"of":"e4f04f43","phone":{"src":"3218b3e9c258.webp","box":[30.65,49.34,25.78,12.17]},"desktop":{"src":"6368d9d8bdcf.webp","box":[65.21,62.36,8.38,6.93]}}
+  ],
+  "plan-files": [
+   {"of":"6e4ee3a9","phone":{"src":"fce9c1bfdc45.webp","box":[1.54,5.29,96.92,89.36]},"desktop":{"src":"ad2da4e0b967.webp","box":[71.17,23.65,27.33,57.17]}},
+   {"of":"dc1eea43","phone":{"src":"804680276788.webp","box":[1.54,4.43,96.92,92.13]},"desktop":{"src":"13f9899ae7f1.webp","box":[71.17,20.96,27.33,62.51]}},
+   {"of":"b3142fa9","phone":{"src":"3b46467fda5e.webp","box":[71.82,43.91,24.59,12.17]},"desktop":{"src":"5c110ae1b4e7.webp","box":[40.85,8.93,9.8,6.67]}}
+  ],
+  "versions": [
+   {"of":"a029be66","phone":{"src":"ef04190ee049.webp","box":[1.54,35.68,96.92,32.95]},"desktop":{"src":"37b6f07e1f87.webp","box":[71.17,49.99,27.33,20.21]}},
+   {"of":"b8b4fe3d","phone":{"src":"ee37636b7d68.webp","box":[51.54,42.31,45.9,15.22]},"desktop":{"src":"53dd945c9175.webp","box":[79.25,58.23,18.92,7.47]}},
+   {"of":"302e88e6","phone":{"src":"6132a263839e.webp","box":[3.08,82.69,93.85,13.04]},"desktop":{"src":"7343e2656282.webp","box":[71.67,78.18,26.33,7.47]}},
+   {"of":"b556fc49","phone":{"src":"6622b9129ba8.webp","box":[3.08,43.99,66.57,12.17]},"desktop":{"src":"da31132cf078.webp","box":[71.67,47.25,21.63,6.93]}},
+   {"of":"a3de7e6a","phone":{"src":"0e3b15675b99.webp","box":[3.59,43.71,92.82,12.61]},"desktop":{"src":"7e2c907e9fb6.webp","box":[72.67,19.74,26.17,8.41]}}
+  ],
+  "finance": [
+   {"of":"860669f4","phone":{"src":"7e688c3b0d7d.webp","box":[6.65,52.11,65.15,12.17]},"desktop":{"src":"fdddf5b6154f.webp","box":[42.83,76.98,21.17,4.8]}},
+   {"of":"431b2d46","phone":{"src":"1f049e92f36a.webp","box":[3.06,43.58,47.2,13.04]},"desktop":{"src":"d43b58eea287.webp","box":[83.98,12,13.86,7.47]}},
+   {"of":"a52be030","phone":{"src":"109f5d52d147.webp","box":[3.06,43.58,93.88,13.04]},"desktop":{"src":"b52989d5e7f3.webp","box":[80.33,19.2,17.5,7.47]}},
+   {"of":"2dd6686d","phone":{"src":"f6e55f9b1e95.webp","box":[18.73,43.89,76.41,12.17]},"desktop":{"src":"01949aac37af.webp","box":[81.88,19.6,15.37,7.47]}}
+  ],
+  "payments": [
+   {"of":"97a14b62","phone":{"src":"d1c8786f337a.webp","box":[63.06,14.78,33.87,12.17]},"desktop":{"src":"abc56eeb254c.webp","box":[80.79,12,17.04,7.47]}},
+   {"of":"bdac95f9","phone":{"src":"d1600c2c0fff.webp","box":[3.06,39.56,47.2,13.04]},"desktop":{"src":"5708992bf4fb.webp","box":[82,12,15.84,7.47]}},
+   {"of":"4b8926f3","phone":{"src":"43770abbd9c9.webp","box":[3.06,26.08,93.88,48.04]},"desktop":{"src":"5708992bf4fb.webp","box":[23.5,26.69,42.33,31.17]}},
+   {"of":"0b021e17","phone":{"src":"32cbac3c6e78.webp","box":[3.08,43.15,93.85,13.48]},"desktop":{"src":"abc56eeb254c.webp","box":[4.17,35.36,16.67,6.67]}}
+  ],
+  "datev": [
+   {"of":"7c720e68","phone":{"src":"dc6f3aa39ec5.webp","box":[6.65,4.26,86.7,94.65]},"desktop":{"src":"d7679ddb0057.webp","box":[44.5,12.01,51.5,87.32]}},
+   {"of":"b85d09aa","phone":{"src":"7d4a7649314a.webp","box":[3.06,43.38,93.88,13.04]},"desktop":{"src":"635e16b310a7.webp","box":[67.43,19.2,30.4,7.47]}},
+   {"of":"d8278fb2","phone":{"src":"aeaac6e9d443.webp","box":[8.19,43.38,74.06,13.04]},"desktop":{"src":"635e16b310a7.webp","box":[25.83,50.98,24.07,7.47]}}
+  ],
+  "purchasing": [
+   {"of":"0dba258e","phone":{"src":"9fe647a12b3b.webp","box":[63.06,14.78,33.87,12.17]},"desktop":{"src":"23743c6e8d2b.webp","box":[79.29,12,18.54,7.47]}},
+   {"of":"061c3fe0","phone":{"src":"b401a6747362.webp","box":[3.06,43.57,93.88,13.04]},"desktop":{"src":"02a0aa978ed0.webp","box":[79.3,19.2,18.53,7.47]}},
+   {"of":"51fb7610","phone":{"src":"858e96246ee6.webp","box":[18.73,51.17,76.41,12.17]},"desktop":{"src":"6467a6fa15c9.webp","box":[55.39,27.2,23.44,7.47]}},
+   {"of":"aadbdff6","phone":{"src":"bd8c2b603039.webp","box":[3.06,43.56,93.88,13.04]},"desktop":{"src":"11c7035ffea0.webp","box":[79.24,12,18.6,7.47]}}
+  ],
+  "goods-receipt": [
+   {"of":"dff5d812","phone":{"src":"a86279ea0e16.webp","box":[3.06,35.13,93.88,29.85]},"desktop":{"src":"3446fcb30cf6.webp","box":[24.67,39.54,72,9.81]}},
+   {"of":"1cb3c202","phone":{"src":"2afeed2ce102.webp","box":[3.06,43.56,93.88,13.04]},"desktop":{"src":"c0509ca77152.webp","box":[79.24,12,18.6,7.47]}},
+   {"of":"c732f467","phone":{"src":"24cb0dd0abd3.webp","box":[2.05,43.39,95.9,13.04]},"desktop":{"src":"b62d8b7de60f.webp","box":[50,57.44,30.33,8]}},
+   {"of":"f981c4d6","phone":{"src":"10aeef19c4a2.webp","box":[3.59,43.5,92.82,13.04]},"desktop":{"src":"c8e13ef4f978.webp","box":[20.17,47.9,16.82,7.47]}},
+   {"of":"a6aca747","phone":{"src":"ea46a93584e5.webp","box":[3.06,29.91,93.88,40.33]},"desktop":{"src":"c0509ca77152.webp","box":[23.5,49.44,42.33,27.87]}}
+  ],
+  "supplier-invoice": [
+   {"of":"77c2ef69","phone":{"src":"57403ceeefd9.webp","box":[2.56,26.09,94.87,47.72]},"desktop":{"src":"661a0573e138.webp","box":[28.17,39.87,64.33,19.07]}},
+   {"of":"0ee3300e","phone":{"src":"a24aba81eb37.webp","box":[3.06,4.35,93.88,94.56]},"desktop":{"src":"42d744f314e3.webp","box":[23.5,11.98,42.33,87.36]}},
+   {"of":"87d6eb5b","phone":{"src":"be29a55e1a43.webp","box":[3.06,43.49,93.88,13.04]},"desktop":{"src":"24ce4ecc9567.webp","box":[71.1,12,26.74,7.47]}}
+  ],
+  "inventory": [
+   {"of":"edbbe807","phone":{"src":"ea5b3af08466.webp","box":[27.14,43.52,60.65,13.04]},"desktop":{"src":"5d075ede9d3a.webp","box":[56.33,29.73,18.54,7.47]}},
+   {"of":"95ad5e6e","phone":{"src":"a66bce0a2a1c.webp","box":[3.06,41.61,93.88,13.04]},"desktop":{"src":"49963e046c76.webp","box":[80.83,19.2,17,7.47]}},
+   {"of":"ae39d944","phone":{"src":"c7e1cb3cc44c.webp","box":[18.73,39.22,76.41,21.74]},"desktop":{"src":"27bcab3c62a9.webp","box":[78.32,19.6,18.93,13.33]}}
+  ],
+  "count": [
+   {"of":"5353d930","phone":{"src":"f57c17242ad3.webp","box":[3.06,43.47,47.2,13.04]},"desktop":{"src":"5f32a373ab3c.webp","box":[83.53,12,14.31,7.47]}},
+   {"of":"6bd8dbfd","phone":{"src":"d60136173d4b.webp","box":[3.06,4.3,93.88,94.61]},"desktop":{"src":"0bc12dad581d.webp","box":[23.5,12.03,42.33,87.31]}},
+   {"of":"6bc9059e","phone":{"src":"4199d5272482.webp","box":[3.06,34.3,49.51,13.04]},"desktop":{"src":"9ccd194dbd59.webp","box":[80.24,12,17.59,7.47]}}
+  ],
+  "time": [
+   {"of":"7395ae4b","phone":{"src":"e79facfbe361.webp","box":[7.42,38.18,43.22,23.48]},"desktop":{"src":"a7d7b82fd821.webp","box":[26.17,53.27,16.79,11.2]}},
+   {"of":"28b9a139","phone":{"src":"eb25e47ec433.webp","box":[57.96,14.78,38.98,12.17]},"desktop":{"src":"a7d7b82fd821.webp","box":[81.54,12,16.29,7.47]}},
+   {"of":"6d127115","phone":{"src":"00e92c604dc7.webp","box":[8.19,43.54,83.62,13.04]},"desktop":{"src":"d50be399b267.webp","box":[77.26,43,18.24,7.47]}}
+  ],
+  "leave": [
+   {"of":"3b2dd461","phone":{"src":"ece37b9ccb5e.webp","box":[63.06,14.78,33.87,12.17]},"desktop":{"src":"205b8ac5f92e.webp","box":[72.9,12,24.93,7.47]}},
+   {"of":"dbaa7641","phone":{"src":"97bb6a376391.webp","box":[3.06,35.26,93.88,29.42]},"desktop":{"src":"205b8ac5f92e.webp","box":[24.67,39.54,72,8.53]}},
+   {"of":"d60d85dd","phone":{"src":"cb92863ae91b.webp","box":[1.52,14.78,96.96,22.13]},"desktop":{"src":"9ba6a15bd901.webp","box":[23,12,75.33,12.57]}}
+  ],
+  "review": [
+   {"of":"75bedf19","phone":{"src":"38607da7f6cb.webp","box":[47.92,29.13,49.02,12.17]},"desktop":{"src":"f6692f6954ab.webp","box":[38.08,22.67,17.11,6.93]}},
+   {"of":"9a586c0c","phone":{"src":"797253b887d6.webp","box":[1.52,24.32,96.96,51.5]},"desktop":{"src":"fcb0d7fb2173.webp","box":[23,37.41,75.33,27.32]}},
+   {"of":"17014996","phone":{"src":"6ad154c2e3c3.webp","box":[1.28,81.52,97.44,17.39]},"desktop":{"src":"35b71cac9f24.webp","box":[17.83,74.37,64.33,11.87]}}
+  ],
+  "team": [
+   {"of":"ef56342b","phone":{"src":"744e3549065b.webp","box":[63.06,14.78,33.87,12.17]},"desktop":{"src":"4e8ab546ead7.webp","box":[79,12,18.83,7.47]}},
+   {"of":"b5104067","phone":{"src":"17be78aaa00c.webp","box":[3.06,4.3,93.88,94.61]},"desktop":{"src":"59c118957f4e.webp","box":[23.5,14.96,42.33,70.93]}},
+   {"of":"f02900f6","phone":{"src":"26d4a6ae2db5.webp","box":[2.56,43.57,94.87,13.04]},"desktop":{"src":"da88ea3b90f0.webp","box":[48.83,64.23,49,7.47]}},
+   {"of":"b154f2c3","phone":{"src":"61123d93ce31.webp","box":[8.19,43.39,77.31,13.04]},"desktop":{"src":"4f96d4bb53aa.webp","box":[70.38,30.54,25.12,7.47]}}
+  ],
+  "documents": [
+   {"of":"60c72d13","phone":{"src":"77e310480c84.webp","box":[6.65,43.96,44.69,12.17]},"desktop":{"src":"d01151528e02.webp","box":[25.33,60.71,14.52,7.47]}},
+   {"of":"218849f6","phone":{"src":"c2caf8c7db87.webp","box":[3.06,40.56,93.88,18.79]},"desktop":{"src":"7242023d6ae4.webp","box":[24.67,46.48,72,8.53]}},
+   {"of":"549afc4c","phone":{"src":"f87dcd1c0d8e.webp","box":[3.06,43.39,82.6,13.04]},"desktop":{"src":"7242023d6ae4.webp","box":[23.5,25.54,44.33,7.73]}}
+  ],
+  "reports": [
+   {"of":"6e74f52d","phone":{"src":"4ab7b02951f8.webp","box":[1.28,39.69,97.44,12.17]},"desktop":{"src":"f84bb04364b1.webp","box":[23,25.34,75.33,12.53]}},
+   {"of":"9009db2b","phone":{"src":"74e57e5eb139.webp","box":[1.28,42.96,91.06,13.91]},"desktop":{"src":"f84bb04364b1.webp","box":[23,45.61,57.55,8]}},
+   {"of":"7d32d57f","phone":{"src":"53d05e3c342a.webp","box":[46.92,43.82,40.9,12.17]},"desktop":{"src":"f84bb04364b1.webp","box":[66.42,46.14,13.29,6.93]}}
+  ],
+  "assistant": [
+   {"of":"5193bad1","phone":{"src":"b314a01843f3.webp","box":[80.79,1.09,17.44,11.96]},"desktop":{"src":"f0e55fdc8339.webp","box":[87.3,1.07,11.2,7.47]}},
+   {"of":"3f0f4bb3","phone":{"src":"c2de2eb30bc0.webp","box":[1.79,65.39,96.67,18.95]},"desktop":{"src":"abcfb2e8cc96.webp","box":[47.67,70,49.33,10.13]}},
+   {"of":"c9025def","phone":{"src":"110fe6891427.webp","box":[2.82,11.74,94.62,76.48]},"desktop":{"src":"77683dba5706.webp","box":[48,36.67,48.67,33.2]}},
+   {"of":"71f3a092","phone":{"src":"9bb0cdd86d84.webp","box":[7.44,44.01,85.38,12.17]},"desktop":{"src":"d38ca70f5531.webp","box":[49.5,49.07,45.67,7.47]}}
+  ],
+  "assistant-files": [
+   {"of":"05edf696","phone":{"src":"6d871db98f87.webp","box":[14.1,85.65,30.66,12.17]},"desktop":{"src":"b141a5fa59a3.webp","box":[58.8,80.93,11.63,7.47]}},
+   {"of":"4df26862","phone":{"src":"e7b26f11ef41.webp","box":[1.79,65.39,96.67,18.95]},"desktop":{"src":"7e127c92fd46.webp","box":[47.67,70,49.33,10.13]}},
+   {"of":"9806a9fb","phone":{"src":"711b9ece68ba.webp","box":[1.28,11.74,97.44,76.48]},"desktop":{"src":"627ed1d4fed1.webp","box":[47.5,36.67,49.67,33.2]}}
+  ],
+  "assistant-plan": [
+   {"of":"24022094","phone":{"src":"ef2e25433528.webp","box":[3.59,42.56,92.82,14.91]},"desktop":{"src":"6bddafbcea24.webp","box":[70.83,30.1,28,9.15]}},
+   {"of":"5397f97d","phone":{"src":"eeee7b2beaf3.webp","box":[1.79,65.39,96.67,18.95]},"desktop":{"src":"cda745a0b75f.webp","box":[66.25,64.51,32.58,11.63]}},
+   {"of":"24d007a8","phone":{"src":"096a76391f30.webp","box":[1.28,30.44,97.44,38.94]},"desktop":{"src":"01ce3ad76e98.webp","box":[66.08,44.82,32.92,19.55]}}
+  ],
+  "company": [
+   {"of":"3b225094","phone":{"src":"7e3268920e3c.webp","box":[3.06,4.26,93.88,94.65]},"desktop":{"src":"fd0c48603518.webp","box":[42.67,12.01,55.17,86.33]}},
+   {"of":"99f67b5f","phone":{"src":"ec234c8e2906.webp","box":[6.65,40.13,86.7,19.78]},"desktop":{"src":"150ca38dda6c.webp","box":[44.5,38.08,48.67,12.13]}},
+   {"of":"fac2e2ed","phone":{"src":"e79bf375162c.webp","box":[3.06,4.26,93.88,94.65]},"desktop":{"src":"a3227420d999.webp","box":[42.67,12.01,55.17,87.32]}}
+  ],
+  "users": [
+   {"of":"b4e437e9","phone":{"src":"61123d93ce31.webp","box":[8.19,43.39,77.31,13.04]},"desktop":{"src":"4f96d4bb53aa.webp","box":[70.38,30.54,25.12,7.47]}},
+   {"of":"602883da","phone":{"src":"938d3a82c070.webp","box":[8.19,43.87,33.11,12.17]},"desktop":{"src":"4f96d4bb53aa.webp","box":[84.74,57.21,10.76,6.93]}},
+   {"of":"6ca833be","phone":{"src":"5491a924bc62.webp","box":[3.59,43.57,92.82,13.04]},"desktop":{"src":"a0ab9abadf5a.webp","box":[20.17,47.44,59.67,4.93]}}
+  ],
+  "numbering": [
+   {"of":"8d94056a","phone":{"src":"ec234c8e2906.webp","box":[6.65,40.13,86.7,19.78]},"desktop":{"src":"150ca38dda6c.webp","box":[44.5,38.08,48.67,12.13]}},
+   {"of":"0cad791a","phone":{"src":"7ff7f316de34.webp","box":[6.65,32.02,86.7,35.98]},"desktop":{"src":"0daa6f22f657.webp","box":[44.5,38.86,51.5,19.07]}},
+   {"of":"59ba0584","phone":{"src":"8d4d8a03d319.webp","box":[8.19,25.28,83.62,49.35]},"desktop":{"src":"95d655b37dae.webp","box":[45,38.33,50.5,30.8]}}
+  ],
+  "ai": [
+   {"of":"ba4a5274","phone":{"src":"8368feab61ee.webp","box":[8.19,43.52,83.62,13.04]},"desktop":{"src":"0f6a1a8794b0.webp","box":[45,42.77,50.5,8]}},
+   {"of":"36111244","phone":{"src":"6a9c4ef235e1.webp","box":[12.04,43.52,75.93,13.04]},"desktop":{"src":"c2aa041b57de.webp","box":[64.75,42.74,29.5,8]}},
+   {"of":"d31038ff","phone":{"src":"7efe18b8d64e.webp","box":[8.19,24.6,83.62,50.76]},"desktop":{"src":"b792dcb456f2.webp","box":[45,42.84,50.5,8]}},
+   {"of":"4e8ae772","phone":{"src":"8a470988162c.webp","box":[6.65,27.96,86.7,44.13]},"desktop":{"src":"515bbf010322.webp","box":[44.5,31.48,51.5,24.07]}}
+  ],
+  "system": [
+   {"of":"69270faa","phone":{"src":"341087584b54.webp","box":[3.06,30.35,93.88,39.42]},"desktop":{"src":"fd60ddd487f0.webp","box":[24.67,39.54,72,8.53]}},
+   {"of":"c7ac3cc9","phone":{"src":"71ee66186c5b.webp","box":[3.06,4.34,93.88,94.57]},"desktop":{"src":"3356a8e342d5.webp","box":[42.67,12.01,55.17,87.32]}},
+   {"of":"65c08184","phone":{"src":"cba339bf997e.webp","box":[3.06,34.3,93.88,13.04]},"desktop":{"src":"bd6c3dec1323.webp","box":[82.59,12,15.25,7.47]}}
+  ],
+  "backup": [
+   {"of":"29d3bb44","phone":{"src":"849090ffe069.webp","box":[3.06,7.74,93.88,84.65]},"desktop":{"src":"10a4e7393a5d.webp","box":[42.67,25.34,55.17,45.73]}},
+   {"of":"407d58bd","phone":{"src":"c1d0f7eff5d2.webp","box":[6.65,43.37,44.38,13.37]},"desktop":{"src":"10a4e7393a5d.webp","box":[44.5,50.34,25.58,8.2]}},
+   {"of":"e90f7182","phone":{"src":"39cbbacaeaab.webp","box":[8.19,43.47,38.64,13.04]},"desktop":{"src":"10a4e7393a5d.webp","box":[45,59.88,12.56,7.47]}},
+   {"of":"754ab4dd","phone":{"src":"887679166121.webp","box":[69.76,1.09,17.44,11.96]},"desktop":{"src":"10a4e7393a5d.webp","box":[83.17,1.07,5.67,7.47]}}
+  ]
+ }
+}

@@ -82,7 +82,7 @@ export const guides:HelpGuide[]=[
  {id:'assignment',section:'orders',permission:'time',title:'Mein Einsatz vor Ort',intro:'Adresse, Pläne und Zeit für den heutigen Termin.',href:'/',action:'Heute öffnen',words:'baustelle montage navigation adresse handy',steps:[
   'Unter „Heute“ steht Ihre nächste Arbeit mit Uhrzeit, Ort und Stein. „Route öffnen“ führt hin, „Plan öffnen“ zeigt die freigegebene Zeichnung.',
   '„Beginnen“ antippen: Ihre Zeit läuft sofort auf dem richtigen Auftrag, auch ohne Netz. Für die Pause genügt „Pause“.',
-  'Mit „Foto“ legen Sie Bilder direkt beim Auftrag ab. Ist die Arbeit getan, „Fertig“ antippen und bestätigen; das Büro sieht es sofort.',
+  'Unter „Einsatz ansehen“ legen Sie mit „Foto“ Bilder direkt beim Auftrag ab. Ist die Arbeit getan, „Fertig“ antippen und bestätigen; das Büro sieht es sofort.',
  ],tip:'Ohne Netz warten Zeiten und Fotos und werden später von selbst gesendet. Fotos nur, solange die Suite geöffnet bleibt.'},
  {id:'dispatch',section:'orders',permission:'dispatch',title:'Einsätze planen',intro:'Wer arbeitet wann an welchem Auftrag?',href:'/dispatch?mode=month',action:'Einsatzplanung öffnen',words:'kalender disposition einteilen team fahrzeug',steps:[
   'Zwischen Tag, Woche und Monat wechseln und bei Bedarf nach Mitarbeiter filtern.',
@@ -326,6 +326,8 @@ export function helpMatches(term:string,...texts:(string|undefined)[]){
  const haystack=fold(texts.filter(Boolean).join(' '));
  return fold(term).split(/\s+/).filter(Boolean).every(word=>haystack.includes(word));
 }
+/** All words by which a guide can be found. */
+export const guideSearch=(guide:HelpGuide)=>[guide.title,guide.intro,guide.words,guide.tip,...guide.steps,helpSections.find(section=>section.id===guide.section)?.label];
 const everyday:Record<string,string[]>={
  Owner:['orders','sales','finance','reports'],SuperAdmin:['users','ai','orders','finance'],Office:['customer','sales','finance','documents'],
  Finance:['finance','payments','supplier-invoice','reports'],Planner:['memorial','room','versions','orders'],Dispatcher:['dispatch','orders','review','time'],

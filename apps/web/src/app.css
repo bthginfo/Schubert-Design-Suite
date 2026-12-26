@@ -338,7 +338,8 @@ input[type=file]::file-selector-button { min-height: 44px; margin-right: 14px; p
 .file-row h3 { font-size: 1rem; overflow-wrap: anywhere; }
 .file-row p { margin-top: 2px; font-size: var(--type-note); }
 .file-row .status { margin-top: 4px; }
-.integration-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 20px 0; border-bottom: 1px solid var(--line-soft); }
+.integration-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; padding: 20px 0; border-bottom: 1px solid var(--line-soft); }
+.integration-row > :first-child { flex: 1 1 230px; min-width: 0; overflow-wrap: anywhere; }
 .integration-row:first-child { padding-top: 0; }
 .integration-row:last-child { border: 0; padding-bottom: 0; }
 .integration-row h3 { margin-bottom: 3px; font-size: 1rem; }

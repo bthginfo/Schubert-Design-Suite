@@ -63,7 +63,7 @@
 {#if hint&&compact}<div class="rail-tooltip" aria-hidden="true" style:left={hint.left+'px'} style:top={hint.top+'px'}>{hint.label}</div>{/if}
 {#snippet area(group:AreaGroup)}
   {@const here=!own&&active===group.key}{@const listed=here&&!compact&&areas.length>1}
-  <a class="nav-item" class:active={here} class:has-sub={listed} aria-current={here?(listed?'true':'page'):undefined} href={hrefOf(group)} aria-label={group.label} title={compact?undefined:group.label} {@attach named(group.label)}><Icon name={group.icon} size={20}/><span class="nav-label">{group.label}</span></a>
+  <a class="nav-item" class:active={here} class:has-sub={listed} aria-current={here?(listed?'true':'page'):undefined} href={hrefOf(group)} aria-label={group.label} title={compact?undefined:group.label} {@attach named(group.label)}><Icon name={group.icon} size={20}/><span class="nav-label">{group.label.replace('erbibliothek','er\u00adbibliothek')}</span></a>
   {#if listed}<div class="nav-sub" role="group" aria-label={`Bereiche in ${group.label}`}>
     {#each split.daily as item (item.slug)}{@render sub(item)}{/each}
     {#if split.more.length}

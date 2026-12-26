@@ -1,38 +1,39 @@
 ---
 name: "SCHUBERT Design Suite"
-description: "Stein und Licht: eine Werkbank im Fensterlicht. Eingelassen, bündig oder aufgelegt, nichts anderes."
+description: "Ruhig, geräumig, aus Glas nur, was schwebt. Weiße Gruppen auf neutralem Grund, ein Akzent für das, was man tun kann."
 colors:
-  canvas: "light-dark(#eceae6,#141615)"
-  paper: "light-dark(#fbfaf8,#1f2221)"
-  surface-raised: "light-dark(#ffffff,#262a28)"
-  input-surface: "light-dark(#ffffff,#181b1a)"
-  wash: "light-dark(#e6e3de,#2b2f2d)"
-  well: "light-dark(#e2dfda,#0f1110)"
-  ink: "light-dark(#1d1f1e,#eeece7)"
-  muted: "light-dark(#575b58,#b0b1ab)"
-  line: "light-dark(#d3cfc8,#393d3a)"
-  line-soft: "light-dark(#dedbd5,#2b2e2c)"
-  field-edge: "light-dark(#85827b,#7c817c)"
+  canvas: "light-dark(#f3f3f7,#0b0b0d)"
+  paper: "light-dark(#ffffff,#1a1a1d)"
+  surface-raised: "light-dark(#ffffff,#1f1f23)"
+  input-surface: "light-dark(#ffffff,#141417)"
+  wash: "light-dark(#e9e9ee,#2e2e33)"
+  well: "light-dark(#e9e9ee,#060607)"
+  ink: "light-dark(#1c1c1e,#f3f3f5)"
+  muted: "light-dark(#5c5c63,#aeaeb5)"
+  line: "light-dark(#d8d8dd,#3c3c42)"
+  line-soft: "light-dark(#e8e8ec,#2f2f34)"
+  field-edge: "light-dark(#86868d,#7e7e86)"
   danger: "light-dark(#9f2d25,#ffb4ab)"
   warning: "light-dark(#7a4f00,#f1c878)"
   success: "light-dark(#1d6344,#98d8b4)"
   info: "light-dark(#22578a,#a6ccf0)"
-  rail: "#1b1d1c"
-  rail-ink: "#f4f2ee"
-  rail-muted: "#c9c7c0"
+  rail: "light-dark(#fbfbfd,#1a1a1d)"
+  rail-ink: "light-dark(#1c1c1e,#f3f3f5)"
+  rail-muted: "light-dark(#515158,#b6b6bd)"
 typography:
   display:
-    fontFamily: "Archivo Variable, Inter, sans-serif"
-    fontWeight: 600
+    fontFamily: "Inter, sans-serif"
+    fontWeight: 700
   body:
     fontFamily: "Inter, sans-serif"
     fontSize: "1rem"
 rounded:
-  mark: "4px"
-  control: "8px"
-  panel: "12px"
-  dialog: "12px"
-  sheet: "16px"
+  mark: "6px"
+  control: "13px"
+  button: "22px"
+  panel: "22px"
+  dialog: "28px"
+  sheet: "34px"
 ---
 
 # Gestaltung der SCHUBERT Design Suite
@@ -41,35 +42,36 @@ Stand: Dezember 2026. Maßgeblich sind die Werte im Code: [appearance.ts](packag
 
 ## Leitbild
 
-**Stein und Licht.** Die Seite ist eine Werkbank, auf die von links oben ein Fenster scheint. Alles auf ihr ist genau eines von dreien:
+**Ruhig und geräumig.** Die Oberfläche tritt hinter die Arbeit zurück, so wie man es von iPhone und iPad kennt. Drei Regeln tragen alles:
 
-- **eingelassen:** Felder, Ablagen, gedrückte Knöpfe. Sie liegen tiefer als die Fläche.
-- **bündig:** Listen, Verlauf, Text. Kein Kasten, nur eine Linie.
-- **aufgelegt:** Planbild, Steinplatte, Blatt Papier, Einsatzblock, die nächste Handlung und der Hauptknopf. Nur sie haben eine Fase und einen Kontaktschatten.
+- **Weiße Gruppen auf neutralem Grund.** Was zusammengehört, steht in einer Gruppe mit großzügigem Rand. Gruppen liegen nie ineinander.
+- **Glas nur, was schwebt.** Navigation, Kopf, Werkzeuge und Menüs liegen über der Seite und lassen sie durchscheinen. Inhalt ist nie aus Glas.
+- **Ein Akzent.** Er zeigt, was man tun kann oder gewählt hat, sonst nichts.
 
-Wer etwas aufhebt, das nicht aufliegt, nimmt den echten Dingen die Wirkung. Je Seite gibt es höchstens eine große Steinfläche; die Leiste aus dunklem Granit ist immer da.
+**Weißraum ist Inhalt.** Lieber eine Angabe weniger als eine Zeile enger. Was gerade nicht gebraucht wird, steht einen Tipp weiter; was fehlt, steht in einer Zeile statt als leerer Kasten.
 
 Die Menschen am Gerät haben sehr unterschiedliche digitale Erfahrung und oft wenig Zeit. Jede Seite beantwortet zuerst: Was ist meine Arbeit, wie steht es, was ist als Nächstes zu tun?
 
-Bewusst nicht verwendet werden: Transparenz und Hintergrundunschärfe, Lichtkränze, Verläufe außer einem Lichtabfall bis 4 %, Schatten unter jeder Fläche, gesperrte Großbuchstaben, Vorzeilen über Überschriften, ornamentale Symbolkacheln, Kapseln um Zustände, Eigenlob im Text.
+Bewusst nicht verwendet werden: Stein oder andere Werkstoffe als Hintergrund, Fasen und Prägungen, Beige, Lichtkränze, Verläufe als Schmuck, gesperrte Großbuchstaben, Vorzeilen über Überschriften, ornamentale Symbolkacheln, Kapseln um Zustände, Eigenlob im Text. Stein ist zu sehen, wo er gemeint ist: im Plan, im Plattenlager und in der Kundenansicht.
 
 ## Farbe
 
-- **canvas** ist die Werkbank, ein warmes Steingrau. **surface-raised** ist nur für Aufgelegtes, **well** für Ablagen, **paper** für Blätter und Überlagerungen. **line** begrenzt, **line-soft** trennt.
-- **Akzent:** Sechs persönliche Familien (Waldgrün, Ozeanblau, Violett, Beere, Terrakotta, Graphit). Technisch heißen sie immer `--forest` und `--forest-dark`. Der Akzent kennzeichnet Hauptaktion, Auswahl und die eigene nächste Handlung. Die Granitleiste nimmt ihn nie an.
+- **canvas** ist der Grund, ein neutrales helles Grau. **surface-raised** trägt die Gruppen, **paper** Blätter und Überlagerungen, **wash** ruhige Knöpfe und Gewähltes. **line** begrenzt, **line-soft** trennt Zeilen in einer Gruppe.
+- **Glas** besteht aus `--glass`, `--glass-rim` und `--glass-blur` (Klasse `.glass`): durchscheinend, mit einem Lichtsaum am Rand. Wer im Gerät „Transparenz reduzieren“ oder mehr Kontrast eingestellt hat, sieht deckende Flächen.
+- **Akzent:** Sechs persönliche Familien (Waldgrün, Ozeanblau, Violett, Beere, Terrakotta, Graphit). Technisch heißen sie immer `--forest` und `--forest-dark`. Der Akzent kennzeichnet Hauptaktion, Auswahl und die eigene nächste Handlung. Die Navigation bleibt neutral.
 - **Bedeutung:** `danger`, `warning`, `success` und `info` behalten ihre Farbe bei jedem Akzent. Ein Zustand ist ein Punkt und ein Wort, nie Farbe allein.
 - **Original bleibt Original:** Zeichenpapier, Schriftbilder, Steine, 3D-Inhalte und PDFs folgen nicht dem Farbschema. Das Blatt im Formular bleibt auch im Dunkeln Papier.
 - `appearanceStyle()` setzt alle Werte an der Grenze des Arbeitsrahmens. Komponenten lesen ausschließlich Variablen. Hell ist der Standard. Dunkel oder „wie mein Gerät“ wählt jede Person selbst unter **Meine Einstellungen**; beide Fassungen werden gleichwertig geprüft.
 
 ## Schrift
 
-Archivo 600 für `h1` und `h2`, Inter für alles andere, beide lokal eingebunden. Alle Größen stehen in `rem`, damit eine größere Schrift im Browser die ganze Suite vergrößert. Unter 15 px gibt es nur Zeichnungen. Zahlen in Tabellen, Zeiten und Beträgen stehen tabellarisch, Beträge rechtsbündig.
+Inter für alles, lokal eingebunden; Überschriften in 700, Zeilentitel in 600. Archivo schreibt nur den Namen des Hauses. Alle Größen stehen in `rem`, damit eine größere Schrift im Browser die ganze Suite vergrößert. Unter 15 px gibt es nur Zeichnungen. Zahlen in Tabellen, Zeiten und Beträgen stehen tabellarisch, Beträge rechtsbündig.
 
 | Rolle | Variable | Schreibtisch | Handy |
 | --- | --- | --- | --- |
-| Heute, Hilfe | `--type-stage` | 44 px | 30 px |
-| Akte | `--type-record` | 30 px | 24 px |
-| Liste, Formular | `--type-list` | 28 px | 24 px |
+| Heute, Hilfe | `--type-stage` | 44 px | 32 px |
+| Liste, Formular | `--type-list` | 34 px | 30 px |
+| Akte | `--type-record` | 32 px | 26 px |
 | Abschnitt | `--type-section` | 20 px | 20 px |
 | Zeile, Karte | `--type-card` | 17 px | 17 px |
 | Text, Tabellen, Eingaben | `--type-body` | 16 px | 16 px |
@@ -77,20 +79,22 @@ Archivo 600 für `h1` und `h2`, Inter für alles andere, beide lokal eingebunden
 
 ## Raum und Form
 
-- Radien: Marken 4 px, Bedienelemente 8 px, Flächen und Dialoge 12 px, Blätter von unten 16 px.
-- Kein Kasten im Kasten. `.panel` ist bündig; `.raised` legt etwas auf, `.well` lässt etwas ein.
-- Bedienhöhe: am Schreibtisch mindestens 44 px, am Handy 48 px, für Hauptwege im Einsatz 58 px.
-- Umbruchstellen: 1360 px (engere Ränder), 1180 px (Tablet mit schmaler Leiste), 1000 px (eine Spalte in Formular und Hilfe), 760 px (Handy mit unterer Leiste). 320 px Breite muss ohne waagerechtes Scrollen der Seite funktionieren.
+- Radien: Marken 6 px, Bedienelemente 13 px, Gruppen 22 px, Dialoge 28 px, Blätter von unten 34 px. Knöpfe sind Kapseln.
+- Der freie Rand der Seite heißt `--gutter`. Zwischen Gruppen liegt mindestens so viel Luft wie in ihnen.
+- Kein Kasten im Kasten. `.panel` in einer Gruppe oder einem Dialog verliert Fläche und Schatten von selbst.
+- Bedienhöhe: mindestens 44 px, für Hauptwege im Einsatz 58 px. Mit der Maus dürfen Nebenknöpfe 40 px hoch sein.
+- Reiter sind eine Umschaltleiste, am Handy über die ganze Breite.
+- Umbruchstellen: 1360 px (engere Ränder), 1180 px (Tablet mit schmaler Leiste), 1000 px (eine Spalte im Formular), 760 px (Handy mit unterer Leiste). 320 px Breite muss ohne waagerechtes Scrollen der Seite funktionieren. Bausteine, die an verschiedenen Stellen stehen, richten sich nach ihrem Platz statt nach dem Fenster (Container Queries).
 
 ## Bausteine
 
-**Rahmen.** Die Granitleiste zeigt die Arbeitsbereiche, im geöffneten Bereich höchstens vier tägliche Punkte der Rolle und den Rest unter **Weitere**. Eingeklappt bleiben Symbole mit Hinweis. Darunter stehen Testbetrieb, Person und Abmelden. Am Handy liegen vier Ziele je Rolle unten im Daumenbereich, alles andere hebt **Mehr** als Platte von unten herein. **Suchen** (Strg K) findet Vorgänge, Seiten und Tätigkeiten und führt sie aus.
+**Rahmen.** Eine schwebende Leiste links zeigt die Arbeitsbereiche, im geöffneten Bereich höchstens vier tägliche Punkte der Rolle und den Rest unter **Weitere**. Eingeklappt bleiben Symbole mit Hinweis. Darunter stehen Testbetrieb, Person und Abmelden. Am Handy liegen vier Ziele je Rolle in einer Glasleiste unten im Daumenbereich, alles andere öffnet **Mehr** als Blatt von unten. Der Kopf der Seite blendet beim Scrollen weich aus, statt eine Kante zu ziehen. **Suchen** (Strg K) findet Vorgänge, Seiten und Tätigkeiten und führt sie aus.
 
 **Heute.** Ein Satz sagt, was ansteht. Darunter steht je Rolle das Wichtigste: im Büro, was auf eine Entscheidung wartet, in der Werkstatt das nächste Werkstück mit Stein und Maß, unterwegs der nächste Einsatz mit Weg und Telefonnummer. Gleiche Hinweise werden eine Zeile, die sich aufklappen lässt. Zahlen ohne Handlung stehen nicht hier.
 
-**Liste.** Bündige Zeilen mit einer Linie, Filter als Marken darüber. Ein Klick öffnet die Akte, Leertaste oder Auge zeigt die Vorschau daneben. Aufträge gibt es als Tabelle, Bilder oder Felder nach Schritt. Am Handy trägt eine Zeile Bild, Name und nächsten Schritt.
+**Liste.** Zeilen in einer weißen Gruppe, von einer feinen Linie getrennt, Filter als Marken darüber. Ein Klick öffnet die Akte, Leertaste oder Auge zeigt die Vorschau daneben. Aufträge gibt es als Tabelle, Bilder oder Felder nach Schritt. Am Handy trägt eine Zeile Bild, Name und nächsten Schritt.
 
-**Akte.** Kopf mit Planbild, Titel, Kunde und **einer** Haupthandlung; alles Seltene und alles Endgültige steht im Menü. Darunter sagt eine aufgelegte Karte den nächsten Schritt. Ein Auftrag hat sechs Felder statt eines Stufenwegs: Angebot, Planung, Material, Ausführung, Abnahme, Rechnung. Ring heißt „bei uns zu tun“, Quadrat „liegt bei anderen“, halb „läuft“, voll „fertig“. Der Verlauf erzählt Ereignisse in Sätzen, nicht Feldnamen. Fehlendes steht in einer Zeile statt als leere Kästen.
+**Akte.** Kopf mit Planbild, Titel, Kunde und **einer** Haupthandlung; alles Seltene und alles Endgültige steht im Menü. Darunter sagt eine Gruppe den nächsten Schritt. Ein Auftrag hat sechs Felder statt eines Stufenwegs: Angebot, Planung, Material, Ausführung, Abnahme, Rechnung. Ring heißt „bei uns zu tun“, Quadrat „liegt bei anderen“, halb „läuft“, voll „fertig“. Der Verlauf erzählt Ereignisse in Sätzen, nicht Feldnamen. Fehlendes steht in einer Zeile statt als leere Kästen.
 
 **Planbild.** Ein gezeichnetes Bild des echten Plans, nur bei Aufträgen, Planungen, Angeboten, Lager und Einsätzen. Fehlt der Plan, stehen dort Umriss oder Anfangsbuchstaben, nie ein erfundenes Beispiel. Montage und Werkstatt sehen neben ihrer Arbeit immer die freigegebene Fassung; den laufenden Entwurf zeigt nur das Studio selbst.
 
@@ -104,7 +108,7 @@ Archivo 600 für `h1` und `h2`, Inter für alles andere, beide lokal eingebunden
 
 **Fehlerseite.** Was auch ohne Programm erscheinen muss, steht in [error.html](apps/web/src/error.html): Name, ein ruhiger Satz, zwei Wege, kein Skript, keine Schriftdatei.
 
-**Einsatzplanung.** Eine Bahn je Person, ein Einsatz ist ein aufgelegter Block mit Planbild. Ziehen ist der schnelle Weg, **Zuweisen** der gleichwertige mit Tastatur und Finger. Prüfungen und Überschneidungen kommen vom Server; lehnt er ab, liegt der Block wieder am alten Platz und der Grund steht dabei.
+**Einsatzplanung.** Eine Bahn je Person, ein Einsatz ist ein Block mit Planbild. Ziehen ist der schnelle Weg, **Zuweisen** der gleichwertige mit Tastatur und Finger. Prüfungen und Überschneidungen kommen vom Server; lehnt er ab, liegt der Block wieder am alten Platz und der Grund steht dabei.
 
 **Arbeitszeit.** Die laufende Zeit steht groß, die Tagesstrecke darunter. Ziehen an einer Kante füllt nur die Korrektur vor, gespeichert wird erst dort. Ohne Netz läuft die Zeit weiter, und eine Zeile sagt, was noch übertragen wird. Zeiten und Fotos, die noch auf dem Gerät liegen, stehen im Kopf jeder Seite und werden von selbst gesendet; nur was eine Entscheidung braucht, heißt dort **Zeit klären**. Beginnen, Pause, Fertig und Foto sind am Handy 96 px hoch und bleiben im Daumenbereich.
 
@@ -116,23 +120,23 @@ Archivo 600 für `h1` und `h2`, Inter für alles andere, beide lokal eingebunden
 
 **Kundenansicht.** Das einzige, was Kunden sehen: der Entwurf groß und drehbar, daneben ein klarer Schritt. Zuerst steht ein gezeichnetes Bild da, die drehbare Ansicht kommt nach. Eine Inschrift wird Zeile für Zeile bestätigt. Grün ist nur die Freigabe. Der Kundenlink zeigt, der Projektbereich mit Anmeldung nimmt Freigaben an.
 
-**Einführung.** Zwei Umfänge: **Das Wichtigste** nach Rolle und **Alle Bereiche**. Sie hebt echte Stellen der Seite hervor, zeigt mit einem Strich je Station, wie weit man ist, und lässt sich jederzeit schließen und fortsetzen.
+**Einführung.** Zwei Umfänge: **Das Wichtigste** nach Rolle und **Alle Bereiche**. Sie hebt echte Stellen der Seite hervor, zeigt, wie weit man ist, und lässt sich jederzeit schließen und fortsetzen. Am Handy ist sie eine kleine Karte, die nie auf der hervorgehobenen Stelle liegt; die Seite bleibt scharf und lesbar.
 
-**Hilfe.** Das Suchfeld ist das Größte auf der Seite. Danach kommt die Anleitung zur geöffneten Seite, dann häufige Aufgaben der Rolle, dann alle Themen. Eine Anleitung beschreibt eine Aufgabe in drei bis fünf Schritten. Zitierte Beschriftungen müssen in der Oberfläche vorkommen; ein Test prüft das.
+**Hilfe.** Das Suchfeld ist das Größte auf der Seite. Danach kommt die Anleitung zur geöffneten Seite oder häufige Aufgaben der Rolle, dann alle Themen als eigene Seiten. Eine Anleitung beschreibt eine Aufgabe in drei bis fünf Schritten. Jeder Schritt zeigt ein Bild der echten Seite, auf dem die Stelle hervorgehoben ist, am Handy zum Wischen, am Rechner neben dem Text ([Bilder in der Hilfe](docs/help-pictures.md)). Zitierte Beschriftungen müssen in der Oberfläche vorkommen; ein Test prüft das.
 
 ## Planungsstudio
 
 - **Der Stein hat die Fläche.** Eine Kopfzeile, ein Werkzeugblock unten in der Mitte, sonst nichts. Eigenschaften erscheinen als Blatt, wenn etwas gewählt ist. Ein Blatt liegt auf der Fläche und verändert die Größe der Zeichnung nie; der Plan rückt nur so weit, wie es ihn verdecken würde.
 - **Kopfzeile:** zurück, voller Name und volle Variante (lange in zwei Zeilen, nie mit Punkten abgeschnitten), in der Mitte vier Schritte als Text, rechts Rückgängig, Wiederholen, Teilen, Projekt und eine einzige Stelle fürs Speichern: der Knopf, solange etwas offen ist, sonst das Wort „Gespeichert“. Am Handy bleiben Name, Variante und ein Menü, darunter die vier Schritte; dort steht der Speicherstand nur oben, solange etwas offen ist, „Gespeichert“ steht im Menü. Der Wechsel zwischen den Schritten ist jederzeit frei und keine fachliche Freigabe.
 - **Werkzeuge:** Auswählen, Hinzufügen, Inschrift oder Material, Maß, Ansichten, Zoom. Seltenes steht in **Mehr**. Der Kurzhinweis am Werkzeug nennt die Taste. Neben einem Teil stehen höchstens fünf Werkzeuge, und nur solange sein Blatt geschlossen ist. Am Handy liegen zwei Zeilen am Daumen, Ansichten und Werkzeuge; ein gewähltes Teil ersetzt die Werkzeugzeile durch seine eigene, **Fertig** bringt sie zurück.
-- **Stein und Licht:** Ein Fenster oben links. Der Umriss vorn ist maßgenau; Stärke, Schatten und Licht liegen darunter oder darauf und stehen in keiner Datei. Ein Teil ohne gewählten Stein erscheint als heller Naturstein mit dem Vermerk „Stein noch offen“. Im Dunkeln liegt das Blatt hell auf der dunklen Werkbank. 3D beginnt im Werkstattlicht, fünf weitere Lichter sind Stimmungsbilder und keine Sonnenberechnung.
+- **Stein und Licht:** Ein Fenster oben links. Der Umriss vorn ist maßgenau; Stärke, Schatten und Licht liegen darunter oder darauf und stehen in keiner Datei. Ein Teil ohne gewählten Stein erscheint als heller Naturstein mit dem Vermerk „Stein noch offen“. Im Dunkeln liegt das Blatt hell auf dunklem Grund. 3D beginnt im Werkstattlicht, fünf weitere Lichter sind Stimmungsbilder und keine Sonnenberechnung.
 - **Zeichnung und 3D** sind eine Bewegung von 640 ms aus der Zeichnung heraus und zurück, bei reduzierter Bewegung eine Überblendung. 3D zeigt genau den Plan, einschließlich Türen und Fenster.
 - **Am Teil arbeiten:** Maß antippen, Zahl tippen, Enter. Tab geht zum nächsten Maß, Escape verwirft. Abgeleitete, gesperrte und aufgemessene Maße nennen den Grund, warum sie hier keine Zahl annehmen. Eine Inschrift wird auf dem Stein geschrieben und wirkt vertieft oder aufgesetzt, je nach Ausführung. Einrasten zeigt Hilfslinie und Abstand.
 - Ein Finger arbeitet am Teil, zwei Finger bewegen und vergrößern. Pfeiltasten bewegen um 1 mm, mit Umschalt um 10 mm, Alt setzt das Einrasten aus. Auswählen und Ziehen verschiebt den Ausschnitt nicht.
 - Maße nennen Einheit und Bezug (Innenmaß oder Wandachse). Eingetragene, unbekannte und bestätigte Maße bleiben unterscheidbar. Beschriftungen überdecken einander nicht.
 - **Projekt** ordnet nach Absicht: Weitergeben, Prüfen, Varianten, Projekt. Seltenes liegt eine Ebene tiefer unter **Mehr**; das Menü passt ohne Rollen auf 1366 × 700.
 - **Prüfen** sagt zuerst, was schon geht: zeigen, fertigen. Darunter steht jeder Punkt bei seinem Bauteil und führt zu seiner Stelle im Plan. Eingetragene Maße warten gemeinsam auf ein Ja. Ein gesperrter Knopf nennt daneben in Worten, was fehlt.
-- **Varianten vergleichen** stellt zwei Varianten auf dieselbe Werkbank: gleicher Maßstab, gleiche Bodenlinie, gleiches Licht, nebeneinander oder übereinander mit einem Regler. Unterschiede stehen in Sätzen unter ihrem Bauteil, Zahlen mit Differenz; was gleich blieb, steht in einem Satz.
+- **Varianten vergleichen** stellt zwei Varianten auf dieselbe Fläche: gleicher Maßstab, gleiche Bodenlinie, gleiches Licht, nebeneinander oder übereinander mit einem Regler. Unterschiede stehen in Sätzen unter ihrem Bauteil, Zahlen mit Differenz; was gleich blieb, steht in einem Satz.
 - **Präsentieren** nimmt den ganzen Bildschirm: Ansichten, Inschrift, Stein und Maße nacheinander, mit Pfeiltasten, Wischen oder Antippen. Die Bedienung verschwindet nach drei Sekunden. Prüfpunkte und interne Hinweise erscheinen dort nie. Kundenbilder sind als KI-Bild gekennzeichnet.
 - Ungespeicherte Änderungen werden vor jedem Verlassen geklärt: weiter bearbeiten, speichern oder verwerfen.
 

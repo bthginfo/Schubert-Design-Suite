@@ -37,7 +37,7 @@
     const text = away?.status === 'approved' ? 'abwesend' : busyAt.length ? 'belegt ' + busyAt.map(item => `${timeText(item.from)}–${item.to === DAY ? '24:00' : timeText(item.to)}`).join(', ') : away ? 'Abwesenheit beantragt' : 'ohne Einsatz';
     return {away, busyAt, text};
   }
-  const until = $derived(slot ? timeText(slot.end.minutes) : '');
+  const until = $derived(start === null ? '' : timeText((start + length) % DAY));
   function setEnd(value: string) { const end = parseTime(value); if (end === null || start === null) return; length = ((end - start) % DAY + DAY) % DAY || DAY; }
   function setDay(value: string) { if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return; day = value; if (value < range.from || value >= range.to) onday(value); }
   function pick(event: MouseEvent, id: string) {

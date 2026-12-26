@@ -26,7 +26,7 @@
   .about { grid-area: about; display: grid; gap: 4px; min-width: 0; padding-top: 12px; color: var(--muted); line-height: 1.5; }
   .record-head > .page-heading-actions { grid-area: actions; }
   .pictured > .page-heading-actions { padding-top: 14px; }
-  .next { grid-area: next; min-width: 0; padding-top: 20px; }
+  .next { grid-area: next; min-width: 0; padding-top: 20px; } .next:empty { display: none; }
   @media (max-width: 1180px) {
     .record-head.pictured { grid-template: "picture title" auto "picture about" auto "picture actions" auto "picture next" 1fr / 248px minmax(0, 1fr); column-gap: 24px; }
     .record-head.pictured > .page-heading-actions { justify-content: flex-start; }
