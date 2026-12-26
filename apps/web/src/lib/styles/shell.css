@@ -93,7 +93,8 @@
 /* -------------------------------------------------------------- Header */
 .main-wrap { min-width: 0; margin-left: var(--sidebar); margin-right: var(--companion); }
 .topbar {
-  position: sticky; top: 0; z-index: 25;
+  /* Above the action bars that stick to the bottom of a page (25): scrolled up, they pass beneath it. */
+  position: sticky; top: 0; z-index: 26;
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 440px) minmax(max-content, 1fr); align-items: center; gap: 20px;
   min-height: var(--topbar); padding: 0 24px 0 var(--gutter);
 }
@@ -190,6 +191,11 @@
   .nav-item { min-height: 62px; gap: 10px; padding: 10px 8px 10px 14px; border-radius: 20px; background: var(--surface-raised); box-shadow: var(--surface-shadow); color: var(--rail-ink); font-size: clamp(.9375rem, 4.1vw, 1.0625rem); font-weight: 600; line-height: 1.25; letter-spacing: -.012em; overflow-wrap: break-word; }
   .nav-item > svg { color: var(--forest); }
   .nav-label { min-width: 0; }
+  /* On narrow phones the sign stands above the name, or „Planungsstudio“ would break in the middle of the word. */
+  @media (max-width: 385px) { .nav-item { gap: 8px; padding-inline: 10px 6px; font-size: .9375rem; } }
+  /* On a short phone the whole menu fits without scrolling. */
+  @media (max-height: 700px) { .nav-item { min-height: 54px; } }
+  @media (max-width: 345px) { .nav-item { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-height: 68px; } }
   .nav-item.active, .nav-item.active.has-sub { background: var(--accent-wash); box-shadow: none; }
   .nav-sub { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; margin: 0; padding: 6px; border-radius: 20px; background: var(--surface-raised); }
   .nav-subitem { min-height: 48px; padding-inline: 12px; font-size: 1rem; }
@@ -202,7 +208,8 @@
   /* The bar floats as a capsule of glass; what runs beneath it fades out towards the edge. */
   .mobile-nav { display: flex; position: fixed; inset: auto 12px var(--bar-gap); z-index: 45; max-width: 460px; min-height: 64px; margin-inline: auto; padding: 4px; border-radius: 32px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
   .main-wrap::after { content: ''; position: fixed; inset: auto 0 0; z-index: 24; height: calc(var(--bar-room) + 18px); background: linear-gradient(transparent, color-mix(in srgb, var(--canvas) 72%, transparent) 46%, var(--canvas)); pointer-events: none; }
-  .mobile-nav a, .mobile-nav button { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 48px; min-height: 56px; border-radius: 28px; color: var(--ink); font-size: clamp(.71875rem, 3.55vw, .875rem); font-weight: 500; letter-spacing: -.02em; white-space: nowrap; transition: background var(--move) var(--ease), color var(--move-fast) var(--ease); }
+  /* Equal parts where the names allow it; a long one such as „Rechnungen“ gets its room from the short ones. */
+  .mobile-nav a, .mobile-nav button { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: auto; min-height: 56px; padding-inline: 3px; border-radius: 28px; color: var(--ink); font-size: clamp(.71875rem, 3.55vw, .875rem); font-weight: 500; letter-spacing: -.02em; white-space: nowrap; transition: background var(--move) var(--ease), color var(--move-fast) var(--ease); }
   .mobile-nav .active { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--forest); font-weight: 600; }
   .mobile-nav .active svg { stroke-width: 2.3; }
   .app-shell:has(.sidebar.open) .assistant-trigger { visibility: hidden; pointer-events: none; }
@@ -211,7 +218,8 @@
   .app-shell .text-link:not(p .text-link, li .text-link) { min-height: 44px; }
 }
 @media (pointer: coarse) { .app-shell .avatar { min-width: 40px; min-height: 40px; } .nav-subitem { min-height: 44px; } }
-@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .topbar::before { background: var(--canvas); -webkit-mask-image: none; mask-image: none; bottom: 0; } .app-shell :is(.mobile-nav, .sidebar) { background: var(--surface-raised); } .app-shell :is(.top-actions, .topbar-tools)::before { background: var(--surface-raised); } }
+/* The token itself turns solid, so every floating thing does; it is set on the shell inline, hence the weight. */
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .app-shell { --glass: var(--surface-raised) !important; --glass-blur: none !important; } .topbar::before { background: var(--canvas); -webkit-mask-image: none; mask-image: none; bottom: 0; } .app-shell :is(.mobile-nav, .sidebar) { background: var(--surface-raised); } .app-shell :is(.top-actions, .topbar-tools)::before { background: var(--surface-raised); } }
 
 /* Planning uses the window: a slim header, no page margins, the assistant beside the status line. */
 .app-shell:has(.studio-root.workbench) { --topbar: 52px; }

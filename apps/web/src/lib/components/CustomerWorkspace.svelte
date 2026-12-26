@@ -215,8 +215,9 @@
     .beside { display: none; }
     .also a { padding-inline: 16px; }
     .drawers { margin-bottom: 20px; } .customer-tiles { gap: 10px; }
-    /* Up to three stand side by side, number above word; four make two rows. */
-    .customer-tiles[style*='--parts: 4'], .customer-tiles[style*='--parts:4'] { --few: 2; }
+    /* Two side by side leave every word whole; an odd one out takes the full row. */
+    .customer-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .customer-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .customer-tile { grid-template-columns: minmax(0, 1fr); padding: 14px 14px 13px; }
     .vacant { line-height: 1.5; } .vacant a { padding-block: 10px; }
     .customer-record { grid-template-columns: auto minmax(0, 1fr); align-items: start; } .step { grid-column: 2; } .parts { grid-column: 1 / -1; }

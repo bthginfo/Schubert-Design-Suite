@@ -83,6 +83,6 @@
   .nothing { padding: 22px 0 6px; font-size: var(--type-card); }
   @media (hover: hover) { li:has(> .line:hover) > .line::before { background: color-mix(in srgb, var(--ink) 4%, transparent); } .line:hover .look { background: color-mix(in srgb, var(--wash) 93%, var(--ink)); } }
   /* The button goes below the words instead of squeezing them. */
-  @container (max-width: 460px) { li:has(> .again) { flex-wrap: wrap; } li:has(> .again) > .line { flex-basis: calc(100% - 54px); min-height: 0; padding-bottom: 2px; } .again { margin: 6px 0 14px 54px; } }
+  @container (max-width: 460px) { li:has(> .again) { flex-wrap: wrap; } li:has(> .again) > .line { flex-basis: calc(100% - 58px); min-height: 0; padding-bottom: 2px; } .again { margin: 6px 0 14px 56px; } }
   @container (max-width: 460px) { li, .several { gap: 0 12px; } a.line { flex-wrap: wrap; } .parts { padding-left: 12px; } .copy { flex-basis: 100%; } .look { display: none; } .when { order: 2; } }
 </style>

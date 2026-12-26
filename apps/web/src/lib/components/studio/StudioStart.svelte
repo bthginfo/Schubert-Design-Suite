@@ -198,7 +198,7 @@
   .naming input { padding: 11px 13px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); color: var(--ink); }
   .naming input:focus { border-color: var(--forest); outline: 2px solid var(--forest); outline-offset: 1px; }
   .project-associations { margin-top: 14px; border-block: 1px solid var(--line); }
-  .project-associations summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; font-weight: 550; } .project-associations summary span { color: var(--muted); font-weight: 400; }
+  .project-associations summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; font-weight: 550; } .project-associations summary span { color: var(--muted); font-weight: 400; overflow-wrap: break-word; text-align: right; }
   .project-associations > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 16px; padding: 4px 0 18px; } .project-associations label { display: grid; gap: 6px; min-width: 0; font-weight: 550; }
   .begin { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
   .start-method { display: flex; gap: 4px; padding: 4px; border-radius: var(--radius-panel); background: var(--well); }
@@ -218,6 +218,10 @@
     .entry-intro { display: block; } .entry-types { margin-top: 14px; } .entry-types button { flex: 1; padding-inline: 12px; }
     .naming { display: flex; flex-direction: column; gap: 6px; } .naming > :nth-child(3) { margin-top: 8px; }
     .measure { width: 88px; padding-inline: 7px; }
+    /* The units get a strip of their own above the drawing; on a small sheet the stone reaches up to them. */
+    .sheet { margin-top: 44px; border-top-left-radius: 0; border-top-right-radius: 0; box-shadow: none; }
+    .sheet::before { content: ''; position: absolute; inset: -44px 0 100%; border-radius: 14px 14px 0 0; background: inherit; }
+    .sheet-units { top: -44px; }
     .begin { flex-direction: column; align-items: stretch; } .start-method button { flex: 1; } .begin .btn { max-width: none; flex: none; }
   }
 </style>

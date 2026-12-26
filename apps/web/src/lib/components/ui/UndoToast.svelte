@@ -27,6 +27,7 @@
   .undo { position: fixed; inset: auto 16px 24px calc(var(--sidebar) + 16px); z-index: 96; display: grid; justify-items: center; pointer-events: none; }
   .message { position: relative; display: flex; align-items: center; gap: 12px; max-width: 100%; min-height: 56px; padding: 6px 6px 6px 22px; overflow: hidden; border-radius: 28px; background: color-mix(in srgb, var(--surface-raised) 86%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); color: var(--ink); font-size: 1rem; pointer-events: auto; animation: arrive var(--move) var(--ease); }
   .message span { min-width: 0; overflow-wrap: anywhere; }
+  @media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .message { background: var(--surface-raised); } }
   button { flex: none; min-height: 44px; padding: 8px 18px; border-radius: 22px; background: var(--wash); font-weight: 600; }
   button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
   /* The remaining time as a line; it stops while someone is about to answer. */

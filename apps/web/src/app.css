@@ -180,7 +180,8 @@ small, .small { font-size: var(--type-note); }
 .page-content { width: 100%; max-width: 1560px; margin: 0 auto; padding: 24px var(--gutter) 112px; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
 .page-heading > div:first-child { min-width: 0; }
-.page-heading h1 { overflow-wrap: anywhere; }
+.page-heading h1 { overflow-wrap: anywhere; hyphens: auto; }
+@media (max-width: 345px) { .page-heading h1 { font-size: 1.625rem; } }
 .page-heading p { max-width: 72ch; margin-top: 6px; }
 .page-heading-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: none; flex-wrap: wrap; }
 
@@ -512,6 +513,7 @@ dialog::backdrop { background: light-dark(rgb(0 0 0 / .28), rgb(0 0 0 / .6)); -w
   .tab { min-height: 44px; border-radius: 22px; } .tabs { border-radius: 26px; }
   .filter-select { flex: 1; max-width: 100%; min-height: 48px !important; }
   .definition-list { gap: 16px; }
+  @media (max-width: 345px) { .definition-list { grid-template-columns: minmax(0, 1fr); } }
   .field-grid { grid-template-columns: 1fr; gap: 20px; }
   .check-field { min-height: 44px; align-items: center; }
   .check-field input { width: 22px; height: 22px; margin-top: 0; }

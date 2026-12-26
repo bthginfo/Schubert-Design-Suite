@@ -205,6 +205,9 @@
     .dashboard-heading .page-heading-actions { display: none; }
     .pictured a { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; }
     .pictured a > :global(:last-child) { grid-column: 2; justify-self: start; text-align: left; }
+    /* A date that no longer fits beside the name goes under it instead of squeezing it. */
+    .lines a { flex-wrap: wrap; gap: 4px 16px; }
+    .lines a > span:not(.when):not(:global(.record-image)):not(:global(.status)) { flex-basis: 180px; }
     .tray a { flex-wrap: wrap; }
     .tray a > span:not(.when):not(:global(.record-image)) { flex-basis: 60%; }
     .standing { margin-top: 8px; }

@@ -38,6 +38,7 @@
     ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin-inline: 0; }
     .register { min-height: 78px; padding: 12px 8px; }
   }
+  @media (max-width: 345px) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   /* The words need the room of the arrows here. */
   @media (max-width: 420px), (min-width: 761px) and (max-width: 1100px) { .part :global(svg) { display: none; } }
 </style>

@@ -86,6 +86,7 @@
   .notice { margin-bottom: 20px; }
   /* The form stands below the plans; on the phone that is two screens away, so the heading leads there. */
   @media (min-width: 761px) { .begin { display: none; } }
+  @media (max-width: 345px) { h1 { font-size: 1.5rem; } }
   @media (max-width: 760px) { .page-heading { flex-wrap: nowrap; align-items: center; } .page-heading-actions { width: auto; } .begin .btn { min-height: 44px; padding-inline: 14px 18px; border-radius: 22px; } }
   .library { padding: 24px 28px; border-radius: var(--radius-panel); background: var(--surface-raised); } @media (max-width: 760px) { .library { padding: 20px; } }
   .library header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 12px; }

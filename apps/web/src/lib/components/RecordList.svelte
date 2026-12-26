@@ -306,6 +306,7 @@
   .pages p { flex: 1 0 100%; color: var(--muted); text-align: center; }
   .selection { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; margin: 18px 0 0; padding: 12px 16px; background: var(--surface-raised); box-shadow: var(--overlay-shadow); }
   .selection p { color: var(--ink); font-weight: 600; }
+  .selection .btn:not(:global(.primary, .danger, .ghost)) { background: var(--wash); }
   .bulk { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   .aside :global(.preview) { max-height: calc(100dvh - var(--topbar) - 36px); }
   @media (min-width: 1360px) {
@@ -325,7 +326,7 @@
     .page-heading-actions { width: auto; gap: 8px; }
     .page-heading-actions .btn { flex: none; min-height: 44px; padding-inline: 14px 17px; border-radius: 22px; }
     /* Saving a list as a file is desk work; beside the filters of the list it stays within reach. */
-    .page-heading-actions .export { display: none; }
+    .plain .export { display: none; }
     .export span, .create:has(.verb:not(:empty)) .thing { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .verb { display: inline-block; }
     .verb::first-letter { text-transform: uppercase; }
@@ -340,6 +341,6 @@
     .looks.narrow { display: flex; flex-wrap: wrap; margin: 0 -10px 0 0; justify-content: space-between; flex-direction: row-reverse; }
     .looks.narrow:not(:has(*)) { display: none; }
     .record-filters { padding: 16px; }
-    .selection { bottom: calc(74px + env(safe-area-inset-bottom)); }
+    .selection { bottom: calc(var(--bar-room) + 6px); z-index: 25; }
   }
 </style>

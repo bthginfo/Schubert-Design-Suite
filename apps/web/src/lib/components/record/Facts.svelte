@@ -35,6 +35,8 @@
   .missing + .missing { margin-top: 10px; }
   .fill { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 1px; } .fill button { min-height: 36px; font-size: 1rem; } .fill .quiet { color: var(--muted); }
   @media (max-width: 1000px) { .fill button { min-height: 44px; } }
+  /* On the narrowest phones the value stands under its name, or longer words would be torn apart. */
+  @media (max-width: 345px) { dl > div { grid-template-columns: minmax(0, 1fr); } }
   /* Two columns only where a date still fits into one line; the width of the panel decides, not that of the window. */
   .wide { container-type: inline-size; }
   @container (min-width: 700px) { .wide dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; } .wide .long { grid-column: 1 / -1; } }

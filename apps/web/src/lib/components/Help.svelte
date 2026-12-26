@@ -10,7 +10,7 @@
  import type {AppData} from '#lib/client/types.ts';
  import Icon from './Icon.svelte';
  import GuideSteps from './help/GuideSteps.svelte';
- let {data}:{data:AppData}=$props();let query=$state(''),busy=$state(false),error=$state(''),seen=$state<Record<string,boolean>>({});
+ let {data}:{data:AppData}=$props();let query=$state(''),busy=$state(false),error=$state(''),atFoot=$state(false),seen=$state<Record<string,boolean>>({});
  const permissions=$derived(data.context?.permissions??[]);
  const all=$derived(helpFor(permissions)),questions=$derived(faqsFor(permissions));
  const from=$derived(page.url.searchParams.get('from')),topic=$derived(helpTopic(from,page.url.searchParams.get('tab'),permissions));
@@ -28,7 +28,7 @@
  const module=$derived(data.summary.helpModule);
  const count=(value:number,one:string,many:string)=>value?`${value} ${value===1?one:many}`:'';
  const ask=()=>window.dispatchEvent(new CustomEvent('schubert:assistant:open',{detail:{prompt:term}}));
- async function restart(resume=false){if(busy)return;busy=true;error='';try{await command('account.onboarding.update',undefined,{status:'in_progress',step:resume?tourResumeIndex(data.context?.permissions??[],data.summary.onboarding):0,guideVersion:TOUR_VERSION},data.summary.onboarding?.version);await refreshAll();if(document.querySelector('dialog.onboarding:not([open])'))window.dispatchEvent(new Event('schubert:tour:start'));}catch(cause){error=cause instanceof Error?cause.message:'Die Einführung konnte nicht gestartet werden.';}finally{busy=false;}}
+ async function restart(resume=false){if(busy)return;busy=true;error='';atFoot=!resume;try{await command('account.onboarding.update',undefined,{status:'in_progress',step:resume?tourResumeIndex(data.context?.permissions??[],data.summary.onboarding):0,guideVersion:TOUR_VERSION},data.summary.onboarding?.version);await refreshAll();if(document.querySelector('dialog.onboarding:not([open])'))window.dispatchEvent(new Event('schubert:tour:start'));}catch(cause){error=cause instanceof Error?cause.message:'Die Einführung konnte nicht gestartet werden.';}finally{busy=false;}}
 </script>
 {#snippet rows(list:HelpGuide[])}<ul class="rows">{#each list as item (item.id)}<li><a href={'/help?guide='+item.id}><span><strong>{item.title}</strong><small>{item.intro}</small></span><Icon name="chevron" size={18}/></a></li>{/each}</ul>{/snippet}
 {#snippet faqs(list:HelpFaq[],open=false)}<div class="rows">{#each list as faq (faq.q)}<details {open}><summary><strong>{faq.q}</strong><Icon name="down" size={18}/></summary><p>{faq.a}</p></details>{/each}</div>{/snippet}
@@ -54,14 +54,14 @@
   <header class="help-heading"><h1>Wie können wir Ihnen helfen?</h1></header>
   <div class="help-search" data-tour="help-search"><Icon name="search" size={22}/><label class="sr-only" for="help-search">Anleitungen und Fragen durchsuchen</label><input id="help-search" type="search" bind:value={query} placeholder="Angebot, Urlaub, Foto"/></div>
   <p class="sr-only" role="status">{term?`${matches.length} Anleitungen und ${answers.length} Fragen gefunden`:''}</p>
-  {#if error}<div class="notice error" role="alert">{error}</div>{/if}
+  {#if error&&!atFoot}<div class="notice error" role="alert">{error}</div>{/if}
 
   {#if term}
     {#if matches.length}<section class="help-block" aria-labelledby="help-found"><h2 id="help-found">Anleitungen</h2>{@render rows(matches)}</section>{/if}
     {#if answers.length}<section class="help-block" aria-labelledby="help-answers"><h2 id="help-answers">Fragen</h2>{@render faqs(answers,answers.length<=3)}</section>{/if}
     {#if !matches.length&&!answers.length}<div class="empty-state"><Icon name="search" size={26}/><h2>Keine passende Anleitung gefunden</h2><p>Versuchen Sie ein kürzeres Wort oder fragen Sie den Assistenten. Ihre Frage wird dort nur eingetragen, noch nicht gesendet.</p><div class="inline-actions"><button class="btn" onclick={()=>query=''}>Suche zurücksetzen</button><button class="btn primary" onclick={ask}>Assistenten fragen</button></div></div>{/if}
   {:else}
-    {#if paused&&!module&&!topic}<section class="panel help-resume"><div><h2>Ihre Einführung wartet</h2><p>Sie machen dort weiter, wo Sie aufgehört haben.</p></div><button class="btn primary" disabled={busy} onclick={()=>restart(true)}>Einführung fortsetzen</button></section>{/if}
+    {#if paused}<section class="panel help-resume"><div><h2>Ihre Einführung wartet</h2><p>Sie machen dort weiter, wo Sie aufgehört haben.</p></div><button class="btn primary" disabled={busy} onclick={()=>restart(true)}>Einführung fortsetzen</button></section>{/if}
 
     {#if module||topic}<section class="context-help" aria-labelledby="context-help-title">
       <header><div><h2 id="context-help-title">Diese Seite: {module?.label??topic?.title}</h2>{#if module}<p>{module.description}</p>{/if}</div>{#if module}<a class="btn" href={'/'+module.slug}>Zur Seite zurück</a>{/if}</header>
@@ -77,7 +77,7 @@
 
     {#if data.summary.trainingMode}<section class="help-block" aria-labelledby="help-training-title"><h2 id="help-training-title">Testbetrieb</h2><p>Beginnen Sie mit einem Eintrag mit „TEST“ im Namen. Kunden, Aufträge und Planungen gehören dort zusammen und sind zum Ausprobieren da.</p><HumanUsabilityTest userId={data.user?.id??''} feedbackEnabled={!!data.summary?.feedback?.enabled}/></section>{/if}
 
-    <footer class="help-foot"><p>Der Rundgang zeigt in wenigen Minuten, wo was liegt.</p><button class="btn" disabled={busy} onclick={()=>restart()}><Icon name="refresh" size={18}/>{busy?'Wird vorbereitet …':'Einführung neu starten'}</button></footer>
+    <footer class="help-foot"><p>Der Rundgang zeigt in wenigen Minuten, wo was liegt.</p><button class="btn" disabled={busy} onclick={()=>restart()}><Icon name="refresh" size={18}/>{busy?'Wird vorbereitet …':'Einführung neu starten'}</button>{#if error&&atFoot}<p class="failed" role="alert">{error}</p>{/if}</footer>
   {/if}
 </div>{/if}
 <style>
@@ -150,7 +150,7 @@
   .help-resume { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 32px; padding: 22px 24px; }
   .help-resume h2 { font-size: var(--type-card); } .help-resume p { margin-top: 3px; color: var(--muted); }
   .help-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; margin-top: 56px; color: var(--muted); }
-  .help-foot p { margin: 0; }
+  .help-foot p { margin: 0; } .help-foot .failed { flex-basis: 100%; color: var(--danger); }
 
   @media (hover: hover) {
     .rows a:hover, .rows summary:hover { background: var(--wash); }

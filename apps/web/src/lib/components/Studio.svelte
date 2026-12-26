@@ -422,7 +422,7 @@
     let desktopPanels={left:leftPanel,right:rightPanel},previousCompact=false,availableWidth=studioRoot?.getBoundingClientRect().width??window.innerWidth;
     const adapt=()=>{
       // Below this width a sheet beside the plan would leave too little of it; sheets then open only when asked for.
-      const compact=phone.matches||availableWidth<900;rootWidth=availableWidth;
+      const compact=phone.matches||availableWidth<880;rootWidth=availableWidth;
       if(compact&&!previousCompact){desktopPanels={left:leftPanel,right:rightPanel};leftPanel=false;rightPanel=false;}
       else if(!compact&&previousCompact){leftPanel=desktopPanels.left;rightPanel=desktopPanels.right;}
       compactWorkbench=compact;previousCompact=compact;sheetPanels=compact&&!phone.matches;
