@@ -25,7 +25,7 @@
   .s { width: 64px; height: 48px; }
   .s :global(.plan-image) { width: 100%; }
   .m, .l { width: 100%; aspect-ratio: 4 / 3; }
-  .record-image:not(.plan):not(.person):is(.m, .l) { border-radius: var(--radius-panel); background: var(--well); box-shadow: var(--pressed); }
+  .record-image:not(.plan):not(.person):is(.m, .l) { border-radius: var(--radius-panel); background: var(--well); }
   .plan { border-radius: var(--radius-mark); }
   .person.s { width: 40px; height: 40px; margin-inline: 12px; }
   .initials { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--wash); color: var(--ink); font-size: .9375rem; font-weight: 600; letter-spacing: 0; }

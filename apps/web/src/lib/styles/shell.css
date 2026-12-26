@@ -1,25 +1,23 @@
 /*
- * Application frame: a slab of dark granite, one quiet header row, one work surface.
- * The slab is computed from the suite's own stone library (granite-medium after ambientCG Granite001A, CC0,
- * and the own gabbro structure) at double density. It never takes the accent: stone stays stone.
+ * Application frame: navigation, header tools and the phone's bar float above one work surface as panes of
+ * glass. The page itself stays plain and slides beneath them.
  */
 .app-shell { min-height: 100dvh; background: var(--canvas); color: var(--ink); accent-color: var(--forest); caret-color: var(--forest); scrollbar-color: color-mix(in srgb, var(--muted) 55%, transparent) transparent; --chart-muted: color-mix(in srgb, var(--forest) 58%, var(--paper)); --chart-secondary: var(--warning); }
-.app-shell.rail-compact { --sidebar: 72px; }
+.app-shell.rail-compact { --sidebar: 84px; }
 /* A docked column (the assistant) takes its place from the work surface instead of covering it. */
 @media (min-width: 1181px) { .app-shell:has(#assistant-drawer.docked) { --companion: 400px; } }
 
 /* ---------------------------------------------------------------- Rail */
 .sidebar {
-  position: fixed; inset: 0 auto 0 0; z-index: 30;
+  position: fixed; inset: 12px auto 12px 12px; z-index: 30;
   display: flex; flex-direction: column;
-  width: var(--sidebar); padding: 14px 12px 12px;
-  /* Light falls in from the top left; a thin polish keeps the grain quiet behind the words. */
-  background: linear-gradient(118deg, rgb(255 255 255 / .04), rgb(255 255 255 / 0) 38%), linear-gradient(rgb(27 29 28 / .4), rgb(27 29 28 / .4)), url('./rail-granite.webp') 0 0 / 384px, var(--rail);
-  /* The polished edge of the slab: a lit arris, then the shadow it throws on the bench. */
-  box-shadow: inset -1px 0 0 rgb(255 255 255 / .16), 1px 0 2px light-dark(#1d1f1e40, #000000b3), 3px 0 10px light-dark(#1d1f1e1f, #00000066);
+  width: calc(var(--sidebar) - 12px); padding: 14px 12px 12px;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--rail) 88%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rim);
   color: var(--rail-ink);
 }
-.sidebar :focus-visible { outline-color: var(--rail-ink); outline-offset: -2px; }
+.sidebar :focus-visible { outline-offset: -2px; }
 .brand { display: block; }
 .sidebar .brand-sub { color: var(--rail-muted); }
 .brand-monogram { display: none; }
@@ -28,64 +26,64 @@
 .sidebar .icon-button { color: var(--rail-muted); }
 .sidebar-toggle { flex: none; width: 36px; height: 40px; }
 .sidebar-close { display: none; }
-.side-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; margin-inline: -4px; padding-inline: 4px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .3) transparent; }
+.side-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; margin-inline: -4px; padding-inline: 4px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--rail-muted) 40%, transparent) transparent; }
 .nav-section { flex: none; height: 1px; margin: 12px 10px; background: var(--rail-line); }
 .nav-section:first-child { display: none; }
 .nav-item {
   position: relative; display: flex; align-items: center; gap: 13px; flex: none;
-  min-height: 42px; padding: 8px 11px; border-radius: 8px;
+  min-height: 44px; padding: 9px 13px; border-radius: 22px;
   color: var(--rail-muted); font-size: 1rem; font-weight: 500; line-height: 1.3;
   transition: background var(--move-fast) var(--ease), color var(--move-fast) var(--ease);
 }
 .nav-item.active { color: var(--rail-ink); font-weight: 600; }
-/* The open area is cut into the slab: dark at the lit edge, bright at the far one. */
-.nav-item.active, .nav-subitem.active { background: rgb(0 0 0 / .34); box-shadow: inset 1px 1px 2px rgb(0 0 0 / .6), inset -1px -1px 0 rgb(255 255 255 / .11); }
-.nav-item.active.has-sub { background: none; box-shadow: none; }
+.nav-item.active > svg { color: var(--forest); }
+.nav-item.active, .nav-subitem.active { background: var(--rail-active); }
+.nav-item.active.has-sub { background: none; }
 .nav-badge { margin-left: auto; font-size: var(--type-note); font-weight: 600; font-variant-numeric: tabular-nums; }
-.nav-sub { display: flex; flex-direction: column; gap: 1px; flex: none; margin: 0 0 8px 21px; padding-left: 12px; border-left: 1px solid var(--rail-line); }
-.nav-subitem { display: flex; align-items: center; min-height: 36px; padding: 6px 4px 6px 11px; border-radius: 7px; color: var(--rail-muted); font-size: var(--type-note); font-weight: 500; line-height: 1.3; text-align: left; overflow-wrap: anywhere; hyphens: auto; }
-.nav-subitem.active { color: #fff; font-weight: 600; }
+.nav-sub { display: flex; flex-direction: column; gap: 1px; flex: none; margin: 0 0 8px 20px; padding-left: 12px; }
+.nav-subitem { display: flex; align-items: center; min-height: 38px; padding: 7px 6px 7px 13px; border-radius: 19px; color: var(--rail-muted); font-size: var(--type-note); font-weight: 500; line-height: 1.3; text-align: left; overflow-wrap: anywhere; hyphens: auto; }
+.nav-subitem.active { color: var(--rail-ink); font-weight: 600; }
 .nav-more { justify-content: space-between; width: 100%; }
 .nav-more svg { flex: none; transition: rotate var(--move-fast) var(--ease); }
 .nav-more[aria-expanded=true] svg { rotate: 180deg; }
 .nav-rest:not([hidden]) { display: grid; gap: 1px; }
 @media (hover: hover) {
   .nav-item:hover, .nav-subitem:hover { background: var(--rail-hover); color: var(--rail-ink); }
-  .nav-subitem.active:hover { background: rgb(0 0 0 / .34); }
+  :is(.nav-item, .nav-subitem).active:not(.has-sub):hover { background: var(--rail-active); }
   .sidebar .icon-button:hover { background: var(--rail-hover); color: var(--rail-ink); }
 }
 .side-footer { display: flex; align-items: center; gap: 0; flex: none; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--rail-line); }
-.profile { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 5px 2px 5px 4px; border-radius: 8px; }
-.profile.active { background: rgb(0 0 0 / .34); box-shadow: inset 1px 1px 2px rgb(0 0 0 / .6), inset -1px -1px 0 rgb(255 255 255 / .11); }
+.profile { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 5px 2px 5px 5px; border-radius: 22px; }
+.profile.active { background: var(--rail-active); }
 @media (hover: hover) { .profile:hover { background: var(--rail-hover); } }
 .profile-details { flex: 1; min-width: 0; }
 .profile-name, .profile-link { display: block; overflow-wrap: anywhere; font-size: var(--type-note); line-height: 1.3; }
 .profile-name { font-weight: 600; color: var(--rail-ink); }
 .profile-link { color: var(--rail-muted); letter-spacing: -.01em; }
-.avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: rgb(255 255 255 / .13); color: #fff; font-size: var(--type-note); font-weight: 600; }
+.avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--rail-muted) 18%, var(--rail)); color: var(--rail-ink); font-size: var(--type-note); font-weight: 600; }
 /* Two narrow buttons leave the line „Einstellungen“ its full width beside them. */
 .side-footer .icon-button { width: 31px; height: 40px; }
 
-.rail-compact .sidebar { padding-inline: 10px; }
+.rail-compact .sidebar { padding-inline: 14px; }
 .rail-compact .sidebar-heading { flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .rail-compact .sidebar-heading .brand { flex: none; padding: 0; }
 .rail-compact .brand-copy, .rail-compact .profile-details, .rail-compact .nav-badge { display: none; }
-.rail-compact .brand-monogram { display: grid; place-items: center; width: 44px; height: 44px; font-family: var(--font-display); font-stretch: 122%; font-size: 1.375rem; font-weight: 700; }
+.rail-compact .brand-monogram { display: grid; place-items: center; width: 44px; height: 44px; font-family: var(--font-brand); font-stretch: 122%; font-size: 1.375rem; font-weight: 700; }
 .rail-compact .nav-item { justify-content: center; min-height: 46px; padding: 10px 0; }
 .rail-compact .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .rail-compact .side-footer { flex-direction: column; gap: 4px; }
 .rail-compact .sidebar .icon-button { width: 44px; height: 44px; }
 .rail-compact .profile { flex: none; padding: 5px; }
-.rail-tooltip { position: fixed; z-index: 80; width: max-content; max-width: min(270px, calc(100vw - 100px)); transform: translateY(-50%); padding: 8px 12px; border-radius: 8px; background: var(--surface-raised); color: var(--ink); box-shadow: var(--bevel), var(--overlay-shadow); font-size: 1rem; line-height: 1.4; pointer-events: none; }
+.rail-tooltip { position: fixed; z-index: 80; width: max-content; max-width: min(270px, calc(100vw - 100px)); transform: translateY(-50%); padding: 8px 14px; border-radius: 18px; background: var(--surface-raised); color: var(--ink); box-shadow: var(--overlay-shadow); font-size: 1rem; line-height: 1.4; pointer-events: none; }
 .mobile-menu-backdrop { display: none; }
 
 /* That this is only a trial stands beside the person, on every page and in nobody's way. */
-.sidebar .training-chip { flex: none; align-self: flex-start; gap: 0; min-height: 40px; margin: 8px 0 -4px 5px; padding: 6px 10px; background: none; color: #f0d08f; font-size: var(--type-note); }
+.sidebar .training-chip { flex: none; align-self: flex-start; gap: 0; min-height: 40px; margin: 8px 0 -4px 5px; padding: 6px 10px; background: none; color: var(--warning); font-size: var(--type-note); }
 .sidebar .training-chip::before { content: ''; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: currentColor; }
 @media (hover: hover) { .sidebar .training-chip:hover { background: var(--rail-hover); text-decoration: none; } }
 .rail-compact .sidebar .training-chip { align-self: center; justify-content: center; min-width: 44px; min-height: 44px; margin-inline: 0; padding-inline: 6px; }
 .rail-compact .sidebar .training-chip::before, .rail-compact .sidebar .training-chip .rest { display: none; }
-/* Low screens, above all a phone held sideways: the slab scrolls in one piece and the areas get the height. */
+/* Low screens, above all a phone held sideways: the navigation scrolls in one piece and the areas get the height. */
 @media (min-width: 761px) and (max-height: 560px) {
   .sidebar { overflow: hidden auto; scrollbar-width: none; }
   .side-nav { flex: none; overflow: visible; }
@@ -96,32 +94,34 @@
 .main-wrap { min-width: 0; margin-left: var(--sidebar); margin-right: var(--companion); }
 .topbar {
   position: sticky; top: 0; z-index: 25;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 500px) minmax(max-content, 1fr); align-items: center; gap: 20px;
-  min-height: var(--topbar); padding: 0 20px 0 36px;
-  border-bottom: 1px solid var(--line); background: var(--canvas);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 440px) minmax(max-content, 1fr); align-items: center; gap: 20px;
+  min-height: var(--topbar); padding: 0 24px 0 var(--gutter);
 }
-/* The header is part of the bench; its edge only appears once something slides beneath it. */
-@supports (animation-timeline: scroll()) {
-  .topbar { border-bottom-color: transparent; animation: topbar-edge linear both; animation-timeline: scroll(root block); animation-range: 0 28px; }
-  @keyframes topbar-edge { to { border-bottom-color: var(--line); } }
-}
+/* No edge and no band: what slides beneath the header blurs and fades out towards the top. The layer is its own
+   element, so menus that open from the header still measure themselves against the window. */
+.topbar::before { content: ''; position: absolute; inset: 0 0 -14px; z-index: -1; background: linear-gradient(var(--canvas) 34%, color-mix(in srgb, var(--canvas) 62%, transparent) 74%, transparent); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); -webkit-mask-image: linear-gradient(#000 58%, transparent); mask-image: linear-gradient(#000 58%, transparent); pointer-events: none; }
+/* The tools of the frame share one pane; the assistant's own button lies on its right end. */
+.app-shell { --assistant-room: 0px; }
+.app-shell:has(.assistant-trigger) { --assistant-room: 122px; }
+.topbar-tools { display: contents; }
+.top-actions::before, .topbar-tools::before { content: ''; position: absolute; inset: 0 calc(-1 * var(--assistant-room)) 0 0; z-index: -1; border-radius: 23px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
+.topbar-tools::before { display: none; }
 .topbar-place { display: flex; align-items: center; min-width: 0; gap: 8px; }
 .place-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 1rem; font-weight: 500; }
-.breadcrumb-back { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; margin-left: -10px; padding: 6px 12px 6px 8px; border-radius: var(--radius-control); color: var(--ink); font-size: 1rem; font-weight: 550; }
+.breadcrumb-back { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; margin-left: -10px; padding: 6px 14px 6px 8px; border-radius: 22px; color: var(--ink); font-size: 1rem; font-weight: 500; }
 .breadcrumb-back svg { rotate: 180deg; color: var(--muted); }
 .breadcrumb-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) { .breadcrumb-back:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); } }
-.top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+.top-actions { position: relative; justify-self: end; display: flex; align-items: center; justify-content: flex-end; gap: 0; min-width: 0; min-height: 46px; margin-right: var(--assistant-room); padding-left: 3px; }
 .top-actions .icon-button { position: relative; width: 44px; height: 44px; }
-.training-chip { display: inline-flex; align-items: center; min-height: 36px; margin-right: 4px; padding: 4px 11px; border-radius: var(--radius-control); background: var(--warning-wash); color: var(--warning); font-size: var(--type-note); font-weight: 600; white-space: nowrap; }
+.training-chip { display: inline-flex; align-items: center; min-height: 36px; margin-right: 4px; padding: 4px 11px; border-radius: 18px; background: var(--warning-wash); color: var(--warning); font-size: var(--type-note); font-weight: 600; white-space: nowrap; }
 @media (hover: hover) { .training-chip:hover { text-decoration: underline; } }
-.notification-link::after { content: ''; position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border: 2px solid var(--canvas); box-sizing: content-box; border-radius: 50%; background: var(--danger); }
+.notification-link::after { content: ''; position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border: 2px solid var(--surface-raised); box-sizing: content-box; border-radius: 50%; background: var(--danger); }
 .online-indicator { display: inline-flex; align-items: center; gap: 7px; margin-inline: 4px; color: var(--warning); font-size: var(--type-note); font-weight: 600; white-space: nowrap; }
 .online-dot { width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
 
 /* The assistant is a quiet companion in the header, never a button floating over rows and totals. */
-.app-shell:has(.assistant-trigger) .top-actions { margin-right: 122px; }
-.assistant-trigger { position: fixed; top: calc((var(--topbar) - 44px) / 2); right: calc(16px + var(--companion)); z-index: 50; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 13px 6px 11px; border-radius: var(--radius-control); color: var(--ink); font-size: 1rem; font-weight: 550; transition: background var(--move-fast) var(--ease); }
+.assistant-trigger { position: fixed; top: calc((var(--topbar) - 44px) / 2); right: calc(24px + var(--companion)); z-index: 50; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 15px 6px 11px; border-radius: 22px; color: var(--ink); font-size: 1rem; font-weight: 500; transition: background var(--move-fast) var(--ease); }
 .assistant-trigger svg { color: var(--forest); }
 @media (hover: hover) { .assistant-trigger:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); } }
 .app-shell:has(dialog[open], .modal-backdrop, [role="dialog"][aria-modal="true"]) .assistant-trigger { visibility: hidden; pointer-events: none; }
@@ -130,13 +130,15 @@
 
 .mobile-nav { display: none; }
 
-@media (max-width: 1360px) { .topbar { padding-left: 28px; gap: 14px; } }
+@media (max-width: 1360px) { :root { --gutter: 32px; } .topbar { gap: 14px; } }
 @media (max-width: 1180px) {
-  /* Tablets start with the narrow slab; the opened one lies over the work instead of squeezing it. */
+  /* Tablets start with the narrow navigation; the opened one lies over the work instead of squeezing it. */
+  :root { --gutter: 24px; }
   .topbar { grid-template-columns: minmax(max-content, 1fr) minmax(180px, 360px) auto; }
   .topbar-place { max-width: 240px; }
-  .app-shell:has(.assistant-trigger) .top-actions { margin-right: 46px; }
-  .assistant-trigger { padding: 0; width: 44px; justify-content: center; right: 12px; }
+  .topbar { padding-right: 20px; }
+  .app-shell:has(.assistant-trigger) { --assistant-room: 46px; }
+  .assistant-trigger { padding: 0; width: 44px; right: 21px; }
   .assistant-trigger-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   /* A finger needs the full height, the line of the heading stays as it is. */
   .panel-header .text-link { min-height: 44px; margin-block: -10px; }
@@ -144,90 +146,101 @@
 
 @media (min-width: 761px) { .topbar .training-chip { display: none; } }
 @media (max-width: 760px) {
-  :root { --sidebar: 0px; --topbar: 58px; }
+  :root {
+    --sidebar: 0px; --topbar: 64px; --gutter: clamp(16px, 4.6vw, 20px);
+    /* The bar floats clear of the edge and of the line some phones draw there. */
+    --bar-gap: max(10px, calc(env(safe-area-inset-bottom) - 8px));
+    --bar-room: calc(64px + var(--bar-gap) + 8px);
+  }
   .sidebar .training-chip { display: none; }
   .main-wrap { margin: 0; }
-  .topbar { display: flex; gap: 2px; padding: 0 6px 0 16px; }
+  .topbar { display: flex; gap: 6px; padding: 0 var(--gutter); }
   .topbar-place { flex: 1; }
-  .top-actions { gap: 0; }
-  .app-shell:has(.assistant-trigger) .top-actions { margin-right: 44px; }
-  .assistant-trigger { right: 6px; }
-  .training-chip { position: relative; margin-right: 0; padding-inline: 9px; }
+  .topbar-tools { position: relative; display: flex; align-items: center; flex: none; min-height: 46px; margin-right: var(--assistant-room); padding-left: 2px; }
+  .topbar-tools::before { display: block; }
+  .top-actions { gap: 0; margin: 0; padding: 0; }
+  .top-actions::before { display: none; }
+  .app-shell:has(.assistant-trigger) { --assistant-room: 44px; }
+  .assistant-trigger { right: calc(var(--gutter) + 1px); }
+  .topbar .training-chip { position: relative; flex: none; margin-right: 0; padding-inline: 6px; background: none; }
+  .training-chip::before { content: ''; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; }
   /* A small mark, but a whole finger's width to hit. */
   .training-chip::after { content: ""; position: absolute; inset: -4px 0; }
   .training-chip .rest { display: none; }
+  /* On the smallest phones the word leaves its room to the name of the area; dot and link stay. */
+  @media (max-width: 345px) { .topbar .training-chip { width: 26px; padding-inline: 9px; overflow: visible; font-size: 0; } .training-chip::before { flex: none; margin: 0; } }
 
-  /* „Mehr“ lifts the slab from the bottom edge, within reach of the thumb. */
+  /* „Mehr“ lifts the whole navigation from the bottom edge, within reach of the thumb. */
   .app-shell .sidebar {
-    inset: auto 0 0; z-index: 44; width: 100%; max-height: calc(100dvh - 52px);
-    padding: 10px 14px calc(76px + env(safe-area-inset-bottom));
-    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 -8px 40px rgb(0 0 0 / .4);
-    transform: translateY(102%); visibility: hidden;
+    inset: auto 6px 6px; z-index: 44; width: auto; max-height: calc(100dvh - 60px);
+    padding: 12px 14px calc(var(--bar-room) + 2px);
+    border-radius: var(--radius-sheet); background: color-mix(in srgb, var(--canvas) 90%, transparent);
+    box-shadow: var(--glass-rim), 0 0 60px rgb(0 0 0 / .2);
+    transform: translateY(calc(100% + 12px)); visibility: hidden;
     transition: transform var(--move) var(--ease), visibility 0s var(--move);
   }
   .app-shell .sidebar.open { transform: translateY(var(--sheet-drag, 0px)); visibility: visible; transition: transform var(--move-slow) var(--ease); }
   .app-shell .sidebar.dragging { transition: none; }
   .sidebar-heading { min-height: 48px; margin-bottom: 8px; touch-action: none; }
-  .sidebar-heading::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgb(255 255 255 / .28); }
+  .sidebar-heading::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 22%, transparent); }
   .sidebar-toggle { display: none; }
   .sidebar-close { display: inline-flex; }
-  .side-nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 6px; flex: 0 1 auto; }
+  .side-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: 0 1 auto; }
   .nav-section { display: none; }
-  .nav-item { min-height: 54px; padding: 10px 12px; background: rgb(255 255 255 / .06); color: var(--rail-ink); box-shadow: inset 1px 1px 0 rgb(255 255 255 / .1), inset -1px -1px 0 rgb(0 0 0 / .4); }
-  .nav-item.active.has-sub { background: rgb(0 0 0 / .34); box-shadow: inset 1px 1px 2px rgb(0 0 0 / .6), inset -1px -1px 0 rgb(255 255 255 / .11); }
-  .nav-sub { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px; margin: 0 0 4px; padding: 0; border: 0; }
-  .nav-subitem { min-height: 46px; font-size: 1rem; }
+  .nav-item { min-height: 62px; gap: 10px; padding: 10px 8px 10px 14px; border-radius: 20px; background: var(--surface-raised); box-shadow: var(--surface-shadow); color: var(--rail-ink); font-size: clamp(.9375rem, 4.1vw, 1.0625rem); font-weight: 600; line-height: 1.25; letter-spacing: -.012em; overflow-wrap: break-word; }
+  .nav-item > svg { color: var(--forest); }
+  .nav-item.active, .nav-item.active.has-sub { background: var(--accent-wash); box-shadow: none; }
+  .nav-sub { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; margin: 0; padding: 6px; border-radius: 20px; background: var(--surface-raised); }
+  .nav-subitem { min-height: 48px; padding-inline: 12px; font-size: 1rem; }
+  .nav-subitem.active { background: var(--accent-wash); }
   .nav-more { grid-column: 1 / -1; justify-content: flex-start; gap: 6px; }
-  .nav-rest:not([hidden]) { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px; }
+  .nav-rest:not([hidden]) { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
   .side-footer .icon-button { width: 48px; height: 48px; }
-  .mobile-menu-backdrop { display: block; position: fixed; inset: 0; z-index: 43; background: rgb(0 0 0 / .5); }
+  .mobile-menu-backdrop { display: block; position: fixed; inset: 0; z-index: 43; background: rgb(0 0 0 / .26); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 
-  .mobile-nav { display: flex; position: fixed; inset: auto 0 0; z-index: 45; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--paper); }
-  .mobile-nav a, .mobile-nav button { display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 48px; min-height: 56px; padding-inline: 2px; border-radius: 8px; color: var(--muted); font-size: clamp(.8125rem, 3.75vw, .9375rem); font-weight: 550; letter-spacing: -.015em; white-space: nowrap; }
-  .mobile-nav .active { color: var(--forest); font-weight: 600; }
-  .mobile-nav .active svg { stroke-width: 2.2; }
-  /* While the slab is up, the bar is its lower end. */
-  .app-shell:has(.sidebar.open) .mobile-nav { border-top-color: rgb(255 255 255 / .1); background: #161817; box-shadow: none; }
-  .app-shell:has(.sidebar.open) .mobile-nav :is(a, button) { color: var(--rail-muted); }
-  .app-shell:has(.sidebar.open) .mobile-nav button.active { color: #fff; }
+  /* The bar floats as a capsule of glass; what runs beneath it fades out towards the edge. */
+  .mobile-nav { display: flex; position: fixed; inset: auto 12px var(--bar-gap); z-index: 45; max-width: 460px; min-height: 64px; margin-inline: auto; padding: 4px; border-radius: 32px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
+  .main-wrap::after { content: ''; position: fixed; inset: auto 0 0; z-index: 24; height: calc(var(--bar-room) + 18px); background: linear-gradient(transparent, color-mix(in srgb, var(--canvas) 72%, transparent) 46%, var(--canvas)); pointer-events: none; }
+  .mobile-nav a, .mobile-nav button { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 48px; min-height: 56px; border-radius: 28px; color: var(--ink); font-size: clamp(.8125rem, 3.4vw, .875rem); font-weight: 500; letter-spacing: -.02em; white-space: nowrap; transition: background var(--move) var(--ease), color var(--move-fast) var(--ease); }
+  .mobile-nav .active { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--forest); font-weight: 600; }
+  .mobile-nav .active svg { stroke-width: 2.3; }
   .app-shell:has(.sidebar.open) .assistant-trigger { visibility: hidden; pointer-events: none; }
   .desktop-only { display: none !important; }
   .mobile-only { display: block; }
   .app-shell .text-link:not(p .text-link, li .text-link) { min-height: 44px; }
 }
 @media (pointer: coarse) { .app-shell .avatar { min-width: 40px; min-height: 40px; } .nav-subitem { min-height: 44px; } }
-@media (prefers-contrast: more) { .sidebar { background: var(--rail); } }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .topbar::before { background: var(--canvas); -webkit-mask-image: none; mask-image: none; bottom: 0; } .app-shell :is(.mobile-nav, .sidebar) { background: var(--surface-raised); } .app-shell :is(.top-actions, .topbar-tools)::before { background: var(--surface-raised); } }
 
 /* Planning uses the window: a slim header, no page margins, the assistant beside the status line. */
 .app-shell:has(.studio-root.workbench) { --topbar: 52px; }
 @media (max-width: 760px) {
   .app-shell:has(.studio-root.workbench:not(.is-fullscreen)) .topbar { position: relative; }
-  .app-shell:has(.studio-root.workbench) .page-content { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .app-shell:has(.studio-root.workbench) .page-content { padding-bottom: var(--bar-room); }
   .studio-root.workbench.is-fullscreen .workbench-status { flex-shrink: 0; min-height: calc(52px + env(safe-area-inset-bottom)); padding-inline-end: 64px; padding-bottom: env(safe-area-inset-bottom); }
   .studio-root.workbench.is-fullscreen .assistant-trigger { position: absolute; top: auto; right: 8px; bottom: calc(4px + env(safe-area-inset-bottom)); }
 }
 
-/* The brand stands in the phone's header; on larger screens the slab already carries it. */
+/* The brand stands in the phone's header; on larger screens the navigation already carries it. */
 .topbar-brand { display: none; }
 @media (max-width: 760px) { .topbar-brand { display: inline-flex; align-items: center; min-height: 44px; } }
 /* The narrowest phones in test operation: the name ends before the search begins. */
 @media (max-width: 345px) { .topbar-brand { font-size: .9375rem; } }
 
 /* An opened rail over a narrow window: the work stays where it is. */
-.rail-backdrop { position: fixed; inset: 0; z-index: 29; background: rgb(0 0 0 / .28); }
+.rail-backdrop { position: fixed; inset: 0; z-index: 29; background: rgb(0 0 0 / .22); }
 @media (min-width: 761px) {
-  .app-shell.rail-over { --sidebar: 72px; }
-  .app-shell.rail-over .sidebar { width: 264px; box-shadow: inset -1px 0 0 rgb(255 255 255 / .16), 6px 0 32px rgb(0 0 0 / .3); }
+  .app-shell.rail-over { --sidebar: 84px; }
+  .app-shell.rail-over .sidebar { width: 268px; }
 }
-/* Before the script knows the window, narrow screens already draw the narrow slab, with everything in its later place. */
+/* Before the script knows the window, narrow screens already draw the narrow navigation, with everything in its later place. */
 @media (min-width: 761px) and (max-width: 1180px) {
-  .app-shell[aria-busy=true] { --sidebar: 72px; }
-  .app-shell[aria-busy=true] .sidebar { padding-inline: 10px; }
+  .app-shell[aria-busy=true] { --sidebar: 84px; }
+  .app-shell[aria-busy=true] .sidebar { padding-inline: 14px; }
   .app-shell[aria-busy=true] :is(.brand-copy, .nav-label, .nav-sub, .profile-details, .nav-badge) { display: none; }
   .app-shell[aria-busy=true] .sidebar-heading { flex-direction: column; gap: 6px; margin-bottom: 10px; }
   .app-shell[aria-busy=true] .sidebar-heading .brand { flex: none; padding: 0; }
-  .app-shell[aria-busy=true] .brand-monogram { display: grid; place-items: center; width: 44px; height: 44px; font-family: var(--font-display); font-stretch: 122%; font-size: 1.375rem; font-weight: 700; }
+  .app-shell[aria-busy=true] .brand-monogram { display: grid; place-items: center; width: 44px; height: 44px; font-family: var(--font-brand); font-stretch: 122%; font-size: 1.375rem; font-weight: 700; }
   .app-shell[aria-busy=true] .nav-item { justify-content: center; min-height: 46px; padding: 10px 0; }
   .app-shell[aria-busy=true] .side-footer { flex-direction: column; gap: 4px; }
   .app-shell[aria-busy=true] .sidebar .icon-button { width: 44px; height: 44px; }

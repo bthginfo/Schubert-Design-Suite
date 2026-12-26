@@ -88,14 +88,14 @@
 </span>
 
 <style>
-  .plan-image { --plan-shadow: light-dark(rgb(18 21 19 / .2), rgb(0 0 0 / .34)); --plan-contact: light-dark(rgb(12 14 13 / .42), rgb(0 0 0 / .55)); --plan-wall: light-dark(#4b4a45, #dcd9d1); --plan-leaf: light-dark(#f7f5f1, #cbc8c0); --plan-edge: light-dark(#4b4a45, #dcd9d1); --plan-floor: light-dark(#f1eee8, #6a6861);
-    position: relative; display: block; flex: none; overflow: hidden; border-radius: var(--radius-mark, 4px); background: light-dark(#e2dfda, #3d413e); contain: strict; }
+  .plan-image { --plan-shadow: light-dark(rgb(18 21 19 / .2), rgb(0 0 0 / .34)); --plan-contact: light-dark(rgb(12 14 13 / .42), rgb(0 0 0 / .55)); --plan-wall: light-dark(#4b4b50, #dadade); --plan-leaf: light-dark(#f8f8fa, #c9c9ce); --plan-edge: light-dark(#4b4b50, #dadade); --plan-floor: light-dark(#fafafc, #69696e);
+    position: relative; display: block; flex: none; overflow: hidden; border-radius: var(--radius-mark, 4px); background: light-dark(#ececf0, #2e2e33); contain: strict; }
   .s { width: 80px; max-width: 100%; aspect-ratio: 4 / 3; }
   /* A room at the size of a row: filled floor, strong walls and light furniture, otherwise only a dark frame remains. */
-  .s.top { --plan-floor: light-dark(#cdc6ba, #8d887e); --plan-wall: light-dark(#3f3e3a, #e9e6df); }
+  .s.top { --plan-floor: light-dark(#c9c9d0, #88888e); --plan-wall: light-dark(#3d3d42, #e8e8ec); }
   .s.top .wall { stroke: var(--plan-wall); stroke-width: 1.2px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .s.top .object { stroke: none; }
-  .s.top .object.body { fill: #fcfbf8; }
+  .s.top .object.body { fill: #fcfcfd; }
   .s.top .object:is(.line, .inner) { display: none; }
   .s.top .swing { display: none; }
   .m, .l { width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius-control, 8px); contain: paint; }

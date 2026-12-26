@@ -68,8 +68,8 @@
 <style>
   .stage { display: grid; gap: 26px 44px; max-width: 760px; margin: 10px 0 36px; }
   .stage.pictured { grid-template: 'picture facts' auto 'picture clock' 1fr / minmax(0, 1.1fr) minmax(0, 1fr); max-width: none; }
-  .picture { grid-area: picture; position: relative; align-self: start; display: block; padding: 14px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--cast); }
-  .open { position: absolute; right: 24px; bottom: 24px; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--radius-control); background: var(--surface-raised); color: var(--ink); font-weight: 600; box-shadow: var(--bevel), var(--contact); }
+  .picture { grid-area: picture; position: relative; align-self: start; display: block; padding: 14px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--cast); }
+  .open { position: absolute; right: 24px; bottom: 24px; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--radius-control); background: var(--surface-raised); color: var(--ink); font-weight: 600; box-shadow: var(--contact); }
   .pictured .facts { grid-area: facts; } .pictured .clock { grid-area: clock; }
   h1 { font-size: var(--type-record); line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
   .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 8px; overflow-wrap: anywhere; }

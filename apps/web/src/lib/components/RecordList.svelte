@@ -44,6 +44,8 @@
   const createSecondary=$derived(['Employee','Workshop'].includes(role)&&['tasks','work-packages'].includes(slug));
   const createLabels:Record<string,string>={'bank-imports':'Kontoauszug hinzufügen',dunning:'Zahlungserinnerung vorbereiten',datev:'DATEV-Übergabe vorbereiten','accounting-periods':'Buchungsperiode anlegen','cost-estimates':'Restschätzung vorbereiten','performance-valuations':'Leistungsbewertung vorbereiten','liquidity-openings':'Anfangsbestand vorbereiten'};
   const createLabel=$derived(createLabels[slug]||module.singular+' anlegen');
+  /** On the phone the verb is enough beside the title; the whole name stays for everyone who hears the page. */
+  const createWords=$derived(createLabel.split(/ (?=\S+$)/));
   const canCreate=$derived(slug!=='documents'&&!module.readOnly&&!module.readonly&&permitted(data,module.permission||`${module.commandPrefix}.create`)&&!createBlocked);
   const canExport=$derived((permitted(data,'finance')||permitted(data,'finance.read'))&&(permitted(data,module.permission||'')||permitted(data,(module.permission||'')+'.read')));
   const canUpload=$derived(['documents','imports','price-imports'].includes(slug)&&!module.readOnly&&!module.readonly);
@@ -194,12 +196,12 @@
   const period=$derived(({invoices:'Ausgestellt',payments:'Gebucht','bank-transactions':'Gebucht','supplier-invoices':'Rechnungsdatum'} as Record<string,string>)[slug]??'Angelegt');
 </script>
 <svelte:window onkeydown={event=>{if(event.key==='Escape'&&preview&&!event.defaultPrevented&&!document.querySelector('[aria-modal="true"]')&&!(event.target as HTMLElement).closest?.('input,select,textarea'))closePreview();}}/>
-<div class="page-heading list-heading" data-tour="records-heading">
+<div class="page-heading list-heading" class:plain={plainList} data-tour="records-heading">
   <div><h1>{module.label}</h1>{#if plainList&&!docked}<p class="result" role="status">{sentence}</p>{/if}</div>
   <div class="page-heading-actions">
     {#if canExport}<button class="btn export" aria-label="Export" title="Liste exportieren" onclick={()=>exporting=true}><Icon name="download" size={18}/><span>Export</span></button>{/if}
     {#if canUpload&&(rows.length||filtered)}<button class="btn" class:primary={!canCreate} aria-expanded={uploading} onclick={()=>uploading=!uploading}><Icon name={uploading?'close':'upload'} size={18}/>{uploading?'Aufnahme schließen':slug==='documents'?'Dokument hochladen':'Datei einlesen'}</button>{/if}
-    {#if canCreate}<button class="btn" class:primary={!createSecondary} onclick={()=>openEditor()}><Icon name="plus" size={18}/>{createLabel}</button>{/if}
+    {#if canCreate}<button class="btn" class:primary={!createSecondary} onclick={()=>openEditor()}><Icon name="plus" size={18}/><span class="create"><span class="thing">{createWords[0]+' '}</span><span class="verb">{createWords[1]}</span></span></button>{/if}
   </div>
 </div>
 {#if slug==='products'}<CatalogReferenceBanner {data}/>{/if}
@@ -221,7 +223,7 @@
   </div>
   <ListFilters states={stateMarks} quick={quickMarks} chosen={chosenMarks} views={viewMarks}/>
   <div id="record-filters" class="record-filters well" hidden={!filtersOpen}>
-    <div class="looks narrow">{@render looksAndSelection()}</div>
+    <div class="looks narrow">{@render looksAndSelection()}{#if canExport}<button type="button" class="btn ghost" onclick={()=>exporting=true}><Icon name="download" size={18}/>Export</button>{/if}</div>
     <div class="choices">
       <div class="field"><label for="record-status">Status filtern</label>
         <select use:searchableSelect={status} id="record-status" class="field-control" bind:value={status} onchange={()=>void apply(false)}><option value="">Alle Status</option>{#each availableStatuses as item}<option value={item}>{statusName(item)}</option>{/each}</select></div>
@@ -279,13 +281,14 @@
 
 <style>
   .list-heading { align-items: flex-start; }
-  .result { margin-top: 6px; color: var(--ink); font-size: 1.125rem; }
+  .result { margin-top: 6px; font-size: 1.0625rem; }
   .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 8px; margin-bottom: 14px; }
   .find { flex: 1 1 260px; max-width: 520px; }
   .looks { display: flex; align-items: center; gap: 8px; margin-left: auto; }
   .looks.narrow { display: none; }
-  .record-filter-toggle[aria-expanded=true], .looks .btn[aria-pressed=true] { background: var(--well); box-shadow: var(--pressed); font-weight: 600; }
-  .record-filters { display: grid; gap: 18px; margin-top: 12px; padding: 18px; border-radius: var(--radius-panel); }
+  .record-filter-toggle[aria-expanded=true], .looks .btn[aria-pressed=true] { background: var(--accent-wash); color: var(--forest); }
+  .record-filters { display: grid; gap: 18px; margin-top: 12px; padding: 18px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--surface-shadow); }
+  .record-filters .btn:not(.ghost) { background: var(--wash); }
   .record-filters[hidden] { display: none; }
   .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px 16px; }
   .own-view { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
@@ -299,7 +302,7 @@
   .record-rows { container: records / inline-size; min-width: 0; }
   .pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 26px 0 0; }
   .pages p { flex: 1 0 100%; color: var(--muted); text-align: center; }
-  .selection { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; margin: 18px 0 0; padding: 12px 16px; background: var(--surface-raised); box-shadow: var(--bevel), var(--overlay-shadow); }
+  .selection { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; margin: 18px 0 0; padding: 12px 16px; background: var(--surface-raised); box-shadow: var(--overlay-shadow); }
   .selection p { color: var(--ink); font-weight: 600; }
   .bulk { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   .aside :global(.preview) { max-height: calc(100dvh - var(--topbar) - 36px); }
@@ -309,25 +312,32 @@
   }
   @media (max-width: 1359.9px) {
     .aside { position: fixed; inset: calc(var(--topbar) + 10px) 14px auto auto; z-index: 28; width: min(400px, calc(100vw - 28px)); }
-    .aside :global(.preview) { box-shadow: var(--bevel), var(--overlay-shadow); }
+    .aside :global(.preview) { box-shadow: var(--overlay-shadow); }
   }
   @media (max-width: 760px) {
-    .list-heading { position: relative; }
-    .page-heading-actions .export { position: absolute; top: 0; right: 0; flex: none; width: 44px; padding: 0; justify-content: center; }
-    .export span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    /* The export symbol sits beside the title and never reaches the button below, also without a second line. */
-    .list-heading:has(.export) > div:first-child { min-height: 48px; align-content: center; padding-right: 58px; }
-    .result { font-size: 1.0625rem; }
-    .tools { gap: 10px; margin-bottom: 8px; }
+    /* Title and the one action share the first line, so the first entries stand on the first screen. */
+    .list-heading { align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+    /* Starts from its longest word: a title that needs the row for itself sends the buttons below. */
+    .list-heading > div:first-child { flex: 1 1 min-content; }
+    .list-heading h1 { padding-top: 4px; overflow-wrap: break-word; }
+    .page-heading-actions { width: auto; gap: 8px; }
+    .page-heading-actions .btn { flex: none; min-height: 44px; padding-inline: 14px 17px; border-radius: 22px; }
+    /* Saving a list as a file is desk work; beside the filters of the list it stays within reach. */
+    .page-heading-actions .export { display: none; }
+    .export span, .create:has(.verb:not(:empty)) .thing { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .verb { display: inline-block; }
+    .verb::first-letter { text-transform: uppercase; }
+    .result { margin-top: 4px; font-size: 1rem; }
+    .tools { gap: 4px; margin-bottom: 10px; }
     .tools { flex-wrap: nowrap; }
     .find { flex: 1; max-width: none; min-width: 0; }
-    .record-filter-toggle { flex: none; width: 48px; min-height: 48px; padding: 0; justify-content: center; }
+    .record-filter-toggle { flex: none; width: 48px; margin-right: -8px; border-radius: 50%; min-height: 48px; padding: 0; justify-content: center; }
     .record-filter-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     /* On the phone the looks move into the panel; the first entries belong on the first screen. */
     .looks.wide { display: none; }
-    .looks.narrow { display: flex; margin: 0; justify-content: space-between; flex-direction: row-reverse; }
+    .looks.narrow { display: flex; flex-wrap: wrap; margin: 0 -10px 0 0; justify-content: space-between; flex-direction: row-reverse; }
     .looks.narrow:not(:has(*)) { display: none; }
-    .record-filters { padding: 14px; }
+    .record-filters { padding: 16px; }
     .selection { bottom: calc(74px + env(safe-area-inset-bottom)); }
   }
 </style>

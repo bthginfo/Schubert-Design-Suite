@@ -26,12 +26,13 @@
 </section>
 <style>
   dl { margin: 0; }
-  dl > div { display: grid; grid-template-columns: minmax(130px, 40%) minmax(0, 1fr); align-items: baseline; gap: 2px 14px; padding: 11px 0; border-bottom: 1px solid var(--line-soft); }
+  dl > div { display: grid; grid-template-columns: minmax(130px, 40%) minmax(0, 1fr); align-items: baseline; gap: 2px 14px; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+  dl > div:first-child { border-top: 0; }
   dl > .long { grid-template-columns: minmax(0, 1fr); }
   dt { color: var(--muted); line-height: 1.5; hyphens: auto; }
   dd { min-width: 0; margin: 0; color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
-  .missing { padding-top: 11px; color: var(--muted); font-size: var(--type-note); line-height: 1.5; }
-  .missing + .missing { padding-top: 4px; }
+  .missing { padding-top: 12px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: var(--type-note); line-height: 1.5; }
+  .missing + .missing { margin-top: 10px; }
   .fill { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 1px; } .fill button { min-height: 36px; font-size: 1rem; } .fill .quiet { color: var(--muted); }
   @media (max-width: 1000px) { .fill button { min-height: 44px; } }
   @media (min-width: 1001px) { .wide dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; } .wide .long { grid-column: 1 / -1; } }

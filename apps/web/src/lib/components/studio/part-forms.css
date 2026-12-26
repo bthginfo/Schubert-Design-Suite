@@ -10,9 +10,9 @@
 /* A field with a hint below it: the hint describes the field and stays out of its name. */
 .part-form :where(.field) { display: grid; gap: 7px; min-width: 0; }
 .part-form :is(label, .part-label, .field) > small { color: var(--muted); font-size: var(--type-note); font-weight: 400; line-height: 1.45; }
-.part-form :where(input:not([type=checkbox], [type=radio], [type=color], [type=search], [type=range]), select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; margin: 0; padding: 11px 13px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); color: var(--ink); box-shadow: var(--pressed); font: inherit; font-weight: 400; line-height: 1.4; }
+.part-form :where(input:not([type=checkbox], [type=radio], [type=color], [type=search], [type=range]), select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; margin: 0; padding: 11px 13px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); color: var(--ink); font: inherit; font-weight: 400; line-height: 1.4; }
 .part-form :where(textarea) { min-height: 116px; line-height: 1.5; resize: vertical; }
-.part-form input[data-length-input] { min-height: 48px; margin: 0; padding: 10px 13px; border-color: var(--field-edge); background: var(--input-surface); box-shadow: var(--pressed); font-size: 1rem; font-weight: 400; text-align: right; }
+.part-form input[data-length-input] { min-height: 48px; margin: 0; padding: 10px 13px; border-color: var(--field-edge); background: var(--input-surface); font-size: 1rem; font-weight: 400; text-align: right; }
 .part-form input[data-length-input][aria-invalid=true] { border-color: var(--danger); }
 .part-form :where(input:not([type=checkbox], [type=radio], [type=search]), select, textarea):focus-visible { border-color: var(--forest); outline: 2px solid var(--forest); outline-offset: 1px; }
 .part-form :where(input, select, textarea):disabled { color: var(--muted); background: var(--wash); box-shadow: none; }

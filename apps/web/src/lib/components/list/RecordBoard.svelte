@@ -40,11 +40,11 @@
 {#if empty.length||settledCount>0}<p class="hint">{[empty.length?`Zurzeit leer: ${empty.map(tray=>tray.name).join(', ')}.`:'',settledCount?`${settledCount} ${settledCount===1?'erledigter oder stornierter Eintrag steht':'erledigte oder stornierte Einträge stehen'} nur in der Liste.`:''].filter(Boolean).join(' ')}</p>{/if}
 <style>
   .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(258px, 360px); justify-content: start; align-items: start; gap: 14px; margin: 18px -6px 0; padding: 0 6px 14px; overflow-x: auto; }
-  .tray { min-width: 0; padding: 14px 12px 12px; border-radius: var(--radius-panel); background: var(--well); box-shadow: var(--pressed); }
+  .tray { min-width: 0; padding: 14px 12px 12px; border-radius: var(--radius-panel); background: var(--well); }
   h2 { display: flex; align-items: baseline; gap: 9px; padding: 0 4px 12px; font-size: var(--type-card); }
   .count { color: var(--muted); font-family: var(--font-body, inherit); font-size: var(--type-note); font-weight: 500; font-variant-numeric: tabular-nums; }
   ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-  .card { position: relative; display: grid; gap: 7px; padding: 12px; border-radius: var(--radius-control); }
+  .card { position: relative; display: grid; gap: 7px; padding: 12px; border-radius: 14px; }
   .top { display: flex; gap: 12px; min-width: 0; }
   .names { display: grid; align-content: center; min-width: 0; }
   .names a { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; hyphens: auto; }

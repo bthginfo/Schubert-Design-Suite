@@ -54,7 +54,7 @@
   i { display: block; }
   /* Certain to uncertain: used is solid, ordered lighter, estimated only outlined. */
   .actual { background: var(--forest); } .committed { background: color-mix(in srgb, var(--forest) 58%, var(--canvas)); } .estimated { background: color-mix(in srgb, var(--forest) 16%, var(--canvas)); box-shadow: inset 0 0 0 1.5px var(--forest); }
-  .worth { background: var(--well); box-shadow: var(--pressed), inset 0 0 0 1px var(--line); }
+  .worth { background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
   ol { margin-top: 14px; } ol > li { padding: 18px 0 6px; border-bottom: 1px solid var(--line); }
   .line { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 24px; } .line strong { font-variant-numeric: tabular-nums; } .loss { color: var(--danger); }
   .span { position: relative; height: 26px; margin: 10px 0 8px; } .span > .worth { position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-mark); }

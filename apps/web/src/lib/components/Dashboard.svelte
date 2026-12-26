@@ -103,8 +103,8 @@
   {#if later}<p class="quiet">Der nächste Einsatz ist {dayWord(dayOf(later.starts_at), today).replace(/^(?=\p{Lu}|\d)/u, 'am ')} um {clockText(later.starts_at)} Uhr: <a class="text-link" href={`/assignments/${later.id}`}>{later.title || 'Einsatz'}</a></p>{/if}{/snippet}
 
 <div class="page-heading dashboard-heading" data-tour="today-heading">
-  <div><h1>{greeting(now)}{firstName ? `, ${firstName}` : ''}.</h1><p class="standing">{@render standing(sentence)}</p></div>
-  <div class="page-heading-actions"><time datetime={today}><span class="weekday">{fullDate(now).split(' ')[0]}</span>{' '}{fullDate(now).split(' ').slice(1).join(' ')}</time>{#if !fresh}<a class="btn" class:field-entry={field} href={entry.href}>{entry.label}</a>{/if}</div>
+  <div><time datetime={today}>{fullDate(now)}</time><h1>{greeting(now)}{firstName ? `, ${firstName}` : ''}.</h1><p class="standing">{@render standing(sentence)}</p></div>
+  {#if !fresh}<div class="page-heading-actions"><a class="btn" href={entry.href}>{entry.label}</a></div>{/if}
 </div>
 {#if !data.connected}<div class="notice warning"><Icon name="alert"/><div class="notice-content"><div class="notice-title">Der Betriebsbestand ist noch nicht verbunden</div><p>Verbinden Sie die Datenbank und schließen Sie die einmalige Einrichtung ab. Bis dahin werden keine Geschäftsdaten oder Zahlen vorgetäuscht.</p>{#if can('admin')}<a class="text-link mt" href="/settings">Einrichtung prüfen</a>{/if}</div></div>{/if}
 {#each warnings.slice(0, 2) as warning}<a class="notice warning" href={warning.href || (can('reports') ? '/reports' : entry.href)}><Icon name="alert"/><div class="notice-content"><div class="notice-title">{typeof warning === 'string' ? warning : warning.title || warning.message || 'Datenqualität prüfen'}</div>{#if warning.description}<p>{warning.description}</p>{/if}</div></a>{/each}
@@ -156,29 +156,29 @@
 <footer class="data-stamp"><span>Stand {clockText(data.summary?.dataAsOf ?? now)} Uhr</span>{#if usage}<a class="text-link" href="/settings?tab=usage">KI-Verbrauch im {usageMonth(usage.period)}: {usage.totals.requests && usage.totals.missing_cost === usage.totals.requests ? 'Kosten noch offen' : `${usageAmount(usage.totals.cost)} geschätzt`} für {Number(usage.totals.requests) === 1 ? 'eine Anfrage' : `${usageCount(usage.totals.requests)} Anfragen`}</a>{/if}</footer>
 
 <style>
-  .dashboard-heading { align-items: flex-start; margin-bottom: 36px; }
-  h1 { font-size: var(--type-stage); line-height: 1.08; }
+  .dashboard-heading { align-items: flex-start; margin-bottom: 32px; }
+  h1 { font-size: var(--type-stage); line-height: 1.06; }
   /* The sentence is what a person reads first. It carries the way to everything it names. */
-  .standing { max-width: 46ch; margin-top: 12px; color: var(--ink); font-size: clamp(1.1875rem, 1.05rem + .55vw, 1.4375rem); line-height: 1.42; }
-  .standing a { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--forest) 55%, transparent); text-decoration-thickness: 2px; text-underline-offset: 5px; }
-  .dashboard-heading .page-heading-actions { flex-direction: column; align-items: flex-end; gap: 16px; padding-top: 8px; }
-  time { color: var(--muted); font-size: 1.0625rem; }
-  .day { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; gap: 48px 64px; }
+  .standing { max-width: 46ch; margin-top: 12px; color: var(--muted); font-size: clamp(1.125rem, 1rem + .5vw, 1.375rem); line-height: 1.42; }
+  .standing a { color: var(--ink); font-weight: 600; }
+  .dashboard-heading .page-heading-actions { align-self: flex-end; }
+  time { display: block; margin-bottom: 4px; color: var(--muted); font-weight: 500; }
+  .day { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; gap: 24px; }
   /* The side runs along both sections of the main column; on the phone it follows the first one. */
   .side { grid-area: 1 / 2 / 3 / 3; }
   .day.single { grid-template-columns: minmax(0, 860px); }
-  .beside, .column { display: grid; gap: 44px; min-width: 0; }
-  .halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 48px 64px; margin-top: 48px; }
-  .leading { margin-bottom: 52px; }
-  .day + :global(.panel) { margin-top: 52px; }
-  .field-day { display: grid; gap: 44px; }
-  .field-day .beside { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; gap: 40px 64px; }
-  @media (min-width: 1181px) { .slim:has(.beside > *) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; gap: 44px 56px; } .slim .beside { grid-template-columns: minmax(0, 1fr); } }
+  .beside, .column { display: grid; gap: 20px; min-width: 0; }
+  .halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; margin-top: 24px; }
+  .leading { margin-bottom: 24px; }
+  .day + :global(.panel) { margin-top: 24px; }
+  .field-day { display: grid; gap: 24px; }
+  .field-day .beside { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; gap: 24px; }
+  @media (min-width: 1181px) { .slim:has(.beside > *) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; gap: 24px; } .slim .beside { grid-template-columns: minmax(0, 1fr); } }
   .slim:not(:has(.beside > *)) { max-width: 900px; }
   .idle { display: grid; justify-items: start; gap: 18px; }
-  .quiet { padding: 18px 0 4px; }
+  .quiet { padding: 10px 0 4px; }
   .lines, .tray { margin: 0; padding: 0; list-style: none; }
-  .lines li { border-bottom: 1px solid var(--line-soft); }
+  .lines li + li { border-top: 1px solid var(--line-soft); }
   .lines a, .plain, .tray a { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 10px 0; }
   .lines a > span:not(.when):not(:global(.record-image)):not(:global(.status)), .plain > span:first-child, .tray a > span:not(.when):not(:global(.record-image)) { display: grid; flex: 1; min-width: 0; }
   .lines strong, .tray strong { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
@@ -188,32 +188,29 @@
   .when.late { color: var(--danger); font-weight: 600; }
   /* Work without a date lies in the tray beside the lanes until someone takes it out. */
   .tray { display: grid; gap: 8px; margin-top: 14px; padding: 10px; }
-  .tray a { min-height: 62px; padding: 8px 14px; border-radius: 6px; background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  .tray a { min-height: 62px; padding: 8px 14px; border-radius: 10px; background: var(--surface-raised); box-shadow: var(--contact); }
   .starts { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 16px; }
-  .amount { font-family: var(--font-display); font-size: 1.25rem; font-stretch: 104%; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .amount { font-size: 1.25rem; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .data-stamp { justify-content: space-between; gap: 6px 24px; }
   .data-stamp .text-link { color: var(--muted); font-size: inherit; font-weight: 400; }
   @media (hover: hover) {
-    .standing a:hover { color: var(--forest); text-decoration-color: currentColor; }
+    .standing a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
     .lines a:hover strong { color: var(--forest); }
     .tray a:hover { background: color-mix(in srgb, var(--surface-raised) 92%, var(--ink)); }
   }
-  @media (max-width: 1180px) { .day, .halves { gap: 44px 40px; } }
   @media (max-width: 1000px) { .day, .day.single, .halves { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } .side { grid-area: auto; } }
   @media (max-width: 760px) {
-    .dashboard-heading { flex-direction: column; gap: 14px; margin-bottom: 24px; }
-    .dashboard-heading .page-heading-actions { flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 8px 16px; width: 100%; padding: 0; }
-    .dashboard-heading .page-heading-actions .btn { flex: 0 1 auto; width: auto; }
-    .weekday { display: none; }
+    .dashboard-heading { margin-bottom: 28px; }
+    /* The groups below already lead there, and the bar at the bottom does too. */
+    .dashboard-heading .page-heading-actions { display: none; }
     .pictured a { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; }
     .pictured a > :global(:last-child) { grid-column: 2; justify-self: start; text-align: left; }
     .tray a { flex-wrap: wrap; }
     .tray a > span:not(.when):not(:global(.record-image)) { flex-basis: 60%; }
-    time { order: -1; }
-    .field-entry { display: none; }
     .standing { margin-top: 8px; }
-    .beside, .column, .field-day { gap: 34px; }
-    .halves { margin-top: 34px; }
-    .leading { margin-bottom: 34px; }
+    .day, .halves, .beside, .column, .field-day { gap: 20px; }
+    .halves { margin-top: 20px; }
+    .leading { margin-bottom: 20px; }
+    .day + :global(.panel) { margin-top: 20px; }
   }
 </style>

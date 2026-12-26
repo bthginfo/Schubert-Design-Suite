@@ -129,17 +129,17 @@
   .scale i:last-child { transform: translateX(-100%); }
   .people { display: grid; gap: 2px; max-height: min(38vh, 380px); padding: 4px; overflow: auto; margin: 0 -4px; }
   .candidate { display: grid; grid-template-columns: 24px var(--name) minmax(0, 1fr); align-items: center; gap: 0 12px; min-height: 56px; padding: 6px 12px; border-radius: var(--radius-control); cursor: pointer; }
-  .candidate.chosen { background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  .candidate.chosen { background: var(--surface-raised); box-shadow: var(--contact); }
   .candidate input { width: 20px; height: 20px; margin: 0; accent-color: var(--forest); }
   .candidate strong { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
   .candidate small { display: block; color: var(--muted); line-height: 1.35; font-variant-numeric: tabular-nums; }
   .candidate:has(:focus-visible) { outline: 2px solid var(--forest); outline-offset: 1px; }
   .candidate input:focus-visible { outline: 0; }
-  .strip { position: relative; height: 34px; border-radius: 6px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 11%, transparent) 0 1px, transparent 1px calc(100% / var(--hours))), var(--well); box-shadow: var(--pressed); overflow: hidden; }
+  .strip { position: relative; height: 34px; border-radius: 6px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 11%, transparent) 0 1px, transparent 1px calc(100% / var(--hours))), var(--well); overflow: hidden; }
   .strip i { position: absolute; inset-block: 4px; border-radius: 4px; }
   .strip .away { inset: 0; border-radius: 0; background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 18%, transparent) 0 4px, transparent 4px 9px); }
   .strip .away.asked { background: none; box-shadow: inset 0 0 0 1.5px var(--field-edge); border-radius: 6px; }
-  .strip .taken { background: light-dark(var(--surface-raised), color-mix(in srgb, var(--surface-raised), var(--ink) 18%)); box-shadow: var(--bevel), var(--contact), 0 0 0 1px var(--line); }
+  .strip .taken { background: light-dark(var(--surface-raised), color-mix(in srgb, var(--surface-raised), var(--ink) 18%)); box-shadow: var(--contact), 0 0 0 1px var(--line); }
   .strip .here { inset-block: 2px; background: var(--forest); }
   .strip .here.clash { background: repeating-linear-gradient(-45deg, var(--danger) 0 5px, color-mix(in srgb, var(--danger) 55%, var(--paper)) 5px 10px); }
   .verdict { padding-top: 14px; border-top: 1px solid var(--line-soft); color: var(--ink); line-height: 1.5; font-variant-numeric: tabular-nums; }

@@ -47,7 +47,7 @@
         {#if includeContext&&snapshot}<details><summary>Mitgesendeten Kontext ansehen ({snapshot.steps.length} Schritte)</summary><p class="small">{snapshot.browser} · {snapshot.os} · {snapshot.viewport.width} × {snapshot.viewport.height} px</p><ol class="feedback-steps">{#each snapshot.steps as step}<li><span>{feedbackStepLabel(step)}</span><small>{step.age_seconds} s zuvor · {feedbackPage(step.page).label}</small></li>{/each}</ol>{#if !snapshot.steps.length}<p class="small">Noch keine vorherigen Schritte erfasst.</p>{/if}<p class="field-help">Seite: {source.path}. App-Version: {snapshot.client_release.slice(0,12)}. Erfasste Fehler enthalten nur Fehlercode und technische Vorgangsnummer.</p></details>{/if}
       </div>
     </div>
-    <footer>{#if error}<div id="feedback-send-error" tabindex="-1" class="notice error" role="alert">{error}</div>{/if}<button class="btn" type="button" onclick={close} disabled={busy}>Für später schließen</button><button class="btn primary" disabled={busy||message.trim().length<5}>{busy?'Wird gesendet …':'Feedback senden'}<Icon name="arrow" size={16}/></button></footer>
+    <footer>{#if error}<div id="feedback-send-error" tabindex="-1" class="notice error" role="alert">{error}</div>{/if}<button class="btn" type="button" onclick={close} disabled={busy}>Für später schließen</button><button class="btn primary" disabled={busy||message.trim().length<5}>{busy?'Wird gesendet …':'Feedback senden'}<Icon name="chevron" size={16}/></button></footer>
   </form>{/if}
 </dialog>
 

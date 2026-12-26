@@ -36,7 +36,7 @@
 </aside>
 <style>
   .preview { position: relative; overflow: hidden auto; overscroll-behavior: contain; }
-  .close { position: absolute; top: 10px; right: 10px; z-index: 2; background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  .close { position: absolute; top: 10px; right: 10px; z-index: 2; background: var(--surface-raised); box-shadow: var(--contact); }
   .body { display: grid; gap: 18px; padding: 20px; }
   .head.bare { display: flex; align-items: center; gap: 12px; padding-right: 44px; }
   .head.bare :global(.person.s) { margin-inline: 0; }

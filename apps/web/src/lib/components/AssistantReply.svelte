@@ -154,7 +154,7 @@
     padding: 16px;
     border-radius: var(--radius-control);
     background: var(--well);
-    box-shadow: var(--pressed);
+   
   }
   h4 {
     font-size: 1rem;

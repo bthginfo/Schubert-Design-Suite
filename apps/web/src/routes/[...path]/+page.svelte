@@ -172,13 +172,15 @@
           {:else if areas.length>1&&!standalone&&(compact||phone)}<SectionNavigation items={areas} active={slug} label={activeGroup.label} short={activeGroup.short}/>
           {:else}<a class="topbar-brand brand-name" href="/" title="Zur Tagesübersicht">SCHUBERT</a>{/if}
         </div>
+        {#if data.summary?.trainingMode&&(phone||!mounted)}<a class="training-chip" href="/help?from=test" title="Beispieldaten zum Ausprobieren. Hinweise zum Testen öffnen." aria-label="Testbetrieb: Beispieldaten für den Test, Hinweise öffnen">Test<span class="rest">betrieb</span></a>{/if}
+        <div class="topbar-tools">
         <WorkspaceSearch {data} {groups} {hrefOf}/>
         <div class="top-actions">
-          {#if data.summary?.trainingMode&&(phone||!mounted)}<a class="training-chip" href="/help?from=test" title="Beispieldaten zum Ausprobieren. Hinweise zum Testen öffnen." aria-label="Testbetrieb: Beispieldaten für den Test, Hinweise öffnen">Test<span class="rest">betrieb</span></a>{/if}
           {#if data.view!=='time'}<ActiveTime {data}/>{/if}
           {#if !online}<span class="online-indicator" role="status"><span class="online-dot"></span>Ohne Netz</span>{/if}
           <a class="icon-button desktop-only" href={'/help?from='+encodeURIComponent(slug)+(slug==='settings'&&page.url.searchParams.get('tab')?'&tab='+encodeURIComponent(page.url.searchParams.get('tab')!):'')} aria-label="Hilfe zu dieser Seite" title="Hilfe zu dieser Seite"><Icon name="help"/></a>
           {#if canRead('tasks')}<a class="icon-button" class:notification-link={!!data.summary?.unreadNotifications} href="/notifications" aria-label="Mitteilungen öffnen" title="Mitteilungen"><Icon name="bell"/></a>{/if}
+        </div>
         </div>
       </header>
       <main id="main-content" class="page-content">

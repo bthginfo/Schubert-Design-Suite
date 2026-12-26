@@ -76,7 +76,7 @@
 
 <style>
   .workbench-panel, .workbench-drawer { box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface-raised); color: var(--ink); }
-  .workbench-panel { position: absolute; top: 4px; z-index: 4; max-width: calc(100% - 24px); max-height: calc(100% - 4px - var(--dock, 84px)); overflow: hidden; border-radius: var(--radius-panel); box-shadow: var(--bevel), var(--cast); animation: sheet-in var(--move) var(--ease); }
+  .workbench-panel { position: absolute; top: 4px; z-index: 4; max-width: calc(100% - 24px); max-height: calc(100% - 4px - var(--dock, 84px)); overflow: hidden; border-radius: var(--radius-panel); box-shadow: var(--cast); animation: sheet-in var(--move) var(--ease); }
   .workbench-panel[data-workbench-side=left] { left: 12px; --from: -18px; }
   .workbench-panel[data-workbench-side=right] { right: 12px; --from: 18px; }
   @keyframes sheet-in { from { opacity: 0; transform: translateX(var(--from)); } }

@@ -90,15 +90,15 @@
   </div>
 </section>
 <style>
-  .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px 40px; padding: 28px 30px 30px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--cast); }
+  .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px 40px; padding: 28px 30px 30px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--cast); }
   .field.pictured { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: 1fr auto; padding: 20px 30px 26px 20px; }
   /* The backdrop of the picture runs on, so the sheet has no empty corner beside a long description. */
-  .picture { grid-row: 1 / 3; display: grid; align-content: center; overflow: hidden; border-radius: var(--radius-control); background: light-dark(#e2dfda, #3d413e); }
+  .picture { grid-row: 1 / 3; display: grid; align-content: center; overflow: hidden; border-radius: var(--radius-control); background: light-dark(#ececf0, #2e2e33); }
   h2 { font-size: var(--type-record); line-height: 1.15; overflow-wrap: anywhere; }
   .for { margin-top: 6px; font-size: var(--type-card); }
   dl { display: grid; gap: 0; margin: 22px 0 0; }
   dl div { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 14px; padding: 10px 0; border-top: 1px solid var(--line-soft); }
-  dl div:last-child { border-bottom: 1px solid var(--line-soft); }
+  dl div:first-child { border-top: 0; }
   dt { color: var(--muted); }
   dd { margin: 0; font-size: var(--type-card); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.4; overflow-wrap: anywhere; }
   .ways { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
@@ -113,10 +113,10 @@
   @media (max-width: 1000px) { .field.pictured { grid-template-columns: minmax(0, 1fr); padding: 16px 20px 22px; } .picture { grid-row: auto; margin-inline: -4px; } }
   /* On the phone the buttons stay under the thumb while the rest moves. */
   @media (max-width: 760px) {
-    .field, .field.pictured { gap: 16px; margin-inline: -8px; padding: 14px 16px 0; }
-    .picture { margin: 0 -4px; }
+    .field, .field.pictured { gap: 20px; padding: 20px 20px 10px; }
+    .picture { margin: 0 -8px; }
     dl { margin-top: 14px; } dl div { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
-    .actions { position: sticky; bottom: calc(65px + env(safe-area-inset-bottom)); z-index: 5; margin-inline: -16px; padding: 10px 12px 12px; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-panel) var(--radius-panel); background: var(--surface-raised); }
+    .actions { position: sticky; bottom: var(--bar-room); z-index: 25; margin-inline: -10px; padding: 7px; border-radius: 36px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
     .said:empty { display: none; }
     /* A long word such as „Weiterarbeiten“ takes the room it needs instead of breaking inside the word. */
     .buttons { grid-auto-columns: minmax(min-content, 1fr); }

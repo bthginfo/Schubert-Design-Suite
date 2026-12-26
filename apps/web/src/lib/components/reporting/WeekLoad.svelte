@@ -33,7 +33,7 @@
   b { position: absolute; bottom: 100%; left: 50%; padding-bottom: 5px; color: var(--ink); font-weight: 600; line-height: 1.2; white-space: nowrap; translate: -50% 0; } b.late { color: var(--danger); }
   .stand { position: relative; display: block; height: 108px; }
   i { position: absolute; bottom: 0; left: 50%; display: block; width: min(34px, 62%); translate: -50% 0; }
-  .slot { border-radius: var(--radius-mark) var(--radius-mark) 0 0; background: var(--well); box-shadow: var(--pressed), inset 0 0 0 1px var(--line); }
+  .slot { border-radius: var(--radius-mark) var(--radius-mark) 0 0; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
   .fill { width: min(22px, 40%); border-radius: 3px 3px 0 0; background: var(--forest); } .fill.unclear { background: color-mix(in srgb, var(--muted) 70%, var(--canvas)); }
   .over { width: min(22px, 40%); border-radius: 3px 3px 0 0; background: var(--danger); box-shadow: 0 2px 0 var(--canvas); }
   .date { display: block; padding-top: 9px; font-size: var(--type-note); font-variant-numeric: tabular-nums; white-space: nowrap; }

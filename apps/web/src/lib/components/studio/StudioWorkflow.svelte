@@ -16,11 +16,10 @@
 
 <style>
   .planning-steps { display: flex; align-items: center; justify-content: center; min-width: 0; }
-  button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 6px 12px; border-radius: var(--radius-control); color: var(--muted); font-size: 1rem; font-weight: 500; line-height: 1.3; white-space: nowrap; transition: color var(--move-fast) var(--ease), background var(--move-fast) var(--ease); }
-  /* The chosen step is pressed into the bench, like a chosen register in a record. */
-  .current { background: var(--well); box-shadow: var(--pressed); color: var(--ink); font-weight: 600; }
+  button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 6px 14px; border-radius: 22px; color: var(--muted); font-size: 1rem; font-weight: 500; line-height: 1.3; white-space: nowrap; transition: color var(--move-fast) var(--ease), background var(--move-fast) var(--ease); }
+  .current { background: var(--well); color: var(--ink); font-weight: 600; }
   button:focus-visible { outline: 2px solid var(--forest); outline-offset: -1px; }
-  .open-points { min-width: 20px; padding: 0 5px; border-radius: var(--radius-mark); background: var(--warning-wash); color: var(--warning); font-size: var(--type-note); font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+  .open-points { min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--warning-wash); color: var(--warning); font-size: var(--type-note); font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
   .step-short { display: none; }
   @media (hover: hover) { button:not(.current):hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); } }
   @container heading (max-width: 1170px) {

@@ -57,7 +57,7 @@
   async function begin(event:SubmitEvent){event.preventDefault();if(!name.trim())name=suggested;await tick();onstart(method==='dimensions'?values:null);}
 </script>
 
-<section class="studio-entry" aria-labelledby="{uid}-title">
+<section class="studio-entry" id="neue-planung" aria-labelledby="{uid}-title">
   <header class="entry-intro">
     <h2 id="{uid}-title">Was möchten Sie planen?</h2>
     <div class="entry-types" data-tour="studio-types">
@@ -119,7 +119,7 @@
         <label>{kind==='memorial'?'Grabstätte':'Objekt / Baustelle'}<ReferencePicker id="planning-project-object" reference={kind==='memorial'?'graves':'sites'} value={kind==='memorial'?gravePlotId:siteId} initial={kind==='memorial'?(lookups?.grave_plots??[]):(lookups?.sites??[])} parentId={customer?.id??(customerId||undefined)} onchange={id=>{if(kind==='memorial')gravePlotId=id;else siteId=id;}}/></label></div></details>
       <div class="begin">
         <div class="start-method" role="group" aria-label="Wie möchten Sie beginnen?"><button type="button" aria-pressed={method==='dimensions'} onclick={()=>method='dimensions'}>Mit Maßen</button><button type="button" aria-pressed={method==='source'} onclick={()=>method='source'}>Mit Plan / Foto</button></div>
-        <button class="btn primary large" type="submit" disabled={creating||!canEdit}>{creating?'Wird angelegt …':'Planung beginnen'}{#if !creating}<Icon name="arrow" size={18}/>{/if}</button>
+        <button class="btn primary large" type="submit" disabled={creating||!canEdit}>{creating?'Wird angelegt …':'Planung beginnen'}{#if !creating}<Icon name="chevron" size={16}/>{/if}</button>
       </div>
       <p class="start-hint">{[method==='source'?'Maße tragen Sie später am Bild ein.':values.complete?`${kind==='memorial'?'Der Stein':isRoom?'Der Raum':'Die Platte'} liegt danach mit diesen Maßen im Plan.`:needed.some(key=>m[key].trim())?'Fehlende Maße fragt das Studio im nächsten Schritt ab.':'',kind==='room_plan'?'Die Modelle sind Beispiele, Ihre Planung beginnt leer.':''].filter(Boolean).join(' ')}</p>
     </div>
@@ -127,12 +127,12 @@
 </section>
 
 <style>
-  .studio-entry { container: entry / inline-size; margin-bottom: 40px; }
+  .studio-entry { scroll-margin-top: calc(var(--topbar) + 12px); container: entry / inline-size; margin-bottom: 40px; }
   .entry-intro { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 20px; }
-  .entry-types { display: flex; gap: 4px; padding: 4px; border-radius: var(--radius-panel); background: var(--well); box-shadow: var(--pressed); }
+  .entry-types { display: flex; gap: 4px; padding: 4px; border-radius: var(--radius-panel); background: var(--well); }
   .entry-types button { min-height: 52px; padding: 6px 18px; border-radius: var(--radius-control); color: var(--muted); font-weight: 600; line-height: 1.3; text-align: left; }
   .entry-types small { display: block; font-weight: 400; }
-  .entry-types button[aria-pressed=true], .start-method button[aria-pressed=true] { background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); color: var(--ink); }
+  .entry-types button[aria-pressed=true], .start-method button[aria-pressed=true] { background: var(--surface-raised); box-shadow: var(--contact); color: var(--ink); }
   .project-form { display: grid; grid-template: 'sheet shelf' auto 'sheet details' 1fr / minmax(360px, 5fr) minmax(0, 8fr); gap: 20px 36px; align-items: start; }
   .shelf { grid-area: shelf; } .sheet-side { grid-area: sheet; } .details { grid-area: details; }
   fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -154,7 +154,7 @@
   .room_plan .blank img { position: absolute; inset: 6px 6px 34px; width: calc(100% - 12px); height: calc(100% - 40px); object-fit: contain; object-position: 50% 60%; }
 
   /* The sheet stays white in dark mode, like every sheet in the studio. */
-  .sheet { position: relative; aspect-ratio: var(--ratio); border-radius: 3px; background: #fcfbf9; box-shadow: var(--bevel), var(--cast); color-scheme: light; color: var(--ink); }
+  .sheet { position: relative; aspect-ratio: var(--ratio); border-radius: 3px; background: #fcfcfd; box-shadow: var(--cast); color-scheme: light; color: var(--ink); }
   .sheet :global(.plan-image) { transition: none; }
   .dims { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .dims path { fill: none; stroke: #5b605d; stroke-width: 1px; vector-effect: non-scaling-stroke; }
@@ -201,7 +201,7 @@
   .project-associations summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; font-weight: 550; } .project-associations summary span { color: var(--muted); font-weight: 400; }
   .project-associations > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 16px; padding: 4px 0 18px; } .project-associations label { display: grid; gap: 6px; min-width: 0; font-weight: 550; }
   .begin { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
-  .start-method { display: flex; gap: 4px; padding: 4px; border-radius: var(--radius-panel); background: var(--well); box-shadow: var(--pressed); }
+  .start-method { display: flex; gap: 4px; padding: 4px; border-radius: var(--radius-panel); background: var(--well); }
   .start-method button { min-height: 48px; padding: 6px 16px; border-radius: var(--radius-control); color: var(--muted); font-weight: 550; }
   .begin .btn { flex: 1 1 220px; max-width: 320px; }
   .start-hint { margin-top: 12px; font-size: var(--type-note); }

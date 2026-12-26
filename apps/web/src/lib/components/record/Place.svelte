@@ -9,7 +9,7 @@
   const checkDay=$derived(cemetery?.checkBy?String(cemetery.checkBy).slice(0,10):''),stale=$derived(!!checkDay&&daysUntil(checkDay,today)<0);
   const web=$derived(cemetery?.source&&/^https?:\/\//i.test(cemetery.source)?cemetery.source:null),call=$derived(String(person?.phone??'').replace(/[^+\d]/g,''));
 </script>
-<section class="place" aria-labelledby={uid}>
+<section class="panel place" aria-labelledby={uid}>
   <header class="panel-header"><h2 id={uid}>Ort und Kontakt</h2></header>
   {#if cemetery||grave||place.site}<div class="spot">
     {#if cemetery}<p class="lead">{#if place.readable.cemeteries}<a href={'/cemeteries/'+cemetery.id}>{cemetery.name}</a>{:else}{cemetery.name}{/if}</p>{#if cemetery.city}<p>{cemetery.city}</p>{/if}{/if}
@@ -31,12 +31,14 @@
 <style>
   p { color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
   .lead { color: var(--ink); font-weight: 600; } .lead a { color: inherit; } .lead ~ .lead { margin-top: 8px; }
-  .spot, .person { padding: 13px 0; border-bottom: 1px solid var(--line-soft); }
+  .spot, .person { padding: 6px 0 14px; }
+  .person { border-top: 1px solid var(--line-soft); padding-top: 14px; }
   .rules { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
   .rules li { display: flex; align-items: baseline; gap: 9px; white-space: normal; line-height: 1.5; } .rules .status-dot { position: relative; top: .5px; }
-  .nothing { padding: 13px 0; border-bottom: 1px solid var(--line-soft); }
+  .nothing { padding: 0 0 12px; }
   .fill { display: flex; flex-wrap: wrap; gap: 0 20px; } .fill button { min-height: 44px; }
-  .reach a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); color: var(--ink); overflow-wrap: anywhere; }
-  .reach a :global(svg) { flex: none; color: var(--muted); }
+  .reach a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--line-soft); color: var(--ink); overflow-wrap: anywhere; }
+  .reach a:last-child { margin-bottom: -10px; }
+  .reach a :global(svg) { flex: none; color: var(--forest); }
   @media (hover: hover) { .lead a:hover, .reach a:hover { color: var(--forest); text-decoration: underline; } }
 </style>

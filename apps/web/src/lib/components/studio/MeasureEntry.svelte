@@ -38,7 +38,7 @@
 </div>
 
 <style>
-  .measure-entry { position: absolute; z-index: 6; display: grid; gap: 3px; box-sizing: border-box; width: 172px; padding: 8px 10px 10px; border-radius: var(--radius-panel); background: var(--surface-raised); color: var(--ink); box-shadow: var(--bevel), var(--cast); animation: entry-in var(--move-fast) var(--ease); }
+  .measure-entry { position: absolute; z-index: 6; display: grid; gap: 3px; box-sizing: border-box; width: 172px; padding: 8px 10px 10px; border-radius: var(--radius-panel); background: var(--surface-raised); color: var(--ink); box-shadow: var(--cast); animation: entry-in var(--move-fast) var(--ease); }
   .measure-entry:has(p) { width: 272px; }
   @keyframes entry-in { from { opacity: 0; } }
   label { color: var(--muted); font-size: var(--type-note); line-height: 1.3; }

@@ -21,7 +21,7 @@
   const tones: Record<string, string> = { inner: 'rgb(20 24 22 / .12)', dark: '#26282a', metal: '#b9bdbd', light: '#fff4d6', glass: '#a9c6cd', line: 'none' };
   const line = $derived(selected ? '#24594a' : shape.demolition ? '#a4472f' : shape.kind === 'opening' ? '#55524b' : '#6d6b63');
   const dash = $derived(!shape.erase && (shape.secondary || shape.estimated || shape.demolition || shape.kind === 'clearance') ? `${px * 5} ${px * 4}` : undefined);
-  const fill = $derived(shape.erase ? '#f3f0ea' : !shape.closed || shape.secondary || shape.kind === 'clearance' || shape.kind === 'machining' ? 'none' : shape.demolition ? 'rgb(164 71 47 / .07)' : shape.kind === 'wall' ? (view === 'top' ? '#514e47' : '#dedad2') : shape.kind === 'room' ? '#f3f0ea' : shape.kind === 'catalog_object' ? '#dcdad3' : '#dedbd2');
+  const fill = $derived(shape.erase ? '#fbfbfc' : !shape.closed || shape.secondary || shape.kind === 'clearance' || shape.kind === 'machining' ? 'none' : shape.demolition ? 'rgb(164 71 47 / .07)' : shape.kind === 'wall' ? (view === 'top' ? '#4b4b50' : '#dddde1') : shape.kind === 'room' ? '#fbfbfc' : shape.kind === 'catalog_object' ? '#dbdbe0' : '#dddde1');
 </script>
 
 {#if stone && look}
@@ -33,7 +33,7 @@
   <path {d} fill="transparent" stroke="none" stroke-width={px * 1.1}/>
   <g transform="matrix({symbols.frame.at.join(' ')})" pointer-events="none">{#each symbols.parts as part}<path d={part.d} fill={part.tone === 'body' ? objectColor(symbols.frame.shape, symbols.frame.color) : tones[part.tone]} stroke="#3b3a34" stroke-opacity=".6" stroke-width={px * 1.05}/>{/each}</g>
 {:else}
-  <path {d} fill={fill} fill-rule="evenodd" stroke={shape.erase ? '#f3f0ea' : shape.kind === 'wall' && view === 'top' && !shape.secondary && !shape.demolition ? '#514e47' : shape.kind === 'room' ? 'none' : line} stroke-width={px * (shape.erase ? 2 : selected || shape.kind === 'opening' ? 1.8 : 1.15)} stroke-dasharray={dash} stroke-linejoin="round"/>
+  <path {d} fill={fill} fill-rule="evenodd" stroke={shape.erase ? '#fbfbfc' : shape.kind === 'wall' && view === 'top' && !shape.secondary && !shape.demolition ? '#4b4b50' : shape.kind === 'room' ? 'none' : line} stroke-width={px * (shape.erase ? 2 : selected || shape.kind === 'opening' ? 1.8 : 1.15)} stroke-dasharray={dash} stroke-linejoin="round"/>
 {/if}
 {#if joints}<path class="tile-joints" d={joints} fill="none" stroke="#4a4a44" stroke-opacity=".55" stroke-width={px * 1.05} pointer-events="none"/>{/if}
 {#if selected && !shape.secondary && !shape.erase}

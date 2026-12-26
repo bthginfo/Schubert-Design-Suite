@@ -42,7 +42,7 @@
   .choice { display: grid; gap: 14px; min-width: 0; }
   h3 { font-size: var(--type-card); font-weight: 600; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 236px), 1fr)); gap: 10px; }
-  .tile { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 76px; padding: 12px 40px 12px 14px; border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); line-height: 1.35; cursor: pointer; transition: box-shadow var(--move-fast) var(--ease); }
+  .tile { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 76px; padding: 12px 40px 12px 14px; border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: var(--contact); line-height: 1.35; cursor: pointer; transition: box-shadow var(--move-fast) var(--ease); }
   .tile:not(:has(.picture)) { padding-left: 18px; }
   .tile input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .picture { flex: none; }

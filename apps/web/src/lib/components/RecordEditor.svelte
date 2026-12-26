@@ -1682,7 +1682,7 @@
   .modal :global(.document-totals :is(strong, span, dt, p)) { font-size: 1rem; } .modal :global(.document-totals dd) { font-size: var(--type-section); letter-spacing: 0; }
 
   .problems { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; } .problems button { min-height: 32px; font-weight: 600; }
-  .discard-confirmation { margin-bottom: 26px; padding: 20px 22px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--cast); }
+  .discard-confirmation { margin-bottom: 26px; padding: 20px 22px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--cast); }
   .discard-confirmation h3 { margin: 0 0 6px; font-size: var(--type-card); }
   .discard-confirmation p { margin: 0 0 16px; font-size: 1rem; line-height: 1.55; }
   .discard-confirmation:focus { outline: 2px solid var(--forest); outline-offset: 3px; }

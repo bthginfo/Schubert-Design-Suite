@@ -43,12 +43,12 @@
 </section>
 
 <style>
-  .plan-changes { padding: 1.1rem 1.3rem 1.2rem; margin-bottom: 1.1rem; border-left: 4px solid var(--warning); }
+  .plan-changes { margin-bottom: 24px; }
   .plan-changes-head { display: flex; gap: .7rem; color: var(--warning); }
   .plan-changes-head h2 { font-size: 1.0625rem; margin: 0; color: var(--ink); }
   .plan-changes-head p { margin: .2rem 0 0; color: var(--muted); }
   ul { list-style: none; margin: .9rem 0 0; padding: 0; }
-  li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .2rem .8rem; padding: .55rem 0; border-top: 1px solid var(--line); }
+  li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .2rem .8rem; padding: .7rem 0; border-top: 1px solid var(--line-soft); }
   .plan-changes-kind { color: var(--muted); font-size: .875rem; line-height: 1.6; }
   .plan-changes-what { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem 1rem; min-width: 0; overflow-wrap: anywhere; }
   .plan-changes-what strong { font-weight: 600; }

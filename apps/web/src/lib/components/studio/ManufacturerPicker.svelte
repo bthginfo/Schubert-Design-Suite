@@ -68,12 +68,12 @@
 
 <style>
   .finder { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 12px; margin: -8px -24px -8px; padding: 8px 24px 14px; background: var(--paper); border-bottom: 1px solid var(--line-soft); }
-  .tray { display: inline-flex; gap: 2px; padding: 3px; border-radius: calc(var(--radius-control) + 2px); background: var(--well); box-shadow: var(--pressed); }
+  .tray { display: inline-flex; gap: 2px; padding: 3px; border-radius: calc(var(--radius-control) + 2px); background: var(--well); }
   .tray button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 16px; border-radius: var(--radius-control); color: var(--muted); font-size: 1rem; font-weight: 500; }
-  .tray button[aria-pressed=true] { background: var(--surface-raised); color: var(--ink); font-weight: 600; box-shadow: var(--bevel), var(--contact); }
+  .tray button[aria-pressed=true] { background: var(--surface-raised); color: var(--ink); font-weight: 600; box-shadow: var(--contact); }
   @media (hover: hover) { .tray button[aria-pressed=false]:hover { color: var(--ink); } }
   form { display: flex; flex: 1 1 320px; gap: 8px; min-width: 0; }
-  .find { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); box-shadow: var(--pressed); color: var(--muted); }
+  .find { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); color: var(--muted); }
   .find > :global(svg) { flex: none; }
   .find input { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 1rem; text-overflow: ellipsis; } .find:focus-within { border-color: var(--forest); outline: 2px solid var(--forest); outline-offset: 1px; }
   form .btn { min-height: 48px; }

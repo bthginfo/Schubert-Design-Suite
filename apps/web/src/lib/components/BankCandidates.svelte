@@ -21,9 +21,9 @@
 
 <style>
   .bank-candidates { margin-bottom: 24px; } h3 { font-size: var(--type-card); font-weight: 600; } p { margin-top: 2px; color: var(--muted); line-height: 1.5; } .notice { margin: 12px 0; }
-  ul { display: grid; gap: 6px; margin: 14px 0 0; padding: 6px; border-radius: var(--radius-panel); background: var(--well); box-shadow: var(--pressed); list-style: none; }
+  ul { display: grid; gap: 6px; margin: 14px 0 0; padding: 6px; border-radius: var(--radius-panel); background: var(--well); list-style: none; }
   button { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; width: 100%; min-height: 64px; padding: 10px 14px 10px 12px; border: 0; border-radius: var(--radius-control); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-  button[aria-pressed='true'] { background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  button[aria-pressed='true'] { background: var(--surface-raised); box-shadow: var(--contact); }
   .mark { display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--field-edge); border-radius: 50%; background: var(--input-surface); color: var(--on-accent); } [aria-pressed='true'] .mark { border-color: var(--forest); background: var(--forest); }
   .what { display: grid; min-width: 0; line-height: 1.45; overflow-wrap: anywhere; } .what strong { font-weight: 600; } .what > span { color: var(--muted); font-size: var(--type-note); } .amount { font-weight: 600; font-variant-numeric: tabular-nums; }
   @media (hover: hover) { button:not([aria-pressed='true']):hover { background: color-mix(in srgb, var(--surface-raised) 55%, transparent); } }

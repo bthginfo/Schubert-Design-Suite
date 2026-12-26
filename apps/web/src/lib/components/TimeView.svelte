@@ -26,6 +26,7 @@
 
   let {data}: {data: AppData} = $props();
   const approves = $derived(!!data.context?.permissions.includes('time.approve')), reviewing = $derived(page.url.searchParams.get('tab') === 'review' && approves);
+  const waitingReviews = $derived((data.related?.review_submissions?.length ?? 0) + (data.related?.review_corrections?.length ?? 0));
   let timer = $state<LocalTimeState | null>(null), receipts = $state<LocalReceipt[]>([]), now = $state(Date.now()), ready = $state(false), online = $state(true), storagePersistent = $state(false);
   let busy = $state(false), syncing = $state(false), error = $state(''), problem = $state(''), notice = $state(''), syncIssue = $state('');
   let orderId = $state(''), activity = $state('Allgemeines'), switching = $state(false), submitting = $state(false), submittedAt = $state<Record<string, string>>({});
@@ -218,13 +219,13 @@
 
 <div class="time-view">
   <div class="page-heading" data-tour="time-heading"><h1>{reviewing ? 'Teamzeiten prüfen' : 'Meine Arbeitszeit'}</h1>{#if !reviewing}<div class="page-heading-actions"><button class="btn" type="button" aria-label="Zeit nachtragen" onclick={() => openManual(data.summary?.manualAssignment ?? null)}><Icon name="plus" size={16}/><span class="tail"><span class="wide">Zeit&nbsp;</span>nachtragen</span></button></div>{/if}</div>
-  {#if approves}<nav class="tabs" aria-label="Arbeitszeitbereiche"><a class="tab" class:active={!reviewing} aria-current={reviewing ? undefined : 'page'} href="/time">Meine Arbeitszeit</a><a class="tab" class:active={reviewing} aria-current={reviewing ? 'page' : undefined} href="/time?tab=review">Teamzeiten prüfen <span class="count">{(data.related?.review_submissions?.length ?? 0) + (data.related?.review_corrections?.length ?? 0)}</span></a></nav>{/if}
+  {#if approves}<nav class="tabs" aria-label="Arbeitszeitbereiche"><a class="tab" class:active={!reviewing} aria-current={reviewing ? undefined : 'page'} href="/time">Meine Arbeitszeit</a><a class="tab" class:active={reviewing} aria-current={reviewing ? 'page' : undefined} href="/time?tab=review">Teamzeiten prüfen{#if waitingReviews} <span class="count">{waitingReviews}</span>{/if}</a></nav>{/if}
   {#if error}<div class="notice error" role="alert"><Icon name="alert"/><div>{error}</div></div>{/if}
   {#if notice}<div class="notice info" role="status"><Icon name={pending.length ? 'clock' : 'check'}/><div>{notice}</div></div>{/if}
   {#if reviewing}<TimeReview {data}/>
   {:else}
     {#if data.connected && data.context?.employeeId === null}<div class="notice warning"><Icon name="users"/><div>Ihr Zugang gehört noch zu keiner Person im Team. Bitten Sie die Verwaltung um die Zuordnung. Was Sie hier erfassen, bleibt bis dahin auf diesem Gerät.</div></div>{/if}
-    <section class="timer-hero" class:quiet={!running} aria-labelledby="timer-title" bind:this={stage}>
+    <section class="panel timer-hero" class:quiet={!running} aria-labelledby="timer-title" bind:this={stage}>
       <div class="watch">
         <h2 id="timer-title"><span class="status {resting ? 'warning' : running ? 'info' : finished ? 'success' : ''}"><span class="status-dot"></span></span>{!ready ? 'Ihre Zeit wird geladen' : running ? resting ? `Pause seit ${clockTime(phase, clockDay)}` : `Arbeit läuft seit ${clockTime(timer!.started_at, today)}` : finished ? `Feierabend um ${clockTime(timer!.finished_at, today)}` : 'Noch nicht gestartet'}</h2>
         <p class="readout" role="timer" aria-live="off" aria-label={`${Math.floor(worked.work / 3600)} Stunden ${Math.floor(worked.work % 3600 / 60)} Minuten Arbeitszeit ${clockDay === today ? 'heute' : 'seit gestern'}`}>{Math.floor(worked.work / 3600)}:{String(Math.floor(worked.work % 3600 / 60)).padStart(2, '0')}{#if running && !resting}<span>{String(worked.work % 60).padStart(2, '0')}</span>{/if}</p>
@@ -248,12 +249,12 @@
       </div>
     </section>
 
-    <section class="day" aria-labelledby="day-title">
+    <section class="panel day" aria-labelledby="day-title">
       <header>
         <div class="stepper"><button class="icon-button" type="button" aria-label="Einen Tag zurück" onclick={() => show(shiftDay(day, -1))}><Icon name="chevron" size={20} style="rotate:180deg"/></button><button class="icon-button" type="button" aria-label="Einen Tag vor" disabled={day >= today} onclick={() => show(shiftDay(day, 1))}><Icon name="chevron" size={20}/></button></div>
         <h2 id="day-title">{dayName}</h2>
         {#if lines.length}<p class="totals"><strong>{hoursText(totals.work)}</strong> Arbeit, {durationText(totals.rest)} Pause</p>{/if}
-        <input id="time-day" type="date" aria-label="Tag auswählen" max={today} bind:value={day} onchange={() => show(day)}/>
+        <span class="date"><Icon name="calendar" size={20}/><input id="time-day" type="date" aria-label="Tag auswählen" max={today} bind:value={day} onchange={() => show(day)}/></span>
       </header>
       <DayBand {data} {day} recordings={ofDay} {now} {today} name={piece => orderName(piece.orderId)} onpick={(id, piece) => correct(id, {piece})} onedge={(id, edge, instant) => correct(id, {edge, instant})} ongap={(from, to) => openManual({day, from: wall.format(from), to: wall.format(to)})}/>
       {#if lines.length}<PieceList {data} pieces={lines} {day} {now} pictures={false} onpick={(id, piece) => correct(id, {piece})} ongap={(from, to) => openManual({day, from: wall.format(from), to: wall.format(to)})}/>
@@ -301,15 +302,15 @@
 </div></div>{/if}
 
 <style>
-  .timer-hero { display: grid; grid-template: 'watch beside' auto 'actions beside' 1fr / minmax(0, 1fr) minmax(0, 1.05fr); gap: 26px clamp(28px, 5vw, 72px); padding: 14px 0 44px; }
+  .timer-hero { display: grid; grid-template: 'watch beside' auto 'actions beside' 1fr / minmax(0, 1fr) minmax(0, 1.05fr); gap: 26px clamp(28px, 5vw, 72px); margin-bottom: 24px; padding: 32px; }
   .watch { grid-area: watch; min-width: 0; }
   .beside { grid-area: beside; min-width: 0; }
-  .watch h2 { display: flex; align-items: center; gap: 4px; font-size: var(--type-section); font-weight: 600; }
+  .watch h2 { display: flex; align-items: center; gap: 9px; font-size: var(--type-section); font-weight: 600; }
   .watch h2 .status { padding: 0; }
   /* The one large number of the page. It grows while work runs and rests with the person. */
-  .readout { display: flex; align-items: baseline; margin: 6px 0 2px -.04em; color: var(--ink); font-family: var(--font-display); font-size: clamp(6rem, 3.4rem + 6.4vw, 9.5rem); font-stretch: 104%; font-variant-numeric: tabular-nums; font-weight: 560; letter-spacing: -.045em; line-height: 1; }
+  .readout { display: flex; align-items: baseline; margin: 6px 0 2px -.04em; color: var(--ink); font-size: clamp(5.5rem, 3.2rem + 5.4vw, 8.5rem); font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -.045em; line-height: 1; }
   .readout span { margin-left: .32em; color: var(--muted); font-size: .26em; font-weight: 500; letter-spacing: 0; }
-  .quiet .readout { color: color-mix(in srgb, var(--ink) 62%, var(--canvas)); }
+  .quiet .readout { color: color-mix(in srgb, var(--ink) 62%, var(--surface-raised)); }
   .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 20px; font-size: var(--type-card); font-variant-numeric: tabular-nums; }
   .facts strong { color: var(--ink); font-size: var(--type-section); font-weight: 600; }
   .saved { display: inline-flex; align-items: center; gap: 6px; font-size: var(--type-note); }
@@ -319,26 +320,28 @@
   .big { min-height: 72px; padding-inline: 20px; font-size: 1.125rem; }
   .big.primary { flex: 1 1 140px; }
   .job { display: grid; gap: 14px; color: var(--ink); }
-  .plan { display: block; overflow: hidden; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--cast); }
+  .plan { display: block; overflow: hidden; border-radius: 16px; background: var(--surface-raised); box-shadow: var(--contact); }
   .about strong { display: block; font-size: var(--type-record); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
   .about span { color: var(--muted); font-size: var(--type-card); }
   .about .text-link { display: flex; min-height: 44px; }
   .job:not(:has(.plan)) { align-content: center; height: 100%; padding-left: clamp(0px, 3vw, 40px); border-left: 1px solid var(--line); }
-  .day { margin-bottom: 52px; }
+  .day { margin-bottom: 24px; }
   .day header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-  .day h2 { font-size: var(--type-list); }
+  .day h2 { font-size: var(--type-record); letter-spacing: -.024em; }
   .stepper { display: flex; margin-left: -12px; }
   .totals { font-size: var(--type-card); font-variant-numeric: tabular-nums; }
   .totals strong { color: var(--ink); }
-  .day header input { width: 168px; min-height: 44px; margin-left: auto; padding: 8px 12px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); box-shadow: var(--pressed); color: inherit; font: inherit; }
+  .day header input { width: 168px; min-height: 44px; margin-left: auto; padding: 8px 12px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); color: inherit; font: inherit; }
+  .date { display: contents; } .date > :global(svg) { display: none; }
   .nothing { padding: 18px 0 4px; }
   .day footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px 20px; padding: 18px 0 6px; }
   .day footer > p, .stand { flex: 1 1 300px; }
   .stand p { margin-top: 4px; }
   .stand .status { white-space: normal; }
-  .further { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 52px clamp(28px, 5vw, 72px); }
+  .further { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 24px; }
   dl { margin: 0; }
-  dl div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+  dl div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; }
+  dl div + div { border-top: 1px solid var(--line-soft); }
   dt { color: var(--muted); }
   dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
   dd.missing { color: var(--muted); font-weight: 400; }
@@ -347,12 +350,13 @@
   .submit .notice { margin: 0; }
   .sum { font-size: var(--type-card); font-variant-numeric: tabular-nums; } .sum strong { color: var(--ink); font-size: var(--type-list); }
   @media (max-width: 1080px) { .further { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 900px) { .timer-hero { grid-template: 'watch' 'beside' 'actions' / minmax(0, 1fr); gap: 20px; padding: 4px 0 30px; } .plan { max-width: 520px; } .job:not(:has(.plan)) { height: auto; padding: 0; border: 0; } }
+  @media (max-width: 900px) { .timer-hero { grid-template: 'watch' 'beside' 'actions' / minmax(0, 1fr); gap: 20px; padding: 24px; } .plan { max-width: 520px; } .job:not(:has(.plan)) { height: auto; padding: 0; border: 0; } }
   @media (max-width: 760px) {
-    .page-heading { flex-wrap: nowrap; align-items: center; gap: 12px; margin-bottom: 8px; }
-    .page-heading h1 { font-size: 1.375rem; }
+    .timer-hero { margin-bottom: 20px; padding: 20px; } .day { margin-bottom: 20px; }
+    .page-heading { align-items: center; gap: 10px; margin-bottom: 18px; }
+    .page-heading h1 { flex: 1 1 auto; font-size: 1.5rem; overflow-wrap: break-word; }
     .page-heading-actions { width: auto; }
-    .page-heading-actions .btn { gap: 6px; padding-inline: 12px; }
+    .page-heading-actions .btn { gap: 6px; min-height: 44px; padding-inline: 13px 16px; border-radius: 22px; }
     .page-heading-actions .wide { display: none; }
     .page-heading-actions .tail::first-letter { text-transform: uppercase; }
     .page-heading-actions .tail { display: inline-block; }
@@ -361,10 +365,15 @@
     .job:not(:has(.plan)) { grid-template-columns: minmax(0, 1fr); }
     .about strong { font-size: var(--type-section); }
     /* The buttons stay under the thumb as long as the clock is in view. */
-    .timer-actions { position: sticky; bottom: calc(65px + env(safe-area-inset-bottom)); z-index: 5; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 0 -16px; padding: 10px 12px 12px; border-top: 1px solid var(--line); background: var(--canvas); }
-    .big { flex-direction: column; gap: 6px; min-height: 96px; padding: 10px 6px; font-size: 1.0625rem; line-height: 1.25; }
-    .day header input { width: 100%; margin: 4px 0 0; }
+    .timer-actions { position: sticky; bottom: var(--bar-room); z-index: 25; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; margin: 0 -10px -10px; padding: 7px; border-radius: 36px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
+    .big { flex-direction: column; gap: 6px; min-height: 96px; padding: 10px 6px; font-size: 1.0625rem; line-height: 1.25; overflow-wrap: break-word; hyphens: manual; white-space: normal; }
+    /* One line for the day with its steps; the calendar opens behind the symbol. */
+    .day header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 0; margin-bottom: 14px; }
+    .day h2 { order: -1; font-size: var(--type-section); } .stepper { margin: 0; } .totals { grid-column: 1 / -1; }
+    .date { position: relative; display: grid; place-items: center; order: -1; width: 44px; height: 44px; border-radius: 50%; color: var(--muted); } .date > :global(svg) { display: block; }
+    .date:focus-within { outline: 3px solid var(--forest); outline-offset: -3px; }
+    .day .date input { position: absolute; inset: 0; width: 44px; min-height: 44px; margin: 0; padding: 0; opacity: 0; cursor: pointer; } .day .date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; }
     .day footer .btn { width: 100%; }
-    .further { gap: 40px; }
+    .further { gap: 20px; }
   }
 </style>

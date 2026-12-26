@@ -90,7 +90,7 @@
   .buttons { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
   .big { min-height: 72px; padding-inline: 14px; font-size: 1.125rem; }
   @media (max-width: 760px) {
-    .field-clock { position: sticky; bottom: calc(65px + env(safe-area-inset-bottom)); z-index: 5; margin-inline: -16px; padding: 10px 12px 12px; border-top: 1px solid var(--line); background: var(--canvas); }
+    .field-clock { position: sticky; bottom: var(--bar-room); z-index: 25; margin-inline: -6px; padding: 7px; border-radius: 36px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
     .said { min-height: 0; margin: 0 4px 8px; }
     .said:empty { display: none; } .problem { margin-inline: 4px; }
     /* A long word such as „Weiterarbeiten“ takes the room it needs instead of breaking inside the word. */

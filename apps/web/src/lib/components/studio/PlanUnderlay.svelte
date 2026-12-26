@@ -47,7 +47,7 @@
   </g>
   {#each bodies as body (body.id)}{@const look = looks.get(body.id)}
     <g transform={moving?.ids.includes(body.id) ? `translate(${moving.dx} ${-moving.dy})` : undefined}>
-      <path d={body.all} fill={look ? `url(#look-${body.id})` : '#cfccc5'} stroke={look ? `url(#look-${body.id})` : '#cfccc5'} stroke-width={pixelScale * .8} stroke-linejoin="round"/>
+      <path d={body.all} fill={look ? `url(#look-${body.id})` : '#cdcdd2'} stroke={look ? `url(#look-${body.id})` : '#cdcdd2'} stroke-width={pixelScale * .8} stroke-linejoin="round"/>
       {#if look?.pale}<path d={body.all} fill="#e8e8e6" fill-opacity={look.pale}/>{/if}
       {#each body.sides as side (side.shade)}{#if side.shade}<path d={side.d} fill={side.shade < 0 ? '#0b0d0c' : '#fff'} fill-opacity={Math.abs(side.shade) / (side.shade < 0 ? 100 : 130)}/>{/if}{/each}
       {#if !body.sides.length}<path d={body.all} fill="url(#plan-matt)" stroke="#4a4a44" stroke-width={pixelScale * .9} stroke-opacity=".6"/>{/if}
@@ -56,7 +56,7 @@
 </g>
 
 <style>
-  .paper { fill: light-dark(transparent, #ebe8e2); }
+  .paper { fill: light-dark(transparent, #eaeaee); }
   /* Beyond the sheet lies the dark bench, where a warm shadow would glow. */
   .far { fill: light-dark(#1c1a15, #0d0e0d); stroke: light-dark(#1c1a15, #0d0e0d); }
   .shade { transition: opacity var(--move-fast, 160ms) var(--ease, ease-out); }

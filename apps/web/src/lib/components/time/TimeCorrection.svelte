@@ -99,7 +99,7 @@
   .step { position: relative; }
   /* The band of the day, stood upright: work is a bar, a pause leaves the groove open. */
   .body { position: relative; margin: 4px 0 4px 22px; padding-left: 26px; }
-  .body::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 8px; border-radius: 4px; background: var(--well); box-shadow: var(--pressed); }
+  .body::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 8px; border-radius: 4px; background: var(--well); }
   .work .body::before { background: var(--forest); box-shadow: inset 1px 1px 0 rgb(255 255 255 / .22); }
   .name { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 10px; border-radius: var(--radius-control); text-align: left; line-height: 1.35; }
   .name > span:first-child { flex: 1; min-width: 0; }
@@ -112,7 +112,7 @@
   .more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 6px 10px 16px; }
   .ways { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
   .edge { display: flex; align-items: center; gap: 4px; }
-  .edge input { width: 112px; min-height: 48px; padding: 8px 10px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); box-shadow: var(--pressed); color: inherit; font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+  .edge input { width: 112px; min-height: 48px; padding: 8px 10px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); color: inherit; font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
   .edge input::-webkit-calendar-picker-indicator { display: none; }
   .wrong input { border-color: var(--danger); }
   .step-button { display: grid; place-items: center; flex: none; width: 44px; height: 48px; border-radius: var(--radius-control); color: var(--muted); }

@@ -87,7 +87,7 @@
         {#if mode === 'day'}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
           <ul class="track" data-person={person.id} style:--lines={lines} onpointermove={event => point(event, person.id)} onpointerleave={() => hint = null} onclick={event => { if (event.target === event.currentTarget && hint?.person === person.id) oncreate?.({day, employeeId: person.id, from: hint.from, to: hint.to}); }}>
-            {#if away}<li class="away" class:asked={away.status !== 'approved'}><span>{away.status === 'approved' ? 'Abwesend' : 'Abwesenheit beantragt'}</span></li>{/if}
+            {#if away}<li class="away" class:asked={away.status !== 'approved'}><span lang="de">{away.status === 'approved' ? 'Abwesend' : 'Abwesenheit beantragt'}</span></li>{/if}
             {#if hint?.person === person.id && !held}<li class="hint" aria-hidden="true" style:left={`${share(hint.from)}%`} style:width={`${share(hint.to) - share(hint.from)}%`}>{brief(hint.from)}–{brief(hint.to)}</li>{/if}
             {#each items as item (item.id)}<li class="place" style:left={`${share(item.from)}%`} style:width={`${share(item.to) - share(item.from)}%`} style:--line={line.get(item.id)}>
               <ShiftBlock assignment={item.assignment} context={contexts.get(item.id)} picture={pictures[contexts.get(item.id)?.plan_id]} time={when(item)} from={item.before ? '' : brief(slotOf(item.assignment).start.minutes)} state={states[item.assignment.status]} overlap={overlaps.has(item.id)} held={held === item.id} blocked={held === item.id && blocked} saving={!!saving[item.id]} resizable={!item.after} {help} {onassign} {ongrab} {onstretch} {onkey}/>
@@ -108,7 +108,7 @@
 
 <style>
   .frame { container: board / inline-size; min-width: 0; }
-  .lanes { --who: 184px; --groove: color-mix(in srgb, var(--well) 62%, transparent); --lit: color-mix(in srgb, var(--surface-raised) 66%, var(--canvas)); position: relative; isolation: isolate; min-width: 0; }
+  .lanes { --who: 184px; --groove: var(--surface-raised); --lit: color-mix(in srgb, var(--surface-raised) 72%, var(--canvas)); position: relative; isolation: isolate; min-width: 0; }
   .axis { position: sticky; top: var(--topbar); z-index: 5; display: grid; grid-template-columns: var(--who) minmax(0, 1fr); background: var(--canvas); }
   .hours { position: relative; height: 34px; color: var(--muted); font-size: var(--type-note); font-variant-numeric: tabular-nums; }
   .hours span { position: absolute; bottom: 7px; transform: translateX(-50%); }
@@ -117,17 +117,17 @@
   .day-heads, .days, .days ul, .shaft { display: grid; grid-template-columns: var(--columns); }
   .day-head { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: baseline; gap: 0 7px; min-width: 0; min-height: 52px; padding: 10px 4px 8px 8px; border-radius: var(--radius-control); text-align: left; }
   .day-head .name { color: var(--muted); }
-  .day-head .date { font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .day-head .date { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .day-head.weekend .date { color: var(--muted); }
-  .day-head.today .name { color: var(--bronze); font-weight: 600; }
+  .day-head.today .name { color: var(--forest); font-weight: 600; }
   .day-head.today { background: var(--lit); border-radius: var(--radius-control) var(--radius-control) 0 0; }
-  .day-head.today .date { color: var(--bronze); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+  .day-head.today .date { min-width: 34px; margin-block: -3px; padding: 3px 6px; border-radius: 17px; background: var(--forest); color: var(--on-accent); font-size: 1.125rem; text-align: center; }
   .holiday { flex: 1 1 100%; color: var(--muted); font-size: var(--type-note); line-height: 1.3; hyphens: manual; }
   /* The window lights the current day, from its name down through every lane. */
   .shaft { position: absolute; z-index: -1; inset: 0 0 0 var(--who); pointer-events: none; }
   .shaft i { border-radius: var(--radius-control); background: var(--lit); }
-  .team { padding: 22px 0 8px; font-size: 1rem; font-weight: 600; }
-  .lane { display: grid; grid-template-columns: var(--who) minmax(0, 1fr); align-items: stretch; margin-bottom: 6px; }
+  .team { padding: 26px 0 12px; font-size: 1rem; font-weight: 600; }
+  .lane { display: grid; grid-template-columns: var(--who) minmax(0, 1fr); align-items: stretch; margin-bottom: 8px; }
   .who { position: relative; display: grid; align-content: center; min-width: 0; padding: 6px 44px 6px 0; }
   .who h4 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
   .who p { font-size: var(--type-note); line-height: 1.35; font-variant-numeric: tabular-nums; }
@@ -135,22 +135,22 @@
   .track, .days ul { margin: 0; padding: 0; list-style: none; }
   .track, .days { user-select: none; -webkit-user-select: none; }
   /* The groove. Its hour marks are cut in, so an empty stretch reads as free time. */
-  .track { position: relative; min-height: 54px; height: calc(var(--lines) * 104px + 6px); border-radius: var(--radius-control); background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 11%, transparent) 0 1px, transparent 1px calc(100% / var(--hours))), var(--groove); box-shadow: var(--pressed); cursor: copy; }
+  .track { position: relative; min-height: 54px; height: calc(var(--lines) * 104px + 6px); border-radius: var(--radius-control); background: repeating-linear-gradient(90deg, var(--line-soft) 0 1px, transparent 1px calc(100% / var(--hours))), var(--groove); cursor: copy; }
   .lane.empty .track { height: 54px; }
   .place { position: absolute; z-index: 2; top: calc(var(--line) * 104px + 4px); height: 104px; min-width: 44px; padding: 0 1px 6px 2px; }
-  .days { position: relative; min-height: 54px; border-radius: var(--radius-control); background: var(--groove); box-shadow: var(--pressed); }
+  .days { position: relative; min-height: 54px; border-radius: var(--radius-control); background: var(--groove); }
   .cell { grid-row: 1; cursor: copy; }
-  .cell + .cell { border-left: 1px solid color-mix(in srgb, var(--ink) 11%, transparent); }
-  .cell.off { background: color-mix(in srgb, var(--well) 70%, transparent); }
+  .cell + .cell { border-left: 1px solid var(--line-soft); }
+  .cell.off { background: color-mix(in srgb, var(--wash) 46%, transparent); }
   .days ul { grid-column: 1 / -1; grid-row: 1; grid-auto-flow: row dense; align-content: start; gap: 4px 0; padding: 4px 0 5px; min-height: 54px; pointer-events: none; }
   .days li { min-width: 0; min-height: 88px; padding: 0 3px 0 4px; pointer-events: auto; }
   .away { display: flex; align-items: center; justify-content: center; border-radius: inherit; background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 13%, transparent) 0 4px, transparent 4px 10px); color: var(--muted); font-size: var(--type-note); pointer-events: none; }
-  .away > span { padding: 1px 8px; border-radius: var(--radius-mark); background: var(--canvas); overflow-wrap: anywhere; text-align: center; line-height: 1.3; }
+  .away > span { padding: 1px 8px; border-radius: var(--radius-mark); background: var(--surface-raised); overflow-wrap: anywhere; text-align: center; line-height: 1.3; }
   .away.asked { background: none; }
   .away.asked > span { padding-inline: 0; background: none; }
   .track .away { position: absolute; inset: 0; justify-content: flex-start; padding-left: 14px; }
   .cell .away { height: 100%; align-items: flex-end; padding: 6px 4px; }
-  .hint { position: absolute; inset-block: 5px; display: grid; place-content: start; padding: 6px 10px; border: 1.5px dashed var(--field-edge); border-radius: 6px; color: var(--muted); font-size: var(--type-note); pointer-events: none; font-variant-numeric: tabular-nums; }
+  .hint { position: absolute; inset-block: 5px; display: grid; place-content: start; padding: 6px 10px; border: 1.5px dashed var(--field-edge); border-radius: 10px; color: var(--muted); font-size: var(--type-note); pointer-events: none; font-variant-numeric: tabular-nums; }
   /* The present lies on the groove and under the work. */
   .now { position: absolute; z-index: 1; inset-block: 34px 0; left: calc(var(--who) + (100% - var(--who)) * var(--at)); width: 2px; margin-left: -1px; background: var(--bronze); pointer-events: none; }
   .hours b { position: absolute; bottom: 3px; transform: translateX(-50%); padding: 3px 7px; border-radius: var(--radius-mark); background: var(--canvas); color: var(--bronze); font-weight: 600; }

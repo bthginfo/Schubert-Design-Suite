@@ -25,12 +25,12 @@
   {:else if door.href}<a class="btn {['act','stop'].includes(step.kind)?'primary':''}" href={door.href}>{door.label}<Icon name="chevron" size={17}/></a>{/if}
 </section>
 <style>
-  .order-next { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 16px 18px 16px 20px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  .order-next { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 20px 22px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--surface-shadow); }
   .order-next > .status { align-self: start; padding-top: 8px; }
   .act .status-dot { background: transparent; box-shadow: inset 0 0 0 2.4px var(--forest); }
   h2 { font-size: var(--type-section); line-height: 1.3; overflow-wrap: anywhere; }
   p { margin-top: 2px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
   .owner { display: flex; flex-wrap: wrap; gap: 0 20px; } .late { color: var(--danger); }
   .order-next.done { padding-inline: 0; background: none; box-shadow: none; }
-  @media (max-width: 760px) { .order-next { grid-template-columns: auto minmax(0, 1fr); padding: 14px 16px 16px; } .order-next > .btn { grid-column: 1 / -1; margin-top: 10px; } }
+  @media (max-width: 760px) { .order-next { grid-template-columns: auto minmax(0, 1fr); padding: 18px 20px 20px; } .order-next > .btn { grid-column: 1 / -1; margin-top: 14px; } }
 </style>

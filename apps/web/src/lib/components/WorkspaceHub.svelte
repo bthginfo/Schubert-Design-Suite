@@ -39,7 +39,7 @@
 
   <section aria-labelledby={money.length ? 'hub-lists' : undefined} aria-label={money.length ? undefined : 'Listen'}>
     {#if money.length}<h2 id="hub-lists">Alle Listen</h2>{/if}
-    <ul class="hub-list">
+    <ul class="panel hub-list">
       <!-- The whole line opens the list; a state inside it opens the same list, already filtered. -->
       {#each cards as card, index (card.slug)}<li class={index < 2 ? 'hub-card' : 'hub-row'}>
         <span class="sign" aria-hidden="true"><Icon name={card.icon} size={22}/></span>
@@ -65,10 +65,10 @@
 
 <style>
   h2 { margin-bottom: 14px; font-size: var(--type-section); }
-  .hub-list { margin: 0; padding: 0; border-top: 1px solid var(--line); list-style: none; }
-  .hub-list > li { position: relative; display: grid; grid-template-columns: 22px minmax(220px, 1fr) minmax(0, 1.35fr) 18px; align-items: center; gap: 6px 20px; min-height: 76px; margin-inline: -12px; padding: 12px; border-radius: var(--radius-control); }
+  .hub-list { margin: 0; padding-block: 8px; list-style: none; }
+  .hub-list > li { position: relative; display: grid; grid-template-columns: 22px minmax(220px, 1fr) minmax(0, 1.35fr) 18px; align-items: center; gap: 6px 20px; min-height: 76px; margin-inline: -12px; padding: 12px; border-radius: 16px; }
   .hub-list > li + li::before { content: ''; position: absolute; inset: 0 12px auto; height: 1px; background: var(--line-soft); }
-  .sign, .go { display: grid; color: var(--muted); }
+  .sign, .go { display: grid; color: var(--muted); } .sign { color: var(--forest); }
   .copy { min-width: 0; } .copy p { color: var(--muted); font-size: var(--type-note); line-height: 1.45; }
   .whole { font-size: var(--type-card); font-weight: 600; overflow-wrap: anywhere; } .whole::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-control); } .whole:focus-visible { outline: none; } .whole:focus-visible::after { outline: 2px solid var(--forest); outline-offset: -2px; }
   .hub-states { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 2px 8px; margin: 0; padding: 0; list-style: none; } .hub-states li:only-child { grid-column: 1 / -1; justify-self: start; }
@@ -81,10 +81,10 @@
   .hub-directory nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; }
   .hub-directory nav a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; border-bottom: 1px solid var(--line-soft); overflow-wrap: anywhere; } .hub-directory nav a > :global(svg) { flex: none; color: var(--muted); }
   .hub-customer-link { display: flex; width: fit-content; min-height: 48px; margin-top: 16px; }
-  @media (hover: hover) { .hub-list > li:hover { background: var(--accent-wash); } .hub-list > li:hover .whole, .hub-directory nav a:hover { color: var(--forest); } .hub-states a:hover { background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); } .hub-states a:hover span { color: var(--ink); } }
+  @media (hover: hover) { .hub-list > li:hover { background: var(--accent-wash); } .hub-list > li:hover .whole, .hub-directory nav a:hover { color: var(--forest); } .hub-states a:hover { background: var(--surface-raised); box-shadow: var(--contact); } .hub-states a:hover span { color: var(--ink); } }
   @media (max-width: 1000px) { .hub-directory nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 760px) {
-    .hub-actions { width: 100%; } .hub-actions .btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; } .hub-actions .btn > :global(svg) { display: none; }
+    .hub-actions { width: 100%; } .hub-actions .btn { flex: 1 1 auto; justify-content: center; padding-inline: 12px; white-space: nowrap; } .hub-actions .btn > :global(svg) { display: none; }
     .hub-list > li { grid-template-columns: 22px minmax(0, 1fr) 18px; align-items: start; gap: 4px 14px; padding-block: 14px 10px; } .sign { padding-top: 3px; } .go { grid-column: 3; grid-row: 1; padding-top: 5px; } .copy { grid-column: 2; grid-row: 1; }
     .hub-states, .amounts, .hub-list .none { grid-column: 2 / -1; } .hub-states { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); margin-left: -10px; } .hub-states a { padding-inline: 10px; } .amounts, .hub-list .none { padding: 4px 0; }
     .hub-directory nav { grid-template-columns: minmax(0, 1fr); }

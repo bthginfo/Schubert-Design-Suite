@@ -34,9 +34,9 @@
 </div>
 
 <style>
-  .shift { --row: 21px; position: relative; min-width: 0; height: 100%; border-radius: 6px; background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); color: var(--ink); cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform var(--move-fast) var(--ease); }
-  .shift::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; border-radius: 6px 0 0 6px; background: var(--forest); }
-  .open { container-type: inline-size; display: flex; gap: 10px; height: 100%; padding: 7px 10px 7px 14px; border-radius: 6px; line-height: var(--row); }
+  .shift { --row: 21px; position: relative; min-width: 0; height: 100%; border-radius: 11px; background: color-mix(in srgb, var(--forest) 13%, var(--surface-raised)); color: var(--ink); cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform var(--move-fast) var(--ease); }
+  .shift::before { content: ''; position: absolute; inset: 7px auto 7px 6px; width: 3px; border-radius: 2px; background: var(--forest); }
+  .open { container-type: inline-size; display: flex; gap: 10px; height: 100%; padding: 7px 10px 7px 16px; border-radius: 11px; line-height: var(--row); }
   .picture { display: none; flex: none; width: 64px; height: 48px; margin-top: 3px; }
   .picture :global(.plan-image) { width: 100%; height: 100%; }
   /* Whole lines only: what does not fit is left out, never cut through. */
@@ -48,21 +48,21 @@
   .about, .where { color: var(--muted); font-size: var(--type-note); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .word { color: var(--warning); font-size: var(--type-note); font-weight: 600; }
   .word.clash { color: var(--danger); }
-  .assign { position: absolute; top: 1px; right: 1px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 5px; color: var(--muted); }
+  .assign { position: absolute; top: 1px; right: 1px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--muted); }
   .assign::after { content: ''; position: absolute; inset: -5px -2px -5px -5px; }
-  .band { position: absolute; inset: auto 8px 6px 14px; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; }
-  .band i { position: absolute; inset-block: 0; min-width: 4px; border-radius: 2px; background: var(--muted); }
+  .band { position: absolute; inset: auto 8px 7px 16px; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; }
+  .band i { position: absolute; inset-block: 0; min-width: 4px; border-radius: 2px; background: var(--forest); }
   .shift:has(.band) .open { padding-bottom: 16px; }
   .stretch { position: absolute; inset: 0 -3px 0 auto; width: 14px; cursor: ew-resize; touch-action: none; }
   .stretch::after { content: ''; position: absolute; inset: 0; margin: auto 5px auto auto; width: 3px; height: 18px; border-radius: 2px; background: var(--field-edge); opacity: .55; }
   /* A draft is only chalked in: it lies flat until it is confirmed. */
-  .draft { background: color-mix(in srgb, var(--surface-raised) 62%, var(--well)); box-shadow: none; outline: 1.5px dashed var(--field-edge); outline-offset: -1.5px; }
+  .draft { background: var(--surface-raised); box-shadow: none; outline: 1.5px dashed var(--field-edge); outline-offset: -1.5px; }
   .draft::before { background: transparent; }
   .fixed { cursor: default; }
   .fixed::before { background: var(--field-edge); }
   .overlap::before, .blocked::before { background: var(--danger); }
   .overlap .open, .blocked .open { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--danger) 13%, transparent) 0 5px, transparent 5px 11px); }
-  .held { z-index: 6; cursor: grabbing; box-shadow: var(--bevel), var(--cast); transform: scale(1.02); outline: 2px solid var(--forest); outline-offset: 1px; background: var(--surface-raised); }
+  .held { z-index: 6; cursor: grabbing; box-shadow: var(--cast); transform: scale(1.02); outline: 2px solid var(--forest); outline-offset: 1px; background: var(--surface-raised); }
   .held.blocked { outline-color: var(--danger); }
   .saving { opacity: .72; cursor: progress; }
   .open:focus-visible { outline-offset: 1px; }

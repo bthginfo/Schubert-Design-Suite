@@ -36,17 +36,17 @@
   header { display: flex; align-items: center; gap: 8px; min-height: 44px; }
   h3 { font-size: 1rem; }
   header .icon-button { margin-left: auto; }
-  ul { display: grid; gap: 8px; margin: 0; padding: 8px; list-style: none; }
-  .work { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; align-content: space-between; border-radius: 6px; background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  .work a { grid-column: 1 / -1; display: flex; gap: 11px; padding: 11px 12px 4px; border-radius: 6px; }
+  ul { display: grid; gap: 10px; margin: 0; padding: 8px 0; list-style: none; }
+  .work { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; align-content: space-between; border-radius: 16px; background: var(--surface-raised); cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .work a { grid-column: 1 / -1; display: flex; gap: 11px; padding: 14px 16px 4px; border-radius: 16px; }
   .work a :global(.plan-image) { width: 64px; height: 48px; margin-top: 2px; }
   .work a > span:last-child { min-width: 0; }
   .work strong { display: block; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 10 4 4; }
   .for { display: block; color: var(--muted); font-size: var(--type-note); line-height: 1.4; overflow-wrap: anywhere; }
-  .work p { align-self: center; padding: 0 0 10px 12px; font-size: var(--type-note); line-height: 1.35; font-variant-numeric: tabular-nums; }
+  .work p { align-self: center; padding: 0 0 13px 16px; font-size: var(--type-note); line-height: 1.35; font-variant-numeric: tabular-nums; }
   .work p span { display: block; }
   .work .late { color: var(--danger); font-weight: 500; }
-  .assign { min-height: 44px; padding: 8px 14px; border-radius: 6px; color: var(--forest); font-weight: 600; }
+  .assign { min-height: 44px; padding: 8px 16px; border-radius: 16px; color: var(--forest); font-weight: 600; }
   .work.held { opacity: .45; }
   .none { padding: 10px 6px; color: var(--muted); font-size: 1rem; line-height: 1.5; }
   @media (hover: hover) { .work a:hover strong { color: var(--forest); } .assign:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); } }

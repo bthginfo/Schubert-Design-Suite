@@ -451,6 +451,9 @@
     {#if summaryText}<p>{summaryText}</p>{/if}
   {/snippet}
   {#snippet actions()}
+    <!-- On the road the phone calls and leads the way; at the desk both stand beside „Ort und Kontakt“. -->
+    {#if step && phoneNumber}<a class="btn reach-now" href={"tel:" + phoneNumber}><Icon name="phone" size={18} />Anrufen</a>{/if}
+    {#if step && data.summary?.place?.map}<a class="btn reach-now" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.summary.place.map)}`} target="_blank" rel="noreferrer"><Icon name="map" size={18} />Route</a>{/if}
     {#if module.slug === "dispatch"}<a class="btn" href={"/assignments/" + record.id}>Einsatzansicht öffnen</a>{/if}
     {#if editable}<button class="btn" onclick={() => (editor = true)}><Icon name="edit" size={16} />Bearbeiten</button>{:else if organize}<button class="btn beside" disabled={actionBusy} onclick={() => organize && perform(organize)}><Icon name="user" size={16} />{organize.label}</button>{/if}
     <MoreMenu items={menu} />
@@ -459,7 +462,7 @@
   {/snippet}
   {#snippet next()}
     {#if step}<NextStep {step} {door} busy={actionBusy} onaction={perform} />
-      {#if phoneNumber || data.summary?.place?.map}<p class="reach-now">{#if phoneNumber}<a class="btn" href={"tel:" + phoneNumber}><Icon name="phone" size={18} />Anrufen</a>{/if}{#if data.summary?.place?.map}<a class="btn" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.summary.place.map)}`} target="_blank" rel="noreferrer"><Icon name="map" size={18} />Route</a>{/if}</p>{/if}{/if}
+{/if}
   {/snippet}
 </RecordHead>
 {#each data.summary?.warnings || [] as warning}<div class="notice warning"><Icon name="alert" /><div>{typeof warning === "string" ? warning : warning.message}</div></div>{/each}
@@ -517,7 +520,7 @@
       <Related name="invoices" items={rows("invoices")} {data} {now} level={3} hrefOf={(item) => relationUrl("invoices", item)} create={create("invoices", "billing", "Rechnungsentwurf anlegen")} nothing="Noch keine Rechnung. Ein neuer Beleg bleibt Entwurf, bis Sie ihn ausdrücklich ausstellen." />
       {@render ways([rows("invoices").length ? listOf("invoices", "Rechnungen zu diesem Auftrag öffnen") : undefined])}
     {:else}
-      {#if isOrder}<section aria-labelledby="record-history"><header class="panel-header"><h2 id="record-history">Verlauf</h2></header>
+      {#if isOrder}<section class="panel" aria-labelledby="record-history"><header class="panel-header"><h2 id="record-history">Verlauf</h2></header>
         {#if permitted(data, "tasks") && record.status !== "cancelled"}<QuickNote target={{ order_id: record.id }} />{/if}
         <History entries={history} {now} onopen={open} /></section>
       {:else}
@@ -543,7 +546,7 @@
         {#if data.related?.stock_movements}<StockMovements items={data.related.stock_movements} {data} />{/if}
         {#each relations as [key, items] (key)}<Related name={key} {items} {data} {now} title={relationTitle(key)} hrefOf={(item) => relationUrl(key, item)} />{/each}
         {#if ["customers", "suppliers"].includes(module.slug) && (!areaAllowed("orders") || !areaAllowed("quotes"))}<p class="field-help">Hier erscheinen nur Vorgänge Ihrer freigegebenen Fachbereiche. Für weitere Angebote oder Aufträge benötigen Sie Leserechte.{#if permitted(data, "reports") || permitted(data, "reports.read")}{" "}<a class="text-link" href="/reports">Finanznachweise in der Auswertung</a>{/if}</p>{/if}
-        {#if !trace && history.length}<section aria-labelledby="record-history"><header class="panel-header"><h2 id="record-history">Verlauf</h2></header><History entries={history} {now} onopen={open} first={6} /></section>{/if}
+        {#if !trace && history.length}<section class="panel" aria-labelledby="record-history"><header class="panel-header"><h2 id="record-history">Verlauf</h2></header><History entries={history} {now} onopen={open} first={6} /></section>{/if}
       {/if}
     {/if}
   </div>
@@ -565,7 +568,7 @@
         <a class="btn full" data-sveltekit-reload download href={`/api/v1/documents/${record.id}/download`}><Icon name="download" size={16} />Original herunterladen</a>
       {:else}<p class="small mt">{["quarantine", "scanning", "pending"].includes(record.status) ? "Die Datei wird noch auf Schadsoftware geprüft. Danach lässt sie sich öffnen." : "Diese Datei lässt sich in ihrem jetzigen Stand nicht öffnen."}</p><button class="btn full mt" onclick={() => refreshAll()}>Prüfstand aktualisieren</button>{/if}</section>{/if}
     {#if module.slug !== "documents" && tab !== "documents"}<Shelf {documents} loaded={Array.isArray(data.related?.documents)} {data} {now} short onall={() => open("documents")} adding={permitted(data, "documents.upload")} />{/if}
-    {#if talks && tab !== "communication"}<p class="ways talk"><a class="text-link" href={address("communication")} onclick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); void open("communication"); }}><Icon name="chat" size={18} />Nachrichten und E-Mails</a></p>{/if}
+    {#if talks && tab !== "communication"}<p class="panel ways talk"><a class="text-link" href={address("communication")} onclick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); void open("communication"); }}><Icon name="chat" size={18} />Nachrichten und E-Mails</a></p>{/if}
     {#if permitted(data, "portal.publish") && ["customers", "quotes", "invoices", "orders", "documents", "deliveries", "acceptances", "change-orders"].includes(module.slug)}<PortalManagement {data} />{/if}
   </aside>{/if}
 </div>
@@ -575,26 +578,27 @@
 
 <style>
   .whose { color: var(--ink); font-size: var(--type-card); font-weight: 500; overflow-wrap: anywhere; }
-  .whose a { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .whose a { color: var(--forest); }
   .line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; }
   .line strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
   .late { color: var(--danger); }
-  .file-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+  .file-grid { grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; }
   .file-grid.single { grid-template-columns: minmax(0, 1fr); }
   .file-page { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: -6px; }
-  .file-page h2 { font-size: var(--type-list); font-stretch: 104%; line-height: 1.2; outline-offset: 6px; scroll-margin: 90px 0; }
+  .file-page h2 { font-size: var(--type-record); line-height: 1.2; outline-offset: 6px; scroll-margin: 90px 0; }
   .file-page p { margin-top: 4px; color: var(--muted); }
   .file-page .btn { flex: none; }
   .ways { display: flex; flex-wrap: wrap; gap: 0 24px; } .ways .text-link { min-height: 44px; }
-  .talk { border-block: 1px solid var(--line-soft); }
-  .states { margin: 0; } .states > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 11px 0; border-bottom: 1px solid var(--line-soft); }
+  .talk { padding-block: 8px; }
+  .states { margin: 0; } .states > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 12px 0; }
+  .states > div + div { border-top: 1px solid var(--line-soft); }
   .states dt { color: var(--muted); } .states dd { margin: 0; }
   .report > summary { width: max-content; list-style: none; } .report > summary::-webkit-details-marker { display: none; }
   @media (max-width: 760px) { .report > summary { width: 100%; } }
-  .reach-now { display: none; }
+  @media (min-width: 761px) { .reach-now { display: none; } }
   @media (max-width: 760px) { .beside { display: none; } }
-  @media (hover: hover) { .whose a:hover { color: var(--forest); text-decoration-color: currentColor; } }
-  @media (max-width: 1180px) { .file-grid { grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; } }
+  @media (hover: hover) { .whose a:hover { text-decoration: underline; } }
+  @media (max-width: 1180px) { .file-grid { grid-template-columns: minmax(0, 1fr) 310px; gap: 20px; } }
   @media (max-width: 1000px) { .file-grid { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 760px) { .reach-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 10px; } .file-page h2 { font-size: 1.5rem; } }
+  @media (max-width: 760px) { .file-page h2 { font-size: 1.5rem; } }
 </style>

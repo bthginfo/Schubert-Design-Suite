@@ -48,7 +48,7 @@
 </dialog>
 
 <style>
-  .stage-dialog { width: min(1240px, calc(100vw - 48px)); max-width: none; max-height: min(840px, calc(100dvh - 40px)); padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-dialog); background: var(--paper); color: var(--ink); box-shadow: var(--bevel), var(--overlay-shadow); font-size: 1rem; line-height: 1.5; }
+  .stage-dialog { width: min(1240px, calc(100vw - 48px)); max-width: none; max-height: min(840px, calc(100dvh - 40px)); padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-dialog); background: var(--paper); color: var(--ink); box-shadow: var(--overlay-shadow); font-size: 1rem; line-height: 1.5; }
   .stage-dialog[open] { display: flex; flex-direction: column; animation: dialog-in var(--move) var(--ease); }
   .stage-dialog.wide { height: min(840px, calc(100dvh - 40px)); }
   .stage-dialog.narrow { width: min(720px, calc(100vw - 48px)); }
@@ -77,7 +77,7 @@
   .stage-dialog :global(footer > .btn.primary:disabled) { background: var(--accent-wash); color: var(--forest); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--forest) 34%, transparent); opacity: 1; }
   .stage-dialog :global(.side h3) { margin: 0; font: 600 var(--type-card)/1.35 var(--font-display); }
   .stage-dialog :global(.quiet) { color: var(--muted); font-size: var(--type-note); line-height: 1.5; }
-  .stage-dialog :global(input[data-length-input]) { min-height: 48px; border-color: var(--field-edge); background: var(--input-surface); box-shadow: var(--pressed); font-size: 1rem; }
+  .stage-dialog :global(input[data-length-input]) { min-height: 48px; border-color: var(--field-edge); background: var(--input-surface); font-size: 1rem; }
   .stage-dialog :global(.message) { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border-radius: var(--radius-control); background: var(--accent-wash); color: var(--ink); font-size: 1rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
   .stage-dialog :global(.message > svg) { flex: none; margin-top: 2px; }
   .stage-dialog :global(.message.warn) { background: var(--warning-wash); color: var(--warning); }

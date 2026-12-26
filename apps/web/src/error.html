@@ -5,43 +5,31 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eceae6" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141615" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f3f7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b0d" />
     <link rel="icon" href="/favicon.svg" />
     <title>Gerade nicht erreichbar · SCHUBERT</title>
     <style>
       :root {
         color-scheme: light dark;
-        --canvas: light-dark(#eceae6, #141615); --ink: light-dark(#1d1f1e, #eeece7); --muted: light-dark(#575b58, #b0b1ab);
-        --forest: light-dark(#315c4c, #9fd5ba); --forest-dark: light-dark(#244638, #bce8cf); --on-accent: light-dark(#ffffff, #10201a); --raised: light-dark(#ffffff, #262a28);
-        --contact: 0 1px 2px light-dark(#1d1f1e1f, #00000073), 1px 3px 6px light-dark(#1d1f1e0f, #00000040);
+        --canvas: light-dark(#f3f3f7, #0b0b0d); --ink: light-dark(#1c1c1e, #f3f3f5); --muted: light-dark(#5c5c63, #aeaeb5); --wash: light-dark(#e9e9ee, #2e2e33);
+        --forest: light-dark(#1a6a4a, #7fd6ae); --forest-dark: light-dark(#125037, #a5e6c8); --on-accent: light-dark(#ffffff, #10201a);
         font: 1.0625rem/1.55 Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
       }
       * { box-sizing: border-box; margin: 0; }
-      body { min-height: 100vh; min-height: 100dvh; padding-left: 72px; background: var(--canvas); color: var(--ink); -webkit-text-size-adjust: 100%; }
-      /* The slab of dark granite every page of the suite leans against. */
-      body::before {
-        content: ''; position: fixed; inset: 0 auto 0 0; width: 72px;
-        background: #1b1d1c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .86 0 0 0 0 .87 0 0 0 0 .84 0 0 0 1.5 -.7'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23g)' opacity='.42'/%3E%3C/svg%3E") 0 0 / 260px;
-        box-shadow: inset -1px 0 0 rgb(255 255 255 / .08), 1px 0 4px rgb(0 0 0 / .25);
-      }
-      main { max-width: 46rem; padding: clamp(28px, 5vw, 56px) clamp(22px, 6vw, 88px) 48px; }
-      .name { font-size: 1.125rem; font-weight: 700; font-stretch: 122%; letter-spacing: .035em; }
-      h1 { margin-top: clamp(12vh, 21vh, 220px); font-size: clamp(1.75rem, 1.3rem + 2vw, 2.625rem); font-weight: 650; letter-spacing: -.02em; line-height: 1.12; text-wrap: balance; }
-      .word { max-width: 34rem; margin-top: 16px; font-size: 1.125rem; }
-      .ways { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
-      a { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 11px 22px; border-radius: 8px; background: var(--raised); box-shadow: inset 1px 1px 0 light-dark(#fff, #ffffff1f), var(--contact), 0 0 0 1px light-dark(#1d1f1e1a, #ffffff2e); color: var(--ink); font-weight: 600; text-align: center; text-decoration: none; }
-      a.primary { background: var(--forest); color: var(--on-accent); box-shadow: inset 1px 1px 0 rgb(255 255 255 / .22), inset -1px -1px 0 rgb(0 0 0 / .2), var(--contact); }
-      a:active { transform: translateY(1px); }
-      a:focus-visible { outline: 3px solid var(--forest); outline-offset: 3px; }
-      .code { margin-top: 34px; color: var(--muted); font-variant-numeric: tabular-nums; }
-      @media (hover: hover) { a:hover { background: color-mix(in srgb, var(--raised) 88%, var(--ink)); } a.primary:hover { background: var(--forest-dark); } }
-      @media (max-width: 760px) {
-        body { padding: 0 0 calc(65px + env(safe-area-inset-bottom)); }
-        body::before { inset: auto 0 0; width: auto; height: calc(65px + env(safe-area-inset-bottom)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 -1px 4px rgb(0 0 0 / .2); }
-        .ways a { flex: 1 1 100%; }
-        h1 { margin-top: clamp(28px, 12vh, 120px); }
-      }
+      body { background: var(--canvas); color: var(--ink); -webkit-text-size-adjust: 100%; }
+      main { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; max-width: 46rem; margin: 0 auto; padding: 40px 24px calc(40px + env(safe-area-inset-bottom)); }
+      .name { font-size: 1.375rem; font-weight: 700; font-stretch: 122%; letter-spacing: .035em; }
+      h1 { margin-top: auto; font-size: clamp(2rem, 1.6rem + 1.7vw, 2.75rem); font-weight: 700; letter-spacing: -.028em; line-height: 1.08; text-wrap: balance; }
+      .word { max-width: 34rem; margin-top: 16px; color: var(--muted); font-size: 1.125rem; }
+      .ways { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+      a { display: inline-flex; align-items: center; justify-content: center; min-height: 58px; padding: 14px 26px; border-radius: 29px; background: var(--wash); color: var(--ink); font-weight: 600; text-align: center; text-decoration: none; }
+      a.primary { background: var(--forest); color: var(--on-accent); }
+      a:active { transform: scale(.975); }
+      a:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+      .code { margin: 28px 0 auto; color: var(--muted); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+      @media (hover: hover) { a:hover { background: color-mix(in srgb, var(--wash) 93%, var(--ink)); } a.primary:hover { background: var(--forest-dark); } }
+      @media (max-width: 760px) { .ways a { flex: 1 1 100%; } }
     </style>
   </head>
   <body>

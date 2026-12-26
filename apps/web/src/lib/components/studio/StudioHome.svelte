@@ -62,10 +62,10 @@
 </script>
 
 <div class="studio-home">
-  <div class="page-heading"><h1>Planungsstudio</h1></div>
+  <div class="page-heading"><h1>Planungsstudio</h1>{#if !createFirst&&allowed('planning')}<div class="page-heading-actions begin"><a class="btn primary" href="#neue-planung" aria-label="Neue Planung beginnen"><Icon name="plus" size={16}/>Neu</a></div>{/if}</div>
   {#if customer||order}<div class="contexts">
-    {#if customer}<div class="order-context"><span>{#if inquiry}Zur Anfrage <strong>{inquiry.title}</strong> von <strong>{customer.name}</strong>{:else}Planungen für <strong>{customer.name}</strong>{/if}</span>{#if inquiry}<a class="text-link" href={`/inquiries/${inquiry.id}`}>Zur Anfrage<Icon name="arrow" size={14}/></a>{/if}<a class="text-link" href={`/customers/${customer.id}`}>Zur Kundenübersicht<Icon name="arrow" size={14}/></a><a class="text-link" href="/studio">Alle Planungen</a></div>{/if}
-    {#if order}<div class="order-context"><span>Planungen zu <strong>{order.name}</strong></span>{#if canViewOrders}<a class="text-link" href={`/orders/${order.id}`}>Zum Auftrag<Icon name="arrow" size={14}/></a>{/if}<a class="text-link" href="/studio">Alle Planungen</a></div>{/if}
+    {#if customer}<div class="order-context"><span>{#if inquiry}Zur Anfrage <strong>{inquiry.title}</strong> von <strong>{customer.name}</strong>{:else}Planungen für <strong>{customer.name}</strong>{/if}</span>{#if inquiry}<a class="text-link" href={`/inquiries/${inquiry.id}`}>Zur Anfrage<Icon name="chevron" size={16}/></a>{/if}<a class="text-link" href={`/customers/${customer.id}`}>Zur Kundenübersicht<Icon name="chevron" size={16}/></a><a class="text-link" href="/studio">Alle Planungen</a></div>{/if}
+    {#if order}<div class="order-context"><span>Planungen zu <strong>{order.name}</strong></span>{#if canViewOrders}<a class="text-link" href={`/orders/${order.id}`}>Zum Auftrag<Icon name="chevron" size={16}/></a>{/if}<a class="text-link" href="/studio">Alle Planungen</a></div>{/if}
   </div>{/if}
   {#if error}<div class="notice danger" role="alert">{error}</div>{/if}
   {#snippet start()}<StudioStart bind:name bind:kind bind:presetId bind:method bind:orderId bind:customerId bind:siteId bind:gravePlotId {customer} {order} lookups={data.lookups} canViewCustomers={allowed('crm','crm.read')} canEdit={allowed('planning')} {creating} morph={opening} onstart={create}/>{/snippet}
@@ -84,7 +84,10 @@
   .order-context span { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
   .order-context .text-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
   .notice { margin-bottom: 20px; }
-  .library { padding-top: 26px; border-top: 1px solid var(--line); }
+  /* The form stands below the plans; on the phone that is two screens away, so the heading leads there. */
+  @media (min-width: 761px) { .begin { display: none; } }
+  @media (max-width: 760px) { .page-heading { flex-wrap: nowrap; align-items: center; } .page-heading-actions { width: auto; } .begin .btn { min-height: 44px; padding-inline: 14px 18px; border-radius: 22px; } }
+  .library { padding: 24px 28px; border-radius: var(--radius-panel); background: var(--surface-raised); } @media (max-width: 760px) { .library { padding: 20px; } }
   .library header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 12px; }
   .library-note { margin-bottom: 12px; }
   .library > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px 32px; }

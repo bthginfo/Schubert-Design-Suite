@@ -47,8 +47,8 @@
 <style>
   .figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 34px; border-bottom: 1px solid var(--line); }
   .figures button { position: relative; display: grid; align-content: start; gap: 2px; padding: 4px 20px 16px 0; color: var(--muted); text-align: left; }
-  .figures strong { color: var(--ink); font-family: var(--font-display); font-size: clamp(1.25rem, .9rem + 1vw, 1.625rem); font-stretch: 104%; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-  .figures strong.open { color: var(--muted); font-family: inherit; font-size: 1rem; font-weight: 500; line-height: 2.1; }
+  .figures strong { color: var(--ink); font-size: clamp(1.25rem, .9rem + 1vw, 1.625rem); font-weight: 650; letter-spacing: -.02em; line-height: 1.3; overflow-wrap: anywhere; }
+  .figures strong.open { color: var(--muted); font-family: inherit; font-size: 1rem; font-weight: 500; line-height: 1.35; padding-top: 5px; }
   .figures button[aria-pressed=true] { color: var(--ink); font-weight: 600; } .figures button[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 20px -1px 0; height: 3px; background: var(--forest); }
   .view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 320px); gap: 24px 56px; align-items: start; } .view + .view { margin-top: 44px; }
   .view.plain { grid-template-columns: minmax(0, 46rem); gap: 20px; }

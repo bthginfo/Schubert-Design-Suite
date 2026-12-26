@@ -68,7 +68,7 @@
 <style>
   .studio-heading { --side: 12px; position: relative; z-index: 6; flex: none; box-sizing: border-box; padding: 0 calc(var(--suite-marks, 196px) + 6px) 0 var(--side); color: var(--ink); }
   .studio-title-row { container: heading / inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 4px; min-height: var(--topbar, 64px); }
-  .studio-back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-control); color: var(--muted); }
+  .studio-back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--muted); }
   .studio-project-title { min-width: 0; padding: 0 8px 0 2px; }
   /* The whole name, on two lines where one is too short for it. */
   h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: 1rem; font-weight: 620; font-stretch: 102%; line-height: 1.2; letter-spacing: -.006em; text-wrap: pretty; overflow-wrap: anywhere; }
@@ -91,11 +91,11 @@
   button svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
   .header-history button { display: grid; place-items: center; width: 38px; height: 44px; border-radius: var(--radius-control); }
   .header-history button:disabled { opacity: .28; }
-  .word, .save-plan { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 6px 10px; border-radius: var(--radius-control); font-size: 1rem; font-weight: 550; white-space: nowrap; }
+  .word, .save-plan { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 6px 12px; border-radius: 22px; font-size: 1rem; font-weight: 550; white-space: nowrap; }
   .word > :global(svg) { color: var(--muted); }
   .word-dots { display: none; }
   .saving { display: grid; min-width: 112px; margin-left: 4px; } .saving > * { grid-area: 1 / 1; } .resting { place-self: center; color: var(--muted); font-size: 1rem; white-space: nowrap; } .resting:is([data-state=conflict], [data-state=failed]) { color: var(--danger); font-weight: 600; }
-  .save-plan { min-height: 40px; background: var(--forest); color: var(--on-accent); box-shadow: inset 1px 1px 0 #ffffff2e, inset -1px -1px 0 #0000002e, var(--contact); transition: background var(--move-fast) var(--ease), color var(--move-fast) var(--ease), box-shadow var(--move-fast) var(--ease); }
+  .save-plan { min-height: 40px; background: var(--forest); color: var(--on-accent); transition: background var(--move-fast) var(--ease), color var(--move-fast) var(--ease), box-shadow var(--move-fast) var(--ease); }
   /* Nothing to save: the button leaves its place to the word that says so. */
   .save-plan:disabled { opacity: 0; }
   .studio-back:focus-visible, button:focus-visible { outline: 2px solid var(--forest); outline-offset: -1px; }

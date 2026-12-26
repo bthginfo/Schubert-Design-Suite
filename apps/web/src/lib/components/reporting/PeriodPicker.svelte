@@ -36,17 +36,17 @@
 <style>
   .picker { display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; margin-bottom: 22px; }
   .marks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-  .mark { display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 38px; padding: 4px 12px; border-radius: var(--radius-control); color: var(--muted); font-size: 1rem; font-weight: 500; line-height: 1.3; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--line); }
-  .mark.active { background: var(--well); color: var(--ink); font-weight: 600; box-shadow: var(--pressed), inset 0 0 0 1px var(--field-edge); }
-  .area { position: relative; flex: none; } .area select { appearance: none; min-height: 38px; padding: 4px 36px 4px 12px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: inherit; font-weight: 500; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; } .area option { background: var(--paper); color: var(--ink); }
+  .mark { display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 38px; padding: 4px 16px; border-radius: 22px; background: var(--wash); color: var(--ink); font-size: 1rem; font-weight: 500; line-height: 1.3; white-space: nowrap; }
+  .mark.active { background: var(--forest); color: var(--on-accent); font-weight: 600; }
+  .area { position: relative; flex: none; } .area select { appearance: none; min-height: 38px; padding: 4px 38px 4px 16px; border: 0; border-radius: 22px; background: var(--wash); color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; } .area option { background: var(--paper); color: var(--ink); }
   .area::after { content: ''; position: absolute; top: 50%; right: 15px; width: 8px; height: 8px; border-right: 1.75px solid currentColor; border-bottom: 1.75px solid currentColor; pointer-events: none; translate: 0 -70%; rotate: 45deg; }
   .own { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: -6px 0 24px; } .own .field { width: 190px; } .own .field-error { flex-basis: 100%; }
-  @media (hover: hover) { .mark:not(.active):hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); } }
+  @media (hover: hover) { .mark:not(.active):hover { background: color-mix(in srgb, var(--wash) 93%, var(--ink)); } }
   @media (pointer: coarse) { .mark, .area select { min-height: 44px; } }
   @media (max-width: 1240px) { .picker { flex-direction: column; align-items: stretch; } .area { align-self: flex-start; } }
   @media (max-width: 760px) {
     /* One line under the thumb, the area last. */
-    .picker { position: relative; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; margin-inline: -16px; margin-bottom: 14px; padding: 3px 16px; overflow: auto hidden; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 16px calc(100% - 26px), transparent); } .marks { flex: none; flex-wrap: nowrap; } .area { align-self: auto; } .mark, .area select { min-height: 44px; }
+    .picker { position: relative; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; margin-inline: calc(-1 * var(--gutter)); margin-bottom: 14px; padding: 3px var(--gutter); overflow: auto hidden; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 var(--gutter) calc(100% - 26px), transparent); } .marks { flex: none; flex-wrap: nowrap; } .area { align-self: auto; } .mark, .area select { min-height: 44px; }
     .own .field { flex: 1 1 140px; width: auto; min-width: 0; } .own .btn { width: 100%; }
   }
 </style>

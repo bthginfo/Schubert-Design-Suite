@@ -11,6 +11,6 @@
   <dl><div><dt>{settled}</dt><dd>{currencyAmount(done, currency)}</dd></div><div class="rest" class:late><dt>{left}</dt><dd>{currencyAmount(open, currency)}</dd></div></dl></div>
 
 <style>
-  .groove { display: block; height: 12px; overflow: hidden; border-radius: 6px; background: var(--well); box-shadow: var(--pressed), inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); } .groove span { display: block; height: 100%; background: var(--ink); transform-origin: left; }
+  .groove { display: block; height: 12px; overflow: hidden; border-radius: 6px; background: var(--well); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); } .groove span { display: block; height: 100%; background: var(--ink); transform-origin: left; }
   dl { display: flex; justify-content: space-between; gap: 24px; margin: 12px 0 0; } dl div { min-width: 0; } .rest { text-align: right; } dt { color: var(--muted); } dd { margin: 1px 0 0; font-size: 1.0625rem; font-weight: 600; font-variant-numeric: tabular-nums; } .rest dd { font-family: var(--font-display); font-size: var(--type-list, 1.75rem); font-weight: 600; line-height: 1.2; } .late dd { color: var(--danger); }
 </style>

@@ -63,7 +63,7 @@
   .modal-header p { margin-top: 2px; color: var(--muted); }
   /* Rows keep the height of their content. Otherwise the clipped picture and the lines to be read would shrink on a phone. */
   .modal-body { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 20px; }
-  .picture { padding: 14px; border-radius: var(--radius-control); background: light-dark(#e2dfda, #3d413e); box-shadow: var(--contact); } .picture > div { position: relative; width: min(100%, calc(min(50vh, 440px) * var(--ratio))); margin-inline: auto; aspect-ratio: var(--ratio); }
+  .picture { padding: 14px; border-radius: var(--radius-control); background: light-dark(#ececf0, #2e2e33); box-shadow: var(--contact); } .picture > div { position: relative; width: min(100%, calc(min(50vh, 440px) * var(--ratio))); margin-inline: auto; aspect-ratio: var(--ratio); }
   fieldset { min-width: 0; margin: 0; padding: 0; border: 0; } legend { margin-bottom: 10px; padding: 0; font-weight: 600; }
   .reading label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; min-height: 60px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--well); cursor: pointer; }
   .reading label:first-of-type { border-top: 0; border-radius: var(--radius-control) var(--radius-control) 0 0; } .reading label:last-of-type { border-radius: 0 0 var(--radius-control) var(--radius-control); } .reading label:only-of-type { border-radius: var(--radius-control); }

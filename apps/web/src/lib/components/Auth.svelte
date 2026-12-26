@@ -4,8 +4,7 @@
   import {goto} from '$app/navigation';
   import {request} from '#lib/client/api.ts';
   import type {AppData} from '#lib/client/types.ts';
-  import slab from '#lib/styles/slab.webp';
-  import slabSmall from '#lib/styles/slab-small.webp';
+  import Gate from './customer/Gate.svelte';
   import Icon from './Icon.svelte';
   let {data}:{data:AppData}=$props();
   let email=$state(''),password=$state(''),repeatedPassword=$state(''),name=$state(''),companyName=$state(''),token=$state('');
@@ -51,12 +50,9 @@
   }
   function change(){mode=mode==='login'?'recover':'login';visible=false;error='';notice='';}
 </script>
-<div class="auth-page">
-  <picture class="slab"><source media="(max-width: 860px)" srcset={slabSmall} width="1080" height="600"/><img src={slab} width="1280" height="1580" alt="Der Name SCHUBERT, vertieft in eine Granitplatte gehauen" fetchpriority="high"/></picture>
-  <main>
+<Gate {title}>
     <!-- `post` keeps a password out of the address and the logs if a browser ever sends this form by itself. -->
     <form method="post" onsubmit={submit}>
-      <h1>{title}</h1>
       <p class="intro">{intro}</p>
       {#if error}<div class="notice error" role="alert"><Icon name="alert"/><div>{error}</div></div>{/if}
       {#if notice}<div class="notice" role="status"><Icon name="check"/><div>{notice}</div></div>{/if}
@@ -78,32 +74,13 @@
         <p class="hint">{setup?'Anschrift, Steuerdaten und Freigaben ergänzen Sie danach in der Administration.':'Noch kein Zugang? Ihre Verwaltung im Betrieb richtet ihn ein.'}</p>
       {/if}
     </form>
-  </main>
-</div>
+</Gate>
 <style>
-  .auth-page { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(400px, 1fr); min-height: 100dvh; }
-  /* One slab in the light of one window. It lies on the bench beside the form. */
-  .slab { position: sticky; top: 0; display: block; height: 100dvh; padding: 24px 0 24px 24px; }
-  .slab img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 66%; border-radius: var(--radius-panel); box-shadow: 1px 2px 3px light-dark(#1d1f1e40, #0009), 6px 14px 28px light-dark(#1d1f1e2b, #0007), 18px 40px 70px light-dark(#1d1f1e1f, #0006); }
-  main { display: grid; align-items: center; padding: 48px clamp(32px, 7vw, 120px); }
-  form { width: 100%; max-width: 430px; }
-  h1 { font-size: var(--type-stage); line-height: 1.08; }
-  .intro { margin: 10px 0 32px; font-size: 1.0625rem; line-height: 1.55; }
-  .field { margin-bottom: 20px; }
-  .field input { min-height: 54px; font-size: 1.0625rem; }
-  .show { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: -6px 0 18px; }
+  .intro { margin: 10px 0 28px; font-size: 1.0625rem; line-height: 1.5; }
+  .field { margin-bottom: 18px; }
+  .field input { min-height: 54px; padding-inline: 16px; border-radius: 16px; font-size: 1.0625rem; }
+  .show { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: -4px 0 16px; }
   .show input { width: 20px; height: 20px; margin: 0; accent-color: var(--forest); }
-  .other { min-height: 44px; margin-top: 14px; }
-  .hint { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
-  @media (prefers-color-scheme: dark) { .slab img { filter: brightness(.74) contrast(1.04); } }
-  @media (max-width: 860px) {
-    .auth-page { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-    .slab { position: static; height: auto; padding: 12px 12px 0; }
-    .slab img { aspect-ratio: 16 / 8; object-position: 48% 48%; }
-    main { align-items: start; padding: 28px 24px 48px; }
-    form { max-width: 520px; margin: 0 auto; }
-    .intro { margin: 8px 0 24px; }
-  }
-  @media (max-width: 860px) and (max-height: 700px) { .slab img { aspect-ratio: 16 / 5.4; } }
-  @media (max-height: 520px) and (min-width: 861px) { main { align-items: start; padding-block: 24px; } }
+  .other { justify-content: center; width: 100%; min-height: 44px; margin-top: 12px; }
+  .hint { margin-top: 12px; font-size: var(--type-note); text-align: center; }
 </style>

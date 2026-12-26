@@ -289,9 +289,9 @@
   .period h2 { margin: 0 12px 0 6px; font-size: 1.375rem; font-variant-numeric: tabular-nums; }
   .period .short, .filter { display: none; }
   .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-  .modes { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--well); box-shadow: var(--pressed); }
-  .modes button { min-height: 42px; padding: 8px 16px; border-radius: 7px; color: var(--muted); font-weight: 550; }
-  .modes button[aria-pressed=true] { background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); color: var(--ink); }
+  .modes { display: flex; gap: 2px; padding: 4px; border-radius: 24px; background: var(--well); }
+  .modes button { min-height: 40px; padding: 7px 18px; border-radius: 20px; color: var(--muted); font-weight: 500; }
+  .modes button[aria-pressed=true] { background: var(--surface-raised); box-shadow: var(--contact); color: var(--ink); font-weight: 600; }
   .jump { width: 168px; }
   .team { width: 236px; }
   .says { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; min-height: 44px; margin: 10px 0 14px; }
@@ -310,14 +310,14 @@
   .cancelled { margin-top: 28px; }
   .cancelled ul { display: grid; gap: 6px; margin: 0; padding: 0 0 8px; list-style: none; }
   /* Fixed rather than sticky, so that focusing one of its buttons never scrolls the board away. */
-  .foot { position: fixed; bottom: 20px; left: calc(50% + (var(--sidebar, 0px) - var(--companion, 0px)) / 2); z-index: 20; display: none; align-items: center; gap: 8px 14px; width: max-content; max-width: min(1100px, calc(100% - var(--sidebar, 0px) - var(--companion, 0px) - 48px)); padding: 10px 14px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--overlay-shadow); translate: -50%; }
+  .foot { position: fixed; bottom: 20px; left: calc(50% + (var(--sidebar, 0px) - var(--companion, 0px)) / 2); z-index: 20; display: none; align-items: center; gap: 8px 14px; width: max-content; max-width: min(1100px, calc(100% - var(--sidebar, 0px) - var(--companion, 0px) - 48px)); padding: 10px 14px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--overlay-shadow); translate: -50%; }
   .foot.open { display: flex; }
   .foot > :global(svg) { flex: none; }
   .foot .btn { flex: none; }
   .foot p { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
   .foot p.bad { color: var(--danger); font-weight: 500; }
   .foot .keys { color: var(--muted); }
-  .flying { position: fixed; inset: 0 auto auto 0; z-index: 60; max-width: 230px; margin: 10px 0 0 10px; padding: 10px 14px; border-radius: 6px; background: var(--surface-raised); box-shadow: var(--bevel), var(--cast); pointer-events: none; }
+  .flying { position: fixed; inset: 0 auto auto 0; z-index: 60; max-width: 230px; margin: 10px 0 0 10px; padding: 10px 14px; border-radius: 12px; background: var(--surface-raised); box-shadow: var(--cast); pointer-events: none; }
   @media (min-width: 761px) { .for-phone { display: none; } }
   @media (max-width: 1180px) { .period .long { display: none; } .period .short { display: inline; } .work { grid-template-columns: minmax(0, 1fr); gap: 14px; } .work > :global(.tray) { position: static; } .work > :global(.tray ul) { max-height: none; } }
   @media (max-width: 900px) and (min-width: 761px) { .tools { width: 100%; } .jump { width: 156px; } .team { flex: 1; width: auto; min-width: 180px; } }
@@ -329,8 +329,8 @@
     .tools { width: 100%; }
     .modes { flex: 1; }
     .modes button { flex: 1; min-height: 44px; padding-inline: 8px; }
-    .filter { display: grid; width: 52px; min-height: 50px; padding: 0; }
-    .filter[aria-expanded=true] { background: var(--well); box-shadow: var(--pressed); }
+    .filter { display: grid; width: 48px; min-height: 48px; padding: 0; border-radius: 50%; }
+    .filter[aria-expanded=true] { background: var(--accent-wash); color: var(--forest); }
     .team { display: none; width: 100%; }
     .team.shown { display: block; }
     .jump { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -342,16 +342,18 @@
     .says p { display: none; }
     .says .btn { width: 100%; }
     .cancelled { order: 3; }
-    .strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0 -6px 18px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--well) 62%, transparent); box-shadow: var(--pressed); }
-    .strip button { display: grid; justify-items: center; gap: 1px; min-height: 66px; padding: 7px 0 8px; border-radius: var(--radius-control); }
+    .strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 4px -6px 22px; }
+    .strip button { display: grid; justify-items: center; gap: 3px; min-height: 72px; padding: 4px 0; border-radius: 20px; }
     .strip span { color: var(--muted); font-size: var(--type-note); }
-    .strip strong { font-family: var(--font-display); font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+    .strip strong { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
     .strip i { width: 6px; height: 6px; border-radius: 50%; }
     .strip i.some { background: var(--forest); }
-    .strip .today strong { color: var(--bronze); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
-    .strip button[aria-pressed=true] { background: var(--surface-raised); box-shadow: var(--bevel), var(--contact), 0 0 0 2px var(--forest); }
+    /* As on every phone: today is written in the accent, the open day stands in a filled circle. */
+    .strip .today strong { color: var(--forest); font-weight: 700; }
+    .strip button[aria-pressed=true] strong { background: var(--ink); color: var(--canvas); }
+    .strip .today[aria-pressed=true] strong { background: var(--forest); color: var(--on-accent); }
     .shelf { margin-top: 28px; }
-    .foot { right: 12px; bottom: calc(80px + env(safe-area-inset-bottom)); left: 12px; flex-wrap: wrap; width: auto; max-width: none; translate: none; }
+    .foot { right: 12px; bottom: calc(var(--bar-room) + 8px); left: 12px; flex-wrap: wrap; width: auto; max-width: none; translate: none; }
     .foot p { flex: 1 1 60%; }
   }
 </style>

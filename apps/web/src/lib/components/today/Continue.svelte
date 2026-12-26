@@ -18,9 +18,9 @@
   {/each}
 </ul>
 <style>
-  ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 24px; margin: 0; padding: 20px 0 0; list-style: none; }
+  ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; margin: 0; padding: 8px 0 4px; list-style: none; }
   a { display: grid; gap: 11px; align-content: start; border-radius: var(--radius-control); }
-  .picture { display: block; border-radius: var(--radius-control); box-shadow: var(--cast); transition: transform var(--move) var(--ease); }
+  .picture { display: block; overflow: clip; border-radius: 14px; box-shadow: var(--contact); transition: transform var(--move) var(--ease); }
   .copy { display: grid; justify-items: start; gap: 1px; min-width: 0; }
   strong { font-size: var(--type-card); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
   .facts { display: flex; flex-wrap: wrap; gap: 0 14px; color: var(--muted); font-size: var(--type-note); }
@@ -35,7 +35,7 @@
     .lead li:first-child { grid-row: 1 / 4; }
     .lead li:first-child a { gap: 18px; }
     .lead li:first-child .copy { grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; width: 100%; }
-    .lead li:first-child strong { font-family: var(--font-display); font-size: var(--type-record); font-stretch: 108%; font-weight: 620; line-height: 1.2; }
+    .lead li:first-child strong { font-size: var(--type-record); font-weight: 700; letter-spacing: -.024em; line-height: 1.15; }
     .lead li:first-child .btn { grid-area: 1 / 2 / 3 / 3; align-self: center; }
     .lead li:not(:first-child) a { grid-template-columns: minmax(120px, 224px) minmax(0, 1fr); align-items: center; gap: 20px; }
     .lead li:not(:first-child) .facts { flex-direction: column; }
@@ -51,7 +51,7 @@
   }
   /* One hand on the phone: the row slides sideways and the next picture already shows its edge. */
   @media (max-width: 760px) {
-    ul { display: flex; gap: 14px; margin-inline: -16px; padding: 14px 16px 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; scrollbar-width: none; }
+    ul { display: flex; gap: 12px; margin-inline: -20px; padding: 6px 20px 4px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 20px; scrollbar-width: none; }
     li { flex: 0 0 76%; scroll-snap-align: start; }
     .lead li { flex-basis: 86%; }
     .btn { width: 100%; margin-top: 10px; }

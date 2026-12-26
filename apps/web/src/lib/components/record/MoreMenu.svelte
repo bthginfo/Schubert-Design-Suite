@@ -33,11 +33,11 @@
 <style>
   .more { position: relative; }
   .more > .btn :global(svg) { transition: transform var(--move-fast) var(--ease); }
-  .open > .btn { background: var(--well); box-shadow: var(--pressed); }
+  .open > .btn { background: color-mix(in srgb, var(--wash) 88%, var(--ink)); }
   .open > .btn :global(svg) { transform: rotate(180deg); }
-  ul { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; width: max-content; min-width: 100%; max-width: min(340px, 86vw); margin: 0; padding: 6px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--overlay-shadow); list-style: none; }
+  ul { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; width: max-content; min-width: 100%; max-width: min(340px, 86vw); margin: 0; padding: 7px; border-radius: var(--radius-panel); background: color-mix(in srgb, var(--surface-raised) 90%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--overlay-shadow); list-style: none; }
   .apart { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
-  .entry { display: block; width: 100%; min-height: 44px; padding: 10px 14px; border-radius: var(--radius-control); color: var(--ink); font-size: 1rem; font-weight: 500; line-height: 1.5; text-align: left; }
+  .entry { display: block; width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 15px; color: var(--ink); font-size: 1rem; font-weight: 500; line-height: 1.5; text-align: left; }
   .entry:disabled { color: var(--muted); cursor: default; }
   .entry.danger:not(:disabled) { color: var(--danger); }
   li p { padding: 0 14px 10px; color: var(--muted); font-size: var(--type-note); line-height: 1.45; }

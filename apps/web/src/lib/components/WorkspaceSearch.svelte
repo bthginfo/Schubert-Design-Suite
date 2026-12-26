@@ -138,10 +138,10 @@
 </dialog>
 
 <style>
-  .workspace-search-trigger { display: flex; align-items: center; gap: 11px; width: 100%; min-width: 0; height: 44px; padding: 0 10px 0 13px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); box-shadow: var(--pressed); color: var(--muted); font-size: 1rem; text-align: left; }
+  .workspace-search-trigger { display: flex; align-items: center; gap: 11px; width: 100%; min-width: 0; height: 46px; padding: 0 9px 0 16px; border-radius: 23px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); color: var(--muted); font-size: 1rem; text-align: left; }
   .trigger-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  kbd { flex: none; padding: 2px 7px; border-radius: 5px; background: var(--wash); color: var(--muted); font: inherit; font-size: var(--type-note); line-height: 1.4; white-space: nowrap; }
-  .workspace-search-dialog { width: min(680px, calc(100vw - 32px)); max-width: none; max-height: min(78dvh, 720px); margin: min(11dvh, 96px) auto auto; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-dialog); background: var(--paper); color: var(--ink); box-shadow: var(--bevel), var(--overlay-shadow); }
+  kbd { flex: none; padding: 3px 10px; border-radius: 14px; background: var(--wash); color: var(--muted); font: inherit; font-size: var(--type-note); line-height: 1.4; white-space: nowrap; }
+  .workspace-search-dialog { width: min(680px, calc(100vw - 32px)); max-width: none; max-height: min(78dvh, 720px); margin: min(11dvh, 96px) auto auto; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-dialog); background: var(--paper); color: var(--ink); box-shadow: var(--overlay-shadow); }
   .workspace-search-dialog[open] { display: flex; flex-direction: column; }
   .workspace-search-field { display: flex; align-items: center; flex: none; gap: 14px; padding: 8px 10px 8px 22px; border-bottom: 1px solid var(--line); background: var(--input-surface); color: var(--muted); }
   input { flex: 1; min-width: 0; min-height: 52px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 1.25rem; letter-spacing: -.012em; }
@@ -160,12 +160,12 @@
   small { display: block; color: var(--muted); font-size: var(--type-note); font-weight: 400; }
   .document-search { margin-top: 8px; border-top: 1px solid var(--line-soft); border-radius: 0; }
   @media (hover: hover) {
-    .workspace-search-trigger:hover { border-color: var(--muted); color: var(--ink); }
+    .workspace-search-trigger:hover { color: var(--ink); }
     a:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
   }
   @media (max-width: 1180px) { .workspace-search-trigger kbd { display: none; } }
   @media (max-width: 760px) {
-    .workspace-search-trigger { justify-content: center; flex: none; width: 44px; padding: 0; border: 0; background: none; box-shadow: none; }
+    .workspace-search-trigger { justify-content: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
     .trigger-text { display: none; }
     .workspace-search-dialog { width: 100vw; height: 100dvh; max-height: none; margin: 0; border-radius: 0; box-shadow: none; }
     .workspace-search-field { padding: 6px 6px 6px 16px; gap: 10px; }

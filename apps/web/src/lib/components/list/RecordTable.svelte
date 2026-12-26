@@ -62,7 +62,8 @@
     </tr>{/each}</tbody>
 </table></div>
 <style>
-  .data-table th { position: sticky; top: var(--topbar); z-index: 2; background: var(--canvas); }
+  .records-table { padding: 4px 20px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--surface-shadow); }
+  .data-table th { position: sticky; top: var(--topbar); z-index: 2; background: var(--surface-raised); }
   tbody tr { cursor: pointer; }
   .data-table td { padding: 8px 20px 8px 0; }
   .data-table th { padding-right: 20px; }
@@ -90,7 +91,7 @@
   .overdue .record-subtitle { display: block; font-weight: 500; }
   /* The eye lies over the end of the row, so it costs no column where a pointer can call it up. */
   .look { position: relative; width: 0; padding: 0 !important; }
-  .look .icon-button { position: absolute; top: 50%; right: 0; width: 44px; height: 44px; translate: 0 -50%; background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); color: var(--muted); }
+  .look .icon-button { position: absolute; top: 50%; right: 0; width: 44px; height: 44px; translate: 0 -50%; background: var(--surface-raised); box-shadow: var(--contact); color: var(--muted); }
   @media (hover: none) { .look { width: 52px; } }
   .look [aria-pressed=true] { color: var(--forest); }
   @media (hover: hover) {

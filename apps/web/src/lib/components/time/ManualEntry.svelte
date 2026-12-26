@@ -97,7 +97,7 @@
   .recent { grid-column: 1 / -1; margin-top: -6px; }
   .recent .btn { min-width: 0; max-width: 100%; }
   .recent span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .option { position: relative; display: grid; place-items: center; flex: 1 1 48px; min-height: 48px; padding: 8px 12px; border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact), 0 0 0 1px var(--line); font-weight: 550; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .option { position: relative; display: grid; place-items: center; flex: 1 1 48px; min-height: 48px; padding: 8px 12px; border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: var(--contact), 0 0 0 1px var(--line); font-weight: 550; font-variant-numeric: tabular-nums; cursor: pointer; }
   .option input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
   .option:has(:checked) { background: var(--forest); box-shadow: inset 1px 1px 0 rgb(255 255 255 / .22), var(--contact); color: var(--on-accent); }
   .option:has(:focus-visible) { outline: 2px solid var(--forest); outline-offset: 2px; }

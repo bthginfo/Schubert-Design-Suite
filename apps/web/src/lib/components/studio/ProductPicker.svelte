@@ -106,7 +106,7 @@
 <style>
   .product-finder { min-width: 0; font-size: 1rem; font-weight: 400; line-height: 1.5; }
   .search-label { display: block; margin: 0 0 8px; font-weight: 550; }
-  .search-box { display: flex; align-items: center; gap: 11px; padding: 0 14px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); box-shadow: var(--pressed); color: var(--muted); }
+  .search-box { display: flex; align-items: center; gap: 11px; padding: 0 14px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--input-surface); color: var(--muted); }
   .search-box:focus-within { border-color: var(--forest); outline: 2px solid var(--forest); outline-offset: 1px; }
   .search-box input { flex: 1; min-width: 0; min-height: 52px; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1.0625rem; }
   .limit { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 10px 0 0; }

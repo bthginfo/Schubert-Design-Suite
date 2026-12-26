@@ -30,9 +30,9 @@
 <style>
   .room { max-width: 360px; } .facts { max-width: none; text-wrap: balance; }
   ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
-  li button { display: grid; align-content: start; gap: 2px; width: 100%; height: 100%; padding: 16px 20px 14px; border: 0; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: box-shadow var(--move-fast) var(--ease); }
+  li button { display: grid; align-content: start; gap: 2px; width: 100%; height: 100%; padding: 16px 20px 14px; border: 0; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--contact); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: box-shadow var(--move-fast) var(--ease); }
   li button:focus-visible { outline: 2px solid var(--forest); outline-offset: 3px; } li button:disabled { background: var(--wash); box-shadow: none; color: var(--muted); cursor: not-allowed; }
-  @media (hover: hover) { li button:hover:enabled { box-shadow: var(--bevel), var(--cast), 0 0 0 2px var(--forest); } }
+  @media (hover: hover) { li button:hover:enabled { box-shadow: var(--cast), 0 0 0 2px var(--forest); } }
   svg { display: block; width: 100%; height: clamp(140px, 24vh, 216px); margin-bottom: 8px; } path { fill: none; stroke: var(--muted); stroke-width: 1.3; vector-effect: non-scaling-stroke; } path.wall { fill: color-mix(in srgb, var(--ink) 74%, var(--paper)); stroke: color-mix(in srgb, var(--ink) 74%, var(--paper)); stroke-width: .8; } path.erase { fill: var(--surface-raised); stroke: var(--surface-raised); } path.new { fill: var(--accent-wash); stroke: var(--forest); }
   strong { font: 600 var(--type-card)/1.35 var(--font-display); } small { color: var(--muted); font-size: var(--type-note); line-height: 1.4; }
   /* On a low screen the drawing and its name stand side by side, so all four stay in view. */

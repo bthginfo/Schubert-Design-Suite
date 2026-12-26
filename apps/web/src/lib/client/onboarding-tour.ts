@@ -67,3 +67,17 @@ export function tourPosition(target:TourRect|null,panel:{width:number;height:num
  const point=candidates.map(p=>({x:clamp(p.x,pad,viewport.width-w-pad),y:p.y})).find(fits)??center;
  return{left:clamp(point.x,pad,viewport.width-w-pad),top:clamp(point.y,pad,viewport.height-h-pad)};
 }
+
+/** Phones, upright or lying: the card docks to an edge there instead of standing beside its target. */
+export const tourDocks=(viewport:{width:number;height:number})=>viewport.width<=760||viewport.height<=520;
+export type TourSide='top'|'bottom';
+/**
+ * Place a docked card where it leaves more of the target in view, by default at the bottom, near the thumb.
+ * `keep` holds the side while the card grows under the finger. The highlight ends where the card begins.
+ */
+export function tourDock(target:TourRect|null,panel:{width:number;height:number},viewport:{width:number;height:number},keep?:TourSide){
+ const edge=8,gap=12,free={bottom:{from:0,to:viewport.height-panel.height-edge-gap},top:{from:panel.height+edge+gap,to:viewport.height}};
+ const seen=(side:TourSide)=>target?Math.max(0,Math.min(target.y+target.height,free[side].to)-Math.max(target.y,free[side].from)):0;
+ const side:TourSide=keep??(seen('top')>seen('bottom')?'top':'bottom'),from=target?Math.max(target.y,free[side].from):0,to=target?Math.min(target.y+target.height,free[side].to):0;
+ return{side,left:Math.max(edge,(viewport.width-panel.width)/2),top:side==='top'?edge:Math.max(edge,viewport.height-panel.height-edge),rect:target&&to>from?{...target,y:from,height:to-from}:null};
+}

@@ -11,9 +11,9 @@ describe('Curated personal presentation',()=>{
   for(const color of[p.light,p.hover])for(const surface of['#ffffff',light.canvas,light.wash,mix(p.light,.1,'#ffffff')])expect(contrast(color,surface)).toBeGreaterThanOrEqual(4.5);
   for(const color of[p.dark,p.darkHover])for(const surface of[dark.canvas,dark.paper,dark.raised,mix(p.dark,.14,dark.paper)])expect(contrast(color,surface)).toBeGreaterThanOrEqual(4.5);
  });
- it('keeps the navigation readable on the granite rail, also under the pointer and in the open area',()=>{
-  // The slab never takes the accent; its lightest grain is the hardest case for the dimmed entries.
-  for(const surface of[railPalette.stone,railPalette.grain,mix('#ffffff',.07,railPalette.grain),mix('#000000',.34,railPalette.grain)])for(const color of[railPalette.ink,railPalette.muted])expect(contrast(color,surface)).toBeGreaterThanOrEqual(4.5);
+ it('keeps the navigation readable in both modes, also under the pointer and in the open area',()=>{
+  for(const [rail,shade,share,active] of[[railPalette.light,'#1c1c1e',.06,light.wash],[railPalette.dark,'#ffffff',.07,dark.wash]] as const)
+   for(const surface of[rail.surface,mix(shade,share,rail.surface),active])for(const color of[rail.ink,rail.muted])expect(contrast(color,surface)).toBeGreaterThanOrEqual(4.5);
  });
  it('keeps text readable on every surface of both modes',()=>{
   for(const mode of[light,dark])for(const surface of[mode.canvas,mode.paper,mode.wash,mode.well,mode.input,mode.raised])for(const color of[mode.ink,mode.muted])expect(contrast(color,surface)).toBeGreaterThanOrEqual(4.5);

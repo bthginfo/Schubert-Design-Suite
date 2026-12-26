@@ -49,13 +49,13 @@
   .who span { color: var(--muted); font-size: var(--type-note); }
   /* Full hours are scored into the bench. */
   .track { position: relative; height: calc(var(--lines) * 66px + 6px); background: repeating-linear-gradient(90deg, var(--line-soft) 0 1px, transparent 1px calc(100% / var(--hours))); }
-  .block { position: absolute; z-index: 1; top: calc(var(--line) * 66px + 6px); display: flex; align-items: center; gap: 10px; min-width: 44px; height: 60px; padding: 6px 10px 6px 14px; overflow: hidden; border-radius: 6px; background: var(--surface-raised); box-shadow: inset 4px 0 0 var(--forest), var(--bevel), var(--contact); container-type: inline-size; }
+  .block { position: absolute; z-index: 1; top: calc(var(--line) * 66px + 6px); display: flex; align-items: center; gap: 10px; min-width: 44px; height: 60px; padding: 6px 10px 6px 14px; overflow: hidden; border-radius: 6px; background: var(--surface-raised); box-shadow: inset 4px 0 0 var(--forest), var(--contact); container-type: inline-size; }
   .copy { display: grid; min-width: 0; line-height: 1.35; }
   .copy strong { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .when { overflow: hidden; color: var(--muted); font-size: var(--type-note); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
   .picture { display: none; }
   @container (min-width: 230px) { .picture { display: block; } }
-  .block.past { background: color-mix(in srgb, var(--surface-raised) 55%, var(--canvas)); box-shadow: inset 4px 0 0 var(--field-edge), var(--bevel); }
+  .block.past { background: color-mix(in srgb, var(--surface-raised) 55%, var(--canvas)); box-shadow: inset 4px 0 0 var(--field-edge); }
   .block.past strong { color: var(--muted); }
   /* A draft is only chalked in until it is confirmed. */
   .block.draft { background: transparent; box-shadow: none; outline: 1.5px dashed var(--field-edge); outline-offset: -1.5px; }

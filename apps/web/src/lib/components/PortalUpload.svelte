@@ -46,7 +46,7 @@
 
 <style>
   h2 { font-size: var(--type-section, 1.25rem); } form { display: grid; gap: 14px; margin-top: 16px; }
-  .drop { position: relative; display: flex; align-items: center; gap: 16px; min-height: 92px; padding: 16px 18px; border-radius: var(--radius-control); background: var(--well); box-shadow: var(--pressed); cursor: pointer; } .drop span { display: grid; gap: 3px; } .drop small, li small { color: var(--muted); font-size: var(--type-note); }
+  .drop { position: relative; display: flex; align-items: center; gap: 16px; min-height: 92px; padding: 16px 18px; border-radius: var(--radius-control); background: var(--well); cursor: pointer; } .drop span { display: grid; gap: 3px; } .drop small, li small { color: var(--muted); font-size: var(--type-note); }
   .drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .drop:has(:focus-visible), .drop.over { outline: 2px solid var(--forest); outline-offset: 2px; }
   ul { margin: 0; padding: 0; list-style: none; } li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); } li span { display: grid; min-width: 0; overflow-wrap: anywhere; }
   .field { margin: 0; } .btn { justify-self: start; } .sent { display: flex; align-items: flex-start; gap: 8px; color: var(--success, var(--forest)); } .sent :global(svg) { flex: none; margin-top: 3px; } .sent span { min-width: 0; overflow-wrap: anywhere; }

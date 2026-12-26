@@ -32,7 +32,7 @@
 {#if photos.length}<a class="active-time photos" href={`/orders/${photos[0]!.orderId}`} aria-label={`${photos.length} ${photos.length === 1 ? 'Foto ist' : 'Fotos sind'} noch nicht gesendet. Auftrag öffnen`}><Icon name="camera" size={18}/>{photos.length}</a>{/if}
 {#if current || waiting}{@const word = waiting?.kind === 'settle' || !current ? waiting!.word : current.rest ? 'Pause' : 'Zeit läuft'}<a class="active-time" class:rest={current?.rest} class:settle={waiting?.kind === 'settle'} href="/time" aria-label={`${[current && word !== waiting?.word ? word + since : word, waiting?.text].filter(Boolean).join('. ')}. Arbeitszeit öffnen`}>{#if current}<i></i>{/if}<span class="word">{word}{#if current && word !== waiting?.word}<span class="since">{since}</span>{/if}</span>{#if waiting}<Icon name={waiting.kind === 'settle' ? 'alert' : waiting.kind === 'offline' ? 'offline' : 'refresh'} size={16}/>{/if}</a>{/if}
 <style>
-  .active-time { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 12px; border-radius: var(--radius-control); color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .active-time { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 14px; border-radius: 22px; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   /* Half full while it runs, open during a pause, like every state in the suite. */
   i { flex: none; width: 12px; height: 12px; border: 2px solid var(--info); border-radius: 50%; background: linear-gradient(90deg, var(--info) 50%, transparent 50%); }
   .rest i { border-color: var(--warning); background: none; }
@@ -41,7 +41,7 @@
   @media (max-width: 1080px) { .since { display: none; } }
   @media (max-width: 760px) { .active-time { padding-inline: 8px; } }
   /* A narrow phone has room for one word beside search and bell. While photos wait, the running time keeps its sign; a time to settle keeps its word. */
-  @media (max-width: 430px) { :global(.top-actions:has(.active-time) .training-chip) { display: none; } .photos + .active-time:not(.settle) { justify-content: center; min-width: 44px; } .photos + .active-time:not(.settle) .word, .photos:has(+ .settle) { display: none; } }
+  @media (max-width: 430px) { :global(.topbar:has(.active-time) .training-chip) { display: none; } .photos + .active-time:not(.settle) { justify-content: center; min-width: 44px; } .photos + .active-time:not(.settle) .word, .photos:has(+ .settle) { display: none; } }
   /* The narrowest ones have no room for both signs: without a network „Ohne Netz“ says why the photos still wait. */
   @media (max-width: 374px) { :global(.top-actions:has(.online-indicator)) .photos { display: none; } }
 </style>

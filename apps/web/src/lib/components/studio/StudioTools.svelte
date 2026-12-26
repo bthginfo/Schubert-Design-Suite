@@ -41,19 +41,18 @@
 
 <style>
   .studio-dock { container: dock / inline-size; position: absolute; inset: auto 0 0; z-index: 5; box-sizing: border-box; display: grid; justify-items: center; padding: 10px 12px 16px; pointer-events: none; }
-  /* Laid on top: a bevel lit from the top left and a shadow that touches the bench. */
-  .studio-tools { display: flex; align-items: center; gap: 6px; box-sizing: border-box; max-width: 100%; padding: 6px; border-radius: 14px; background: var(--surface-raised); box-shadow: var(--bevel), var(--cast); color: var(--ink); pointer-events: auto; }
+  /* A capsule of glass over the drawing, like every bar that floats in the suite. */
+  .studio-tools { display: flex; align-items: center; gap: 6px; box-sizing: border-box; max-width: 100%; padding: 6px; border-radius: 30px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); color: var(--ink); pointer-events: auto; }
   .tools, .view-toggle, .zoom-control { display: flex; align-items: center; gap: 2px; }
   .view-toggle, .zoom-control, .more-tool { position: relative; }
   .view-toggle, .zoom-control { margin-left: 6px; padding-left: 13px; }
   .view-toggle::before, .zoom-control::before { content: ''; position: absolute; top: 8px; bottom: 8px; left: 0; width: 1px; background: var(--line); }
-  button { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 8px; min-width: 44px; min-height: 44px; padding: 6px 12px; border-radius: var(--radius-control); color: var(--ink); font-size: 1rem; font-weight: 500; line-height: 1.2; white-space: nowrap; transition: background var(--move-fast) var(--ease); }
+  button { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 8px; min-width: 44px; min-height: 44px; padding: 6px 14px; border-radius: 24px; color: var(--ink); font-size: 1rem; font-weight: 500; line-height: 1.2; white-space: nowrap; transition: background var(--move-fast) var(--ease); }
   button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
-  .tool { padding-left: 10px; }
+  .tool { padding-left: 12px; }
   #studio-add-element svg { color: var(--forest); stroke-width: 2; }
   button:disabled { opacity: .4; }
-  /* In use: pressed into the bar. */
-  button[aria-pressed=true], .more-tool[aria-expanded=true] { background: var(--well); box-shadow: var(--pressed); font-weight: 600; }
+  button[aria-pressed=true], .more-tool[aria-expanded=true] { background: color-mix(in srgb, var(--ink) 9%, transparent); font-weight: 600; }
   button:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; }
   .view-toggle button { min-width: 50px; }
   .zoom-control { gap: 0; }
@@ -64,7 +63,7 @@
 
   /* Name of the action and its key, on a small plate above the tool. */
   @media (hover: hover) and (pointer: fine) {
-    button[data-hint]::after { content: attr(data-hint) '\2002' attr(data-key); position: absolute; bottom: calc(100% + 13px); left: 50%; z-index: 3; padding: 6px 11px; border-radius: var(--radius-control); background: var(--rail); color: var(--rail-ink); font-size: var(--type-note); font-weight: 500; line-height: 1.35; box-shadow: var(--contact); opacity: 0; visibility: hidden; translate: -50% 3px; pointer-events: none; transition: opacity var(--move-fast) var(--ease), translate var(--move-fast) var(--ease), visibility 0s var(--move-fast); }
+    button[data-hint]::after { content: attr(data-hint) '\2002' attr(data-key); position: absolute; bottom: calc(100% + 13px); left: 50%; z-index: 3; padding: 6px 11px; border-radius: var(--radius-control); background: var(--ink); color: var(--canvas); font-size: var(--type-note); font-weight: 500; line-height: 1.35; box-shadow: var(--contact); opacity: 0; visibility: hidden; translate: -50% 3px; pointer-events: none; transition: opacity var(--move-fast) var(--ease), translate var(--move-fast) var(--ease), visibility 0s var(--move-fast); }
     button[data-hint]:is(:hover, :focus-visible)::after { opacity: 1; visibility: visible; translate: -50% 0; transition: opacity var(--move-fast) var(--ease) .45s, translate var(--move-fast) var(--ease) .45s, visibility 0s .45s; }
     button[data-hint]:active::after { opacity: 0; transition-delay: 0s; }
   }
@@ -92,7 +91,7 @@
   /* Phone: a firm bar at the thumb. Views above, tools below. */
   @media (max-width: 760px) {
     .studio-dock { position: relative; inset: auto; flex: none; padding: 0; background: var(--surface-raised); box-shadow: 0 -1px 0 var(--line), 0 -6px 20px #1d1f1e14; pointer-events: auto; }
-    .studio-tools { display: grid; grid-template: "views zoom" auto "tools more" auto / minmax(0, 1fr) auto; gap: 2px 0; width: 100%; padding: 6px 6px calc(4px + env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none; }
+    .studio-tools { display: grid; grid-template: "views zoom" auto "tools more" auto / minmax(0, 1fr) auto; gap: 2px 0; width: 100%; padding: 6px 6px calc(4px + env(safe-area-inset-bottom)); border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
     .tools { grid-area: tools; gap: 0; }
     .tool { flex: 1 1 auto; min-width: 0; min-height: 54px; padding-inline: 2px; }
     .more-tool { grid-area: more; width: 66px; }

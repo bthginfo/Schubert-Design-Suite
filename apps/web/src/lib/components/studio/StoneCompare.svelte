@@ -24,7 +24,7 @@
 </section>
 
 <style>
-  .stone-compare { position: absolute; inset: 0 var(--free-right, 0px) var(--dock, 84px) var(--free-left, 0px); z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px 20px; overflow: auto; background: radial-gradient(120% 90% at 22% 0%, #f1efeb, #eceae6 45%, #e6e3dd); color: #1d1f1e; color-scheme: light; animation: compare-in var(--move) var(--ease); }
+  .stone-compare { position: absolute; inset: 0 var(--free-right, 0px) var(--dock, 84px) var(--free-left, 0px); z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px 20px; overflow: auto; background: radial-gradient(120% 90% at 22% 0%, #f7f7fa, #f0f0f4 45%, #e7e7ec); color: #1d1f1e; color-scheme: light; animation: compare-in var(--move) var(--ease); }
   @keyframes compare-in { from { opacity: 0; } }
   .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 20px; width: 100%; max-width: 1240px; }
   figure { min-width: 0; margin: 0; }

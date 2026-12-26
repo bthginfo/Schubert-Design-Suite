@@ -87,8 +87,8 @@
 <nav class="tabs views" aria-label="Ansichten" bind:this={strip}>{#each views as view (view.id)}<button type="button" class="tab" data-view={view.id} class:active={active === view.id} aria-current={active === view.id ? 'page' : undefined} onclick={() => show(view.id)}>{view.name}</button>{/each}</nav>
 
 {#if active === 'overview'}
-  <ReportTrend {data} rows={reportList(related.report_series)} {metrics} {from} {to} {business} {period} {currency} {definitions}/>
-  <section class="glances" aria-label="Weitere Zahlen">
+  <div class="panel trend"><ReportTrend {data} rows={reportList(related.report_series)} {metrics} {from} {to} {business} {period} {currency} {definitions}/></div>
+  <section class="panel glances" aria-label="Weitere Zahlen">
     {#if settled.length}<ul>{#each settled as item (item.key)}{@const value = reportMetricValue(metrics, item.key)}<li>
       {@render way(item)}<strong>{item.percent ? reportQuantity(value, '%') : reportMoney(value, currency)}</strong>
       {#if item.percent}<span class="meter" aria-hidden="true"><i style:width={`${Math.min(100, Math.max(0, reportNumber(value) ?? 0))}%`}></i></span>{/if}
@@ -106,7 +106,7 @@
 <div role="status">{#if notice}<div class="notice info"><Icon name="check"/><div>{notice}{#if saved && file(saved)} <a class="text-link" href={file(saved)} data-sveltekit-reload download>Herunterladen</a>{/if}</div></div>{/if}</div>{/snippet}
 {#snippet way(item: Glance)}{#if item.view}<button type="button" onclick={() => show(item.view!)}>{item.name}</button>{:else}<a href={item.href}>{item.name}</a>{/if}{/snippet}
 
-<details class="kept" bind:open={folded}><summary>Gesicherte Stände{#if snapshots.length}<span class="count">{snapshots.length}</span>{/if}</summary>
+<details class="panel kept" bind:open={folded}><summary>Gesicherte Stände{#if snapshots.length}<span class="count">{snapshots.length}</span>{/if}</summary>
   <p>Ein gesicherter Stand behält seine Zahlen, auch wenn sich später etwas ändert.{financial ? ' Die Übergabe an die Kanzlei bereiten Sie gesondert unter DATEV vor.' : ''}</p>
   {#if snapshots.length}<ul>{#each snapshots as row (row.id)}<li>
     <div><strong>{span(row)}</strong><span>gesichert {display(row.created_at, 'created_at')}</span></div>
@@ -120,16 +120,18 @@
 
 <style>
   .views { position: relative; }
-  .glances { margin-top: 52px; } .glances ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 44px; margin: 0; padding: 0; list-style: none; }
-  .glances li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 2px 16px; padding: 16px 0 18px; border-top: 1px solid var(--line); }
+  .trend { margin-bottom: 24px; }
+  .glances ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 44px; margin: 0; padding: 0; list-style: none; }
+  .glances li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 2px 16px; padding: 16px 0 18px; border-top: 1px solid var(--line-soft); } .glances li:nth-child(-n + 3) { border-top: 0; }
   .glances li :is(button, a) { color: var(--ink); font-weight: 600; text-align: left; } .glances li :is(button, a)::after { content: ''; position: absolute; inset: 0; } .glances li :is(button, a):focus-visible { outline: none; } .glances li:has(:focus-visible) { outline: 3px solid var(--forest); outline-offset: 2px; border-radius: var(--radius-mark); }
   .glances strong { font-variant-numeric: tabular-nums; text-align: right; } .unsettled { max-width: 80ch; margin-top: 20px; color: var(--muted); } .note { grid-column: 1 / -1; color: var(--muted); font-size: var(--type-note); }
-  .meter { grid-column: 1 / -1; height: 10px; margin: 6px 0 4px; border-radius: var(--radius-mark); background: var(--well); box-shadow: var(--pressed), inset 0 0 0 1px var(--line); overflow: hidden; } .meter i { display: block; height: 100%; background: var(--forest); }
-  .kept { margin-top: 64px; } .kept.kept.kept > summary { padding-inline: 0; } .kept .count { margin-left: 8px; color: var(--muted); font-weight: 500; } .kept p { max-width: 68ch; color: var(--muted); }
+  .meter { grid-column: 1 / -1; height: 10px; margin: 6px 0 4px; border-radius: var(--radius-mark); background: var(--well); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; } .meter i { display: block; height: 100%; background: var(--forest); }
+  .kept { margin-top: 24px; padding-block: 8px; } .kept.kept.kept > summary { padding-inline: 0; border: 0; } .kept .count { margin-left: 8px; color: var(--muted); font-weight: 500; } .kept p { max-width: 68ch; color: var(--muted); }
   .kept ul { margin: 14px 0 0; padding: 0; list-style: none; } .kept li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; min-height: 60px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); } .kept li > div { display: grid; } .kept li span { color: var(--muted); } .stuck { max-width: 460px; }
   .ways { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; margin: 16px 0 8px; }
   @media (hover: hover) { .glances li:hover :is(button, a) { color: var(--forest); } }
-  @media (max-width: 1080px) { .glances ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 760px) { .save { display: none; } .views { margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 16px calc(100% - 26px), transparent); } }
-  @media (max-width: 640px) { .glances { margin-top: 36px; } .glances ul { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 1080px) { .glances ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } .glances li:nth-child(3) { border-top: 1px solid var(--line-soft); } }
+  @media (max-width: 760px) { .save { display: none; } .views { margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 var(--gutter) calc(100% - 26px), transparent); } }
+  @media (max-width: 760px) { .trend { margin-bottom: 20px; } .kept { margin-top: 20px; } }
+  @media (max-width: 640px) { .glances ul { grid-template-columns: minmax(0, 1fr); } .glances li:nth-child(n + 2) { border-top: 1px solid var(--line-soft); } }
 </style>

@@ -20,7 +20,7 @@
 
 <section class="day-agenda" aria-label="Einsätze am ausgewählten Tag">
   <header><div>{#if named}<h3>{day === today ? 'Heute, ' + fullDay(day).split(', ')[1] : fullDay(day)}</h3><p>{holiday ? holiday + '. ' : ''}{amount}</p>{:else}<h3>{amount}</h3>{#if holiday}<p>{holiday}</p>{/if}{/if}</div>
-    {#if oncreate}<button class="btn small" type="button" disabled={busy} aria-label="Einsatz für diesen Tag anlegen" onclick={oncreate}><Icon name="plus" size={17}/>Anlegen</button>{/if}</header>
+    {#if oncreate}<button class="btn small add" type="button" disabled={busy} aria-label="Einsatz für diesen Tag anlegen" onclick={oncreate}><Icon name="plus" size={18}/><span>Anlegen</span></button>{/if}</header>
   <ul>
     {#each entries as {assignment, timeLabel} (assignment.id)}{@const context = contexts.get(assignment.id)}
       <li class="entry" class:draft={assignment.status === 'draft'} class:cancelled={assignment.status === 'cancelled'} aria-busy={!!saving[assignment.id]}>
@@ -36,18 +36,19 @@
 <style>
   .day-agenda { min-width: 0; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
-  h3 { font-family: var(--font-display); font-size: var(--type-section); font-stretch: 108%; font-weight: 620; }
+  h3 { font-size: var(--type-section); font-weight: 650; letter-spacing: -.018em; }
   header p { margin-top: 2px; font-size: 1rem; }
   header .btn { flex: none; }
-  ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .entry { position: relative; display: flex; align-items: center; gap: 12px; border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
-  .entry::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; border-radius: var(--radius-control) 0 0 var(--radius-control); background: var(--forest); }
-  .entry a { display: flex; flex: 1; align-items: center; min-width: 0; gap: 14px; padding: 11px 8px 12px 18px; border-radius: 6px; }
+  ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .entry { position: relative; display: flex; align-items: center; gap: 12px; border-radius: var(--radius-panel); background: var(--surface-raised); }
+  /* A short bar in the accent, as in a phone calendar: the appointment stands, a draft has none. */
+  .entry::before { content: ''; position: absolute; inset: 16px auto 16px 14px; width: 4px; border-radius: 2px; background: var(--forest); }
+  .entry a { display: flex; flex: 1; align-items: center; min-width: 0; gap: 14px; padding: 15px 10px 16px 30px; border-radius: var(--radius-panel); }
   .lines { display: grid; min-width: 0; gap: 1px; }
   .time { color: var(--muted); font-variant-numeric: tabular-nums; }
   .entry strong { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; hyphens: auto; }
   .who { color: var(--muted); font-size: var(--type-note); overflow-wrap: anywhere; }
-  .assign { flex: none; align-self: stretch; min-height: 44px; padding: 8px 12px; border-radius: 6px; color: var(--forest); font-weight: 600; }
+  .assign { flex: none; align-self: stretch; min-height: 44px; padding: 8px 18px; border-radius: var(--radius-panel); color: var(--forest); font-weight: 600; }
   .assign:disabled { opacity: .5; }
   .entry.draft { background: color-mix(in srgb, var(--surface-raised) 62%, var(--well)); box-shadow: none; outline: 1.5px dashed var(--field-edge); outline-offset: -1.5px; }
   .entry.draft::before, .entry.cancelled::before { background: transparent; }
@@ -60,10 +61,10 @@
   @media (hover: hover) { .entry a:hover strong { color: var(--forest); } .assign:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 6%, transparent); } }
   /* On a phone the button shares the first line with the time, so the task keeps the full width. */
   @media (max-width: 760px) {
-    header { margin-bottom: 10px; }
+    header { margin-bottom: 14px; } .add { width: 44px; min-height: 44px; padding: 0; border-radius: 50%; } .add span { display: none; }
     h3 { font-size: 1.125rem; }
-    .entry a { align-items: flex-start; padding: 12px 14px 13px 18px; }
+    .entry a { align-items: flex-start; padding: 15px 18px 16px 30px; }
     .entry a :global(.plan-image) { width: 64px; height: 48px; margin-top: 3px; }
-    .entry .assign { position: absolute; top: 0; right: 0; align-self: auto; padding: 11px 14px; }
+    .entry .assign { position: absolute; top: 0; right: 0; align-self: auto; padding: 13px 18px; }
   }
 </style>

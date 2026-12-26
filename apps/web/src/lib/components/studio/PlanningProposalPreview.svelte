@@ -137,7 +137,7 @@
   h4 { margin: 0; font: 620 var(--type-card)/1.35 var(--font-display); } p { margin: 0; }
   .preview-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } figure { display: grid; gap: 6px; min-width: 0; margin: 0; } figcaption { font-weight: 600; }
   /* The sheet stays light in the dark as well, like every drawing. */
-  .preview-pair svg { display: block; width: 100%; height: 180px; border-radius: var(--radius-control); background: #f6f7f2; box-shadow: var(--bevel), var(--contact); }
+  .preview-pair svg { display: block; width: 100%; height: 180px; border-radius: var(--radius-control); background: #f6f7f2; box-shadow: var(--contact); }
   .preview-legend { color: var(--muted); font-size: var(--type-note); }
   ul { margin: 0; padding: 0; list-style: none; } .preview-invariants { display: grid; gap: 8px; } .preview-invariants li { display: flex; gap: 10px; } .preview-invariants :global(svg) { flex: none; margin-top: 3px; color: var(--success); } .preview-invariants .attention { font-weight: 600; } .preview-invariants .attention :global(svg) { color: var(--warning); }
   .change-list article { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid var(--line-soft); } h5 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; } h5 span { color: var(--muted); font-weight: 400; }

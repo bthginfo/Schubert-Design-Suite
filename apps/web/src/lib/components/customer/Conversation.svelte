@@ -23,8 +23,8 @@
 
 <style>
   h2 { font-size: var(--type-section, 1.25rem); } .older { margin-top: 12px; }
-  .talk { display: grid; gap: 12px; margin: 16px 0 4px; } .talk .portal-message { max-width: 92%; padding: 14px 16px 15px; border: 0; border-radius: var(--radius-control); background: var(--well); box-shadow: var(--pressed); justify-self: end; }
-  .talk .portal-message.company { background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); justify-self: start; } .who { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; } .who span { color: var(--muted); font-size: var(--type-note); }
+  .talk { display: grid; gap: 12px; margin: 16px 0 4px; } .talk .portal-message { max-width: 92%; padding: 14px 16px 15px; border: 0; border-radius: var(--radius-control); background: var(--well); justify-self: end; }
+  .talk .portal-message.company { background: var(--surface-raised); box-shadow: var(--contact); justify-self: start; } .who { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; } .who span { color: var(--muted); font-size: var(--type-note); }
   .portal-message > div { margin-top: 4px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; } .empty { margin-top: 10px; color: var(--muted); }
   form { display: grid; gap: 14px; margin-top: 18px; } .field { margin: 0; } .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; } .foot p { color: var(--success, var(--forest)); font-weight: 600; }
   @media (max-width: 760px) { .talk .portal-message { max-width: 100%; } }

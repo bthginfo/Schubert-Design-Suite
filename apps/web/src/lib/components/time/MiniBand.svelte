@@ -11,6 +11,6 @@
   {#each spans.filter(item => item.kind === 'work') as item (item.id)}<i style={place(item.from, item.to)}></i>{/each}
 </span>
 <style>
-  .mini { position: relative; display: block; min-width: 0; overflow: hidden; border-radius: var(--radius-mark); background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 11%, transparent) 0 1px, transparent 1px calc(100% / var(--hours))), color-mix(in srgb, var(--well) 62%, transparent); box-shadow: var(--pressed); }
+  .mini { position: relative; display: block; min-width: 0; overflow: hidden; border-radius: var(--radius-mark); background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 11%, transparent) 0 1px, transparent 1px calc(100% / var(--hours))), color-mix(in srgb, var(--well) 62%, transparent); }
   i { position: absolute; inset-block: 2px; min-width: 2px; border-radius: 2px; background: light-dark(var(--forest), color-mix(in srgb, var(--forest) 78%, var(--well))); box-shadow: inset 1px 1px 0 rgb(255 255 255 / .22); }
 </style>

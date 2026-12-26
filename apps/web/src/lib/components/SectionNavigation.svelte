@@ -37,7 +37,7 @@
   .section-trigger[aria-expanded=true] :global(svg) { rotate: 180deg; }
   .trigger-name { white-space: nowrap; }
   .word { display: none; }
-  .section-directory { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; width: min(340px, calc(100vw - 32px)); max-height: min(74dvh, 620px); overflow: auto; padding: 8px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--overlay-shadow); }
+  .section-directory { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; width: min(340px, calc(100vw - 32px)); max-height: min(74dvh, 620px); overflow: auto; padding: 8px; border-radius: var(--radius-panel); background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
   .directory-title { padding: 8px 12px 6px; font-size: var(--type-note); }
   .directory-search { margin: 0 4px 8px; min-width: 0; }
   .directory-links a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 9px 12px; border-radius: var(--radius-control); font-size: 1rem; overflow-wrap: anywhere; }

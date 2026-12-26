@@ -15,17 +15,18 @@
 <style>
   .marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
   .status-filters, .group { display: contents; }
-  .mark { position: relative; display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 38px; padding: 4px 12px; border-radius: var(--radius-control); color: var(--muted); font-size: 1rem; font-weight: 500; line-height: 1.3; box-shadow: inset 0 0 0 1px var(--line); }
-  .mark.active { background: var(--well); color: var(--ink); font-weight: 600; box-shadow: var(--pressed), inset 0 0 0 1px var(--field-edge); }
-  .count { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .mark { position: relative; display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 38px; padding: 4px 15px; border-radius: 22px; background: var(--wash); color: var(--ink); font-size: 1rem; font-weight: 500; line-height: 1.3; }
+  .mark.active { background: var(--forest); color: var(--on-accent); }
+  .count { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .active .count { color: inherit; }
   .group.divided > .mark:first-child { margin-left: 13px; }
   .group.divided > .mark:first-child::before { content: ''; position: absolute; margin-left: -22px; width: 1px; height: 22px; background: var(--line); }
-  @media (hover: hover) { .mark:not(.active):hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); } }
+  @media (hover: hover) { .mark:not(.active):hover { background: color-mix(in srgb, var(--wash) 93%, var(--ink)); } }
   @media (pointer: coarse) { .mark { min-height: 44px; } }
   @media (max-width: 760px) {
     /* One line that moves under the thumb; the edge fades where more follows. Positioned, so the hidden words for
        screen readers scroll along instead of widening the page. */
-    .marks { position: relative; flex-wrap: nowrap; margin-inline: -16px; padding: 3px 16px; overflow: auto hidden; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 16px calc(100% - 26px), transparent); }
+    .marks { position: relative; flex-wrap: nowrap; margin-inline: calc(-1 * var(--gutter)); padding: 3px var(--gutter); overflow: auto hidden; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 var(--gutter) calc(100% - 26px), transparent); }
     .mark { min-height: 44px; white-space: nowrap; }
   }
 </style>

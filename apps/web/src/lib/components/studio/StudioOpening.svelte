@@ -24,6 +24,6 @@
   h1 { overflow: hidden; font-size: 1rem; font-weight: 620; font-stretch: 104%; line-height: 1.2; letter-spacing: -.004em; text-overflow: ellipsis; white-space: nowrap; }
   header p { color: var(--muted); font-size: var(--type-note); line-height: 20px; }
   .bench { display: grid; place-items: center; min-height: 0; margin: 8px 24px 84px; container-type: size; }
-  .sheet { width: min(100cqw, 100cqh * 4 / 3, 1100px); aspect-ratio: 4 / 3; overflow: hidden; border-radius: 3px; background: #fcfbf9; box-shadow: var(--bevel), var(--cast); color-scheme: light; }
+  .sheet { width: min(100cqw, 100cqh * 4 / 3, 1100px); aspect-ratio: 4 / 3; overflow: hidden; border-radius: 3px; background: #fcfcfd; box-shadow: var(--cast); color-scheme: light; }
   .sheet :global(.plan-image) { height: 100%; border-radius: 0; background: none; }
 </style>

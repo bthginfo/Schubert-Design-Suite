@@ -42,17 +42,17 @@
 </section>
 
 <style>
-  .quote-progress { display: grid; gap: 18px; margin-bottom: 36px; }
-  .next { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 16px 18px 16px 20px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  .quote-progress { display: grid; gap: 20px; margin-bottom: 32px; }
+  .next { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 20px 22px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--surface-shadow); }
   .mark { align-self: start; width: 10px; height: 10px; margin-top: 9px; border-radius: 50%; box-shadow: inset 0 0 0 2.4px var(--forest); } .stopped .mark { box-shadow: inset 0 0 0 5px var(--warning); }
   .over { padding-inline: 0; background: none; box-shadow: none; } .over .mark { width: auto; height: auto; margin-top: 4px; border-radius: 0; box-shadow: none; color: var(--success, var(--forest)); }
   h2 { font-size: var(--type-section); line-height: 1.3; overflow-wrap: anywhere; } p { margin-top: 2px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
   ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 12px; margin: 0; padding: 0; list-style: none; }
-  .groove { position: relative; display: block; height: 8px; margin-bottom: 9px; overflow: hidden; border-radius: 4px; background: var(--well); box-shadow: var(--pressed), inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
-  .groove::after { content: ''; position: absolute; inset: 0; border-radius: 4px; background: var(--ink); transform: translateX(-101%); transition: transform var(--move) var(--ease); }
+  .groove { position: relative; display: block; height: 5px; margin-bottom: 9px; overflow: hidden; border-radius: 3px; background: var(--well); }
+  .groove::after { content: ''; position: absolute; inset: 0; border-radius: 3px; background: var(--forest); transform: translateX(-101%); transition: transform var(--move) var(--ease); }
   .done .groove::after { transform: none; } .now .groove::after { background: var(--forest); transform: translateX(-50%); } .stop .groove::after { background: var(--warning); transform: none; }
   .label { color: var(--muted); font-size: var(--type-note); line-height: 1.35; } .now .label { color: var(--ink); font-weight: 600; }
-  @media (max-width: 760px) { .next { grid-template-columns: auto minmax(0, 1fr); padding: 14px 16px 16px; } .next > .btn { grid-column: 1 / -1; margin-top: 10px; } ol { gap: 0 6px; } li:not(.now) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .now .label { white-space: nowrap; } li:last-child.now { text-align: right; } }
+  @media (max-width: 760px) { .next { grid-template-columns: auto minmax(0, 1fr); padding: 18px 20px 20px; } .next > .btn { grid-column: 1 / -1; margin-top: 14px; } ol { gap: 0 6px; } li:not(.now) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .now .label { white-space: nowrap; } li:last-child.now { text-align: right; } }
   @media (prefers-reduced-motion: reduce) { .groove::after { transition: none; } }
   .whole { white-space: nowrap; }
 </style>

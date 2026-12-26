@@ -69,11 +69,11 @@
   .hours span:first-child { transform: none; }
   .hours span:nth-last-child(1 of span) { transform: translateX(-100%); }
   .hours b { position: absolute; bottom: 3px; transform: translateX(-50%); padding: 3px 7px; border-radius: var(--radius-mark); background: var(--canvas); color: var(--bronze); font-weight: 600; }
-  .track { position: relative; height: 84px; margin: 0; padding: 0; list-style: none; border-radius: var(--radius-control); background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 11%, transparent) 0 1px, transparent 1px calc(100% / var(--hours))), color-mix(in srgb, var(--well) 62%, transparent); box-shadow: var(--pressed); }
+  .track { position: relative; height: 84px; margin: 0; padding: 0; list-style: none; border-radius: var(--radius-control); background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 11%, transparent) 0 1px, transparent 1px calc(100% / var(--hours))), color-mix(in srgb, var(--well) 62%, transparent); }
   .track > li { position: absolute; inset-block: 5px; min-width: 4px; }
   .piece { container-type: inline-size; position: absolute; inset: 0 .5px; display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; border-radius: 6px; text-align: left; }
   .piece:disabled { color: inherit; cursor: default; opacity: 1; }
-  .work { background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); color: var(--ink); }
+  .work { background: var(--surface-raised); box-shadow: var(--contact); color: var(--ink); }
   .work::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--forest); }
   .loose::before { background: var(--field-edge); }
   .running { border-radius: 6px 0 0 6px; }

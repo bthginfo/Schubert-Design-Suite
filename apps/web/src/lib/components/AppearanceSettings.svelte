@@ -29,6 +29,6 @@
   @media (max-width: 760px) {
     .appearance-settings .panel-footer .btn { width: 100%; }
     /* An unsaved choice keeps its button within reach, right above the navigation. */
-    .appearance-settings .panel-footer.pending { position: sticky; bottom: calc(65px + env(safe-area-inset-bottom)); z-index: 5; margin-inline: -16px; padding: 10px 16px; background: var(--canvas); }
+    .appearance-settings .panel-footer.pending { position: sticky; bottom: var(--bar-room); z-index: 25; margin-inline: -10px; padding: 10px 12px; border: 0; border-radius: 30px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
   }
 </style>

@@ -26,7 +26,7 @@
       <span class="note">{stageText(stage)}</span>
     </button>{/each}</div>
 
-  <div class="behind" role="tabpanel" id={`${uid}-list`} aria-labelledby={`${uid}-${chosen.key}`}>
+  <div class="panel behind" role="tabpanel" id={`${uid}-list`} aria-labelledby={`${uid}-${chosen.key}`}>
     <header><h2>{view.title}</h2><p>{view.source}</p></header>
     {#if chosen.entries.length}<ul>{#each chosen.entries as entry (entry.id)}{@const day = entryDay(chosen.key, entry, today)}<li><a href={`/${chosen.slug}/${entry.id}`}>
         <span class="what"><strong>{entry.party || entry.title || entry.number || 'Ohne Namen'}</strong><span>{[entry.number, entry.party ? entry.title : ''].filter(Boolean).join(', ')}</span></span>
@@ -42,20 +42,21 @@
 
 <style>
   /* The row follows its own width: with the assistant beside it, the office has less room than the window suggests. */
-  .money { container-type: inline-size; margin-bottom: 56px; }
-  .sums { display: grid; grid-template-columns: repeat(var(--parts), minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: var(--radius-panel); background: var(--well); box-shadow: var(--pressed); }
-  .sums button { display: grid; align-content: start; gap: 2px; min-width: 0; min-height: 124px; padding: 16px 18px 17px; border: 0; border-radius: var(--radius-control); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-  .name { font-weight: 600; } .sums strong { display: grid; font-family: var(--font-display); font-size: clamp(1.25rem, .6rem + 1.5cqi, 1.75rem); font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; } .note { margin-top: 2px; color: var(--muted); font-size: var(--type-note); line-height: 1.4; }
-  .sums [aria-selected='true'] { background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); } .sums .late strong { color: var(--danger); } .sums button:focus-visible { outline: 2px solid var(--forest); outline-offset: -3px; }
-  .behind { padding: 28px 0 0; } header h2 { font-size: var(--type-section, 1.25rem); } header p { max-width: 70ch; margin-top: 3px; color: var(--muted); }
-  ul { margin: 14px 0 0; padding: 0; border-top: 1px solid var(--line); list-style: none; } li { border-bottom: 1px solid var(--line-soft); }
+  .money { container-type: inline-size; margin-bottom: 40px; }
+  .sums { display: grid; grid-template-columns: repeat(var(--parts), minmax(0, 1fr)); gap: 12px; }
+  .sums button { display: grid; align-content: start; gap: 2px; min-width: 0; min-height: 124px; padding: 18px 20px; border: 0; border-radius: 20px; background: var(--surface-raised); box-shadow: var(--surface-shadow); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+  .name { font-weight: 600; } .sums strong { display: grid; font-size: clamp(1.25rem, .6rem + 1.5cqi, 1.75rem); font-weight: 700; letter-spacing: -.024em; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; } .note { margin-top: 2px; color: var(--muted); font-size: var(--type-note); line-height: 1.4; }
+  .sums [aria-selected='true'] { box-shadow: inset 0 0 0 2px var(--forest); } .sums .late strong { color: var(--danger); } .sums button:focus-visible { outline: 2px solid var(--forest); outline-offset: -3px; }
+  .behind { margin-top: 20px; } header h2 { font-size: var(--type-section, 1.25rem); } header p { max-width: 70ch; margin-top: 3px; color: var(--muted); }
+  ul { margin: 10px 0 0; padding: 0; list-style: none; } li + li { border-top: 1px solid var(--line-soft); }
   li a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, auto) 128px; align-items: center; gap: 4px 28px; min-height: 60px; margin-inline: -12px; padding: 8px 12px; border-radius: var(--radius-control); color: inherit; }
   .what { display: grid; min-width: 0; line-height: 1.45; overflow-wrap: anywhere; } .what strong { font-weight: 600; } .what > span { color: var(--muted); font-size: var(--type-note); } .day { color: var(--muted); text-align: right; } .day.late { color: var(--danger); font-weight: 600; } .amount { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-  .none { margin-top: 14px; padding: 18px 0; border-top: 1px solid var(--line); color: var(--muted); } .doors { display: flex; flex-wrap: wrap; gap: 0 28px; margin-top: 6px; } .doors .text-link { min-height: 44px; }
-  @media (hover: hover) { .sums button:not([aria-selected='true']):hover { background: color-mix(in srgb, var(--surface-raised) 55%, transparent); } li a:hover { background: var(--accent-wash); } }
-  @container (max-width: 1000px) { .sums button { padding-inline: 13px; } }
+  .none { margin-top: 10px; color: var(--muted); } .doors { display: flex; flex-wrap: wrap; gap: 0 28px; margin-top: 6px; } .doors .text-link { min-height: 44px; }
+  @media (hover: hover) { .sums button:not([aria-selected='true']):hover { background: color-mix(in srgb, var(--surface-raised) 95%, var(--ink)); } li a:hover { background: var(--accent-wash); } }
+  @container (max-width: 1000px) { .sums button { padding-inline: 16px; } }
   @container (max-width: 900px) { .sums { grid-template-columns: repeat(6, minmax(0, 1fr)); } .sums button { grid-column: span 2; min-height: 104px; } .sums button:nth-child(n + 4) { grid-column: span 3; } .sums strong { font-size: 1.375rem; } }
-  @media (max-width: 760px) { .money { margin-bottom: 40px; } }
+  /* On the phone the first four say what matters; the whole list is one tap away. */
+  @media (max-width: 760px) { .money { margin-bottom: 32px; } li:nth-child(n + 5) { display: none; } }
   @container (max-width: 600px) { .sums { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sums button, .sums button:nth-child(n + 4) { grid-column: auto; } .sums button:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; } li a { grid-template-columns: minmax(0, 1fr) auto; padding-block: 11px; } .day { grid-column: 1; grid-row: 2; text-align: left; } .amount { grid-column: 2; grid-row: 1; align-self: start; } }
   @container (max-width: 320px) { .sums { grid-template-columns: minmax(0, 1fr); } .sums button { min-height: 0; } }
 </style>

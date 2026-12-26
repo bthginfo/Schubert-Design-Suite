@@ -26,12 +26,12 @@
   ul { margin: 0; padding: 0; list-style: none; }
   li + li { border-top: 1px solid var(--line-soft); }
   a { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 62px; padding: 9px 0; }
-  .running, .next { margin-inline: -18px; padding: 14px 18px 4px; }
-  /* What is under way is the one sheet that lies on the bench. */
-  .running { margin-top: 16px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--cast); }
+  .running, .next { margin-inline: -12px; padding: 12px 12px 4px; }
+  /* What is under way carries the accent. */
+  .running { margin-top: 4px; border-radius: 14px; background: var(--accent-wash); }
   .running h3 { color: var(--forest); }
   .next h3 { color: var(--muted); }
-  .next { padding-top: 20px; }
+  .next { padding-top: 16px; }
   .time { align-self: start; display: grid; justify-items: end; padding-top: 1px; color: var(--muted); font-size: var(--type-note); font-variant-numeric: tabular-nums; line-height: 1.4; }
   .time strong { color: var(--ink); font-size: 1rem; line-height: 1.35; }
   .copy { display: grid; gap: 1px; min-width: 0; }
@@ -41,5 +41,5 @@
   .past { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line-soft); font-size: var(--type-note); }
   .past a { display: inline; padding: 0; text-decoration: underline; text-decoration-color: var(--line); }
   @media (hover: hover) { li a:hover strong, .past a:hover { color: var(--forest); } }
-  @media (max-width: 760px) { a { gap: 12px; } .running, .next { margin-inline: -8px; padding-inline: 12px; } }
+  @media (max-width: 760px) { a { gap: 12px; } .running, .next { margin-inline: -8px; padding-inline: 8px; } }
 </style>

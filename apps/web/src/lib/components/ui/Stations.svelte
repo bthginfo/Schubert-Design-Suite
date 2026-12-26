@@ -13,8 +13,8 @@
 <style>
   ol { display: grid; grid-template-columns: repeat(var(--parts), minmax(0, 1fr)); gap: 0 12px; margin: 0; padding: 0; list-style: none; }
   li { display: grid; align-content: start; min-width: 0; }
-  .groove { position: relative; height: 8px; margin-bottom: 10px; overflow: hidden; border-radius: 4px; background: var(--well); box-shadow: var(--pressed), inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
-  .groove::after { content: ''; position: absolute; inset: 0; border-radius: 4px; background: var(--ink); transform: translateX(-101%); transition: transform var(--move) var(--ease); }
+  .groove { position: relative; height: 5px; margin-bottom: 10px; overflow: hidden; border-radius: 3px; background: var(--well); }
+  .groove::after { content: ''; position: absolute; inset: 0; border-radius: 3px; background: var(--forest); transform: translateX(-101%); transition: transform var(--move) var(--ease); }
   .done .groove::after { transform: none; }
   .run .groove::after { background: var(--info); transform: translateX(-50%); }
   .wait .groove::after { background: var(--warning); transform: translateX(-50%); }
@@ -26,11 +26,11 @@
   .wait .word { color: var(--warning); } .stop .word { color: var(--danger); }
   .summary { display: none; color: var(--ink); font-weight: 600; }
   .now { display: block; margin-top: 2px; color: var(--muted); font-size: var(--type-note); font-weight: 400; }
-  .compact ol { gap: 0 6px; } .compact .groove { height: 6px; margin-bottom: 0; }
+  .compact ol { gap: 0 6px; } .compact .groove { height: 4px; margin-bottom: 0; }
   .compact :is(.part, .word) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .compact .summary { display: block; margin-top: 8px; }
   @media (max-width: 760px) {
-    ol { gap: 0 6px; } .groove { height: 7px; margin-bottom: 0; }
+    ol { gap: 0 6px; } .groove { margin-bottom: 0; }
     .part, .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .summary { display: block; margin-top: 9px; }
   }

@@ -93,7 +93,7 @@
 </div>
 
 <style>
-  .selection-bar { position: absolute; z-index: 4; top: 6px; left: 6px; display: flex; align-items: center; gap: 1px; box-sizing: border-box; width: max-content; max-width: calc(100% - 12px); padding: 4px; border-radius: var(--radius-panel); background: var(--surface-raised); color: var(--ink); box-shadow: var(--bevel), var(--cast); pointer-events: auto; animation: bar-in var(--move-fast) var(--ease); }
+  .selection-bar { position: absolute; z-index: 4; top: 6px; left: 6px; display: flex; align-items: center; gap: 1px; box-sizing: border-box; width: max-content; max-width: calc(100% - 12px); padding: 4px; border-radius: var(--radius-panel); background: var(--surface-raised); color: var(--ink); box-shadow: var(--cast); pointer-events: auto; animation: bar-in var(--move-fast) var(--ease); }
   @keyframes bar-in { from { opacity: 0; } }
   .measuring { visibility: hidden; }
   .dragging { opacity: 0; pointer-events: none; }
@@ -111,7 +111,7 @@
   .arrow { min-width: 48px; }
   .steps { display: flex; align-items: center; margin-left: 6px; padding-left: 7px; border-left: 1px solid var(--line); font-size: 1rem; font-variant-numeric: tabular-nums; }
   .steps button { min-width: 44px; padding-inline: 8px; color: var(--muted); }
-  .steps button[aria-checked=true] { background: var(--well); box-shadow: var(--pressed); color: var(--ink); font-weight: 600; }
+  .steps button[aria-checked=true] { background: var(--well); color: var(--ink); font-weight: 600; }
   .steps span { padding: 0 8px 0 6px; color: var(--muted); }
   @media (hover: hover) { button:hover:not(:disabled):not([aria-checked=true]) { background: var(--wash); } .danger:hover:not(:disabled) { background: var(--danger-wash); } }
   /* Phone: the tools of the part stand where the studio's own were; „Fertig“ brings those back. */

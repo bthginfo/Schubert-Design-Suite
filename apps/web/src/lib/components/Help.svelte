@@ -59,7 +59,7 @@
   .help-search :global(svg) { position: absolute; left: 18px; color: var(--muted); pointer-events: none; }
   .help-search input { width: 100%; min-height: 60px; padding-left: 54px; font-size: 1.125rem; }
 
-  .context-help { margin-bottom: 44px; padding: 22px 26px 24px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--cast); }
+  .context-help { margin-bottom: 44px; padding: 22px 26px 24px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--cast); }
   .context-help .panel-header { flex-wrap: wrap; gap: 12px; padding: 0 0 10px; border: 0; }
   .context-help .panel-body { padding: 0; }
   .context-help h3 { margin-top: 16px; font-size: var(--type-card); }

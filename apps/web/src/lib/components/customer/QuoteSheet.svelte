@@ -36,7 +36,7 @@
 </article>
 
 <style>
-  .sheet { padding: 34px 36px 36px; border-radius: 3px; background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  .sheet { padding: 34px 36px 36px; border-radius: 3px; background: var(--surface-raised); box-shadow: var(--contact); }
   header { margin-bottom: 22px; } h2 { font-size: var(--type-list, 1.75rem); line-height: 1.15; overflow-wrap: anywhere; } header p { margin-top: 4px; color: var(--muted); }
   .columns { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 28px 48px; } .lines { min-width: 0; } .deal { display: grid; gap: 18px; }
   .unselected { color: var(--muted); } .terms { margin-top: 20px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -92,7 +92,7 @@
 <style>
   .stage { display: grid; gap: 26px 44px; max-width: 760px; margin: 10px 0 40px; }
   .stage.pictured { grid-template: 'picture facts' auto 'picture clock' 1fr / minmax(0, 1.1fr) minmax(0, 1fr); max-width: none; }
-  .pictured .picture { grid-area: picture; align-self: start; padding: 14px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--cast); }
+  .pictured .picture { grid-area: picture; align-self: start; padding: 14px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--cast); }
   .pictured .facts { grid-area: facts; } .pictured .clock { grid-area: clock; }
   h1 { font-size: var(--type-record); line-height: 1.15; overflow-wrap: anywhere; }
   .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 8px; }

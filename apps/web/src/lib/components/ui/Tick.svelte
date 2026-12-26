@@ -7,7 +7,7 @@
 </button>
 <style>
   .tick { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; }
-  span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--input-surface); box-shadow: inset 0 0 0 1.5px var(--field-edge), var(--pressed); color: var(--on-accent); transition: background var(--move-fast) var(--ease), box-shadow var(--move-fast) var(--ease); }
+  span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--input-surface); box-shadow: inset 0 0 0 1.5px var(--field-edge); color: var(--on-accent); transition: background var(--move-fast) var(--ease), box-shadow var(--move-fast) var(--ease); }
   path { stroke-dasharray: 22; stroke-dashoffset: 22; transition: stroke-dashoffset var(--move) var(--ease); }
   [aria-checked=true] span { background: var(--forest); box-shadow: inset 1px 1px 0 rgb(255 255 255 / .22), var(--contact); }
   [aria-checked=true] path { stroke-dashoffset: 0; }

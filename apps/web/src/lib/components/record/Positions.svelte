@@ -13,7 +13,7 @@
   const net=$derived(record.net_total??record.total_net),gross=$derived(record.gross_total??record.total_gross),known=(value:unknown)=>value!==null&&value!==undefined&&value!=='';
   const tax=$derived(known(net)&&known(gross)?Number(gross)-Number(net):null),columns=$derived(priced?mixed?5:4:2);
 </script>
-<section class="positions" class:sub={level===3} aria-labelledby={uid}>
+<section class="panel positions" class:sub={level===3} aria-labelledby={uid}>
   <header><svelte:element this={`h${level}`} id={uid}>{title}</svelte:element><span class="count">{goods.length} {goods.length===1?'Position':'Positionen'}</span></header>
   {#if note}<p class="note">{@render note()}</p>{/if}
   <table><thead><tr><th scope="col">{title==='Bestellte Positionen'?'Artikel':'Leistung'}</th><th scope="col" class="number">Menge</th>{#if priced}<th scope="col" class="number">Einzelpreis</th>{#if mixed}<th scope="col" class="number">Steuer</th>{/if}<th scope="col" class="number">Betrag netto</th>{/if}</tr></thead>
@@ -30,9 +30,9 @@
   {:else if priced&&known(record.budget_net)}<dl class="total"><div class="gross"><dt>Vereinbart netto</dt><dd>{currencyAmount(record.budget_net,currency)}</dd></div></dl>{/if}
 </section>
 <style>
-  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-  h2 { font-size: var(--type-section); } h3 { font-size: var(--type-card); } .count { color: var(--muted); }
-  .note { padding: 12px 0 0; color: var(--muted); }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 8px; }
+  h2, h3 { font-size: var(--type-section); font-weight: 700; } .count { color: var(--muted); }
+  .note { padding: 0 0 10px; color: var(--muted); }
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 13px 0 13px 24px; border-bottom: 1px solid var(--line-soft); line-height: 1.5; text-align: left; vertical-align: top; }
   th:first-child, td:first-child { padding-left: 0; }

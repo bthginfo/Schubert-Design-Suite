@@ -68,7 +68,7 @@
 <style>
   .presentation { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: #e9e7e2; color: #1d1f1e; color-scheme: light; }
   .presentation::backdrop { background: #e9e7e2; }
-  .show { position: relative; width: 100%; height: 100%; overflow: hidden; background: radial-gradient(120% 90% at 22% 0%, #f1efeb, #eceae6 45%, #e6e3dd); --surface-raised: #fff; --ink: #1d1f1e; --muted: #575b58; --well: #e4e0da; --wash: #f1efeb; --line: #d8d4cc; --forest: #24594a; }
+  .show { position: relative; width: 100%; height: 100%; overflow: hidden; background: radial-gradient(120% 90% at 22% 0%, #f7f7fa, #f0f0f4 45%, #e7e7ec); --surface-raised: #fff; --ink: #1d1f1e; --muted: #575b58; --well: #e4e0da; --wash: #f7f7fa; --line: #d8d4cc; --forest: #24594a; }
   .show.quiet { cursor: none; }
   .room { position: absolute; inset: 0; display: grid; transition: opacity var(--move-slow) var(--ease); } .room.away { opacity: 0; }
   .flat-look { display: grid; align-content: center; padding: 6vh 12vw 14vh; }
@@ -77,18 +77,18 @@
   h2 { margin: 0; font: 620 clamp(1.75rem, 1.2rem + 1.9vw, 3rem)/1.12 var(--font-display); letter-spacing: -.012em; overflow-wrap: anywhere; text-wrap: balance; }
   p { margin: 0; color: var(--muted); font-size: clamp(1.0625rem, 1rem + .25vw, 1.25rem); line-height: 1.45; }
   .slabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 4vh 4vw; width: 100%; max-width: 1400px; } .slabs.single { max-width: 900px; }
-  figure { min-width: 0; margin: 0; } .slab { height: min(54vh, 560px); border-radius: 3px; box-shadow: inset 1px 1px 0 #ffffff59, 2px 3px 3px rgb(18 21 19 / .3), 16px 20px 44px rgb(18 21 19 / .2); } figcaption { display: grid; gap: 4px; padding-top: 22px; } figcaption h2 { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.25rem); }
+  figure { min-width: 0; margin: 0; } .slab { height: min(54vh, 560px); border-radius: 3px; box-shadow: 2px 3px 3px rgb(18 21 19 / .3), 16px 20px 44px rgb(18 21 19 / .2); } figcaption { display: grid; gap: 4px; padding-top: 22px; } figcaption h2 { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.25rem); }
   .sheet { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); align-items: center; gap: 5vw; width: 100%; max-width: 1400px; }
   .drawing { min-width: 0; overflow: hidden; } dl { margin: 20px 0 0; } dl div { display: grid; gap: 2px; padding: 14px 0; border-top: 1px solid var(--line); } dt { color: var(--muted); font-size: 1.0625rem; } dd { margin: 0; font: 600 clamp(1.25rem, 1.1rem + .6vw, 1.625rem)/1.25 var(--font-display); font-variant-numeric: tabular-nums; }
   .next { display: grid; justify-items: start; gap: 12px; max-width: 460px; } .next h2 { margin-bottom: 14px; } .next p { margin-bottom: 18px; font-size: 1.0625rem; } .next .btn { min-height: 56px; padding-inline: 26px; font-size: 1.125rem; }
   /* A plate beside the piece, as in an exhibition. It stays when the operation leaves. */
-  .plate { position: absolute; top: max(28px, env(safe-area-inset-top)); left: max(32px, env(safe-area-inset-left)); z-index: 2; box-sizing: border-box; max-width: min(400px, calc(100% - 64px)); padding: 12px 18px 13px; border-radius: 4px; background: #fbfaf8; box-shadow: var(--bevel), var(--contact); transition: opacity var(--move) var(--ease); pointer-events: none; }
+  .plate { position: absolute; top: max(28px, env(safe-area-inset-top)); left: max(32px, env(safe-area-inset-left)); z-index: 2; box-sizing: border-box; max-width: min(400px, calc(100% - 64px)); padding: 12px 18px 13px; border-radius: 4px; background: #fcfcfd; box-shadow: var(--contact); transition: opacity var(--move) var(--ease); pointer-events: none; }
   .plate h2 { font-size: clamp(1.25rem, 1rem + .75vw, 1.75rem); } .plate:not(.first) p { font-size: 1rem; } .quiet .plate:not(.first) { opacity: 0; }
   .controls { position: absolute; right: 0; bottom: max(20px, env(safe-area-inset-bottom)); left: 0; z-index: 3; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 0 24px; transition: opacity var(--move) var(--ease); pointer-events: none; }
   .quiet .controls { opacity: 0; } .quiet .controls:has(:focus-visible) { opacity: 1; } .presentation:focus-visible { outline: none; }
-  nav, .end { pointer-events: auto; border-radius: 14px; background: #fff; box-shadow: var(--bevel), var(--cast); } nav { grid-column: 2; display: flex; gap: 2px; padding: 6px; }
+  nav, .end { pointer-events: auto; border-radius: 14px; background: #fff; box-shadow: var(--cast); } nav { grid-column: 2; display: flex; gap: 2px; padding: 6px; }
   nav button, .end { min-height: 48px; padding: 6px 16px; border-radius: var(--radius-control); color: var(--ink); font-size: 1.0625rem; font-weight: 500; white-space: nowrap; } .end { grid-column: 3; justify-self: end; min-height: 60px; padding-inline: 22px; border-radius: 14px; }
-  nav button[aria-current] { background: var(--well); box-shadow: var(--pressed); font-weight: 600; } nav button:disabled { opacity: .3; }
+  nav button[aria-current] { background: var(--well); font-weight: 600; } nav button:disabled { opacity: .3; }
   .turn { display: grid; place-items: center; width: 48px; padding: 0; } .turn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   button:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; }
   @media (hover: hover) { nav button:hover:not(:disabled):not([aria-current]), .end:hover { background: var(--wash); } }

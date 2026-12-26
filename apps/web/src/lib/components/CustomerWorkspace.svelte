@@ -132,7 +132,7 @@
 
     <div class="detail-grid file-grid">
       <div class="main-column stack">
-        <section class="customer-focus" aria-labelledby="customer-records-title">
+        <section class="panel customer-focus" aria-labelledby="customer-records-title">
           <header class="panel-header"><h2 id="customer-records-title" tabindex="-1">{selected?.label ?? 'Aktuelle Vorgänge'}</h2>{#if selected}<button class="text-link" onclick={() => select('')}>Zur Übersicht</button>{/if}</header>
           {#if shown.length}<ul class="matters">{#each shown as entry (entry.item.id)}{@const step = stepOf(entry)}{@const note = noteOf(entry)}<li>
             <a class="customer-record" href={`/${entry.section.slug}/${entry.item.id}`}>
@@ -147,7 +147,7 @@
             {:else if rest > 0}<span class="muted">{rest === 1 ? 'Ein weiterer Vorgang steht' : `${rest} weitere Vorgänge stehen`} in den Feldern darüber.</span>{/if}
           </p>
         </section>
-        <section aria-labelledby="customer-history"><header class="panel-header"><h2 id="customer-history">Verlauf</h2></header>
+        <section class="panel" aria-labelledby="customer-history"><header class="panel-header"><h2 id="customer-history">Verlauf</h2></header>
           {#if may('tasks')}<QuickNote target={{ customer_id: customer.id }} />{/if}
           <History entries={history} {now} onopen={(tab) => void openPage(tab)} first={10} /></section>
       </div>
@@ -156,7 +156,7 @@
         {#if sites.length || !graves.length && reaches('sites')}<Related name="sites" items={sites} {data} {now} title="Objekte" hrefOf={(item) => reaches('sites') ? '/sites/' + item.id : undefined} create={may('crm') && reaches('sites') ? { label: 'Objekt', href: createHref('sites', { customer_id: customer.id }) } : undefined} nothing="Noch kein Haus und keine Baustelle hinterlegt." limit={4} />{/if}
         {#if graves.length}<Related name="grave_plots" items={graves} {data} {now} title="Grabstätten" hrefOf={(item) => reaches('graves') ? '/graves/' + item.id : undefined} limit={4} />{/if}
         <Shelf {documents} loaded={Array.isArray(data.related?.documents)} {data} {now} short onall={() => void openPage('documents')} adding={may('documents.upload')} />
-        <p class="doors ruled"><a class="text-link" href={`/customers/${customer.id}?tab=communication`}><Icon name="chat" size={18} />Nachrichten und E-Mails{incoming ? ` (${incoming} vom Kunden)` : ''}</a></p>
+        <p class="panel doors ruled"><a class="text-link" href={`/customers/${customer.id}?tab=communication`}><Icon name="chat" size={18} />Nachrichten und E-Mails{incoming ? ` (${incoming} vom Kunden)` : ''}</a></p>
         {#if may('portal.publish')}<PortalManagement {data} />{/if}
         <p class="doors"><a class="text-link" href={`/customers/${customer.id}?ansicht=akte`}>Vollständige Kundenakte</a></p>
       </aside>
@@ -169,27 +169,28 @@
   .back { margin-bottom: 14px; }
   .customer-workspace .reach { display: flex; flex-wrap: wrap; gap: 0 26px; max-width: none; margin-top: 2px; }
   .reach a { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; color: var(--ink); font-size: var(--type-card); overflow-wrap: anywhere; }
-  .reach a :global(svg) { flex: none; color: var(--muted); }
+  .reach a :global(svg) { flex: none; color: var(--forest); }
   .also { margin: 4px 0 0; padding: 0; list-style: none; }
   .also a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; min-height: 48px; padding: 8px 20px 8px 42px; border-radius: var(--radius-control); color: var(--ink); }
   .also li + li { border-top: 1px solid var(--line-soft); }
   .also .what { font-weight: 500; overflow-wrap: anywhere; } .also .when { color: var(--muted); }
   .late { color: var(--danger); } .also .when.late { color: var(--danger); }
 
-  /* Drawers in one sunken strip; the open one stands out of it. */
-  .drawers { margin-bottom: 36px; }
-  .customer-tiles { display: grid; grid-template-columns: repeat(var(--parts), minmax(0, 1fr)); gap: 4px; max-width: calc(var(--parts) * 232px); padding: 4px; border-radius: var(--radius-panel); background: var(--well); box-shadow: var(--pressed); }
-  .customer-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 9px; min-width: 0; min-height: 72px; padding: 11px 14px 12px; border-radius: var(--radius-control); color: var(--ink); text-align: left; }
+  /* What there is of this customer, as one row of white tiles; the chosen one takes the accent. */
+  .drawers { margin-bottom: 24px; }
+  .customer-tiles { display: grid; grid-template-columns: repeat(var(--parts), minmax(0, 1fr)); gap: 12px; max-width: calc(var(--parts) * 232px); }
+  .customer-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 9px; min-width: 0; min-height: 76px; padding: 14px 18px; border-radius: 18px; background: var(--surface-raised); box-shadow: var(--surface-shadow); color: var(--ink); text-align: left; transition: background var(--move-fast) var(--ease); }
   /* Read as „Aufträge 2“, shown with the number first. */
-  .customer-tile strong { order: -1; font-family: var(--font-display); font-size: 1.625rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .customer-tile strong { order: -1; font-size: 1.625rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
   .tile-label { font-weight: 600; overflow-wrap: anywhere; }
   .tile-description { grid-column: 1 / -1; color: var(--muted); font-size: var(--type-note); line-height: 1.4; }
-  .vacant { margin-top: 10px; color: var(--muted); line-height: 1.6; }
+  .vacant { margin-top: 14px; color: var(--muted); line-height: 1.6; }
   .vacant a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 4px; }
-  .customer-tile[aria-pressed='true'] { background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  .customer-tile[aria-pressed='true'] { background: var(--forest); color: var(--on-accent); }
+  .customer-tile[aria-pressed='true'] .tile-description { color: inherit; }
 
   #customer-records-title { outline-offset: 6px; scroll-margin-top: 90px; }
-  .file-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+  .file-grid { grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; }
   .matters { margin: 0; padding: 0; list-style: none; }
   .matters li + li { border-top: 1px solid var(--line-soft); }
   .customer-record { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(170px, 34%); align-items: center; gap: 4px 18px; margin-inline: -12px; padding: 14px 12px; border-radius: var(--radius-control); color: inherit; }
@@ -197,25 +198,27 @@
   .note { color: var(--muted); font-size: var(--type-note); } .note.late { color: var(--danger); }
   .step { min-width: 0; line-height: 1.45; }
   .parts { grid-column: 2 / -1; margin-top: 8px; } .parts :global(.summary) { display: none; }
-  .nothing { padding: 15px 0 4px; color: var(--muted); }
+  .nothing { padding: 0; color: var(--muted); }
   .doors { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; } .doors .text-link { min-height: 44px; } .doors:empty { display: none; }
-  .ruled { border-block: 1px solid var(--line-soft); }
-  .customer-note { padding-top: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ruled { padding-block: 8px; }
+  .customer-note { padding-top: 0; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   @media (hover: hover) {
     .reach a:hover, .also a:hover .what { color: var(--forest); text-decoration: underline; }
-    .customer-tile:not([aria-pressed='true']):hover { background: color-mix(in srgb, var(--surface-raised) 55%, transparent); }
+    .customer-tile:not([aria-pressed='true']):hover { background: color-mix(in srgb, var(--surface-raised) 95%, var(--ink)); }
     .vacant a:hover { color: var(--forest); text-decoration-color: currentColor; }
     .customer-record:hover { background: var(--accent-wash); } .customer-record:hover strong { color: var(--forest); }
   }
-  @media (max-width: 1180px) { .file-grid { grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; } .customer-tile { padding-inline: 12px; } }
+  @media (max-width: 1180px) { .file-grid { grid-template-columns: minmax(0, 1fr) 310px; gap: 20px; } }
   @media (max-width: 1000px) { .file-grid { grid-template-columns: minmax(0, 1fr); } .customer-tiles { grid-template-columns: repeat(var(--few), minmax(0, 1fr)); max-width: none; } }
   @media (max-width: 760px) {
     .reach a { min-height: 44px; flex-basis: 100%; }
     .beside { display: none; }
     .also a { padding-inline: 16px; }
-    .drawers { margin-bottom: 26px; } .customer-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .customer-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
-    .vacant { line-height: 2.1; } .vacant a { padding-block: 9px; }
+    .drawers { margin-bottom: 20px; } .customer-tiles { gap: 10px; }
+    /* Up to three stand side by side, number above word; four make two rows. */
+    .customer-tiles[style*='--parts: 4'], .customer-tiles[style*='--parts:4'] { --few: 2; }
+    .customer-tile { grid-template-columns: minmax(0, 1fr); padding: 14px 14px 13px; }
+    .vacant { line-height: 1.5; } .vacant a { padding-block: 10px; }
     .customer-record { grid-template-columns: auto minmax(0, 1fr); align-items: start; } .step { grid-column: 2; } .parts { grid-column: 1 / -1; }
   }
 </style>

@@ -21,7 +21,7 @@
 <style>
   .pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 264px), 1fr)); gap: 30px 26px; margin: 4px 0 0; padding: 20px 0 0; list-style: none; }
   .pictures li { position: relative; display: grid; align-content: start; gap: 2px; min-width: 0; }
-  .picture { display: block; margin-bottom: 12px; overflow: clip; border-radius: var(--radius-control); transition: translate var(--move-fast) var(--ease); }
+  .picture { display: block; margin-bottom: 12px; overflow: clip; border-radius: 14px; transition: translate var(--move-fast) var(--ease); }
   a { font-size: 1.0625rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
   .pictures a::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-control); }
   .pictures a:focus-visible { outline: none; }
@@ -30,8 +30,9 @@
   .pictures :global(.step-line) { margin-top: 4px; }
   .without { margin-top: 40px; }
   .pictures + .without { padding-top: 4px; }
-  .without h2 { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-  .plain { margin: 0; padding: 0; list-style: none; }
+  .without h2 { padding-bottom: 12px; }
+  .plain { margin: 0; padding: 2px 20px; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--surface-shadow); list-style: none; }
+  .plain li:last-child { border-bottom: 0; }
   .plain li { position: relative; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 4px 24px; min-height: 60px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
   .plain .names { display: grid; min-width: 0; }
   .plain a { font-size: 1rem; } .plain a::after { content: ''; position: absolute; inset: 0; }

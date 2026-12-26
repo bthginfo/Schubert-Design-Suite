@@ -70,7 +70,7 @@
   {#if cameraOpen}<div id="studio-camera-tools" class="camera-tools" role="group" aria-label="3D-Kamera ohne Ziehen bedienen">
     {#if viewer}<div class="scene-options in-panel">{@render sceneOptions()}</div>{/if}
     <div class="arrows" role="group" aria-label="Drehen"><span>Drehen</span><button aria-label="Kamera nach links drehen" onclick={()=>navigate('left')}><Icon name="rotate-ccw" size={17}/></button><button aria-label="Kamera nach rechts drehen" onclick={()=>navigate('right')}><Icon name="refresh" size={17}/></button><button aria-label="Kamera nach oben drehen" onclick={()=>navigate('up')}><Icon name="arrow-up" size={17}/></button><button aria-label="Kamera nach unten drehen" onclick={()=>navigate('down')}><Icon name="arrow-down" size={17}/></button></div>
-    <div class="arrows" role="group" aria-label="Verschieben"><span>Verschieben</span><button aria-label="Kamera nach links verschieben" onclick={()=>navigate('pan_left')}><Icon name="back" size={17}/></button><button aria-label="Kamera nach rechts verschieben" onclick={()=>navigate('pan_right')}><Icon name="arrow" size={17}/></button><button aria-label="Kamera nach oben verschieben" onclick={()=>navigate('pan_up')}><Icon name="arrow-up" size={17}/></button><button aria-label="Kamera nach unten verschieben" onclick={()=>navigate('pan_down')}><Icon name="arrow-down" size={17}/></button></div>
+    <div class="arrows" role="group" aria-label="Verschieben"><span>Verschieben</span><button aria-label="Kamera nach links verschieben" onclick={()=>navigate('pan_left')}><Icon name="back" size={17}/></button><button aria-label="Kamera nach rechts verschieben" onclick={()=>navigate('pan_right')}><Icon name="chevron" size={16}/></button><button aria-label="Kamera nach oben verschieben" onclick={()=>navigate('pan_up')}><Icon name="arrow-up" size={17}/></button><button aria-label="Kamera nach unten verschieben" onclick={()=>navigate('pan_down')}><Icon name="arrow-down" size={17}/></button></div>
     <div class="views" role="group" aria-label="Blickrichtung"><span>Blickrichtung</span><button onclick={()=>navigate('front')}>Vorn</button><button onclick={()=>navigate('side')}>Seitlich</button><button aria-label="Von oben" onclick={()=>navigate('top')}><span class="wide">Von oben</span><span class="tiny">Oben</span></button></div>
     {#if !viewer}<div class="extras">{#if inscriptions.length}<button type="button" aria-label="Schriftseite" onclick={()=>navigate('inscription')}>Schrift</button>{/if}{#if snapshot.kind==='room_plan'}<button type="button" aria-label={standing?'Überblick: ganzer Raum':'Im Raum stehen'} onclick={()=>navigate(standing?'overview':'inside')}>{standing?'Überblick':'Im Raum'}</button>{/if}<button type="button" aria-controls="studio-model-files" onclick={()=>toolsOpen='export'} disabled={!handle}>3D-Datei</button></div>{/if}
   </div>{/if}
@@ -81,12 +81,12 @@
 {#if photoOpen&&handle}<PhotoDialog scene={handle} {name} onkeep={onkeepphoto} director={viewer?null:director} onclose={()=>photoOpen=false}/>{/if}
 <style>
   /* The physical scene stays neutral; the row of tools follows the personal theme. */
-  .three-stage { container-type: inline-size; display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; height: 100%; background: #eceae6; }
+  .three-stage { container-type: inline-size; display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; height: 100%; background: #f0f0f4; }
   .three-canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; }
   .three-footer { flex: none; max-height: 45%; overflow: auto; border-top: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: var(--type-note); overscroll-behavior: contain; }
   /* In the studio the tools of the suite's plan lie below; the scene's own row stands in the upper left corner. */
   .three-stage:not(.viewer) { position: relative; }
-  .three-stage:not(.viewer) .three-footer { position: absolute; top: 6px; left: calc(var(--free-left, 0px) + 12px); z-index: 2; max-width: calc(100% - 24px - var(--free-left, 0px) - var(--free-right, 0px)); max-height: calc(100% - 120px); border: 0; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  .three-stage:not(.viewer) .three-footer { position: absolute; top: 6px; left: calc(var(--free-left, 0px) + 12px); z-index: 2; max-width: calc(100% - 24px - var(--free-left, 0px) - var(--free-right, 0px)); max-height: calc(100% - 120px); border: 0; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--contact); }
   .three-actions { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 3px 10px; }
   .three-actions button, .camera-tools button { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 0; box-sizing: border-box; min-width: 38px; min-height: 38px; padding: 6px 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: inherit; font-size: var(--type-note); font-weight: 500; line-height: 1.3; white-space: nowrap; cursor: pointer; }
   .three-actions button > :global(svg) { margin-right: 7px; }
@@ -106,7 +106,7 @@
   .light-tools { padding: 6px 10px 10px; border-top: 1px solid var(--line-soft); }
   .lights { display: flex; flex-wrap: wrap; gap: 2px; }
   .light-tools button { min-height: 44px; padding: 6px 12px; border-radius: var(--radius-control); color: var(--ink); font-size: 1rem; font-weight: 500; }
-  .light-tools button[aria-checked=true] { background: var(--well); box-shadow: var(--pressed); font-weight: 600; }
+  .light-tools button[aria-checked=true] { background: var(--well); font-weight: 600; }
   .light-tools button:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; }
   .light-tools p { max-width: 62ch; margin: 6px 12px 0; color: var(--muted); font-size: var(--type-note); line-height: 1.45; }
   .light-tools .three-furnish { min-height: 44px; margin-left: 4px; font-size: 1rem; }

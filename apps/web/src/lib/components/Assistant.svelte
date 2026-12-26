@@ -1104,7 +1104,7 @@
                 {#if message.recordLinks?.length}<nav class="assistant-record-links" aria-label="Gefundene Vorgänge">
                   {#each message.recordLinks as link (link.href)}{@const source = link as AssistantRecordLink}
                     <a href={source.href} onclick={close}><Icon name={source.area === "studio" ? "grid" : "file"} size={15} />
-                      <span><strong>{source.label}</strong><small>{moduleBySlug(source.area)?.label ?? (source.area === "reports" ? "Controlling" : "Planungsstudio")}</small></span><Icon name="arrow" size={14} />
+                      <span><strong>{source.label}</strong><small>{moduleBySlug(source.area)?.label ?? (source.area === "reports" ? "Controlling" : "Planungsstudio")}</small></span><Icon name="chevron" size={16} />
                     </a>
                   {/each}
                 </nav>{/if}
@@ -1167,7 +1167,7 @@
                         ? "Änderung zurückgenommen und als neuer Stand gespeichert."
                         : "Übernommen und gespeichert."}
                     </p>
-                    {#if message.records?.length}<div class="proposal-actions">{#each message.records as item}<a class="btn small" href={item.href} onclick={close}><Icon name="arrow" size={14}/>{item.record.number??item.record.title??item.record.name??'Entwurf'} öffnen</a>{/each}</div>{/if}
+                    {#if message.records?.length}<div class="proposal-actions">{#each message.records as item}<a class="btn small" href={item.href} onclick={close}><Icon name="chevron" size={16}/>{item.record.number??item.record.title??item.record.name??'Entwurf'} öffnen</a>{/each}</div>{/if}
                     {#if !message.records?.length && message.proposal.validation?.planningTarget?.href}<div class="proposal-actions"><a class="btn small" href={message.proposal.validation.planningTarget.href} onclick={close}>Plan öffnen</a></div>{/if}
                     {#if message.undo && !message.undone}<button
                         type="button"
@@ -1383,19 +1383,19 @@
 </div>
 
 <style>
-  .assistant-header { flex-shrink: 0; padding: 16px 20px; gap: 10px; }
+  .assistant-header { flex-shrink: 0; padding: 16px 20px; gap: 10px; border-bottom: 0; }
   .assistant-header h2 { font-size: 1.125rem; }
   .assistant-header p { font-size: var(--type-note); }
   .assistant-header > h2 { flex: 1; min-width: 0; } .assistant-header > :global(svg) { flex: none; color: var(--forest); }
   .assistant-header > .icon-button { flex: none; margin-left: 0; width: 44px; height: 44px; }
-  .companion-tabs { display: flex; gap: 4px; padding: 0 18px 10px; flex: none; }
-  .companion-tabs button { display: flex; justify-content: center; align-items: center; gap: 8px; flex: 1; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: var(--type-note); min-height: 44px; padding: 10px; }
-  .companion-tabs button[aria-pressed="true"] { background: var(--wash); color: var(--ink); font-weight: 550; }
+  .companion-tabs { display: flex; gap: 2px; margin: 0 18px 12px; padding: 4px; border-radius: 24px; background: var(--well); flex: none; }
+  .companion-tabs button { display: flex; justify-content: center; align-items: center; gap: 8px; flex: 1; border: 0; border-radius: 20px; background: transparent; color: var(--muted); font-size: var(--type-note); min-height: 44px; padding: 10px; }
+  .companion-tabs button[aria-pressed="true"] { background: var(--surface-raised); box-shadow: var(--contact); color: var(--ink); font-weight: 600; }
   .companion-products { padding: 14px 24px 24px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .assistant-context-area { flex: 0 1 auto; min-height: 0; max-height: 35dvh; overflow-y: auto; overscroll-behavior: contain; }
   .chat-scope { padding: 2px 18px 11px; border-bottom: 1px solid var(--line-soft,var(--line)); flex: none; }
   .chat-scope-options { display:flex; flex-wrap:wrap; gap:4px; }
-  .chat-scope-options button { font:inherit; font-size: var(--type-note); min-height:44px; padding:0 10px; border:0; border-radius:9px; color:var(--muted); background:transparent; }
+  .chat-scope-options button { font:inherit; font-size: var(--type-note); min-height:44px; padding:0 10px; border:0; border-radius:22px; color:var(--muted); background:transparent; }
   .chat-scope-options button[aria-pressed="true"] { color:var(--forest); background:var(--accent-soft,var(--wash)); font-weight:600; }
   @media (hover: hover) { .chat-scope-options button:hover:not(:disabled) { background:var(--wash); color:var(--ink); } }
   .chat-scope-status { margin:5px 0 0; display:flex; gap:8px; align-items:flex-start; color:var(--muted); font-size: var(--type-note); line-height:1.5; }
@@ -1409,8 +1409,8 @@
   .chat-start h3 { margin:0; font-size:clamp(20px,3vw,25px); letter-spacing:-.025em; font-weight:650; }
   .chat-start p { margin:8px 0 15px; max-width:48ch; color:var(--muted); font-size: var(--type-note); line-height:1.6; }
   .chat-prompts { display:flex; flex-wrap:wrap; gap:7px; }
-  .chat-prompts button { display:flex; gap:7px; align-items:center; min-height:44px; padding:7px 10px; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--ink); font:inherit; font-size: var(--type-note); text-align:left; }
-  @media (hover: hover) { .chat-prompts button:hover { background:var(--wash); } }
+  .chat-prompts button { display:flex; gap:7px; align-items:center; min-height:44px; padding:9px 16px; border:0; border-radius:22px; background:var(--wash); color:var(--ink); font:inherit; font-size: var(--type-note); text-align:left; }
+  @media (hover: hover) { .chat-prompts button:hover { background:color-mix(in srgb, var(--wash) 93%, var(--ink)); } }
   .chat-prompts :global(svg) { color:var(--forest); flex:none; }
   .assistant-record-links { margin:12px 0 4px; border-top:1px solid var(--line); }
   .assistant-record-links a { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; min-height:44px; padding:7px 3px; border-bottom:1px solid var(--line); color:var(--ink); text-decoration:none; }
@@ -1422,11 +1422,11 @@
   .assistant-messages { min-height: 100px; flex: 1 1 200px; position: relative; padding: 20px 24px; overscroll-behavior: contain; }
   .assistant-messages :global(.chat-message) { overflow-wrap: anywhere; white-space: normal; font-size: 1rem; }
   .chat-body { white-space: pre-wrap; }
-  .assistant-messages :global(.chat-message.user) { background: var(--wash); border: 0; border-radius: 12px 12px 3px 12px; padding: 14px 16px; }
+  .assistant-messages :global(.chat-message.user) { background: var(--wash); border: 0; border-radius: 20px 20px 6px 20px; padding: 14px 16px; }
   .assistant-messages :global(.chat-message.assistant) { padding-right: 0; }
   .assistant-messages :global(.chat-role) { font-size: var(--type-note); text-transform: none; letter-spacing: 0; color: var(--muted); margin-bottom: 6px; }
   /* The proposal is the one thing here that asks for a decision, so it lies on top. */
-  .assistant-messages :global(.assistant-proposal) { margin-top: 16px; padding: 18px; border: 0; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); }
+  .assistant-messages :global(.assistant-proposal) { margin-top: 16px; padding: 18px; border: 0; border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--contact); }
   .assistant-messages :global(.assistant-proposal > h3) { margin-bottom: 8px; color: var(--muted); font-family: var(--font-body, inherit); font-size: var(--type-note); font-weight: 500; }
   .assistant-input { position: static; display: flex; flex-direction: column; flex: none; padding: 12px 20px 16px; min-height: 0; max-height: none; overflow: visible; }
   .assistant-compose-fields { min-height: 0; }
@@ -1444,7 +1444,7 @@
   .assistant-attachment span { display: block; font-size: var(--type-note); line-height: 1.5; overflow-wrap: anywhere; }
   .assistant-attachment .icon-button { flex: none; min-width: 44px; min-height: 44px; }
   .companion-options { position: static; border: 0; padding: 0; margin: 0; }
-  .companion-options > summary { display: flex; align-items: center; gap: 6px; padding: 8px 10px; cursor: pointer; color: var(--muted); border-radius: 8px; list-style: none; }
+  .companion-options > summary { display: flex; align-items: center; gap: 6px; padding: 8px 10px; cursor: pointer; color: var(--muted); border-radius: 22px; list-style: none; }
   .companion-options > summary::-webkit-details-marker { display: none; }
   .companion-options[open] > summary { background: var(--wash); color: var(--ink); }
   .companion-options-body { position: absolute; bottom: calc(var(--composer-height) + 8px); left: 12px; right: 12px; z-index: 5; max-height: min(560px, calc(100% - var(--composer-height) - var(--header-height) - 18px)); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius:var(--radius-control); box-shadow: 0 10px 35px #0003; padding: 16px; background: var(--paper); }
@@ -1467,7 +1467,7 @@
   .assistant-boundaries input { width: 16px; height: 16px; accent-color: var(--forest); }
   .assistant-boundaries > p, .reply-origin { font-size: var(--type-note); line-height: 1.6; }
   .reply-origin { color: var(--muted); margin-top: 10px; white-space: normal; }
-  .reply-stale { font-size: var(--type-note); line-height: 1.6; padding: 10px; background: var(--warning-wash); border-radius: 9px; color: var(--warning); white-space: normal; }
+  .reply-stale { font-size: var(--type-note); line-height: 1.6; padding: 10px; background: var(--warning-wash); border-radius: var(--radius-control); color: var(--warning); white-space: normal; }
   .proposal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .proposal-actions > .primary { flex-basis: 100%; }
   .proposal-actions > .btn { min-height: 44px; }
@@ -1483,15 +1483,15 @@
   }
   /* With enough room the assistant is a column beside the work: the frame gives it the width, so it covers nothing. */
   @media (min-width:1360px) {
-    .assistant-drawer.docked:not(.expanded) { inset: 0 0 0 auto; z-index: 28; width: var(--companion); max-height: none; border-left: 1px solid var(--line); border-radius: 0; background: var(--canvas); box-shadow: none; animation: none; }
-    .assistant-drawer.docked:not(.expanded) .assistant-header { min-height: var(--topbar); padding: 8px 12px 8px 20px; }
+    .assistant-drawer.docked:not(.expanded) { inset: 12px 12px 12px auto; z-index: 28; width: calc(var(--companion) - 12px); max-height: none; border: 0; border-radius: 26px; background: var(--rail); box-shadow: var(--glass-rim); animation: none; }
+    .assistant-drawer.docked:not(.expanded) .assistant-header { min-height: 60px; padding: 8px 10px 0 20px; }
     .assistant-drawer.docked:not(.expanded) .assistant-messages { padding-inline: 20px; }
-    .assistant-drawer.docked:not(.expanded) .companion-tabs { padding-top: 10px; }
+    .assistant-drawer.docked:not(.expanded) .companion-tabs { margin-top: 10px; }
   }
   @media (max-width:760px) {
     .assistant-header { padding: 8px 12px; gap: 4px; }
     .assistant-header p, .assistant-resize, .assistant-input > p, .assistant-context small { display: none; }
-    .companion-tabs { padding: 8px 12px 6px; }
+    .companion-tabs { margin: 10px 14px 8px; }
     .chat-scope { padding-inline:12px; }
     .assistant-context { padding: 8px 14px; }
     .assistant-context p { font-size: var(--type-note); }
@@ -1510,7 +1510,7 @@
   .conversation-picker { min-width: 0; }
   .chat-scope-hint { color: var(--muted); font-size: var(--type-note); margin: 0 0 6px; }
   #assistant-drawer .conversation-picker > summary {
-    min-height: 44px; padding: 6px 9px; border: 0; border-radius: 9px;
+    min-height: 44px; padding: 6px 12px 6px 16px; border: 0; border-radius: 22px;
     background: var(--wash); color: var(--ink); font-size: var(--type-note);
   }
   #assistant-drawer .conversation-picker[open] { grid-column: 1/-1; }

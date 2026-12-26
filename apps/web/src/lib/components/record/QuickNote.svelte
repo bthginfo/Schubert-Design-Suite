@@ -29,8 +29,8 @@
   {#if error}<p class="field-error" role="alert">{error}</p>{/if}
 </form>
 <style>
-  .note { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 16px 0 4px; }
-  .note textarea { field-sizing: content; min-height: 48px; max-height: 260px; padding: 11px 14px; resize: none; line-height: 1.5; }
+  .note { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; margin: 6px 0 4px; }
+  .note textarea { field-sizing: content; min-height: 48px; max-height: 260px; padding: 11px 18px; border-color: transparent; border-radius: 24px; background: var(--wash); resize: none; line-height: 1.5; }
   .note:not(.writing) .btn { visibility: hidden; position: absolute; }
   .note:not(.writing) { grid-template-columns: minmax(0, 1fr); }
   .field-error { grid-column: 1 / -1; }

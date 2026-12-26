@@ -69,7 +69,7 @@
 
 <style>
   .plan-stage { display: flex; flex-direction: column; height: var(--stage-box, auto); }
-  .stage { position: relative; flex: 1 0 auto; height: var(--stage-height, clamp(420px, 68vh, 760px)); overflow: hidden; container-type: size; border-radius: var(--stage-radius, var(--radius-panel)); background: light-dark(#e2dfda, #3d413e); box-shadow: var(--stage-shadow, var(--contact)); outline-offset: 3px; }
+  .stage { position: relative; flex: 1 0 auto; height: var(--stage-height, clamp(420px, 68vh, 760px)); overflow: hidden; container-type: size; border-radius: var(--stage-radius, var(--radius-panel)); background: light-dark(#ececf0, #2e2e33); box-shadow: var(--stage-shadow, var(--contact)); outline-offset: 3px; }
   .scene, .poster { position: absolute; inset: 0; }
   .poster { display: grid; place-items: center; background: inherit; transition: opacity var(--move-slow) var(--ease); }
   .poster :global(.plan-image) { width: min(100%, 133cqh); border-radius: 0; background: none; }
@@ -79,7 +79,7 @@
   /* A swipe up or down belongs to the page, a swipe to the side turns the plan. */
   .stage:not(.large) .scene :global(canvas) { touch-action: pan-y !important; }
   .corner { position: absolute; top: 14px; right: 14px; left: 14px; z-index: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; pointer-events: none; } .corner > * { pointer-events: auto; }
-  .zoom { display: inline-flex; overflow: hidden; border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: var(--bevel), var(--contact); } .zoom button { width: 44px; min-height: 40px; border: 0; background: none; color: var(--ink); font: 500 1.375rem/1 var(--font-display); cursor: pointer; } .zoom button + button { box-shadow: inset 1px 0 var(--line); } .zoom button:focus-visible { outline: 2px solid var(--forest); outline-offset: -3px; }
+  .zoom { display: inline-flex; overflow: hidden; border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: var(--contact); } .zoom button { width: 44px; min-height: 40px; border: 0; background: none; color: var(--ink); font: 500 1.375rem/1 var(--font-display); cursor: pointer; } .zoom button + button { box-shadow: inset 1px 0 var(--line); } .zoom button:focus-visible { outline: 2px solid var(--forest); outline-offset: -3px; }
   .large { position: fixed; inset: 0; z-index: 120; height: 100dvh; border-radius: 0; }
   .large .corner { top: max(14px, env(safe-area-inset-top)); }
   .under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 44px; padding: 8px var(--stage-inset, 2px) 0; }

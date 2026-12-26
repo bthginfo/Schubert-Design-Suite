@@ -5,7 +5,7 @@
  let {accent=$bindable<Appearance['accent']>('forest'),mode=$bindable<Appearance['mode']>('light'),disabled=false}:{accent?:Appearance['accent'];mode?:Appearance['mode'];disabled?:boolean}=$props();
  const uid=$props.id();
  /** The thumbnails use the real surfaces, so they never drift from the theme they announce. */
- const thumbnail=(surface:'light'|'dark')=>{const p=surfacePalette[surface];return `--t-rail:${railPalette.stone};--t-canvas:${p.canvas};--t-paper:${p.paper};--t-line:${p.line};--t-ink:${p.muted}`;};
+ const thumbnail=(surface:'light'|'dark')=>{const p=surfacePalette[surface];return `--t-rail:${railPalette[surface].surface};--t-canvas:${p.canvas};--t-paper:${p.paper};--t-line:${p.line};--t-ink:${p.muted}`;};
 </script>
 <div class="appearance-picker">
  <fieldset {disabled}><legend>Akzentfarbe</legend><p>Für Knöpfe, Links und das, was gerade ausgewählt ist.</p><div class="accent-choices">
