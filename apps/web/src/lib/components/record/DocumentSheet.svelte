@@ -58,11 +58,11 @@
   </div>
 </aside>
 <style>
-  .document-sheet { min-width: 0; padding: 28px; overflow-y: auto; background: light-dark(#dedbd5, #1b1d1c); }
+  .document-sheet { min-width: 0; padding: 28px; overflow-y: auto; background: light-dark(#e6e6eb, #1a1a1d); }
   .document-sheet:focus-visible { outline-offset: -3px; }
   /* Paper stays paper, by day and by night. */
-  .paper { container-type: inline-size; color-scheme: light; max-width: 560px; margin-inline: auto; border-radius: 2px; background: #fefdfb; color: #1d1f1e; box-shadow: var(--cast); }
-  :global([data-appearance-mode=dark]) .paper { background: #ebe8e2; }
+  .paper { container-type: inline-size; color-scheme: light; max-width: 560px; margin-inline: auto; border-radius: 2px; background: #fff; color: #1d1f1e; box-shadow: var(--cast); }
+  :global([data-appearance-mode=dark]) .paper { background: #ececf0; }
   .page { display: flex; flex-direction: column; min-height: 138cqi; padding: 7cqi 7cqi 8cqi; font-size: clamp(12px, 2.9cqi, 15.5px); line-height: 1.45; }
   .letterhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 1em; padding-bottom: 5cqi; }
   .wordmark { font-family: var(--font-display); font-size: 1.12em; font-stretch: 112%; font-weight: 700; letter-spacing: .02em; }

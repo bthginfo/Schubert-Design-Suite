@@ -71,12 +71,12 @@
 
 <style>
   .shape { flex: 1; width: calc(100% - 48px); min-height: 0; margin: 24px; box-sizing: border-box; border-radius: 3px; background: #fff; color-scheme: light; box-shadow: 0 1px 2px #1d1f1e2e, 3px 10px 26px #1d1f1e26; }
-  .shape > path { fill: #eceae5; stroke: #8d8a83; transition: fill var(--move-fast) var(--ease); } .shape > path.taken { fill: #c9c5bc; stroke: #24594a; }
+  .shape > path { fill: #eceae5; stroke: #8d8a83; transition: fill var(--move-fast) var(--ease); } .shape > path.taken { fill: #c6c6cc; stroke: #24594a; }
   .size path { fill: none; stroke: #1c1d1c; } .size text { fill: #1c1d1c; font-family: var(--font-display); font-weight: 620; }
   .start { flex: 1; min-height: 0; padding: 28px; }
   .wait { display: grid; flex: 1; place-content: center; justify-items: center; gap: 20px; padding: 28px; text-align: center; } .wait p { max-width: 44ch; margin: 0; font-size: 1.0625rem; line-height: 1.5; overflow-wrap: anywhere; }
   .hint { width: 170px; fill: var(--surface-raised); stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 4 4; } .hint .thin { fill: none; stroke-width: 1; stroke-dasharray: none; }
-  .blank { width: 120px; aspect-ratio: 1 / 1.2; border-radius: 3px; background: linear-gradient(100deg, transparent 38%, rgb(255 255 255 / .75) 50%, transparent 62%) 0 0 / 260% 100% no-repeat, #ddd9d1; box-shadow: var(--contact); animation: read-page 1.6s linear infinite; } @keyframes read-page { from { background-position: 130% 0, 0 0; } to { background-position: -60% 0, 0 0; } }
+  .blank { width: 120px; aspect-ratio: 1 / 1.2; border-radius: 3px; background: linear-gradient(100deg, transparent 38%, rgb(255 255 255 / .75) 50%, transparent 62%) 0 0 / 260% 100% no-repeat, #d9d9de; box-shadow: var(--contact); animation: read-page 1.6s linear infinite; } @keyframes read-page { from { background-position: 130% 0, 0 0; } to { background-position: -60% 0, 0 0; } }
   .files { display: grid; gap: 2px; margin: 0 -10px; } .file { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 10px; border-radius: var(--radius-control); text-align: left; font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; } .file > :global(svg), .chosen > :global(svg) { flex: none; color: var(--muted); } .file small { display: block; color: var(--muted); font-size: var(--type-note); }
   @media (hover: hover) { .file:hover:not(:disabled) { background: var(--wash); } }
   .chosen { display: flex; align-items: center; gap: 12px; } .chosen span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .chosen small { display: block; color: var(--muted); font-size: var(--type-note); } .chosen strong { font-weight: 600; } .text-link { flex: none; min-height: 44px; }

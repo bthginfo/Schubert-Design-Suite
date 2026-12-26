@@ -55,4 +55,5 @@
     .section-directory { position: fixed; inset: calc(var(--topbar) + 2px) 10px auto; width: auto; max-height: calc(100dvh - 160px); }
     .directory-links a { min-height: 50px; }
   }
+  @media (max-width: 345px) { .section-trigger { gap: 2px; padding-inline: 8px 0; font-size: 1rem; } }
 </style>

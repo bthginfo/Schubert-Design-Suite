@@ -68,7 +68,7 @@
 <style>
   .presentation { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: #e9e7e2; color: #1d1f1e; color-scheme: light; }
   .presentation::backdrop { background: #e9e7e2; }
-  .show { position: relative; width: 100%; height: 100%; overflow: hidden; background: radial-gradient(120% 90% at 22% 0%, #f7f7fa, #f0f0f4 45%, #e7e7ec); --surface-raised: #fff; --ink: #1d1f1e; --muted: #575b58; --well: #e4e0da; --wash: #f7f7fa; --line: #d8d4cc; --forest: #24594a; }
+  .show { position: relative; width: 100%; height: 100%; overflow: hidden; background: radial-gradient(120% 90% at 22% 0%, #f7f7fa, #f0f0f4 45%, #e7e7ec); --surface-raised: #fff; --ink: #1d1f1e; --muted: #575b58; --well: #e6e6ea; --wash: #f7f7fa; --line: #d6d6db; --forest: #24594a; }
   .show.quiet { cursor: none; }
   .room { position: absolute; inset: 0; display: grid; transition: opacity var(--move-slow) var(--ease); } .room.away { opacity: 0; }
   .flat-look { display: grid; align-content: center; padding: 6vh 12vw 14vh; }

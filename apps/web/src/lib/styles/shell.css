@@ -26,7 +26,7 @@
 .sidebar .icon-button { color: var(--rail-muted); }
 .sidebar-toggle { flex: none; width: 36px; height: 40px; }
 .sidebar-close { display: none; }
-.side-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; margin-inline: -4px; padding-inline: 4px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--rail-muted) 40%, transparent) transparent; }
+.side-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; margin-inline: -4px; padding-inline: 4px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--rail-muted) 40%, transparent) transparent; padding-bottom: 20px; -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
 .nav-section { flex: none; height: 1px; margin: 12px 10px; background: var(--rail-line); }
 .nav-section:first-child { display: none; }
 .nav-item {
@@ -86,7 +86,7 @@
 /* Low screens, above all a phone held sideways: the navigation scrolls in one piece and the areas get the height. */
 @media (min-width: 761px) and (max-height: 560px) {
   .sidebar { overflow: hidden auto; scrollbar-width: none; }
-  .side-nav { flex: none; overflow: visible; }
+  .side-nav { flex: none; padding-bottom: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
   .rail-compact .sidebar-heading .brand { display: none; }
 }
 
@@ -168,7 +168,7 @@
   .training-chip::after { content: ""; position: absolute; inset: -4px 0; }
   .training-chip .rest { display: none; }
   /* On the smallest phones the word leaves its room to the name of the area; dot and link stay. */
-  @media (max-width: 345px) { .topbar .training-chip { width: 26px; padding-inline: 9px; overflow: visible; font-size: 0; } .training-chip::before { flex: none; margin: 0; } }
+  @media (max-width: 345px) { .topbar .training-chip { width: 13px; margin-right: 2px; padding-inline: 3px; overflow: visible; font-size: 0; } .topbar .training-chip::after { inset: -4px -14px -4px -6px; } .training-chip::before { flex: none; margin: 0; } }
 
   /* „Mehr“ lifts the whole navigation from the bottom edge, within reach of the thumb. */
   .app-shell .sidebar {
@@ -185,7 +185,7 @@
   .sidebar-heading::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 22%, transparent); }
   .sidebar-toggle { display: none; }
   .sidebar-close { display: inline-flex; }
-  .side-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: 0 1 auto; }
+  .side-nav { padding-bottom: 4px; -webkit-mask-image: none; mask-image: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: 0 1 auto; }
   .nav-section { display: none; }
   .nav-item { min-height: 62px; gap: 10px; padding: 10px 8px 10px 14px; border-radius: 20px; background: var(--surface-raised); box-shadow: var(--surface-shadow); color: var(--rail-ink); font-size: clamp(.9375rem, 4.1vw, 1.0625rem); font-weight: 600; line-height: 1.25; letter-spacing: -.012em; overflow-wrap: break-word; }
   .nav-item > svg { color: var(--forest); }

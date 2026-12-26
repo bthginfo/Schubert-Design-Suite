@@ -170,12 +170,12 @@
   .measure :global(input) { width: 100%; min-height: 32px; padding: 0 5px 2px 0; border: 0; outline: 0; background: transparent; font-size: 1.125rem; font-weight: 600; }
   .measure :global(.length-error) { position: absolute; top: calc(100% + 6px); left: 0; z-index: 2; width: 220px; margin: 0; padding: 8px 10px; border-radius: var(--radius-control); background: var(--danger-wash); }
   .sheet-units { position: absolute; top: 4px; left: 8px; display: flex; }
-  .sheet-units button { min-width: 40px; min-height: 40px; padding: 0 8px; border-radius: var(--radius-mark); color: var(--muted); font-size: var(--type-note); }
+  .sheet-units button { min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: var(--radius-mark); color: var(--muted); font-size: var(--type-note); }
   .sheet-units button[aria-pressed=true] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--forest); border-radius: 0; }
   .sheet-problem { position: absolute; inset: 40% 10% auto; color: var(--danger); text-align: center; }
   .source-sheet { display: grid; place-content: center; justify-items: center; gap: 18px; height: 100%; padding: 24px; text-align: center; }
   .source-sheet svg { width: min(100%, 300px); }
-  .source-sheet path { fill: none; stroke: #8f8d85; stroke-width: 1.5; stroke-linejoin: round; } .source-sheet .photo { fill: #edeae4; stroke: none; } .source-sheet .mark { stroke: var(--forest); stroke-width: 2; }
+  .source-sheet path { fill: none; stroke: #8f8d85; stroke-width: 1.5; stroke-linejoin: round; } .source-sheet .photo { fill: #ececf0; stroke: none; } .source-sheet .mark { stroke: var(--forest); stroke-width: 2; }
   .source-sheet p { max-width: 34ch; }
   .proposal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; margin-top: 10px; font-size: var(--type-note); }
   .proposal button { min-height: 44px; color: var(--forest); font-weight: 600; } @media (hover: hover) { .proposal button:hover { text-decoration: underline; text-underline-offset: 4px; } }

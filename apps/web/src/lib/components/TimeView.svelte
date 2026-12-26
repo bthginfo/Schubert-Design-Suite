@@ -40,7 +40,7 @@
   }
   $effect(() => { day = wantedDay(); });
   const today = $derived(businessDay(new Date(now)));
-  const fullDay = new Intl.DateTimeFormat('de-DE', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'}), monthDay = new Intl.DateTimeFormat('de-DE', {day: 'numeric', month: 'long', timeZone: 'UTC'});
+  const fullDay = new Intl.DateTimeFormat('de-DE', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'}), monthDay = new Intl.DateTimeFormat('de-DE', {day: 'numeric', month: 'short', timeZone: 'UTC'});
   const dayName = $derived.by(() => { const noon = new Date(day + 'T12:00:00Z'), distance = (Date.parse(day) - Date.parse(today)) / 86_400_000; return distance === 0 ? `Heute, ${monthDay.format(noon)}` : distance === -1 ? `Gestern, ${monthDay.format(noon)}` : fullDay.format(noon); });
   async function show(next: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(next)) return;

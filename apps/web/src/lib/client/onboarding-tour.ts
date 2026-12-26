@@ -70,14 +70,19 @@ export function tourPosition(target:TourRect|null,panel:{width:number;height:num
 
 /** Phones, upright or lying: the card docks to an edge there instead of standing beside its target. */
 export const tourDocks=(viewport:{width:number;height:number})=>viewport.width<=760||viewport.height<=520;
-export type TourSide='top'|'bottom';
+/** Lying on its side a phone has width to spare and no height: the card stands beside what it explains there. */
+export const tourBeside=(viewport:{width:number;height:number})=>viewport.height<=520&&viewport.width>=600;
+export type TourSide='top'|'bottom'|'left'|'right';
 /**
- * Place a docked card where it leaves more of the target in view, by default at the bottom, near the thumb.
+ * Place a docked card where it leaves more of the target in view, by default at the bottom or right, near the thumb.
  * `keep` holds the side while the card grows under the finger. The highlight ends where the card begins.
  */
 export function tourDock(target:TourRect|null,panel:{width:number;height:number},viewport:{width:number;height:number},keep?:TourSide){
- const edge=8,gap=12,free={bottom:{from:0,to:viewport.height-panel.height-edge-gap},top:{from:panel.height+edge+gap,to:viewport.height}};
- const seen=(side:TourSide)=>target?Math.max(0,Math.min(target.y+target.height,free[side].to)-Math.max(target.y,free[side].from)):0;
- const side:TourSide=keep??(seen('top')>seen('bottom')?'top':'bottom'),from=target?Math.max(target.y,free[side].from):0,to=target?Math.min(target.y+target.height,free[side].to):0;
- return{side,left:Math.max(edge,(viewport.width-panel.width)/2),top:side==='top'?edge:Math.max(edge,viewport.height-panel.height-edge),rect:target&&to>from?{...target,y:from,height:to-from}:null};
+ const edge=8,gap=12,beside=tourBeside(viewport),whole={left:0,top:0,right:viewport.width,bottom:viewport.height};
+ const free:Record<TourSide,typeof whole>={bottom:{...whole,bottom:viewport.height-panel.height-edge-gap},top:{...whole,top:panel.height+edge+gap},right:{...whole,right:viewport.width-panel.width-edge-gap},left:{...whole,left:panel.width+edge+gap}};
+ const seen=(side:TourSide):TourRect|null=>{if(!target)return null;const room=free[side],x=Math.max(target.x,room.left),y=Math.max(target.y,room.top),width=Math.min(target.x+target.width,room.right)-x,height=Math.min(target.y+target.height,room.bottom)-y;return width>0&&height>0?{x,y,width,height}:null;};
+ const area=(box:TourRect|null)=>box?box.width*box.height:0,[first,second]:TourSide[]=beside?['right','left']:['bottom','top'];
+ const side=keep&&(keep===first||keep===second)?keep:area(seen(second))>area(seen(first))?second:first;
+ const left=side==='left'?edge:side==='right'?viewport.width-panel.width-edge:(viewport.width-panel.width)/2,top=beside?(viewport.height-panel.height)/2:side==='top'?edge:viewport.height-panel.height-edge;
+ return{side,left:Math.max(edge,left),top:Math.max(edge,top),rect:seen(side)};
 }

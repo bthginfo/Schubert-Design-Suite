@@ -51,7 +51,7 @@
   .defect, .own { display: flex; align-items: flex-start; gap: 7px; } .defect :global(svg), .own :global(svg) { flex: none; margin-top: 3px; } .words .defect { color: var(--warning); }
   .btn { position: relative; z-index: 2; margin-top: 8px; }
   @media (max-width: 760px) {
-    .words { padding: 12px 12px 0 var(--lead); } a { font-size: 1rem; }
+    .words { padding: 12px 8px 0 var(--lead); } a { font-size: 1rem; } .words .size { font-size: var(--type-note); }
     .slip { top: 11px; right: 6px; padding: 2px 7px; }
   }
 </style>

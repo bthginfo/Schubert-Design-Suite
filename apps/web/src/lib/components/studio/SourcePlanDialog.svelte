@@ -245,7 +245,7 @@
   h4 { margin: 0 0 -10px; font-size: 1rem; font-weight: 550; }
   .start { flex: 1; min-height: 0; padding: 28px; }
   .wait { display: grid; flex: 1; place-content: center; justify-items: center; gap: 16px; padding: 28px; text-align: center; } .wait p { max-width: 44ch; margin: 0; font-size: 1.0625rem; line-height: 1.5; overflow-wrap: anywhere; } .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-  .ghost { width: 132px; aspect-ratio: 1 / 1.3; border-radius: 3px; background: linear-gradient(100deg, transparent 38%, rgb(255 255 255 / .75) 50%, transparent 62%) 0 0 / 260% 100% no-repeat, #ddd9d1; box-shadow: var(--contact); animation: read-page 1.6s linear infinite; }
+  .ghost { width: 132px; aspect-ratio: 1 / 1.3; border-radius: 3px; background: linear-gradient(100deg, transparent 38%, rgb(255 255 255 / .75) 50%, transparent 62%) 0 0 / 260% 100% no-repeat, #d9d9de; box-shadow: var(--contact); animation: read-page 1.6s linear infinite; }
   @keyframes read-page { from { background-position: 130% 0, 0 0; } to { background-position: -60% 0, 0 0; } }
   iframe { flex: 1; width: 100%; border: 0; background: #fff; }
   .board { flex: 1; min-height: 0; container-type: size; overflow: auto; overscroll-behavior: contain; }

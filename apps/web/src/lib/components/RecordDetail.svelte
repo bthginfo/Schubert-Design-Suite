@@ -441,6 +441,7 @@
 </script>
 
 {#snippet ways(list: (Way | undefined)[])}{@const known = list.filter((way): way is Way => !!way)}{#if known.length}<p class="ways">{#each known as way (way.href)}<a class="text-link" href={way.href}>{way.label}</a>{/each}</p>{/if}{/snippet}
+{#snippet shelf()}<Shelf {documents} loaded={Array.isArray(data.related?.documents)} {data} {now} short onall={() => open("documents")} adding={permitted(data, "documents.upload")} />{/snippet}
 {#snippet pageHead(title: string, text = "")}<header class="file-page"><div><h2 id="file-page" tabindex="-1">{title}</h2>{#if text}<p>{text}</p>{/if}</div><a class="btn small" href={address("overview")} onclick={back}><Icon name="back" size={16} />{isOrder ? "Zum Verlauf" : "Zur Übersicht"}</a></header>{/snippet}
 
 {#if fieldOrder}<FieldOrderView {data} />{:else}
@@ -523,6 +524,7 @@
       {#if isOrder}<section class="panel" aria-labelledby="record-history"><header class="panel-header"><h2 id="record-history">Verlauf</h2></header>
         {#if permitted(data, "tasks") && record.status !== "cancelled"}<QuickNote target={{ order_id: record.id }} />{/if}
         <History entries={history} {now} onopen={open} /></section>
+        {@render shelf()}
       {:else}
         {#if module.slug === "tasks"}<TaskContext {record} {data} />{/if}
         {#if module.slug === "jobs"}<JobDiagnosis {record} />{/if}
@@ -567,7 +569,7 @@
       {#if record.status === "available"}<p class="small mt mb">Die Sicherheitsprüfung ist abgeschlossen.</p>
         <a class="btn full" data-sveltekit-reload download href={`/api/v1/documents/${record.id}/download`}><Icon name="download" size={16} />Original herunterladen</a>
       {:else}<p class="small mt">{["quarantine", "scanning", "pending"].includes(record.status) ? "Die Datei wird noch auf Schadsoftware geprüft. Danach lässt sie sich öffnen." : "Diese Datei lässt sich in ihrem jetzigen Stand nicht öffnen."}</p><button class="btn full mt" onclick={() => refreshAll()}>Prüfstand aktualisieren</button>{/if}</section>{/if}
-    {#if module.slug !== "documents" && tab !== "documents"}<Shelf {documents} loaded={Array.isArray(data.related?.documents)} {data} {now} short onall={() => open("documents")} adding={permitted(data, "documents.upload")} />{/if}
+    {#if module.slug !== "documents" && tab !== "documents" && !(isOrder && tab === "overview")}{@render shelf()}{/if}
     {#if talks && tab !== "communication"}<p class="panel ways talk"><a class="text-link" href={address("communication")} onclick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); void open("communication"); }}><Icon name="chat" size={18} />Nachrichten und E-Mails</a></p>{/if}
     {#if permitted(data, "portal.publish") && ["customers", "quotes", "invoices", "orders", "documents", "deliveries", "acceptances", "change-orders"].includes(module.slug)}<PortalManagement {data} />{/if}
   </aside>{/if}

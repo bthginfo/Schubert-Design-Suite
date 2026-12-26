@@ -29,7 +29,9 @@
  const round=$derived(scope==='all'?steps:steps.filter(s=>s.core));
  const place=$derived(round.indexOf(step));
  const onRoute=$derived(!step.href||page.url.pathname+page.url.search===step.href);
- const shade=$derived(`M0 0H${viewport.width}V${viewport.height}H0Z`+(rect?`M${rect.x} ${rect.y}v${rect.height}h${rect.width}v-${rect.height}Z`:''));
+ const shade=$derived(`M0 0H${viewport.width}V${viewport.height}H0Z`+(rect?opening(rect):''));
+ /** The opening in the shade, with the round corners of the frame around it. */
+ function opening({x,y,width,height}:TourRect){const r=Math.min(16,width/2,height/2),w=width-2*r,h=height-2*r;return`M${x+r} ${y}h${w}a${r} ${r} 0 0 1 ${r} ${r}v${h}a${r} ${r} 0 0 1 ${-r} ${r}h${-w}a${r} ${r} 0 0 1 ${-r} ${-r}v${-h}a${r} ${r} 0 0 1 ${r} ${-r}Z`;}
  $effect(()=>{const latest=data.summary.onboarding;if(latest&&(!saved||latest.version>saved.version))saved=latest;});
  let schedule=()=>{};let lastTarget:Element|null=null;
  async function locate(){retryRoute=false;expanded=false;if(step.href&&page.url.pathname+page.url.search!==step.href)await goto(step.href,{reset:false});await tick();lastTarget=null;schedule();heading?.focus({preventScroll:true});}
@@ -84,9 +86,10 @@
 </dialog>
 <style>
   .tour-layer { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: var(--ink); overflow: hidden; }
-  .tour-layer::backdrop { background: transparent; }
-  .tour-shade { position: absolute; inset: 0; pointer-events: none; fill: rgb(18 19 18 / .58); }
-  .tour-highlight { position: absolute; border: 2.5px solid light-dark(#fff, var(--forest)); border-radius: var(--radius-control); pointer-events: none; }
+  /* The page behind stays sharp: it is what the tour shows. */
+  .tour-layer::backdrop { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .tour-shade { position: absolute; inset: 0; pointer-events: none; fill: rgb(10 10 14 / .5); }
+  .tour-highlight { position: absolute; border: 3px solid light-dark(#fff, var(--forest)); border-radius: 16px; pointer-events: none; }
   .tour-card { position: absolute; width: 440px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); padding: 26px 28px 28px; overflow-y: auto; border-radius: var(--radius-dialog); background: var(--surface-raised); box-shadow: var(--overlay-shadow); }
   .tour-card.appearance { width: 720px; }
   /* How far the round is: one short stroke for every station. */
@@ -96,7 +99,7 @@
   .tour-card header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 6px; }
   .tour-count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tour-card header button { min-height: 44px; }
-  .tour-station { display: block; margin-bottom: 10px; }
+  .tour-station:not([hidden]) { display: block; margin-bottom: 10px; } .tour-station[hidden] { display: none; }
   .tour-card .tour-station, .tour-card .tour-station > summary { padding: 0; border: 0; background: none; }
   .tour-card .tour-station > summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 44px; margin: 0; color: var(--forest); font-weight: 550; list-style: none; cursor: pointer; }
   .tour-station select { display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 48px; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--field-edge); border-radius: var(--radius-control); background: var(--well); color: var(--ink); font: inherit; }
@@ -116,6 +119,7 @@
   .tour-error { padding: 12px 14px; border-radius: var(--radius-control); background: var(--danger-wash); }
   /* Docked: only what the station says and the way on. The page above stays in view. */
   .tour-card.docked { width: min(560px, calc(100vw - 16px)); max-width: none; max-height: calc(100dvh - 16px); padding: 14px 16px 16px; border-radius: var(--radius-sheet); }
+  @media (max-height: 520px) and (min-width: 600px) { .tour-card.docked { width: min(360px, 44vw); } }
   .docked .tour-progress { gap: 3px; margin-bottom: 4px; }
   .docked header { gap: 4px; margin: 0 -8px 2px 0; }
   .docked .tour-count { margin-right: auto; }
